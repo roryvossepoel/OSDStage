@@ -2,197 +2,245 @@ const D = Deployment;
 const h = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const byId = id => document.getElementById(id);
 const storageKey = 'osdstage.deployment.preview.1';
-const empty = () => ({base:null, parts:{}});
-let project = empty(), appPicker, noticeTimer, lastEditorLink, pendingAddition;
-try {
-  const saved = JSON.parse(sessionStorage.getItem(storageKey));
-  if (saved && saved.parts && Object.keys(saved.parts).every(k => k === 'apps' || D.types.includes(k))) project = D.onlineProject(saved);
-} catch {}
 const link = key => '#/' + key;
 const clone = data => JSON.parse(JSON.stringify(data));
-function persist() { try { sessionStorage.setItem(storageKey, JSON.stringify(project)); } catch {} }
+let project = {base:null, parts:{}}, appPicker, noticeTimer;
+let page = 'start', category = 'home', editorTrigger, lastSelections = '';
+
+try {
+  const saved = JSON.parse(sessionStorage.getItem(storageKey));
+  if (saved && saved.parts && Object.keys(saved.parts).every(k => k === 'apps' || D.types.includes(k))) {
+    project = D.onlineProject(saved);
+  }
+} catch {}
+
+function persist() {
+  try { sessionStorage.setItem(storageKey, JSON.stringify(project)); } catch {}
+}
+
 function say(text) {
-  byId('project-notice').textContent = text; clearTimeout(noticeTimer);
+  byId('project-notice').textContent = text;
+  clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => byId('project-notice').textContent = '', 3300);
 }
+
+function sourceRemovals(nextBase) {
+  const before = BuilderScopes.baseState(project.base || {});
+  const catalogChanged = before.source !== 'builtin' &&
+    (nextBase.source === 'builtin' || before.catalog.trim() !== nextBase.catalog.trim());
+  return D.selections(project).filter(item => {
+    if (item.type === 'builtin') return !nextBase.enableBuiltIns;
+    return catalogChanged && (item.type === 'repo' || BuilderComponents.isRepository(item.type));
+  });
+}
+
 function commit(key, state) {
-  const before = new Set(D.selections(project).map(item=>item.key));
+  const before = new Set(D.selections(project).map(item => item.key));
   if (key === 'base') {
+    for (const item of sourceRemovals(state)) {
+      if (BuilderComponents.isRepository(item.type)) D.removeComponent(project.parts, item);
+    }
     project.base = clone(state);
-    rebuildApps();
-  } else project.parts[key] = clone(state);
+    appPicker?.close();
+    appPicker = mountApps();
+    say('Deployment settings saved.');
+  } else {
+    project.parts[key] = clone(state);
+    const added = D.selections(project).filter(item => !before.has(item.key));
+    if (added.length) announceAddition(added);
+    else say(D.title(key) + ' saved.');
+  }
   persist();
-  const added = D.selections(project).filter(item=>!before.has(item.key));
-  if (added.length) pendingAddition = {added, trigger:document.querySelector('[data-route="'+key+'"]')};
-  else say((key === 'base' ? 'Deployment settings' : D.title(key))+' saved.');
-  location.hash = link('home');
+  location.hash = link(page);
 }
-function rebuildApps() {
-  appPicker?.close();
-  appPicker = mountApps();
-}
-function current() { return location.hash.startsWith('#/') ? location.hash.slice(2) : 'home'; }
 
-function announceAddition(added, trigger) {
-  const first = added[0];
-  const message = added.length === 1 ? first.name : added.length+' items';
-  say(message+' added to your deployment.');
-  const list=byId('selection-list');
-  const addedKeys=new Set(added.map(item=>item.key));
-  const targets=Array.from(list.children).filter(row=>addedKeys.has(row.dataset.selection));
-  if (!targets.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-  // If the summary is outside the viewport, animate the originating card instead.
-  const row=targets[0], listBox=list.getBoundingClientRect();
-  const summaryVisible = listBox.bottom>0 && listBox.top<innerHeight;
-  const highlight = element => element.animate([
-    {backgroundColor:'var(--wash)',boxShadow:'inset 3px 0 var(--accent)'},
-    {backgroundColor:'transparent',boxShadow:'inset 0 0 transparent'}
-  ],{duration:900,easing:'ease-out'});
-  if (!summaryVisible) { if (trigger?.isConnected) highlight(trigger); return; }
-  const oldBox=row.getBoundingClientRect();
-  if (oldBox.top<listBox.top || oldBox.bottom>listBox.bottom) list.scrollTop+=oldBox.top-listBox.top;
-  targets.forEach(highlight);
-  const end=row.getBoundingClientRect(), start=trigger?.getBoundingClientRect();
-  if (!start || start.bottom<0 || start.top>innerHeight || end.top<0 || end.top>innerHeight) return;
-  const x=start.right-22, y=start.top+start.height/2;
-  const dx=end.left+12-x, dy=end.top+end.height/2-y;
-  const mark=document.createElement('span');
-  mark.className='selection-flight'; mark.textContent='✓'; mark.setAttribute('aria-hidden','true');
-  mark.style.left=x+'px'; mark.style.top=y+'px'; document.body.append(mark);
-  const flight=mark.animate([
-    {transform:'translate(-50%, -50%) scale(.8)',opacity:0},
-    {offset:.18,opacity:1},
-    {transform:'translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px)) scale(.55)',opacity:0}
-  ],{duration:480,easing:'ease-in-out'});
-  flight.finished.then(()=>mark.remove(),()=>mark.remove());
+function current() {
+  return location.hash.startsWith('#/') ? location.hash.slice(2) : 'start';
 }
-let lastSelections='';
+
+function announceAddition(items) {
+  say((items.length === 1 ? items[0].name : items.length + ' items') + ' added to your deployment.');
+}
+
 function sidebar() {
-  const items=D.selections(project), list=byId('selection-list');
-  const review=byId('selection-review'), reviewing=current()==='review';
-  review.href=link(reviewing?'home':'review');
-  review.textContent=reviewing?'Choose components':'Review deployment';
-  const signature=JSON.stringify(items);
-  if (lastSelections===signature) return;
-  lastSelections=signature;
-  byId('selection-count').textContent=items.length+' '+(items.length===1?'item':'items');
-  list.hidden=!items.length;
-  byId('selection-empty').hidden=!!items.length;
-  const scrollTop=list.scrollTop;
-  list.innerHTML=items.map((item,i)=>{
-    const label='<strong>'+h(item.name)+'</strong><small>'+h(item.detail)+'</small>';
-    const edit=item.editable ? '<button type="button" class="selection-edit" data-edit="'+i+'" aria-haspopup="dialog" aria-label="Edit '+h(item.name)+'">'+label+'</button>' : '<div class="selection-label">'+label+'</div>';
-    return '<li data-selection="'+h(item.key)+'">'+edit+'<button type="button" class="part-remove" data-remove-item="'+i+'" aria-label="Remove '+h(item.name)+'" title="Remove '+h(item.name)+'">×</button></li>';
+  const items = D.selections(project), list = byId('selection-list');
+  const reviewing = page === 'review', choosing = page !== 'start' && !reviewing;
+  const count = items.length + (items.length === 1 ? ' item' : ' items');
+  byId('selection-review').hidden = !choosing || !items.length;
+  byId('mobile-review').hidden = !choosing || !items.length;
+  byId('mobile-count').textContent = count;
+  byId('selection-toggle').setAttribute('aria-expanded', String(reviewing || byId('selection-toggle').getAttribute('aria-expanded') === 'true'));
+  const signature = JSON.stringify(items);
+  if (lastSelections === signature) return;
+  lastSelections = signature;
+  byId('selection-count').textContent = count;
+  list.hidden = !items.length;
+  byId('selection-empty').hidden = !!items.length;
+  const scrollTop = list.scrollTop;
+  list.innerHTML = items.map((item, index) => {
+    const label = '<strong>' + h(item.name) + '</strong><small>' + h(item.detail) + '</small>';
+    const edit = item.editable
+      ? '<button type="button" class="selection-edit" data-edit="' + index + '" aria-haspopup="dialog" aria-label="Edit ' + h(item.name) + '">' + label + '</button>'
+      : '<div class="selection-label">' + label + '</div>';
+    return '<li>' + edit + '<button type="button" class="part-remove" data-remove-item="' + index + '" aria-label="Remove ' + h(item.name) + '" title="Remove ' + h(item.name) + '">×</button></li>';
   }).join('');
-  list.scrollTop=scrollTop;
-  list.onclick=event=>{
-    const button=event.target.closest('button');
+  list.scrollTop = scrollTop;
+  list.onclick = event => {
+    const button = event.target.closest('button');
     if (!button) return;
-    const editing=button.hasAttribute('data-edit');
-    const index=Number(editing?button.dataset.edit:button.dataset.removeItem), item=items[index];
-    const isApp=item.type==='builtin' || item.type==='repo';
+    const editing = button.hasAttribute('data-edit');
+    const index = Number(editing ? button.dataset.edit : button.dataset.removeItem), item = items[index];
+    const isApp = item.type === 'builtin' || item.type === 'repo';
     if (editing) {
-      if (isApp) appPicker.open(item.type,item.id,button);
-      else location.hash=link(item.type);
+      if (isApp) appPicker.open(item.type, item.id, button);
+      else location.hash = link(item.type);
       return;
     }
-    if (isApp) appPicker.remove(item.type,item.id);
+    if (isApp) appPicker.remove(item.type, item.id);
     else {
-      D.removeComponent(project.parts,item);
-      persist(); sidebar(); updateCards(); renderReview();
+      D.removeComponent(project.parts, item);
+      persist();
+      sidebar();
+      updateCards();
+      if (page === 'review') renderReview();
     }
-    say(item.name+' removed.');
-    const next=list.children[Math.min(index,list.children.length-1)]?.querySelector('.part-remove');
-    (next || review).focus({preventScroll:true});
+    say(item.name + ' removed.');
+    const next = list.children[Math.min(index, list.children.length - 1)]?.querySelector('.part-remove');
+    (next || byId('choose-step')).focus({preventScroll:true});
   };
 }
+
 function updateCards() {
+  const base = BuilderScopes.baseState(project.base || {});
+  const repositoryEnabled = base.source !== 'builtin';
+  const moduleSource = base.moduleVersion === 'current' ? 'Latest stable' : base.moduleVersion;
+  byId('foundation-module').textContent = base.moduleSource === 'local' ? base.modulePath : 'PowerShell Gallery · ' + moduleSource;
+  byId('foundation-builtins').textContent = base.enableBuiltIns ? 'Enabled' : 'Disabled';
+  byId('foundation-catalog').hidden = !repositoryEnabled;
+  byId('foundation-catalog').textContent = repositoryEnabled ? base.catalog : '';
+  byId('foundation-connect').textContent = repositoryEnabled ? 'Edit repository' : 'Connect a repository';
+  byId('app-repository-setup').hidden = repositoryEnabled;
+  byId('repository-setup').hidden = repositoryEnabled;
+  byId('repository-packages').hidden = !repositoryEnabled;
   for (const card of document.querySelectorAll('.builder-card[data-route]')) {
-    const added = Object.hasOwn(project.parts,card.dataset.route);
+    const added = Object.hasOwn(project.parts, card.dataset.route);
     const tag = card.querySelector('.project-badge');
     if (!added) tag?.remove();
     if (added && !tag) {
-      const badge=document.createElement('span'); badge.className='project-badge';badge.textContent='Added to deployment';card.querySelector('div').append(badge);
+      const badge = document.createElement('span');
+      badge.className = 'project-badge';
+      badge.textContent = 'Added';
+      card.querySelector('div').append(badge);
     }
   }
 }
+
+function reviewIssue(issue) {
+  const type = D.types.find(key => issue.startsWith(D.title(key) + ' · '));
+  if (type) return '<li>' + h(issue) + ' <a href="' + link(type) + '">Edit ' + h(D.title(type)) + '</a></li>';
+  const settings = !issue.startsWith('Apps ·') && !issue.startsWith('Add a component');
+  return '<li>' + h(issue) + ' <a href="' + link(settings ? 'base' : 'home') + '">' +
+    (settings ? 'Open deployment settings' : 'Choose components') + '</a></li>';
+}
+
 function renderReview() {
-  if (!byId('review-output')) return;
-  const out=D.build(project), files=out.files;
-  const feedback=byId('review-help');
-  feedback.replaceChildren();
+  const out = D.build(project, appPicker?.catalogRows), feedback = byId('review-help');
   byId('review-output').hidden = !!out.issues.length;
   if (out.issues.length) {
-    feedback.innerHTML='<div class="notice">'+out.issues.map(x=>'<p>'+h(x)+'</p>').join('')+'</div>';
-    byId('review-output').hidden=true; return;
+    feedback.innerHTML = '<div class="project-empty"><ul>' + out.issues.map(reviewIssue).join('') + '</ul></div>';
+    return;
   }
-  if(files.length) {
-    feedback.innerHTML='<div class="notice"><strong>Files to supply</strong><ul>'+files.map(f=>'<li>'+h(f.purpose)+' · <code>'+h(f.path)+'</code></li>').join('')+'</ul><p>For relative paths, paste from the folder containing Files, or save the script beside that folder.</p></div>';
+  feedback.replaceChildren();
+  if (out.files.length) {
+    feedback.innerHTML = '<div class="project-empty"><strong>Files to supply</strong><ul>' +
+      out.files.map(file => '<li>' + h(file.purpose) + ' <code>' + h(file.path) + '</code></li>').join('') +
+      '</ul><p>Keep relative paths next to the saved script. When pasting the script, first change to the directory containing those files.</p></div>';
   }
-  BuilderCodeView.render(byId('review-code'),out.code);
-  byId('copy-script').onclick=async()=>{
-    try { await navigator.clipboard.writeText(out.code); say('WinPE script copied.'); }
-    catch {
-      const t=document.createElement('textarea');t.value=out.code;byId('main').append(t);t.select();
-      let copied=false;try{ copied=document.execCommand('copy'); }catch{}t.remove();
-      if(copied) say('WinPE script copied.');else{const r=document.createRange();r.selectNodeContents(byId('review-code'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);say('Press Ctrl+C to copy the selected script.');}
+  BuilderCodeView.render(byId('review-code'), out.code);
+  byId('copy-script').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(out.code);
+      say('WinPE script copied.');
+    } catch {
+      byId('script-preview').open = true;
+      const code = byId('review-code'), range = document.createRange(), selection = getSelection();
+      code.focus();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      say('Press Ctrl+C to copy the selected script.');
     }
   };
-  byId('download-script').onclick=()=>{
-    const url=URL.createObjectURL(new Blob(['\uFEFF',out.code],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');
-    a.href=url;a.download='Stage-OSDStage.ps1';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
+  byId('download-script').onclick = () => {
+    const url = URL.createObjectURL(new Blob(['\uFEFF', out.code], {type:'text/plain;charset=utf-8'}));
+    const download = document.createElement('a');
+    download.href = url;
+    download.download = 'Stage-OSDStage.ps1';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
   };
 }
-function show(scroll = true) {
-  const k=current();
-  const previous = byId('inline-editor');
+
+function show(scroll = true, initial = false) {
+  const route = current(), previous = byId('inline-editor');
   if (previous?.open) previous.close();
   previous?.remove();
   if (byId('app-dialog').open) byId('app-dialog').close();
-  updateCards(); sidebar();
-  let focusTarget;
-  if (k === 'apps') {
-    focusTarget=byId('inline-apps');
-  } else if (k === 'review') {
-    const review=document.createElement('section');
-    review.id='inline-editor';
-    review.className='panel inline-editor project-review';
-    review.tabIndex=-1;
-    review.innerHTML=inlineEditors.review;
-    document.querySelector('.builder-component-groups').append(review);
-    renderReview();
-    focusTarget=review;
-    lastEditorLink=byId('inline-apps');
-  } else if (k === 'base' || D.types.includes(k)) {
-    const isBase=k==='base', titleId=isBase?'editor-title':'component-title';
-    const editor=document.createElement('dialog');
-    editor.id='inline-editor';
-    editor.className='builder-dialog'+(isBase?' deployment-builder':'');
-    editor.setAttribute('aria-labelledby',titleId);
-    editor.innerHTML=inlineEditors[isBase?'base':'component'];
+  const isEditor = route === 'base' || D.types.includes(route);
+
+  if (!isEditor) {
+    page = ['start', 'review', 'windows', 'repository'].includes(route) ? route : 'home';
+    if (page !== 'start' && page !== 'review') category = page;
+  } else if (initial && route !== 'base') {
+    page = category = BuilderComponents.isRepository(route) ? 'repository' : 'windows';
+  }
+  const starting = page === 'start', reviewing = page === 'review';
+  byId('choose-step').href = link(category);
+  const step = starting ? 'start-step' : reviewing ? 'review-step' : 'choose-step';
+  for (const link of document.querySelectorAll('.project-steps a')) {
+    if (link.id === step) link.setAttribute('aria-current', 'step');
+    else link.removeAttribute('aria-current');
+  }
+  byId('foundation-view').hidden = !starting;
+  byId('choose-view').hidden = starting || reviewing;
+  byId('review-view').hidden = !reviewing;
+  byId('project-aside').hidden = starting;
+  for (const tab of document.querySelectorAll('[data-category]')) {
+    if (tab.dataset.category === category) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  for (const panel of document.querySelectorAll('[data-category-panel]')) panel.hidden = panel.dataset.categoryPanel !== category;
+  updateCards();
+  sidebar();
+  if (reviewing) renderReview();
+
+  if (isEditor) {
+    editorTrigger = document.activeElement;
+    const isBase = route === 'base', titleId = isBase ? 'editor-title' : 'component-title';
+    const editor = document.createElement('dialog');
+    editor.id = 'inline-editor';
+    editor.className = 'builder-dialog' + (isBase ? ' deployment-builder' : '');
+    editor.setAttribute('aria-labelledby', titleId);
+    editor.innerHTML = inlineEditors[isBase ? 'base' : 'component'];
     byId('main').append(editor);
-    if (isBase) mountBase(); else mountComponent(k);
-    const cancel=()=>{location.hash=link('home');};
-    editor.oncancel=event=>{event.preventDefault();cancel();};
-    editor.querySelector('.dialog-close').onclick=cancel;
-    lastEditorLink=document.querySelector('[data-route="'+k+'"]');
+    const connecting = isBase && editorTrigger?.dataset.baseFocus === 'source';
+    if (isBase) mountBase(connecting); else mountComponent(route);
+    const cancel = () => { location.hash = link(page); };
+    editor.oncancel = event => { event.preventDefault(); cancel(); };
+    editor.querySelector('[data-cancel]').onclick = cancel;
+    editor.querySelector('.dialog-close').onclick = cancel;
     editor.showModal();
-    byId(titleId).focus();
-  } else {
-    focusTarget=lastEditorLink?.isConnected ? lastEditorLink : null;
-    lastEditorLink=null;
-  }
-  if (pendingAddition && k==='home') {
-    const {added,trigger}=pendingAddition; pendingAddition=null;
-    requestAnimationFrame(()=>announceAddition(added,trigger));
-  }
-  if (k !== 'base' && !D.types.includes(k)) document.title='Configuration builders · OSDStage';
-  if (scroll && focusTarget) {
-    focusTarget.focus({preventScroll:true});
-    focusTarget.scrollIntoView({block:focusTarget.offsetHeight >= window.innerHeight ? 'start' : 'nearest'});
+    (connecting ? byId('base-catalog') : byId(titleId)).focus();
+  } else if (scroll) {
+    const fallback = starting ? byId('foundation-view') : reviewing ? byId('review-view') :
+      document.querySelector('[data-category-panel="' + category + '"]');
+    const target = editorTrigger?.isConnected && editorTrigger !== document.body ? editorTrigger : fallback;
+    editorTrigger = null;
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest'});
   }
 }
+
 document.querySelector('.skip-link').addEventListener('click', event => {
   event.preventDefault();
   byId('main').focus();
@@ -200,9 +248,8 @@ document.querySelector('.skip-link').addEventListener('click', event => {
 const selectionToggle = byId('selection-toggle');
 selectionToggle.hidden = false;
 selectionToggle.addEventListener('click', () => {
-  const expanded = selectionToggle.getAttribute('aria-expanded') === 'true';
-  selectionToggle.setAttribute('aria-expanded', String(!expanded));
+  selectionToggle.setAttribute('aria-expanded', String(selectionToggle.getAttribute('aria-expanded') !== 'true'));
 });
-window.addEventListener('hashchange',()=>show());
-rebuildApps();
-show(!!location.hash);
+window.addEventListener('hashchange', () => show());
+appPicker = mountApps();
+show(!!location.hash, true);

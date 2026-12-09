@@ -69,17 +69,26 @@ const Deployment = (() => {
     }
     delete parts[item.type];
   }
-  function build(project) {
+  function build(project, catalogRows) {
     const base = S.baseState(project.base || {}), apps = project.parts.apps;
     const items = rows(project), files = [], issues = [];
+    const compact = base.moduleSource === 'gallery' && ['current','1.0.0'].includes(base.moduleVersion);
+    const scriptOptions = {compact, windowsPath:base.windowsPath};
     if (!items.length) issues.push('Add a component to your deployment.');
     issues.push(...S.validateBase(base).map(e => e.message));
     if (apps && C.selected(apps, APPS).length && !base.enableBuiltIns) issues.push('Enable built-in apps in Deployment settings.');
+    if (!base.enableBuiltIns && items.some(([key]) => key !== 'apps' && !B.isRepository(key))) {
+      issues.push('Enable built-in apps in Deployment settings to stage Windows configuration.');
+    }
     if (items.some(([key]) => B.isRepository(key)) || (apps && C.repos(apps).length)) {
       if (base.source === 'builtin') issues.push('Enable your repository and set its catalog URL in Deployment settings.');
       else if (apps && C.repos(apps).length && apps.catalog.trim() !== base.catalog.trim()) issues.push('Choose the same catalog URL in Apps and Deployment settings.');
     }
-    const blocks = [];
+    const blocks = [], repositoryGroups = new Map(), packageTypes = new Map();
+    for (const row of catalogRows) {
+      if (row.status !== 'ready') continue;
+      for (const id of [row.id, ...(row.aliases || [])]) packageTypes.set(id.toLowerCase(), row.type);
+    }
     files.push(...C.requiredFiles(base, []));
     for (const [key, state] of items) {
       const errors = key === 'apps' ? S.validateApps(state, APPS) : B.validate(key, state);
@@ -87,15 +96,28 @@ const Deployment = (() => {
       if (errors.length) continue;
       const cfg = key === 'apps' ? state : B.state(key, state);
       files.push(...C.requiredFiles(cfg, key === 'apps' ? APPS : []));
-      const block = key === 'apps' ? S.appCode(state, APPS) : B.generate(key, state);
+      const repositoryIds = key === 'apps' ? state.repoSelected : B.isRepository(key) ? C.list(state.repositoryIds) : [];
+      const expectedType = key === 'apps' ? 'App' : B.definitions[key].repositoryType;
+      const previousIssueCount = issues.length;
+      for (const id of repositoryIds) {
+        const normalized = id.toLowerCase(), group = repositoryGroups.get(normalized), actualType = packageTypes.get(normalized);
+        if (group && group !== key) issues.push(`${title(key)} · ${id} is also selected under ${title(group)}. Keep it in one category.`);
+        repositoryGroups.set(normalized, key);
+        if (actualType && actualType !== expectedType) {
+          issues.push(`${title(key)} · ${id} has package type ${actualType}. Choose a package of type ${expectedType}.`);
+        }
+      }
+      if (issues.length !== previousIssueCount) continue;
+      const block = key === 'apps' ? S.appCode(state, APPS, 'stage', scriptOptions) : B.generate(key, state, scriptOptions);
       blocks.push('# ' + title(key) + '\r\n' + block.trimEnd());
     }
     if (issues.length) return {issues, files, code:''};
-    let script = C.renderScript({...base, baseOnly:base.moduleSource !== 'local'}, [], 'stage', blocks);
+    const script = C.renderDeployment(base, blocks, compact);
     const needsFilesRoot = files.some(f => !/^[a-z]:\\/i.test(f.path));
     const header = ['# WinPE · after Windows is applied, before the first reboot.', '& {', "$ErrorActionPreference = 'Stop'"];
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
-    return {issues, files, code:header.join('\r\n')+'\r\n\r\n'+script.replace(/^#requires[^\r\n]*\r?\n/gmi,'').trimEnd()+'\r\n}\r\n'};
+    return {issues, files, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
-  return {types, title, rows, selections, removeComponent, onlineProject, appsForBase, build: project => C.withDeploymentFiles(() => build(onlineProject(project)))};
+  return {types, title, rows, selections, removeComponent, onlineProject, appsForBase,
+    build: (project, catalogRows = []) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows))};
 })();

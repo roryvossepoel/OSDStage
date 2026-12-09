@@ -43,3 +43,135 @@ html[data-theme="dark"] .builder-icon img{filter:brightness(1.25)}
 
 html[data-theme="dark"] .builder-foundation{background:linear-gradient(120deg,#173027,#162a2b);border-color:#315246}
 @media(prefers-color-scheme:dark){html:not([data-theme]) .builder-foundation{background:linear-gradient(120deg,#173027,#162a2b);border-color:#315246}}
+
+.office-configuration {
+  display: grid;
+  gap: 1.25rem;
+}
+.office-configuration .office-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .6rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+.office-configuration legend {
+  padding: 0 .65rem 0 0;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.builder-dialog .office-configuration .field {
+  margin: 0;
+}
+.office-configuration .office-group > .field + .field,
+.office-configuration .office-group > :is(.field, .fields) + p,
+.office-configuration .office-group > .fields + .field,
+.office-configuration .office-group > :is(.field, .fields) + .office-choice-grid {
+  margin-top: .75rem;
+}
+.office-configuration .fields {
+  margin: 0;
+}
+.office-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .3rem .6rem;
+}
+.office-option {
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+  min-height: 2.75rem;
+  padding: .6rem .5rem;
+  border-radius: 6px;
+  line-height: 1.4;
+  color: var(--ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.office-option:hover {
+  background: var(--wash);
+}
+.office-option input {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: .17rem 0 0;
+  accent-color: var(--accent);
+}
+.office-option small {
+  display: block;
+  margin-top: .2rem;
+  color: var(--soft);
+  font-size: .875rem;
+}
+.office-advanced {
+  margin: .4rem 0 0;
+  padding: .4rem 0;
+  border: 0;
+}
+.office-advanced summary {
+  color: var(--accent);
+  min-height: 2.75rem;
+  padding: .6rem .5rem;
+  font-size: 1rem;
+}
+.office-advanced[open] summary {
+  margin-bottom: .3rem;
+}
+.office-switches {
+  display: grid;
+  gap: .25rem;
+}
+.office-configuration :is(.fields, .field) + .office-switches,
+.office-configuration .office-switches + .field,
+.office-configuration .office-choice-grid + .field,
+.office-configuration .office-language-picker + .field {
+  margin-top: .65rem;
+}
+.office-language-picker {
+  margin-top: .75rem;
+  padding: .65rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.office-language-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  margin-bottom: .5rem;
+}
+.office-language-picker input[type="search"] {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.office-language-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .12rem .45rem;
+  max-height: 13.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: .4rem;
+  padding: .3rem;
+}
+.office-language-list .office-option {
+  min-height: 0;
+}
+.office-language-list .office-option:has(input:checked) {
+  background: var(--wash);
+}
+@media (min-width: 39rem) {
+  .office-choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 33rem) {
+  .office-language-list { grid-template-columns: minmax(0, 1fr); }
+}

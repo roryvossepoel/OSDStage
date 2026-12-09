@@ -26,7 +26,7 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
      $('app-errors').append(button);
    }
    persist(); sidebar();
-   if (current() === 'review') renderReview();
+   if (page === 'review') renderReview();
  }
 
  const previewCount = 6;
@@ -34,6 +34,7 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
  const dialog = $('app-dialog');
  let activeApp = null;
  const fields = {builtin:'selected', repo:'repoSelected'};
+ const configureFirst = new Set(['Microsoft365Apps', 'MozillaFirefoxEnterprise', 'VisualCRedist', 'DotNetRuntime']);
 
  function visibleApps(source, items) {
    const more = $(source+'-more');
@@ -45,8 +46,9 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
  }
  function card(id, name, subtitle, icon, selected, source) {
    const image = icon ? '<img class="realicon" src="'+esc(icon)+'" alt="">' : '<span class="repoicon" aria-hidden="true">▦</span>';
-   return '<button type="button" class="app deployment-card'+(selected ? ' selected' : '')+'" data-source="'+source+'" value="'+esc(id)+'" aria-haspopup="dialog" aria-label="'+
-     esc((selected ? 'Edit ' : 'Configure ')+name)+'"><span class="catalog-icon" aria-hidden="true">'+image+'</span><span><strong>'+esc(name)+'</strong><small>'+
+   const opensDialog = selected || (source === 'builtin' && configureFirst.has(id));
+   return '<button type="button" class="app deployment-card'+(selected ? ' selected' : '')+'" data-source="'+source+'" value="'+esc(id)+'"'+(opensDialog?' aria-haspopup="dialog"':'')+' aria-label="'+
+     esc((selected ? 'Edit ' : opensDialog ? 'Configure ' : 'Add ')+name)+'"><span class="catalog-icon" aria-hidden="true">'+image+'</span><span><strong>'+esc(name)+'</strong><small>'+
      esc(subtitle)+'</small></span><span class="app-mark" aria-hidden="true">'+(selected?'✓':'+')+'</span></button>';
  }
  function builtins() {
@@ -135,8 +137,7 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
    }
    dialog.close();
    if (adding && !remove) {
-     const card=Array.from($(source+'-cards').children).find(el=>el.value===id);
-     requestAnimationFrame(()=>announceAddition([{key:source+':'+id,name}],card || trigger));
+     announceAddition([{name}]);
    }
  }
  dialog.onclose=()=>{
@@ -181,7 +182,17 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
  for (const [source,draw] of [['builtin',builtinCards],['repo',repository]]) {
    $(source+'-cards').onclick=event=>{
      const card=event.target.closest('button[data-source]');
-     if (card) openApp(source,card.value,card);
+     if (!card) return;
+     if (card.hasAttribute('aria-haspopup')) {
+       openApp(source,card.value,card);
+       return;
+     }
+     const id=card.value, key=fields[source], name=card.querySelector('strong').textContent;
+     s[key]=[...s[key],id];
+     drawSelection(source);
+     const replacement=Array.from($(source+'-cards').children).find(el=>el.value===id);
+     (replacement || $(source+'-search')).focus({preventScroll:true});
+     announceAddition([{name}]);
    };
    $(source+'-more').onclick=()=>{
      expanded[source]=!expanded[source];
@@ -217,5 +228,10 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
  };
  render();
  if(catalog)loadCatalog();
- return {open:openApp, remove:removeApp, close(){closed=true;activeRequest?.abort();if (dialog.open) dialog.close();}};
+ return {
+   open:openApp,
+   remove:removeApp,
+   get catalogRows(){return closed ? [] : catalogRows;},
+   close(){closed=true;activeRequest?.abort();if (dialog.open) dialog.close();}
+ };
 }

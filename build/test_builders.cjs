@@ -92,6 +92,10 @@ test('conflicting or invalid configuration values cannot generate executable out
 });
 
 const S=require('../site/builders/scopes.js');
+const deploymentModel=()=>vm.runInNewContext(
+ fs.readFileSync(path.join(__dirname,'../site/builders/project-model.js'),'utf8')+';Deployment',
+ {BuilderCore:C,BuilderComponents:B,BuilderScopes:S,APPS:apps}
+);
 test('foundation configures module and repository without requiring or emitting workloads',()=>{
  const input={...C.defaults(),source:'both',catalog:'https://example.org/catalog.json',selected:['Microsoft365Apps'],updates:true,final:'Reboot'};
  assert.deepEqual(S.validateBase(input),[]);assert.match(S.baseCode({}),/-FinalAction 'None'/);
@@ -123,6 +127,45 @@ test('Office component preserves generated XML, languages and target-language be
  const match={...input,officeMode:'matchos'};assert.match(S.appCode(match,apps),/Language ID="MatchOS"/);assert.doesNotMatch(S.appCode(match,apps,'prepare'),/Sync-OSDStageMicrosoft365Apps|WriteAllText/);assert.throws(()=>S.appCode({...match,mode:'offline'},apps));
  const custom={...input,officeMode:'xml',officeXmlPath:'Files\\Office.xml'};assert.deepEqual(S.appFiles(custom,apps).map(f=>f.path),['Files\\Office.xml']);
 });
+test('Office designer selections map to deployment XML and survive app settings import',()=>{
+ const state=S.appState({selected:['Microsoft365Apps'],officeMode:'matchos',officeExtraLanguages:['nl-nl','de-de'],
+  officeArchitecture:'x86',officeVersion:'16.0.19127.20082',officeRemoveMsi:true,officeAcceptEula:false,
+  officeFileFormat:'openDocument',officeShared:true,officeProject:true,officeVisio:true,officeAddonLanguage:'nl-nl',officeExclude:['Teams']});
+ const result=S.appCode(C.importSettings(JSON.parse(JSON.stringify(state)),apps),apps);
+ assert.match(result,/<Add OfficeClientEdition="32" Channel="MonthlyEnterprise" Version="16\.0\.19127\.20082"/);
+ assert.match(result,/<Language ID="MatchOS" Fallback="en-us" \/>\s+<Language ID="nl-nl" \/>\s+<Language ID="de-de" \/>\s+<Language ID="MatchPreviousMSI" \/>/);
+ assert.match(result,/<ExcludeApp ID="Teams" \/>/);
+ assert.match(result,/<Product ID="VisioProRetail">\s+<Language ID="nl-nl" \/>/);
+ assert.match(result,/<Product ID="ProjectProRetail">\s+<Language ID="nl-nl" \/>/);
+ assert.match(result,/<Property Name="SharedComputerLicensing" Value="1" \/>/);
+ assert.match(result,/<Updates Enabled="TRUE" TargetVersion="16\.0\.19127\.20082" \/>/);
+ assert.match(result,/<RemoveMSI \/>/);
+ for(const [app,type,value] of [['excel16','REG_DWORD','60'],['ppt16','REG_DWORD','52'],['word16','REG_SZ','ODT']]) {
+  assert.ok(result.includes(`Name="defaultformat" Value="${value}" Type="${type}" App="${app}"`));
+ }
+ assert.match(result,/<Display Level="None" AcceptEULA="FALSE" \/>/);
+});
+test('Office designer defaults preserve old projects and custom XML takes precedence',()=>{
+ const old={schemaVersion:2,selected:['Microsoft365Apps'],officeLanguages:['nl-nl','en-us']};
+ const restored=S.appState(C.importSettings(old,apps));
+ const code=S.appCode(restored,apps);
+ assert.doesNotMatch(code,/Version="|<RemoveMSI|<AppSettings/);
+ assert.match(code,/<Display Level="None" AcceptEULA="TRUE" \/>/);
+ const openXml=S.appCode({...restored,officeFileFormat:'officeOpenXml'},apps);
+ assert.match(openXml,/Value="51" Type="REG_DWORD" App="excel16"/);
+ assert.match(openXml,/Value="27" Type="REG_DWORD" App="ppt16"/);
+ assert.match(openXml,/Value="" Type="REG_SZ" App="word16"/);
+ const pin={...restored,officeVersion:'16.0.19127.20082',officeUpdates:false};
+ const noUpdates=S.appCode(pin,apps);
+ assert.match(noUpdates,/Version="16\.0\.19127\.20082"/);
+ assert.match(noUpdates,/<Updates Enabled="FALSE" \/>/);
+ assert.doesNotMatch(noUpdates,/TargetVersion/);
+ assert.throws(()=>S.appCode({...pin,officeVersion:'not-a-build'},apps),/Enter a Microsoft 365 Apps build/);
+ assert.throws(()=>S.appCode({...pin,officeVisio:true,officeAddonLanguage:'af-za'},apps),/supported separate language/);
+ const custom=S.appCode({...pin,officeMode:'xml',officeVersion:'not-a-build',officeXmlPath:'Files\\MyOffice.xml',officeRemoveMsi:true},apps);
+ assert.match(custom,/-ConfigurationXml \(Join-Path \$PSScriptRoot 'Files\\MyOffice.xml'\)/);
+ assert.doesNotMatch(custom,/WriteAllText|RemoveMSI/);
+});
 test('repository app components retain availability checks before staging',()=>{
  const input={source:'repository',catalog:'https://example.org/catalog.json',repoSelected:['App'],repoItems:[{id:'App',name:'App',architecture:'x64',status:'index',blocked:false}]};
  const code=S.appCode(input,apps);assert.ok(code.indexOf('Test-OSDStageRepositoryAvailability')<code.indexOf('\r\nAdd-OSDStage -Name'));
@@ -132,8 +175,7 @@ test('application export has component filenames and instructions, not duplicate
  const files=S.appPackage({selected:['7Zip']},apps);assert.deepEqual(Object.keys(files),['Apps-Stage.ps1','Apps-Prepare.ps1','README.txt']);assert.match(files['README.txt'],/not standalone scripts/);
 });
 test('one deployment combines the chosen apps and components before a single final check',()=>{
- const context={BuilderCore:C,BuilderComponents:B,BuilderScopes:S,APPS:apps};
- const model=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../site/builders/project-model.js'),'utf8')+';Deployment',context);
+ const model=deploymentModel();
  const wifi={wifiMode:'xml',wifiPath:'Files\\OfficeWiFi.xml'};
  const result=model.build({base:{final:'Reboot'},parts:{updates:{scanOnly:true},apps:S.appState({selected:['7Zip']}),wifi}});
  assert.equal(result.issues.length,0);
@@ -145,9 +187,60 @@ test('one deployment combines the chosen apps and components before a single fin
  assert.match(B.generate('wifi',wifi),/Join-Path \$PSScriptRoot/);
  assert.equal(model.build({base:{},parts:{certificates:{repositoryIds:'ExampleCA'}}}).code,'');
 });
+test('default online deployment keeps normal WinPE setup and concise staging commands',()=>{
+ const model=deploymentModel();
+ const result=model.build({base:{},parts:{apps:S.appState({selected:['7Zip']}),updates:{scanOnly:true}}});
+ assert.equal(result.issues.length,0);
+ assert.match(result.code,/Install-PackageProvider -Name NuGet/);
+ assert.match(result.code,/Install-Module OSDStage -Repository PSGallery/);
+ assert.match(result.code,/^Set-OSDStageConfiguration -EnableRepository:\$false$/m);
+ assert.match(result.code,/^Add-OSDStage7Zip$/m);
+ assert.match(result.code,/^Add-OSDStageWindowsUpdate -ScanOnly$/m);
+ assert.doesNotMatch(result.code,/Write-Host|Get-Module|stageFilesRoot/);
+});
+test('a configured deployment retains custom settings, file text and the Windows target',()=>{
+ const base={source:'both',catalog:'https://example.org/catalog.json',final:'Shutdown',cache:'DeploymentUSB',windowsPath:'D:\\'};
+ const appState=S.appState({selected:['7Zip']});
+ appState.appOptions['7Zip'].timeout=25;
+ const result=deploymentModel().build({base,parts:{apps:appState,fonts:{repositoryIds:'ExampleFont'},filesystem:{files:[{
+  action:'Content',path:'C:\\Example\\Notes.txt',content:'Line 1\r\n#requires is literal file content',encoding:'UTF8',force:false
+ }]}}});
+ assert.equal(result.issues.length,0);
+ assert.match(result.code,/-CacheVolumeLabel 'DeploymentUSB'.*-FinalAction 'Shutdown'/);
+ assert.match(result.code,/^Add-OSDStage7Zip -InstallTimeoutMinutes 25 -WindowsPath 'D:\\'$/m);
+ assert.match(result.code,/^Add-OSDStageFont -Id 'ExampleFont' -WindowsPath 'D:\\'$/m);
+ assert.match(result.code,/^Test-OSDStageRepositoryAvailability .* -WindowsPath 'D:\\'$/m);
+ assert.match(result.code,/^Test-OSDStageDeployment -ThrowOnFailure -WindowsPath 'D:\\'$/m);
+ assert.match(result.code,/-Content 'Line 1\r\n#requires is literal file content'/);
+});
+test('duplicate repository categories and disabled configuration are blocked before download',()=>{
+ const base={source:'both',catalog:'https://example.org/catalog.json',enableBuiltIns:false};
+ const parts={fonts:{repositoryIds:'ExampleFont'},scripts:{repositoryIds:'examplefont'},updates:{scanOnly:true}};
+ const {code,issues}=deploymentModel().build({base,parts});
+ assert.equal(code,'');
+ assert.match(issues.join('\n'),/Scripts · examplefont is also selected under Fonts/);
+ assert.match(issues.join('\n'),/Enable built-in apps in Deployment settings to stage Windows configuration/);
+});
+test('known repository types are checked while manual IDs work without their manifests',()=>{
+ const model=deploymentModel(), base={source:'both',catalog:'https://example.org/catalog.json'};
+ const project={base,parts:{scripts:{repositoryIds:'FontAlias'}}};
+ const row={id:'ExampleFont',aliases:['fontalias'],status:'ready',type:'Font'};
+ const rejected=model.build(project,[row]);
+ assert.equal(rejected.code,'');
+ assert.match(rejected.issues.join('\n'),/Scripts · FontAlias has package type Font. Choose a package of type Script./);
+ assert.match(model.build(project,[{...row,status:'index'}]).code,/Add-OSDStage -Name @\('FontAlias'\)/);
+ assert.match(model.build({base,parts:{fonts:{repositoryIds:row.id}}},[row]).code,/Add-OSDStageFont -Id 'ExampleFont'/);
+});
+test('.NET channels follow the UTC deadline in the bundled metadata',()=>{
+ const runtime=apps.find(app=>app.Id==='DotNetRuntime');
+ assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-10T23:59:59Z')),['8.0','9.0','10.0']);
+ assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-11T00:00:00Z')),['10.0']);
+ const unsupported={...runtime,ChannelSupportEndDates:{...runtime.ChannelSupportEndDates,'8.0':'2000-01-01'}};
+ const state=S.appState({selected:['DotNetRuntime'],dotnetChannel:'8.0'});
+ assert.throws(()=>S.appCode(state,[unsupported]),/\.NET 8\.0 is unavailable/);
+});
 test('changing app sources keeps only selections from enabled matching sources',()=>{
- const context={BuilderCore:C,BuilderComponents:B,BuilderScopes:S,APPS:apps};
- const model=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../site/builders/project-model.js'),'utf8')+';Deployment',context);
+ const model=deploymentModel();
  const base=S.baseState({source:'both',catalog:'https://example.org/catalog.json'});
  const saved={catalog:base.catalog,selected:['7Zip'],repoSelected:['Editor'],repoItems:[{id:'Editor',name:'Editor',status:'ready',type:'App',architecture:'x64'}]};
  const onlyRepo=model.appsForBase(saved,{...base,enableBuiltIns:false});
@@ -164,8 +257,7 @@ test('changing app sources keeps only selections from enabled matching sources',
 });
 
 test('online builder preserves old selections and removes packages independently',()=>{
- const context={BuilderCore:C,BuilderComponents:B,BuilderScopes:S,APPS:apps};
- const model=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../site/builders/project-model.js'),'utf8')+';Deployment',context);
+ const model=deploymentModel();
  const base=S.baseState({source:'both',catalog:'https://example.org/catalog.json',mode:'offline',final:'Reboot'});
  const saved=S.appState({mode:'offline',skipRefresh:true,source:'both',catalog:base.catalog,selected:['7Zip','MicrosoftTeams'],repoSelected:['Editor'],repoItems:[{id:'Editor',name:'Example editor',status:'ready',architecture:'x64',type:'App'}]});
  const old={base,parts:{apps:saved,fonts:{repositoryIds:'OfficeFont, SignageFont',repositorySkipRefresh:true},updates:{scanOnly:true}}};

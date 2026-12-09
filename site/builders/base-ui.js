@@ -1,8 +1,9 @@
-function mountBase(){
+function mountBase(connectRepository){
 'use strict';
 const C=BuilderCore,S=BuilderScopes,$=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial=S.baseState({});
 let s=S.baseState(project.base || {}),advancedOpen=false;
+if (connectRepository && s.source === 'builtin') s.source = 'both';
 const advancedKeys=['cache','cleanup','preventSleep','logPath','resultPath'];
 function helpLink(url,label){return `<a href="${url}" target="_blank" rel="noopener">${label} →</a>`;}
 function fieldShell(label,key,control,hint='',badge=false){return `<div class="base-field"><div class="field-heading"><label for="base-${key}">${label}</label>${badge?`<span class="default-tag" data-default-state="${key}">${s[key]===initial[key]?'Default':'Custom'}</span>`:''}${hint?`<button type="button" class="field-help-toggle" aria-label="Help: ${label}" aria-expanded="false" aria-controls="help-${key}">Help</button>`:''}</div>${control}${hint?`<div class="field-explanation" id="help-${key}" hidden>${hint}</div>`:''}</div>`;}
@@ -12,7 +13,7 @@ function versionField(){return fieldShell('Module version','version-choice',`<se
 function render(){
  const openHelp=new Set([...$('base-form').querySelectorAll('.field-help-toggle[aria-expanded="true"]')].map(el=>el.getAttribute('aria-controls')));
  $('base-form').innerHTML=select('Module source','moduleSource',[['gallery','PowerShell Gallery'],['local','Local module']])+(s.moduleSource==='gallery'?versionField():field('Module manifest','modulePath','Enter the path to the OSDStage.psd1 module manifest.','Files\\OSDStage\\OSDStage.psd1'))+
- select('Built-in apps','enableBuiltIns',[['true','Enabled (default)'],['false','Disabled']],'Show the built-in collection in the deployment builder.')+
+ select('Built-in apps and Windows settings','enableBuiltIns',[['true','Enabled (default)'],['false','Disabled']],'Keep this enabled to stage built-in apps, Windows Update or Windows settings.')+
  select('Own repository','source',[['builtin','Disabled (builder default)'],['both','Enabled']],'Add packages from your own catalog. The module default is enabled; this builder starts with it disabled until you provide a catalog. '+helpLink('../guides.html#repository','Repository setup guide'))+
  (s.source!=='builtin'?field('Catalog URL','catalog','Configure once here. Repository components use this catalog.','https://example.org/catalog.json'):'')+
  select('Final action','final',[['None','None — leave running (default)'],['Reboot','Reboot'],['Shutdown','Shutdown']],'Runs after successful completion and finalization. Required restarts can still be needed to activate Windows or firmware updates.')+
@@ -36,7 +37,12 @@ function output(){
  $('advanced-status').textContent=changed?changed+' changed':'Defaults';
  const errors=S.validateBase(s);
  $('base-errors').innerHTML=errors.map(e=>'<p class="validation">'+esc(e.message)+'</p>').join('');
- $('commit').disabled=!!errors.length;$('commit').textContent='Save settings';
+ const removals=sourceRemovals(s), warning=$('base-removals');
+ warning.hidden=!!errors.length || !removals.length;
+ warning.innerHTML=warning.hidden ? '' : '<strong>Changing sources removes these items</strong><ul>'+
+   removals.map(item=>'<li>'+esc(item.name)+'</li>').join('')+'</ul>';
+ $('commit').disabled=!!errors.length;
+ $('commit').textContent=warning.hidden?'Save settings':'Save settings and remove '+removals.length+(removals.length===1?' item':' items');
  $('commit').onclick=()=>{if(!S.validateBase(s).length)commit('base',s)};
 }
 render();

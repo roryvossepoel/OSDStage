@@ -2,7 +2,7 @@
 const BuilderScopes=(()=>{
  const C=typeof BuilderCore!=='undefined'?BuilderCore:require('./core.js');
  const baseKeys=['mode','moduleSource','moduleVersion','modulePath','cache','windowsPath','source','catalog','final','cleanup','preventSleep','enableBuiltIns','logPath','resultPath'];
- const appKeys=['mode','source','catalog','repoSelected','repoItems','selected','skipRefresh','appOptions','officeMode','officeFallback','officeXmlPath','officeDevice','officeUpdates','officeArchitecture','officeAddonLanguage','officeChannel','officeProduct','officeLanguages','officeShared','officeVisio','officeProject','officeExclude','firefoxChannel','firefoxLanguage','dotnetType','dotnetChannel','dotnetRuntime','dotnetDesktop'];
+ const appKeys=['mode','source','catalog','repoSelected','repoItems','selected','skipRefresh','appOptions','officeMode','officeFallback','officeXmlPath','officeVersion','officeRemoveMsi','officeAcceptEula','officeFileFormat','officeExtraLanguages','officeDevice','officeUpdates','officeArchitecture','officeAddonLanguage','officeChannel','officeProduct','officeLanguages','officeShared','officeVisio','officeProject','officeExclude','firefoxChannel','firefoxLanguage','dotnetType','dotnetChannel','dotnetRuntime','dotnetDesktop'];
  function pick(input,keys){const s=C.defaults();for(const k of keys)if(Object.hasOwn(input,k))s[k]=input[k];return s;}
  function baseState(input){return {...pick({moduleVersion:'current',logPath:'%ProgramData%\\OSDStage\\Logs\\Runtime.log',resultPath:'%ProgramData%\\OSDStage\\Results\\Latest.json',...input},baseKeys),baseOnly:true};}
  function appState(input){return pick(input,appKeys);}
@@ -10,12 +10,12 @@ const BuilderScopes=(()=>{
  function validateApps(input,apps){const s=appState(input);return C.validate(s.mode==='offline'?{...s,moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}:s,apps);}
  function checked(errors){if(errors.length)throw Error(errors.map(e=>e.message).join('\n'));}
  function baseCode(input,phase='stage'){const s=baseState(input);checked(validateBase(s));return C.renderScript(s,[],phase);}
- function appCode(input,apps,phase='stage'){
+ function appCode(input,apps,phase='stage',{compact=false,windowsPath=''}={}){
   const s=appState(input);checked(validateApps(s,apps));const prep=phase==='prepare',a=[];
-  if(!prep&&C.repos(s).length)a.push(C.line({name:'Test-OSDStageRepositoryAvailability',params:{Name:C.repos(s).map(p=>p.id),SkipCacheRefresh:s.skipRefresh||s.mode==='offline',ThrowOnFailure:true}}));
+  if(!prep&&C.repos(s).length)a.push(C.line({name:'Test-OSDStageRepositoryAvailability',params:{Name:C.repos(s).map(p=>p.id),SkipCacheRefresh:s.skipRefresh||s.mode==='offline',ThrowOnFailure:true},dest:true},windowsPath));
   if(C.selected(s,apps).some(a=>a.Id==='Microsoft365Apps')&&s.officeMode!=='xml'&&(!prep||s.officeMode!=='matchos'))a.push("$officeXmlPath = Join-Path $env:TEMP ('OSDStage-Office-' + [guid]::NewGuid().ToString('N') + '.xml')",`[IO.File]::WriteAllText($officeXmlPath, ${C.ps(C.officeXml(s))}, [Text.UTF8Encoding]::new($false))`);
   if(prep&&C.selected(s,apps).some(a=>a.Id==='Microsoft365Apps')&&s.officeMode==='matchos')a.push('# Office MatchOS downloads on the target; it cannot be prepared using this PC\'s language.');
-  a.push(...C.commands(s,apps,phase).map(c=>C.line(c)));
+  a.push(...C.commands(s,apps,phase).map(c=>C.line(c,windowsPath,compact)));
   return a.join('\r\n')+'\r\n';
  }
  function appFiles(input,apps){return C.requiredFiles(appState(input),apps);}
