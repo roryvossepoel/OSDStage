@@ -4,7 +4,7 @@ const byId = id => document.getElementById(id);
 const storageKey = 'osdstage.deployment.preview.1';
 const link = key => '#/' + key;
 const clone = data => JSON.parse(JSON.stringify(data));
-let project = {base:null, parts:{}}, appPicker, noticeTimer;
+let project = {base:null, parts:{}}, appPicker, noticeTimer, previousNotice;
 let page = 'start', category = 'home', editorTrigger, lastSelections = '';
 
 try {
@@ -19,9 +19,12 @@ function persist() {
 }
 
 function say(text) {
-  byId('project-notice').textContent = text;
+  const notice = byId(page === 'start' ? 'foundation-notice' : 'project-notice');
+  if (previousNotice && previousNotice !== notice) previousNotice.textContent = '';
+  previousNotice = notice;
+  notice.textContent = text;
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => byId('project-notice').textContent = '', 3300);
+  noticeTimer = setTimeout(() => notice.textContent = '', 3300);
 }
 
 function sourceRemovals(nextBase) {
