@@ -8,6 +8,7 @@ from build_pages import ROOT, OUT, build
 class Document(HTMLParser):
     def __init__(self, text):
         super().__init__(); self.ids=[]; self.links=[]; self.h1=0; self.main=0; self.current=0; self.lang=None
+        self.main_nav=False
         self.feed(text)
     def handle_starttag(self, tag, attrs):
         a=dict(attrs)
@@ -15,9 +16,12 @@ class Document(HTMLParser):
         if tag=='html': self.lang=a.get('lang')
         if tag=='h1': self.h1+=1
         if tag=='main': self.main+=1
-        if a.get('aria-current')=='page': self.current+=1
+        if tag=='nav': self.main_nav='site-nav' in a.get('class','').split()
+        if self.main_nav and a.get('aria-current')=='page': self.current+=1
         for key in ('href','src'):
             if key in a: self.links.append(a[key])
+    def handle_endtag(self, tag):
+        if tag=='nav': self.main_nav=False
 
 class PagesTests(unittest.TestCase):
     @classmethod
@@ -39,21 +43,28 @@ class PagesTests(unittest.TestCase):
                     target=(p.parent/unquote(u.path)).resolve() if u.path else p
                     self.assertTrue(target.is_relative_to(OUT),link)
                     self.assertTrue(target.is_file(),f'{p.name}: {link}')
-                    if u.fragment and target in self.docs:self.assertIn(unquote(u.fragment),self.docs[target].ids)
-    def test_builders_are_direct_link_previews(self):
+                    if target==p==OUT/'builders'/'index.html' and u.fragment.startswith('/'):
+                        self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review'})
+                    elif u.fragment and target in self.docs:
+                        self.assertIn(unquote(u.fragment),self.docs[target].ids)
+    def test_builder_preview_is_linked_from_homepage(self):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
             html=(OUT/'builders'/name).read_text()
             self.assertIn('noindex,nofollow', html)
-        for name in ['index.html','get-started.html','guides.html','faq.html','catalog/index.html']:
+        self.assertIn('builders/index.html', self.docs[OUT/'index.html'].links)
+        for name in ['get-started.html','guides.html','faq.html','catalog/index.html']:
             self.assertNotIn('builders/', (OUT/name).read_text())
-        self.assertIn('Choose what you need.', (OUT/'builders/index.html').read_text())
+        builder = (OUT/'builders/index.html').read_text()
+        self.assertIn('<h1>Deployment Builder</h1>', builder)
+        self.assertIn('aria-label="Deployment steps"', builder)
+        self.assertIn('id="review-view"', builder)
 
     def test_homepage_features_office_and_windows_update(self):
         html=(OUT/'index.html').read_text()
         self.assertIn('Add-OSDStageMicrosoft365Apps',html)
         self.assertIn('Add-OSDStageWindowsUpdate',html)
         self.assertNotIn('Add-OSDStageAdobeAcrobatUnified',html)
-        self.assertIn('Choose either or both',html)
+        self.assertIn('Generate a PowerShell script for WinPE',html)
 
     def test_report_example_is_fictional_offline_and_linked(self):
         example=OUT/'examples/DeliveryReport.html'

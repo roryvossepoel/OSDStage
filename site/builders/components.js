@@ -47,12 +47,12 @@ const BuilderComponents=(()=>{
   if(!isRepository(type,s))return C.commands(s,[],'stage');
   const ids=C.list(s.repositoryIds),names={fonts:'Add-OSDStageFont',drivers:'Add-OSDStageDriver',certificates:'Add-OSDStageCertificate'};
   return [{name:'Test-OSDStageRepositoryAvailability',params:{Name:ids,ThrowOnFailure:true}},
-   ...(type==='scripts'?[{name:'Add-OSDStage',params:{Name:ids,SkipCacheRefresh:s.repositorySkipRefresh}}]:ids.map(Id=>({name:names[type],params:{Id,SkipCacheRefresh:s.repositorySkipRefresh}})))];
+   ...(type==='scripts'?[{name:'Add-OSDStage',params:{Name:ids,SkipCacheRefresh:s.repositorySkipRefresh}}]:ids.map(Id=>({name:names[type],params:{Id,SkipCacheRefresh:s.repositorySkipRefresh}})))].map(command=>({...command,dest:true}));
  }
- function generate(type,input){
+ function generate(type,input,{compact=false,windowsPath=''}={}){
   const s=state(type,input),errors=validate(type,input);if(errors.length)throw Error(errors.map(x=>x.message).join('\n'));const a=[];
   if(type==='wifi'&&s.wifiMode==='settings'&&s.wifiSecurity!=='Open')a.push("$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
-  a.push(...commands(type,input).map(c=>C.line(c)));return a.join('\r\n')+'\r\n';
+  a.push(...commands(type,input).map(c=>C.line(c,windowsPath,compact)));return a.join('\r\n')+'\r\n';
  }
  return {definitions,state,validate,generate,commands,isRepository};
 })();if(typeof module!=='undefined'&&module.exports)module.exports=BuilderComponents;
