@@ -114,11 +114,16 @@ function updateCards() {
   const base = BuilderScopes.baseState(project.base || {});
   const repositoryEnabled = base.source !== 'builtin';
   const moduleSource = base.moduleVersion === 'current' ? 'Latest stable' : base.moduleVersion;
-  byId('foundation-module').textContent = base.moduleSource === 'local' ? base.modulePath : 'PowerShell Gallery · ' + moduleSource;
+  byId('foundation-module').textContent = base.moduleSource === 'local' ? 'Local module' : 'PowerShell Gallery · ' + moduleSource;
   byId('foundation-builtins').textContent = base.enableBuiltIns ? 'Enabled' : 'Disabled';
-  byId('foundation-catalog').hidden = !repositoryEnabled;
-  byId('foundation-catalog').textContent = repositoryEnabled ? base.catalog : '';
-  byId('foundation-connect').textContent = repositoryEnabled ? 'Edit repository' : 'Connect a repository';
+  const catalog = byId('foundation-catalog');
+  if (repositoryEnabled) {
+    try { catalog.textContent = new URL(base.catalog).host || 'Catalog configured'; }
+    catch { catalog.textContent = 'Check the catalog URL'; }
+  } else {
+    catalog.textContent = 'Add a catalog for your own apps';
+  }
+  byId('foundation-connect').textContent = repositoryEnabled ? 'Edit repository' : 'Connect repository';
   byId('app-repository-setup').hidden = repositoryEnabled;
   byId('repository-setup').hidden = repositoryEnabled;
   byId('repository-packages').hidden = !repositoryEnabled;
