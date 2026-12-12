@@ -1,0 +1,61 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
+const root=path.resolve(__dirname,'../dist/site');
+const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
+const server=http.createServer(async(req,res)=>{
+  try{
+    let name=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
+    if(!name.startsWith(root+path.sep)&&name!==root)throw Error('Bad path');
+    if((await fs.stat(name)).isDirectory())name=path.join(name,'index.html');
+    res.setHeader('Content-Type',mime[path.extname(name)]||'application/octet-stream');
+    res.end(await fs.readFile(name));
+  }catch{res.statusCode=404;res.end('Not found');}
+});
+(async()=>{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  let browser;
+  try{
+    browser=await chromium.launch({headless:true});
+    const page=await browser.newPage({viewport:{width:1366,height:900}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const hash='a'.repeat(64), origin='https://workspace-fixture.test';
+    const catalog={SchemaVersion:2,Packages:[{Id:'FixtureApp',Architectures:[{Architecture:'x64',Manifest:'x64/manifest.json'},{Architecture:'arm64',Manifest:'arm64/manifest.json'}]},{Id:'FixtureFont',Architectures:[{Architecture:'any',Manifest:'font/manifest.json'}]}]};
+    await page.route(origin+'/**',async route=>{
+      const url=route.request().url(),head=route.request().method()==='HEAD';
+      const headers={'access-control-allow-origin':'*'};
+      if(head)return route.fulfill({status:200,headers:{...headers,'content-length':'100'}});
+      const body=url.endsWith('catalog.json')?catalog:{SchemaVersion:2,Id:url.includes('/font/')?'FixtureFont':'FixtureApp',Architecture:url.includes('/arm64/')?'arm64':url.includes('/font/')?'any':'x64',Version:'1.0',PackageType:url.includes('/font/')?'Font':'App',SuccessCodes:[0],Payload:{FileName:'Package.zip',Sha256:hash}};
+      await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)});
+    });
+    await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/');
+    await page.locator('#workspace-items .workspace-card').first().waitFor();
+    await page.locator('#workspace-search').fill('7-Zip');
+    assert.equal(await page.locator('#workspace-items article').count(),1);
+    await page.locator('#workspace-items button[data-component]').first().click();
+    await page.locator('#app-dialog[open]').waitFor();
+    await page.locator('#app-save').click();
+    await page.locator('#selection-list').getByText('7-Zip').waitFor();
+    await page.locator('#workspace-url').fill(origin+'/catalog.json');
+    await page.locator('#workspace-connect-form button[type=submit]').click();
+    await page.waitForFunction(()=>document.querySelector('#workspace-status').textContent.startsWith('Quick scan finished'));
+    await page.locator('#validation-step').click();
+    assert.equal(await page.locator('#workspace-validation-results article').count(),3);
+    await page.locator('#choose-step').click();
+    await page.locator('#workspace-search').fill('FixtureFont');
+    await page.locator('#workspace-items button[data-component]').click();
+    await page.locator('#selection-list').getByText('FixtureFont',{exact:true}).waitFor();
+    await page.locator('#workspace-search').fill('FixtureApp');
+    await page.locator('#workspace-items button[data-component]').click();
+    await page.locator('#app-dialog[open]').waitFor();
+    await page.locator('#app-save').click();
+    await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).waitFor();
+    await page.locator('#review-step').click();
+    await page.locator('#review-output').waitFor({state:'visible'});
+    const code=await page.locator('#review-code').textContent();
+    assert(code.includes('Add-OSDStage7Zip'));assert(code.includes('Add-OSDStageFont'));assert(code.includes('FixtureApp'));assert(code.includes('Test-OSDStageDeployment'));
+    assert.equal(errors.length,0,errors.join('\n'));
+    console.log('Unified workspace browser smoke test passed.');
+  }finally{await browser?.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
