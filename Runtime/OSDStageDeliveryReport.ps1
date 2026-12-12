@@ -375,7 +375,68 @@ function ConvertTo-OSDStageReportHtml {
     })) -join '')
     $headline = if ($Report.ExecutionStatus -eq 'Succeeded') { 'Deployment complete.' } else { 'Deployment report.' }
     $state = Format-ReportValue $Report.Status
-    $brandMark = '<svg class="brand-mark" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#17394b"/><path d="m10 15 10-5 10 5-10 5Zm0 6 10 5 10-5m-20 6 10 5 10-5" fill="none" stroke="#9cdbcd" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+    # Approved website mark, embedded for offline reporting. Separate SVG IDs
+    # prevent references in one instance from resolving to another instance.
+    $markTemplate = @'
+<svg class="brand-mark" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <path id="face" d="M222 14Q244 1 268 14L477 119Q499 131 476 146L283 252Q260 266 237 253L37 149Q12 137 34 120Z"/>
+    <path id="edge" d="M24 134Q24 143 37 149L237 253Q260 266 283 252L476 146Q487 140 489 131L489 161Q489 174 476 181L282 289Q260 303 237 290L36 184Q24 178 24 166Z"/>
+    <clipPath id="tile"><use href="#face"/></clipPath>
+    <filter id="soft-shadow" x="-.2" y="-.2" width="1.4" height="1.4">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <g id="overhang" clip-path="url(#tile)">
+      <use href="#edge" transform="translate(0 -94)" fill="#073b29" opacity=".45" filter="url(#soft-shadow)"/>
+    </g>
+    <path id="rim" d="M26 139Q28 145 37 149L237 253Q260 266 283 252L476 146" fill="none" stroke-linecap="round" stroke-width="3"/>
+    <linearGradient id="highlight">
+      <stop stop-color="#e1ffeb" stop-opacity=".52"/><stop offset=".55" stop-color="#c0ffdb" stop-opacity=".3"/><stop offset="1" stop-color="#8ce4b8" stop-opacity=".05"/>
+    </linearGradient>
+    <linearGradient id="mint" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#c2f5d7"/><stop offset="1" stop-color="#8ad9aa"/>
+    </linearGradient>
+    <linearGradient id="mint-edge">
+      <stop stop-color="#8edcb0"/><stop offset=".48" stop-color="#9ae2b9"/><stop offset=".53" stop-color="#58ae7d"/><stop offset="1" stop-color="#66bc8b"/>
+    </linearGradient>
+    <linearGradient id="jade" x2="1" y2="1">
+      <stop stop-color="#33d38d"/><stop offset="1" stop-color="#21a260"/>
+    </linearGradient>
+    <linearGradient id="jade-edge">
+      <stop stop-color="#26bb77"/><stop offset=".48" stop-color="#1b985b"/><stop offset=".53" stop-color="#067339"/><stop offset="1" stop-color="#10723d"/>
+    </linearGradient>
+    <linearGradient id="forest" x1="0" y1="0" x2="1" y2=".8">
+      <stop stop-color="#267c52"/><stop offset=".6" stop-color="#195538"/><stop offset="1" stop-color="#103a28"/>
+    </linearGradient>
+    <linearGradient id="forest-edge">
+      <stop stop-color="#0b3826"/><stop offset=".5" stop-color="#0b3322"/><stop offset=".54" stop-color="#08271b"/><stop offset="1" stop-color="#0d3323"/>
+    </linearGradient>
+    <path id="prompt" d="m187 77 61 41-61 41m81 0h76"/>
+  </defs>
+  <g transform="translate(0 206)">
+    <use href="#edge" fill="url(#mint-edge)"/>
+    <use href="#face" fill="url(#mint)"/>
+    <use href="#overhang"/>
+    <use href="#rim" stroke="url(#highlight)"/>
+  </g>
+  <g transform="translate(0 103)">
+    <use href="#edge" fill="url(#jade-edge)"/>
+    <use href="#face" fill="url(#jade)"/>
+    <use href="#overhang"/>
+    <use href="#rim" stroke="url(#highlight)"/>
+  </g>
+  <use href="#edge" fill="url(#forest-edge)"/>
+  <use href="#face" fill="url(#forest)"/>
+  <use href="#rim" stroke="url(#highlight)" opacity=".54"/>
+  <g fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#prompt" stroke="#0b3625" transform="translate(0 4)"/>
+    <use href="#prompt" stroke="#f9fcf6"/>
+  </g>
+</svg>
+'@
+    $brandMark = $markTemplate -replace 'id="','id="report-header-' -replace 'href="#','href="#report-header-' -replace 'url\(#','url(#report-header-'
+    $overviewMark = $markTemplate -replace 'id="','id="report-overview-' -replace 'href="#','href="#report-overview-' -replace 'url\(#','url(#report-overview-'
+    $footerMark = $markTemplate -replace 'id="','id="report-footer-' -replace 'href="#','href="#report-footer-' -replace 'url\(#','url(#report-footer-'
     @"
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -399,7 +460,7 @@ details.component-details{background:transparent;border:0;border-radius:0;box-sh
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="https://roryvossepoel.github.io/OSDStage/">$brandMark<span>OSDStage</span></a><span class="header-label">Delivery report &middot; $(Format-ReportValue $Report.Module.Version)</span></div></header>
 <main><div class="report-hero"><div><div class="eyebrow">Your deployment, recorded</div><h1>$headline<span>Your results.</span></h1><p class="lead">$(Format-ReportValue $Report.Summary)</p>
 $(if ($Report.ErrorPresent -or $Report.FailureType) { '<p class="muted">Failure type: ' + (Format-ReportValue $Report.FailureType) + '. See the local runtime log for diagnostics.</p>' })
-</div><div class="execution-card"><div class="card-heading"><span class="brand">$brandMark<span>Execution overview</span></span><span class="badge $state">$state</span></div>
+</div><div class="execution-card"><div class="card-heading"><span class="brand">$overviewMark<span>Execution overview</span></span><span class="badge $state">$state</span></div>
 <dl class="run-facts"><div><dt>Execution</dt><dd>$(Format-ReportValue $Report.ExecutionStatus)</dd></div><div><dt>Phase</dt><dd>$(Format-ReportValue $Report.Phase)</dd></div><div><dt>Restart required</dt><dd>$(Format-ReportValue $Report.RebootRequired)</dd></div><div><dt>Duration</dt><dd>$(Format-ReportDuration $Report.DurationSeconds)</dd></div></dl></div></div>
 <div class="metrics"><div class="metric">Expected<strong>$(Format-ReportValue $Report.Counts.Expected)</strong></div><div class="metric">Succeeded<strong>$(Format-ReportValue $Report.Counts.Succeeded)</strong></div><div class="metric">Failed<strong>$(Format-ReportValue $Report.Counts.Failed)</strong></div><div class="metric">Skipped<strong>$(Format-ReportValue $Report.Counts.Skipped)</strong></div><div class="metric">Unknown / not run<strong>$(Format-ReportValue $Report.Counts.UnknownOrNotRun)</strong></div></div>
 <section class="panel"><h2>Device</h2>$deviceTable</section>
@@ -409,7 +470,7 @@ $(if ($Report.PSObject.Properties['FinalAction'] -and $null -ne $Report.FinalAct
 <details open><summary>Evidence checks</summary>$checkTable</details>
 <section class="panel"><h2>Scope and follow-up</h2><p>$(Format-ReportValue $Report.Scope)</p><p>$(Format-ReportValue $Report.Privacy)</p></section>
 <div class="deployment-meta"><p>Deployment <code>$(Format-ReportValue $Report.DeploymentId)</code></p><p>Started: $(Format-ReportValue $Report.StartedAtUtc) &middot; Completed: $(Format-ReportValue $Report.CompletedAtUtc)</p><p>Report <code>$(Format-ReportValue $Report.ReportId)</code> &middot; Generated: $(Format-ReportValue $Report.GeneratedAtUtc)</p></div>
-</main><footer class="site-footer"><div class="footer-wrap"><div><span class="brand">$brandMark<span>OSDStage</span></span><p>Your choices. Ready before OOBE. &middot; $(Format-ReportValue $Report.Module.Version)</p></div><nav class="footer-links" aria-label="Project links"><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery &#8599;</a><a href="https://github.com/roryvossepoel/OSDStage">GitHub &#8599;</a><a href="https://roryvossepoel.github.io/OSDStage/">Documentation &#8599;</a></nav></div></footer>
+</main><footer class="site-footer"><div class="footer-wrap"><div><span class="brand">$footerMark<span>OSDStage</span></span><p>Your choices. Ready before OOBE. &middot; $(Format-ReportValue $Report.Module.Version)</p></div><nav class="footer-links" aria-label="Project links"><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery &#8599;</a><a href="https://github.com/roryvossepoel/OSDStage">GitHub &#8599;</a><a href="https://roryvossepoel.github.io/OSDStage/">Documentation &#8599;</a></nav></div></footer>
 </body></html>
 "@
 }

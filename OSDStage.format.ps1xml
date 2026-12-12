@@ -20,6 +20,7 @@
         <TypeName>OSDStage.CacheValidation</TypeName>
         <TypeName>OSDStage.PackageValidation</TypeName>
         <TypeName>OSDStage.RepositoryValidation</TypeName>
+        <TypeName>OSDStage.RepositoryAvailability</TypeName>
         <TypeName>OSDStage.Package</TypeName>
         <TypeName>OSDStage.Repository</TypeName>
         <TypeName>OSDStage.RepositoryPlan</TypeName>
@@ -71,7 +72,27 @@
             $detail = if ($null -ne (Read-Field 'OperationCount')) {
                 '{0} operations queued' -f (Read-Count 'OperationCount')
             } else { 'queued for SetupComplete' }
-            'Staged {0}: {1} on {2}' -f $identity, $detail, (Read-Field 'WindowsPath')
+            $acquisition = ''
+            $source = Read-Field 'Source'
+            $packageType = Read-Field 'PackageType'
+            $cacheAvailable = Read-Field 'CacheAvailable'
+            # Staging facts only: runtime refresh and validation can change the source.
+            if ($source -eq 'Repository' -and $packageType -eq 'App') {
+                $acquisition = ' | Local payload'
+            }
+            elseif ($source -eq 'BuiltIn' -and $cacheAvailable -is [bool]) {
+                if ($cacheAvailable) {
+                    if ($id -in @('MicrosoftCompanyPortal','CMTraceOpen')) {
+                        $acquisition = ' | Local payload (USB cache)'
+                    }
+                    elseif ($id -eq 'MicrosoftTeams') {
+                        $acquisition = ' | USB cache candidate'
+                    }
+                    else { $acquisition = ' | USB cache (local fallback)' }
+                }
+                else { $acquisition = ' | Online (pending)' }
+            }
+            ('Staged {0}: {1} on {2}' -f $identity, $detail, (Read-Field 'WindowsPath')) + $acquisition
         }
         'OSDStage.BuiltInCache' {
             $color = 92
@@ -142,7 +163,14 @@
                 if ($state -eq 'UNKNOWN') { $level='WARN'; $color=93 }
                 'offline {0}, network {1}' -f (Read-State 'OfflineReady' 'ready' 'not ready'), (Read-State 'NetworkRequired' 'required' 'not required')
             }
-            'Deployment {0}: {1} packages; {2}.' -f $state, (Read-Count 'PackageCount'), $detail
+            $summary = 'Deployment {0}: {1} packages; {2}' -f $state, (Read-Count 'PackageCount'), $detail
+            if ($state -eq 'ready' -and $null -ne (Read-Field 'AppCount')) {
+                $summary += '; apps {0}, configuration {1}, Windows Update {2}' -f (Read-Count 'AppCount'), (Read-Count 'ConfigurationCount'), (Read-Count 'WindowsUpdateCount')
+                if ((Read-Field 'OtherPackageCount') -gt 0) { $summary += ', other ' + (Read-Count 'OtherPackageCount') }
+                $final = Read-Field 'FinalAction'
+                if ($final -in @('None','Reboot','Shutdown')) { $summary += '; final action ' + $final }
+            }
+            $summary + '.'
         }
         'OSDStage.DeploymentCheck' {
             $state=Read-State 'Passed' 'passed' 'failed'
@@ -180,6 +208,24 @@
                 Read-Field 'PackageType'
             }
             'Package {0}: {1}; {2}.' -f (Read-Field 'PackagePath'), $state, $detail
+        }
+        'OSDStage.RepositoryAvailability' {
+            $state = Read-State 'Valid' 'ready' 'failed'
+            $packages = @(Read-Field 'Packages')
+            $color = 92
+            if ($state -eq 'failed') {
+                $level='ERROR'; $color=91
+                $missing = @($packages | Where-Object { $_.Available -eq $false } | ForEach-Object { $_.Name })
+                'Repository availability failed: {0} of {1} packages unavailable{2}.' -f $missing.Count, $packages.Count, $(if($missing.Count){'; '+($missing -join ', ')}else{''})
+            }
+            elseif ($state -eq 'ready') {
+                if ((Read-Field 'UsesCacheFallback') -eq $true) {
+                    $level='WARN'; $color=93
+                    'Repository availability: {0} packages available through validated cache.' -f $packages.Count
+                }
+                else { 'Repository availability: {0} packages have compatible catalog metadata; downloads not tested.' -f $packages.Count }
+            }
+            else { $level='WARN'; $color=93; 'Repository availability: unknown.' }
         }
         'OSDStage.RepositoryValidation' {
             $state=Get-ValidationState 'Valid'

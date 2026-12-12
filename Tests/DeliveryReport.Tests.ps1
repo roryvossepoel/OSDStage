@@ -28,6 +28,13 @@ Describe 'Standalone delivery report' {
         $report.Packages[0].AcquisitionOutcome | Should -Be 'CacheReused'
         $html | Should -Match $report.ReportId
         $html | Should -Not -Match '<script|<link|<img'
+        ([regex]::Matches($html, 'viewBox="0 0 512 512"')).Count | Should -Be 3
+        foreach ($prefix in @('report-header','report-overview','report-footer')) {
+            $html | Should -Match ('id="' + $prefix + '-prompt"')
+            $html | Should -Match ('href="#' + $prefix + '-prompt"')
+            $html | Should -Match ('url\(#' + $prefix + '-mint\)')
+        }
+        $html | Should -Not -Match 'viewBox="0 0 40 40"'
         $result.Status | Should -Be 'Succeeded'
     }
     It 'groups apps by recorded source in one card without guessing unknown sources' {
