@@ -18,7 +18,8 @@ concurrency:
 jobs:
   build:
     name: Build and check website
-    runs-on: ubuntu-latest
+    # Pin a runner supported by the pinned Playwright version.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - name: Build static website
