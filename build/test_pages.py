@@ -29,7 +29,7 @@ class PagesTests(unittest.TestCase):
         build()
         cls.docs={p:Document(p.read_text()) for p in OUT.rglob('*.html')}
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),11)
+        self.assertEqual(len(self.docs),12)
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
@@ -43,8 +43,8 @@ class PagesTests(unittest.TestCase):
                     target=(p.parent/unquote(u.path)).resolve() if u.path else p
                     self.assertTrue(target.is_relative_to(OUT),link)
                     self.assertTrue(target.is_file(),f'{p.name}: {link}')
-                    if target==p==OUT/'builders'/'index.html' and u.fragment.startswith('/'):
-                        self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review'})
+                    if target==p and p.parent.name in ('builders','workspace-preview') and u.fragment.startswith('/'):
+                        self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review','/validation'})
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
     def test_builder_preview_is_linked_from_homepage(self):
@@ -58,6 +58,14 @@ class PagesTests(unittest.TestCase):
         self.assertIn('<h1>Deployment Builder</h1>', builder)
         self.assertIn('aria-label="Deployment steps"', builder)
         self.assertIn('id="review-view"', builder)
+
+    def test_workspace_is_an_isolated_unindexed_preview(self):
+        page=OUT/'workspace-preview/index.html'
+        self.assertIn('noindex,nofollow',page.read_text())
+        self.assertIn('workspace-validation',self.docs[page].ids)
+        self.assertIn('workspace-items',self.docs[page].ids)
+        self.assertNotIn('workspace-preview/',(OUT/'index.html').read_text())
+        self.assertIn('workspace.js?v=1',self.docs[page].links)
 
     def test_homepage_features_office_and_windows_update(self):
         html=(OUT/'index.html').read_text()
