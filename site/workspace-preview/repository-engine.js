@@ -3,7 +3,6 @@ const WorkspaceRepository = (() => {
   'use strict';
   const ARCH = ['x64','arm64','any'];
   const TYPES = ['App','Script','Font','Certificate','Driver'];
-  const LIMIT = 128 * 1024 * 1024;
   const MAX_JSON = 5 * 1024 * 1024;
   const validId = x => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x) && !x.includes('..') && x.length <= 180;
   const str = x => typeof x === 'string' ? x : '';
@@ -118,8 +117,8 @@ const WorkspaceRepository = (() => {
   async function scan(base,signal,notify=()=>{},reserved=[],fetcher=fetch) {
     const source=url(base);
     const rows=index(await json(source,signal,fetcher),source,reserved);
+    notify(0,rows.length,{phase:'catalog',rows});
     let next=0,done=0;
-    notify(0,rows.length);
     async function worker(){
       while(next<rows.length){
         abort(signal);const i=next++;let r=rows[i];
@@ -127,12 +126,22 @@ const WorkspaceRepository = (() => {
         else {
           try{r=manifest(r,await json(r.manifestUrl,signal,fetcher));}
           catch(e){abort(signal);const unverified=e.unverified||e.limited||[401,403,429].includes(e.http);r={...r,metadata:unverified?'unchecked':'failed',findings:[...r.findings,finding('MANIFEST_READ',e.message,unverified?'unchecked':'error')]};}
-          if(r.metadata==='passed')r=await head(r,signal,fetcher);
         }
-        rows[i]=r;notify(++done,rows.length);
+        rows[i]=r;notify(++done,rows.length,{phase:'manifests',rows});
       }
     }
     await Promise.all(Array.from({length:Math.min(4,rows.length)},worker));
+    abort(signal);
+    next=0;done=0;
+    notify(0,rows.length,{phase:'availability',rows});
+    async function accessibility(){
+      while(next<rows.length){
+        abort(signal);const i=next++;
+        if(rows[i].metadata==='passed')rows[i]=await head(rows[i],signal,fetcher);
+        notify(++done,rows.length,{phase:'availability',rows});
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(4,rows.length)},accessibility));
     abort(signal);return rows;
   }
   function builderRows(rows) {
@@ -145,69 +154,7 @@ const WorkspaceRepository = (() => {
       return {id:r.id,name:r.name,aliases:r.aliases,architecture:r.architecture,version:r.version,type:r.type,status:ready?'ready':'error',error:r.findings.map(f=>f.message).join(' '),blocked:!ready,verified:ready};
     });
   }
-  function inspectZip(data,type) {
-    const v=new DataView(data.buffer,data.byteOffset,data.byteLength);
-    if(v.byteLength<22)throw Error('ZIP end record is missing.');
-    let end=-1;
-    for(let i=v.byteLength-22;i>=Math.max(0,v.byteLength-65557);i--)if(v.getUint32(i,true)===0x06054b50&&i+22+v.getUint16(i+20,true)===v.byteLength){end=i;break;}
-    if(end<0)throw Error('ZIP end record is missing.');
-    const count=v.getUint16(end+10,true),size=v.getUint32(end+12,true),offset=v.getUint32(end+16,true);
-    if(v.getUint16(end+4,true)||v.getUint16(end+6,true)||v.getUint16(end+8,true)!==count||count===65535||size===0xffffffff||offset===0xffffffff)throw Object.assign(Error('Multi-volume or ZIP64 directory requires native validation.'),{limited:true});
-    if(offset+size>end||count===0)throw Error('Invalid or empty ZIP directory.');
-    let pos=offset,total=0;const names=new Set(), files=[];
-    for(let i=0;i<count;i++){
-      if(pos+46>offset+size||v.getUint32(pos,true)!==0x02014b50)throw Error('Invalid ZIP central directory.');
-      const flags=v.getUint16(pos+8,true),method=v.getUint16(pos+10,true),packed=v.getUint32(pos+20,true),unpacked=v.getUint32(pos+24,true);
-      const n=v.getUint16(pos+28,true),extra=v.getUint16(pos+30,true),comment=v.getUint16(pos+32,true),local=v.getUint32(pos+42,true);
-      const next=pos+46+n+extra+comment;
-      if(!n||next>offset+size||local+30>offset||v.getUint32(local,true)!==0x04034b50)throw Error('Invalid ZIP entry offsets.');
-      if(flags&1)throw Error('Encrypted ZIP entries cannot be validated.');
-      if(![0,8].includes(method))throw Object.assign(Error('ZIP compression method requires native validation.'),{limited:true});
-      if(packed===0xffffffff||unpacked===0xffffffff)throw Object.assign(Error('ZIP64 entries require native validation.'),{limited:true});
-      const raw=data.subarray(pos+46,pos+46+n);
-      if(!(flags&2048)&&raw.some(b=>b>=128))throw Object.assign(Error('Legacy filename encoding requires native validation.'),{limited:true});
-      const name=new TextDecoder('utf-8',{fatal:true}).decode(raw);
-      const segments=name.replace(/\/$/,'').split('/');
-      if(name.includes('\\')||name.startsWith('/')||segments.some(x=>!x||x==='.'||x==='..'||/[:\x00-\x1f]/.test(x)||/[. ]$/.test(x)))throw Error('Unsafe or ambiguous ZIP path.');
-      const mode=v.getUint32(pos+38,true)>>>16;
-      if((mode&0xf000)===0xa000)throw Error('Symbolic link in ZIP.');
-      const key=segments.join('/').toLowerCase();if(names.has(key))throw Error('Duplicate ZIP path (case-insensitive).');names.add(key);
-      const localName=v.getUint16(local+26,true),localExtra=v.getUint16(local+28,true),localStart=local+30+localName+localExtra;
-      if(localName!==n||localStart+packed>offset||v.getUint16(local+8,true)!==method||data.subarray(local+30,local+30+n).some((b,j)=>b!==raw[j]))throw Error('ZIP local header disagrees with central directory.');
-      total+=unpacked;if(total>2*1024*1024*1024)throw Object.assign(Error('Expanded ZIP size requires native validation.'),{limited:true});
-      if(!name.endsWith('/'))files.push(key);
-      pos=next;
-    }
-    if(pos!==offset+size)throw Object.assign(Error('Additional ZIP directory records require native validation.'),{limited:true});
-    if(['App','Script'].includes(type)&&!files.includes('package/install.ps1'))throw Error('Package/Install.ps1 is missing.');
-    if(type==='Font'&&!files.some(n=>n.startsWith('package/')&&/\.(ttf|otf)$/.test(n)))throw Error('No supported font files under Package/.');
-    if(type==='Driver'&&!files.some(n=>n.startsWith('package/')&&n.endsWith('.inf')))throw Error('No INF files under Package/.');
-    if(type==='Certificate'&&!files.some(n=>n.startsWith('package/')&&/\.(cer|crt|der)$/.test(n)))throw Error('No public certificate files under Package/.');
-    return {entries:count,uncompressedBytes:total,nativeRequired:['Driver','Certificate'].includes(type)};
-  }
-  async function full(row,signal,onProgress,fetcher=fetch) {
-    if(row.metadata!=='passed'||hasError(row))return {...row,payload:'unchecked'};
-    const scope=bounded(signal,180000);
-    const clean=row.findings.filter(f=>!f.code.startsWith('FULL_'));
-    let hashPassed=false;
-    try{
-      const response=await fetcher(row.packageUrl,{signal:scope.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
-      if(!response.ok)throw Object.assign(Error('Package.zip HTTP '+response.status+'.'),{http:response.status});
-      const data=await bytes(response,LIMIT,scope.signal,onProgress);
-      abort(signal);
-      if(!globalThis.crypto?.subtle)throw Object.assign(Error('Web Crypto unavailable. Use HTTPS or native validation.'),{limited:true});
-      const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
-      abort(signal);
-      if(hash!==row.sha256)return {...row,reachability:'passed',payload:'failed',findings:[...clean,finding('FULL_HASH','SHA-256 does not match the manifest.')]};
-      hashPassed=true;
-      const zip=inspectZip(data,row.type);
-      return {...row,reachability:'passed',payload:'passed',hash:'passed',size:data.length,entries:zip.entries,findings:[...clean.filter(f=>!['ZIP_HEAD','ZIP_ACCESS'].includes(f.code)),...(zip.nativeRequired?[finding('FULL_NATIVE','Windows-specific certificate or driver validation not checked.','unchecked')]:[])]};
-    }catch(e){
-      abort(signal);const unverified=e.limited||(!hashPassed&&!e.http)||[401,403,429].includes(e.http);
-      return {...row,hash:hashPassed?'passed':undefined,payload:unverified?'unchecked':'failed',findings:[...clean,finding('FULL_READ',e.limited||hashPassed||e.http?e.message:'Download could not be verified (network, CORS or timeout).',unverified?'unchecked':'error')]};
-    }finally{scope.close();}
-  }
   function exportRows(rows){return rows.map(({id,name,architecture,version,type,metadata,reachability,payload,hash,entries,findings})=>({id,name,architecture,version,type,metadata,reachability,payload,hash,entries,findings}));}
-  return {url,index,manifest,scan,builderRows,full,inspectZip,exportRows,hasError,limit:LIMIT};
+  return {url,index,manifest,scan,builderRows,exportRows,hasError};
 })();
 if(typeof module!=='undefined')module.exports=WorkspaceRepository;

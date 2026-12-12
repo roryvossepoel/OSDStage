@@ -7,165 +7,216 @@ const Workspace = (() => {
   const docFiles={Microsoft365Apps:'microsoft-365-apps.md',MicrosoftTeams:'microsoft-teams.md',AdobeAcrobatUnified:'adobe-acrobat.md',GoogleChromeEnterprise:'google-chrome.md',MozillaFirefoxEnterprise:'mozilla-firefox.md',CiscoWebex:'cisco-webex.md',ZoomWorkplace:'zoom-workplace.md','7Zip':'7zip.md',VisualStudioCode:'visual-studio-code.md',VisualCRedist:'runtime-prerequisites.md',DotNetRuntime:'runtime-prerequisites.md',MicrosoftCompanyPortal:'microsoft-company-portal.md',CMTraceOpen:'cmtrace-open.md',WindowsInboxCleanup:'windows-inbox-cleanup.md',WindowsFeatures:'windows-features.md',WindowsCapabilities:'windows-capabilities.md',WiFiProfiles:'wifi-staging.md',Certificates:'certificate-staging.md',EnvironmentVariables:'environment-variables.md',FileSystem:'file-system.md',Services:'services.md',DesktopSettings:'desktop-settings.md',DefaultAssociations:'default-associations.md',RegistrySettings:'registry-staging.md',WindowsUpdate:'windows-update.md'};
   const docRoot='https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
   const repoTypes={Script:'scripts',Font:'fonts',Certificate:'certificates',Driver:'drivers'};
-  let source='', rows=[], metadata=[], controller=null, active=null, busy='', completed=false, scannedAt=null, epoch=0, limit=24;
-  let message='Ready to browse the built-in catalog.';
-  let displayed=[], resultRows=[];
-  function status(text){message=text;$('workspace-status').textContent=text;}
-  function sourceHost(){try{return new URL(source).host;}catch{return '';}}
+  let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null;
+  let catalogCategory='all', limit=30, displayed=[];
+  let scanState={catalog:'pending',manifests:'pending',availability:'pending'};
+  const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work and school collaboration',AdobeAcrobatUnified:'PDF reader and Acrobat',GoogleChromeEnterprise:'Enterprise browser',MozillaFirefoxEnterprise:'Enterprise browser',CiscoWebex:'Meetings and collaboration',ZoomWorkplace:'Meetings and collaboration',MicrosoftCompanyPortal:'Intune Company Portal',VisualStudioCode:'Code editor',CMTraceOpen:'Deployment log viewer','7Zip':'File compression',VisualCRedist:'Visual C++ runtime',DotNetRuntime:'.NET runtimes'};
+  function host(value){try{return new URL(value).host;}catch{return '';}}
+  function status(text){$('workspace-status').textContent=text;}
+  function summary(data){
+    const count=new Set(data.map(r=>r.owner)).size;
+    return {count,variants:data.length,valid:data.filter(r=>r.metadata==='passed'&&!R.hasError(r)).length,errors:data.filter(R.hasError).length,unverified:data.filter(r=>r.metadata!=='passed'&&!R.hasError(r)||r.metadata==='passed'&&r.reachability==='unchecked').length};
+  }
   function setSource(value){
     const next=value?R.url(value):'';
     if(next===source)return;
-    ++epoch;controller?.abort();controller=null;active=null;busy='';source=next;rows=[];completed=false;scannedAt=null;
-    $('workspace-url').value=source;
-    status(source?'Repository connected. Loading metadata…':'Ready to browse the built-in catalog.');
+    source=next;
+    rows=candidate?.url===next&&candidate.ready?candidate.rows:[];
     render();
   }
-  function controls(){
-    $('workspace-connection').textContent=source?(completed?'Connected · ':'Repository · ')+sourceHost():'No repository connected';
-    $('workspace-refresh').disabled=!source||!!busy;
-    $('workspace-disconnect').disabled=!source;
-    $('workspace-cancel').hidden=!busy;
-    $('workspace-quick').disabled=!source||!!busy;
-    $('workspace-full').disabled=!completed||!!busy||!rows.some(r=>r.metadata==='passed'&&!R.hasError(r)&&r.payload!=='passed');
-    $('workspace-export').disabled=!completed||!!busy;
-    $('workspace-status').textContent=message;
-  }
-  async function ensureQuick(force=false){
-    if(!source)return [];
-    if(busy==='quick'&&active)return active;
-    if(busy)throw Error('Finish or cancel the current scan first.');
-    if(completed&&!force)return rows;
-    const generation=++epoch, request=new AbortController(), url=source;
-    controller=request;busy='quick';rows=[];completed=false;scannedAt=null;
-    status('Loading catalog and manifests…');render();
-    const promise=(async()=>{
-      try{
-        const data=await R.scan(url,request.signal,(done,total)=>{
-          if(generation===epoch)status('Quick scan · '+done+' / '+total+' variants checked');
-        },reserved);
-        if(generation!==epoch||request.signal.aborted)throw new DOMException('Scan cancelled','AbortError');
-        rows=data;completed=true;scannedAt=new Date().toISOString();
-        status('Quick scan finished · '+new Set(rows.map(r=>r.owner)).size+' catalog entries, '+rows.length+' variants. Payload integrity has not been checked.');
-        return rows;
-      }catch(e){
-        if(generation===epoch){rows=[];completed=false;status(request.signal.aborted?'Scan cancelled. Refresh to retry.':'Repository could not be verified: '+e.message);}
-        throw e;
-      }finally{
-        if(generation===epoch){busy='';controller=null;active=null;render();}
-      }
-    })();
-    active=promise;return promise;
-  }
-  async function builderLoad(catalog,signal,_read,index,force){
-    if(index)throw Error('Local catalog import is not enabled in this preview.');
-    setSource(catalog);
-    const data=await ensureQuick(force);
+  async function builderLoad(catalog,signal,_read,index,_force){
     if(signal?.aborted)throw new DOMException('Scan cancelled','AbortError');
-    return R.builderRows(data);
+    if(index)throw Error('Use the repository connection dialog.');
+    if(R.url(catalog)!==source)throw Error('Connect and validate the repository first.');
+    return R.builderRows(rows);
   }
-  function changeSource(value){
-    let next;
-    try{next=value.trim()?R.url(value.trim()):'';}
-    catch(e){status(e.message);return;}
-    if(next===source){if(next)refresh();return;}
+  function configured(value){
     const base=BuilderScopes.baseState(project.base||{});
-    const config={...base,source:next?'both':'builtin',catalog:next};
-    const removals=sourceRemovals(config);
-    if(removals.length&&!window.confirm('Changing the repository will remove '+removals.length+' selected repository or app item(s). Continue?')){$('workspace-url').value=source;return;}
-    commit('base',config);
+    return {...base,source:value?'both':'builtin',catalog:value};
   }
-  function refresh(){if(source&&!busy){appPicker?.refresh();}}
+  function removals(value){return sourceRemovals(configured(value));}
+  function showRemovalNotice(value){
+    const count=removals(value).length, el=$('workspace-removals');
+    el.hidden=!count;
+    el.textContent=count?'Changing the repository will remove '+count+' selected item(s) from your deployment.':'';
+    return count;
+  }
+  function stateFor(data,kind){
+    if(kind==='manifests'){
+      const pass=data.filter(r=>r.metadata==='passed').length;
+      const fail=data.filter(r=>r.metadata==='failed').length;
+      return {state:fail?'error':pass===data.length?'ok':'unknown',detail:pass+' / '+data.length+' variants have valid metadata'+(fail?' · '+fail+' failed':'')};
+    }
+    const eligible=data.filter(r=>r.metadata==='passed'), pass=eligible.filter(r=>r.reachability==='passed').length;
+    const fail=eligible.filter(r=>r.reachability==='failed').length;
+    return {state:fail?'error':eligible.length&&pass===eligible.length?'ok':'unknown',detail:pass+' / '+eligible.length+' archive URLs reachable'+(fail?' · '+fail+' missing':'')+(eligible.length>pass+fail?' · '+(eligible.length-pass-fail)+' not verified':'')};
+  }
+  function drawChecks(){
+    const items=[['catalog','Catalog structure'],['manifests','Package manifests'],['availability','Archive accessibility']];
+    $('workspace-checks').innerHTML=items.map(([key,label])=>{
+      const v=scanState[key], state=typeof v==='string'?v:v.state,detail=typeof v==='string'?'':v.detail;
+      const icon={ok:'✓',error:'×',unknown:'!',pending:'·',running:'…'}[state]||'·';
+      const cls={ok:'workspace-ok',error:'workspace-error',unknown:'workspace-unknown',running:'workspace-muted',pending:'workspace-muted'}[state]||'';
+      return '<li><span class="workspace-check-icon '+cls+'" aria-hidden="true">'+icon+'</span><div><strong>'+esc(label)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div></li>';
+    }).join('');
+  }
+  function showFindings(data){
+    const findings=data.filter(r=>r.findings.length);
+    $('workspace-findings').hidden=!findings.length;
+    $('workspace-findings-title').textContent='Validation details ('+findings.length+' variant'+(findings.length===1?'':'s')+')';
+    $('workspace-findings-list').innerHTML=findings.map(r=>'<p><strong>'+esc(r.id)+' · '+esc(r.architecture)+'</strong><br>'+r.findings.map(f=>esc(f.severity==='error'?'Error: ':'Not verified: ')+esc(f.message)).join('<br>')+'</p>').join('');
+  }
+  function resetCandidate(){
+    candidate=null;
+    scanState={catalog:'pending',manifests:'pending',availability:'pending'};
+    $('workspace-use').disabled=true;
+    $('workspace-use').textContent='Use repository';
+    $('workspace-removals').hidden=true;
+    $('workspace-findings').hidden=true;
+    drawChecks();
+  }
+  function showCandidate(value,data){
+    const stats=summary(data);
+    candidate={url:value,rows:data,ready:data.length===0||stats.valid>0};
+    scanState={catalog:{state:'ok',detail:'Schema 2 catalog loaded · '+stats.count+' package IDs'},manifests:stateFor(data,'manifests'),availability:stateFor(data,'availability')};
+    drawChecks();showFindings(data);
+    status(data.length===0?'Catalog is empty. You can connect it and add packages later.':stats.valid+' / '+stats.variants+' variants available by metadata'+(stats.errors?' · '+stats.errors+' failed':'')+(stats.unverified?' · '+stats.unverified+' not fully verified':'')+'. Archive integrity not checked.');
+    const n=showRemovalNotice(value);
+    $('workspace-use').textContent=n?'Use repository and remove '+n+' selection(s)':value===source?'Apply validated repository':'Use repository';
+    $('workspace-use').disabled=!candidate.ready;
+  }
+  function openRepo(button){
+    trigger=button;
+    const dialog=$('workspace-repo-dialog');
+    resetCandidate();
+    $('workspace-url').value=source;
+    $('workspace-repo-title').textContent=source?'Manage your repository':'Connect your repository';
+    $('workspace-disconnect').hidden=!source;
+    $('workspace-load').textContent=source?'Reload & validate':'Load & validate';
+    $('workspace-cancel').textContent='Cancel';
+    if(source){showCandidate(source,rows);status('Last validation · '+$('workspace-status').textContent);}
+    else status('Enter a catalog URL to begin.');
+    dialog.showModal();
+    $('workspace-url').focus();
+  }
+  function setBusy(value){
+    busy=value;
+    $('workspace-url').disabled=value;
+    $('workspace-load').disabled=value;
+    $('workspace-disconnect').disabled=value;
+    if(value)$('workspace-use').disabled=true;
+  }
+  async function loadRepo(){
+    if(busy)return;
+    let value;
+    try{value=R.url($('workspace-url').value.trim());}catch(e){resetCandidate();status(e.message);return;}
+    resetCandidate();setBusy(true);
+    scanState.catalog='running';drawChecks();status('Loading catalog…');
+    const request=new AbortController();controller=request;
+    try{
+      const data=await R.scan(value,request.signal,(done,total,p)=>{
+        if(controller!==request)return;
+        if(p.phase==='catalog'){scanState.catalog={state:'ok',detail:'Schema 2 catalog loaded'};scanState.manifests={state:'running',detail:'0 / '+total+' checked'};}
+        else if(p.phase==='manifests')scanState.manifests=done===total?stateFor(p.rows,'manifests'):{state:'running',detail:done+' / '+total+' checked'};
+        else if(p.phase==='availability'){scanState.manifests=stateFor(p.rows,'manifests');scanState.availability=done===total?stateFor(p.rows,'availability'):{state:'running',detail:done+' / '+total+' checked'};}
+        drawChecks();
+      },reserved);
+      if(controller===request&&!request.signal.aborted)showCandidate(value,data);
+    }catch(e){
+      if(controller===request&&!request.signal.aborted){scanState.catalog={state:'error',detail:e.message};drawChecks();status('Repository not loaded. '+e.message+' The current selection is unchanged.');}
+    }finally{
+      if(controller===request){controller=null;setBusy(false);if(candidate)$('workspace-use').disabled=!candidate.ready;}
+    }
+  }
+  function closeRepo(){
+    if(controller){const request=controller;controller=null;request.abort();setBusy(false);}
+    $('workspace-repo-dialog').close();
+  }
+  function useRepo(){
+    if(busy||!candidate?.ready||$('workspace-url').value.trim()!==candidate.url&&R.url($('workspace-url').value.trim())!==candidate.url)return;
+    const snapshot=candidate;
+    if(source===snapshot.url){
+      rows=snapshot.rows;
+      appPicker?.replaceRows(R.builderRows(rows));render();if(page==='review')renderReview();
+    }else{
+      // The exact validated snapshot is installed before the builder is remounted.
+      commit('base',configured(snapshot.url));
+    }
+    closeRepo();
+  }
+  function disconnect(){
+    if(busy||!source)return;
+    const count=removals('').length;
+    if(count&&$('workspace-disconnect').dataset.confirm!=='yes'){
+      showRemovalNotice('');$('workspace-disconnect').dataset.confirm='yes';
+      $('workspace-disconnect').textContent='Disconnect and remove '+count+' selection(s)';return;
+    }
+    if(!configured('').enableBuiltIns){status('Enable built-in components in deployment settings before disconnecting.');return;}
+    commit('base',configured(''));closeRepo();
+  }
   function builtInItems(){
     const definitions=Object.entries(BuilderComponents.definitions);
     const fromMetadata=metadata.length?metadata:[...APPS,...definitions.filter(([,d])=>d.catalogId).map(([,d])=>({Id:d.catalogId,DisplayName:d.title,Architectures:['any'],PackageType:'Script'}))];
     return fromMetadata.map(m=>{
-      const app=APPS.find(a=>a.Id===m.Id), route=definitions.find(([,d])=>d.catalogId===m.Id);
+      const app=APPS.find(a=>a.Id===m.Id),route=definitions.find(([,d])=>d.catalogId===m.Id);
       const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||'';
-      const name=m.DisplayName||m.Id;
-      return {id:m.Id,name,source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.AddCommand||'',docs:docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:route?.[1].description||'Configure and stage this component for SetupComplete.',route:route?.[0],app:!!app};
+      return {id:m.Id,name:m.DisplayName||m.Id,source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.AddCommand||'',docs:docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app};
     });
   }
   function repositoryItems(){
     const group=new Map(), resolved=new Map(R.builderRows(rows).map(r=>[r.id.toLowerCase(),r]));
     for(const r of rows){const key=r.id.toLowerCase();if(!group.has(key))group.set(key,[]);group.get(key).push(r);}
     return Array.from(group.values(),g=>{
-      const pick=resolved.get(g[0].id.toLowerCase()), variant=g.find(x=>x.architecture===pick.architecture)||g[0], type=variant.type;
+      const pick=resolved.get(g[0].id.toLowerCase()), variant=g.find(x=>x.architecture===pick.architecture)||g.find(x=>x.metadata==='passed')||g[0],type=variant.type;
       const ready=pick.status==='ready'&&!pick.blocked;
       const cmd={Certificate:'Add-OSDStageCertificate -Id',Font:'Add-OSDStageFont -Id',Driver:'Add-OSDStageDriver -Id'}[type]||'Add-OSDStage -Name';
-      return {id:variant.id,name:variant.name,source:'Repository',type,arch:[...new Set(g.map(r=>r.architecture))],vendor:variant.vendor||'Your repository',icon:'',version:variant.version,description:g.length+' architecture variant(s). '+(ready?'Compatible metadata loaded.':'Inspect validation findings before deployment.'),command:ready?cmd+" '"+variant.id+"'":'',docs:docRoot+'repository.md',app:type==='App',route:repoTypes[type],ready,variant,variants:g};
+      return {id:variant.id,name:variant.name,source:'Repository',type,arch:[...new Set(g.map(r=>r.architecture))],vendor:variant.vendor||'Your repository',icon:'',version:variant.version,description:[type,variant.version].filter(Boolean).join(' · '),command:ready?cmd+" '"+variant.id+"'":'',docs:docRoot+'repository.md',app:type==='App',route:repoTypes[type],ready,variant,variants:g};
     });
   }
   function selected(item,selection){
     if(item.source==='Built-in')return selection.some(s=>item.app?s.type==='builtin'&&s.id===item.id:s.type===item.route);
     return selection.some(s=>s.id?.toLowerCase()===item.id.toLowerCase()&&(s.type==='repo'||s.type===item.route));
   }
-  function card(item,i,selection,base){
+  function card(item,i,selection,base,browsing){
     const chosen=selected(item,selection);
     const available=item.source==='Built-in'?base.enableBuiltIns&&(item.app||item.route)&&(!BuilderComponents.isRepository(item.route)||!!source):item.ready&&(item.app||item.route);
-    const label=chosen?'Edit selection':item.app||item.source==='Repository'?'Add to deployment':'Configure';
+    const label=chosen?'Edit':item.app||item.source==='Repository'?'Add':'Configure';
     const icon=item.icon?'<img src="'+esc(item.icon)+'" alt="">':'▦';
-    const arches=item.arch.map(a=>'<span class="workspace-chip">'+esc(a==='any'?'Any architecture':a)+'</span>').join('');
-    const health=item.source==='Repository'?(item.ready?'<span class="workspace-chip">Metadata checked</span>':'<span class="workspace-chip workspace-unknown">Review validation</span>'):'';
-    return '<article class="workspace-card'+(chosen?' selected':'')+'"><div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p>'+esc(item.source)+' · '+esc(item.type)+' · '+esc(item.vendor)+'</p></div></div><div class="workspace-card-meta">'+arches+health+(chosen?'<span class="workspace-chip workspace-ok">Selected</span>':'')+'</div><p class="workspace-description">'+esc(item.description)+'</p><div class="workspace-card-actions"><details><summary>Details &amp; command</summary><p>'+esc(item.id)+(item.version?' · '+esc(item.version):'')+'</p>'+(item.command?'<code>'+esc(item.command)+'</code>':'')+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>'+(item.variants?'<p>'+item.variants.map(r=>esc(r.architecture)+': '+esc(r.metadata)).join(' · ')+'</p>':'')+'</details><button type="button" class="project-action '+(available?'primary':'')+'" data-component="'+i+'"'+(available?'':' disabled')+'>'+esc(available?label:'Not available for selection')+'</button></div></article>';
+    const summary=item.source==='Repository'?item.description:item.description;
+    const detail='<details><summary>Details &amp; command</summary><p>'+esc(item.id)+' · '+esc(item.vendor)+' · '+esc(item.arch.map(a=>a==='any'?'Any architecture':a).join(', '))+'</p>'+(item.command?'<code>'+esc(item.command)+'</code>':'')+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>'+(item.variants?'<p>'+item.variants.map(r=>esc(r.architecture)+': '+esc(r.metadata)+(R.hasError(r)?' · '+esc(r.findings.filter(f=>f.severity==='error').map(f=>f.message).join(' ')):r.reachability==='unchecked'?' · Archive accessibility not verified':'')).join('<br>')+'</p>':'')+'</details>';
+    const action=browsing?'':(chosen?'<span class="workspace-ok workspace-muted">✓ Selected</span>':'')+'<button type="button" class="project-action '+(available?'primary':'')+'" data-component="'+i+'"'+(available?'':' disabled')+'>'+esc(available?label:'Unavailable')+'</button>';
+    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+'"><div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p>'+esc(summary)+'</p></div></div><div class="workspace-card-actions">'+action+'</div>'+detail+'</article>';
   }
   function drawCatalog(){
-    const q=$('workspace-search').value.toLowerCase().trim(), src=$('workspace-source-filter').value,type=$('workspace-type-filter').value,arch=$('workspace-arch-filter').value;
-    const selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
-    const matches=[...builtInItems(),...repositoryItems()].filter(item=>(!src||item.source===src)&&(!type||item.type===type)&&(!arch||item.arch.includes(arch)||(arch!=='any'&&item.arch.includes('any')))&&(!q||[item.id,item.name,item.vendor,item.type,item.command,...item.arch].join(' ').toLowerCase().includes(q)));
+    const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
+    $('workspace-catalog-title').textContent=browsing?'Explore the catalog':'Choose components';
+    $('workspace-catalog-description').textContent=browsing?'Find components and their PowerShell commands.':'Add the apps and settings for your deployment.';
+    $('browse-create').hidden=!browsing;
+    $('workspace-arch-note').hidden=browsing;
+    $('browse-repo-guide').hidden=!!source||!(browsing||catalogCategory==='repository');
+    const matches=[...builtInItems(),...repositoryItems()].filter(item=>{
+      const inCategory=catalogCategory==='all'||catalogCategory==='apps'&&item.source==='Built-in'&&item.type==='App'||catalogCategory==='settings'&&item.source==='Built-in'&&item.type==='Configuration'||catalogCategory==='repository'&&item.source==='Repository';
+      return inCategory&&(!q||[item.id,item.name,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
+    });
     displayed=matches.slice(0,limit);
     $('workspace-catalog-count').textContent=matches.length+' components';
-    $('workspace-items').classList.toggle('list',$('workspace-view').value==='list');
-    $('workspace-items').innerHTML=displayed.map((item,i)=>card(item,i,selection,base)).join('')||'<p class="workspace-empty">No components match your filters.</p>';
+    $('workspace-items').innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+(!source&&catalogCategory==='repository'?'Connect your repository to browse your own packages.':'No components match your search.')+'</p>';
     $('workspace-more').hidden=matches.length<=limit;
-    $('workspace-more').textContent='Show '+Math.min(24,Math.max(0,matches.length-limit))+' more';
+    $('workspace-more').textContent='Show '+Math.min(30,Math.max(0,matches.length-limit))+' more';
   }
-  function resultState(r){
-    if(R.hasError(r)||r.payload==='failed')return ['error','Failed'];
-    if(r.payload==='passed'&&!r.findings.some(f=>f.severity==='unchecked'))return ['passed','Payload checked'];
-    if(r.metadata==='passed'&&r.payload==='passed')return ['unchecked','Payload checked · native checks pending'];
-    if(r.metadata==='passed'&&r.reachability==='passed')return ['unchecked','Metadata & accessibility passed'];
-    if(r.metadata==='passed')return ['unchecked','Metadata passed · payload not verified'];
-    return ['unchecked','Not verified'];
-  }
-  function drawValidation(){
-    const variants=rows.length, errors=rows.filter(r=>resultState(r)[0]==='error').length, payloads=rows.filter(r=>r.payload==='passed').length;
-    const stats=[['Catalog entries',new Set(rows.map(r=>r.owner)).size,''],['Variants',variants,''],['Payload checked',payloads,'workspace-ok'],['Failed',errors,'workspace-error']];
-    $('workspace-metrics').innerHTML=stats.map(([label,count,cls])=>'<div class="workspace-metric"><strong class="'+cls+'">'+(completed||rows.length?count:'—')+'</strong><small>'+label+'</small></div>').join('');
-    const filter=$('workspace-result-filter').value;
-    resultRows=rows.filter(r=>!filter||resultState(r)[0]===filter);
-    $('workspace-validation-results').innerHTML=resultRows.map((r,i)=>{
-      const [state,label]=resultState(r),canScan=completed&&!busy&&r.metadata==='passed'&&!R.hasError(r)&&r.payload!=='passed';
-      const details=r.findings.length?r.findings.map(f=>'<li>'+esc(f.severity.toUpperCase())+' · '+esc(f.message)+'</li>').join(''):'<li>No issues in the checked scope.</li>';
-      return '<article class="workspace-result"><div class="workspace-result-head"><div><h3>'+esc(r.name)+'</h3><p>'+esc(r.id)+' · '+esc(r.architecture)+' · '+esc(r.type)+(r.version?' · '+esc(r.version):'')+'</p></div><div><strong class="'+(state==='error'?'workspace-error':state==='passed'?'workspace-ok':'workspace-unknown')+'">'+esc(label)+'</strong></div></div><details><summary>Checks and findings</summary><p>Metadata: '+esc(r.metadata)+' · ZIP access: '+esc(r.reachability)+' · SHA-256 / directory: '+esc(r.payload)+'</p><ul>'+details+'</ul></details><button class="project-action" type="button" data-scan="'+i+'"'+(canScan?'':' disabled')+'>Scan this payload</button></article>';
-    }).join('')||'<p class="workspace-empty">'+(source?(completed?'No matching variants.':'Load a repository to see validation results.'):'Connect your repository above to start validation.')+'</p>';
-  }
-  function render(){controls();drawCatalog();drawValidation();}
-  async function scanPayload(keys){
-    if(busy||!completed)return;
-    const candidates=rows.filter(r=>keys.includes(r.key)&&r.metadata==='passed'&&!R.hasError(r)&&r.payload!=='passed');
-    if(!candidates.length)return;
-    if(candidates.length>1&&!window.confirm('Download and inspect '+candidates.length+' archives? The preview limit is 128 MiB per archive.'))return;
-    const request=new AbortController(),generation=++epoch;controller=request;busy='full';render();
-    let done=0;
-    try{
-      for(const row of candidates){
-        if(request.signal.aborted||generation!==epoch)break;
-        status('Payload scan '+(done+1)+' / '+candidates.length+' · '+row.id+' ('+row.architecture+')');
-        const result=await R.full(row,request.signal,n=>{if(generation===epoch)status('Payload scan '+(done+1)+' / '+candidates.length+' · '+row.id+' · '+(n/1048576).toFixed(1)+' MiB');});
-        if(generation!==epoch||request.signal.aborted)break;
-        rows=rows.map(r=>r.key===row.key?result:r);done++;scannedAt=new Date().toISOString();
-        appPicker?.replaceRows(R.builderRows(rows));render();
-      }
-      if(generation===epoch)status(request.signal.aborted?'Payload scan cancelled. Completed results retained.':'Payload scan finished · '+done+' variant(s) inspected.');
-    }catch(e){if(generation===epoch)status(request.signal.aborted?'Payload scan cancelled. Completed results retained.':'Payload scan stopped: '+e.message);}
-    finally{if(generation===epoch){controller=null;busy='';render();if(page==='review')renderReview();}}
+  function render(){
+    const stats=summary(rows);
+    $('workspace-connection').textContent=source?'Repository connected · '+stats.count+' packages'+(stats.errors?' · '+stats.errors+' issues':''):'Built-in components';
+    $('catalog-connect').textContent=source?'Manage repository':'Connect repository';
+    document.querySelectorAll('[data-repo-guide]').forEach(el=>{el.hidden=!!source;});
+    drawCatalog();
   }
   function reviewIssues(p){
     const issues=[];
-    if(!p.base)issues.push('Confirm deployment settings before exporting.');
+    if(!foundationConfirmed)issues.push('Confirm deployment settings before exporting.');
     const chosen=D.selections(p).filter(s=>s.type==='repo'||BuilderComponents.isRepository(s.type));
     if(!chosen.length)return issues;
-    if(busy||!completed||!source){issues.push('Complete a repository quick scan before exporting selected repository packages.');return issues;}
+    if(!source){issues.push('Connect a validated repository before exporting repository packages.');return issues;}
     const available=R.builderRows(rows);
     for(const item of chosen){
       const r=available.find(v=>[v.id,...v.aliases].some(id=>id.toLowerCase()===item.id.toLowerCase()));
@@ -174,26 +225,33 @@ const Workspace = (() => {
     }
     return issues;
   }
-  function exportResults(){
-    if(!completed||busy)return;
-    const data={schemaVersion:1,scope:'Browser preview: metadata, accessibility and requested payload checks; not native validation',scannedAt,results:R.exportRows(rows)};
-    const address=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-    const a=document.createElement('a');a.href=address;a.download='OSDStage-repository-validation.json';a.click();setTimeout(()=>URL.revokeObjectURL(address),1200);
-  }
   function init(){
-    $('workspace-connect-form').onsubmit=e=>{e.preventDefault();changeSource($('workspace-url').value);};
-    $('workspace-refresh').onclick=refresh;
-    $('workspace-disconnect').onclick=()=>changeSource('');
-    $('workspace-cancel').onclick=()=>controller?.abort();
-    $('workspace-quick').onclick=refresh;
-    $('workspace-full').onclick=()=>scanPayload(rows.map(r=>r.key));
-    $('workspace-export').onclick=exportResults;
-    $('workspace-result-filter').onchange=drawValidation;
-    for(const id of ['workspace-search','workspace-source-filter','workspace-type-filter','workspace-arch-filter','workspace-view'])$(id).addEventListener(id==='workspace-search'?'input':'change',()=>{limit=24;drawCatalog();});
-    $('workspace-more').onclick=()=>{limit+=24;drawCatalog();};
-    $('workspace-validation-results').onclick=e=>{const b=e.target.closest('[data-scan]');if(b&&!b.disabled){const r=resultRows[Number(b.dataset.scan)];if(r)scanPayload([r.key]);}};
+    document.querySelectorAll('[data-repo-open]').forEach(b=>b.onclick=()=>openRepo(b));
+    $('workspace-connect-form').onsubmit=e=>{e.preventDefault();loadRepo();};
+    $('workspace-url').oninput=()=>{resetCandidate();status('Load and validate this catalog before connecting.');};
+    $('workspace-repo-close').onclick=closeRepo;
+    $('workspace-cancel').onclick=closeRepo;
+    $('workspace-repo-dialog').oncancel=e=>{e.preventDefault();closeRepo();};
+    $('workspace-repo-dialog').onclose=()=>{const b=$('workspace-disconnect');delete b.dataset.confirm;b.textContent='Disconnect';trigger?.focus();trigger=null;};
+    $('workspace-use').onclick=useRepo;
+    $('workspace-disconnect').onclick=disconnect;
+    $('foundation-continue').onclick=()=>{
+      const base=BuilderScopes.baseState(project.base||{});
+      const errors=BuilderScopes.validateBase(base);
+      if(errors.length){say(errors.map(e=>e.message).join(' '));return;}
+      foundationConfirmed=true;
+      if(!project.base)commit('base',base);
+      location.hash=link('home');
+    };
+    $('workspace-search').oninput=()=>{limit=30;drawCatalog();};
+    document.querySelectorAll('[data-workspace-category]').forEach(b=>b.onclick=()=>{
+      catalogCategory=b.dataset.workspaceCategory;limit=30;
+      document.querySelectorAll('[data-workspace-category]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+      drawCatalog();
+    });
+    $('workspace-more').onclick=()=>{limit+=30;drawCatalog();};
     $('workspace-items').onclick=e=>{
-      const b=e.target.closest('[data-component]');if(!b||b.disabled)return;
+      const b=e.target.closest('[data-component]');if(!b||b.disabled||page!=='home')return;
       const item=displayed[Number(b.dataset.component)];if(!item)return;
       if(item.app){appPicker?.open(item.source==='Built-in'?'builtin':'repo',item.id,b);return;}
       if(item.source==='Repository'&&item.route){
