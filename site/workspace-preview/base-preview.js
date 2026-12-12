@@ -2,7 +2,7 @@ function mountBase(connectRepository){
 'use strict';
 const C=BuilderCore,S=BuilderScopes,$=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial=S.baseState({});
-let s=S.baseState(project.base || {}),advancedOpen=false;
+let s={...S.baseState(project.base || {}),enableBuiltIns:true},advancedOpen=false;
 // Repository source is controlled exclusively by the validated connection dialog.
 const advancedKeys=['cache','cleanup','preventSleep','logPath','resultPath'];
 function helpLink(url,label){return `<a href="${url}" target="_blank" rel="noopener">${label} →</a>`;}
@@ -13,7 +13,6 @@ function versionField(){return fieldShell('Module version','version-choice',`<se
 function render(){
  const openHelp=new Set([...$('base-form').querySelectorAll('.field-help-toggle[aria-expanded="true"]')].map(el=>el.getAttribute('aria-controls')));
  $('base-form').innerHTML=select('Module source','moduleSource',[['gallery','PowerShell Gallery'],['local','Local module']])+(s.moduleSource==='gallery'?versionField():field('Module manifest','modulePath','Enter the path to the OSDStage.psd1 module manifest.','Files\\OSDStage\\OSDStage.psd1'))+
- select('Built-in apps and Windows settings','enableBuiltIns',[['true','Enabled (default)'],['false','Disabled']],'Keep this enabled to stage built-in apps, Windows Update or Windows settings.')+
  select('Final action','final',[['None','None — leave running (default)'],['Reboot','Reboot'],['Shutdown','Shutdown']],'Runs after successful completion and finalization. Required restarts can still be needed to activate Windows or firmware updates.')+
  `<details id="base-advanced" class="base-advanced" ${advancedOpen?'open':''}><summary><span>Advanced settings</span><span id="advanced-status" class="default-tag"></span></summary><div class="advanced-fields">`+
 
@@ -24,9 +23,9 @@ function render(){
  `<label class="inlinecheck"><input type="checkbox" data-key="preventSleep" ${s.preventSleep?'checked':''}>Keep the device awake <span class="default-tag">Default: on</span></label>`+
  '</div></details>';
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;});
- $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{s[el.dataset.key]=el.type==='checkbox'?el.checked:el.dataset.key==='enableBuiltIns'?el.value==='true':el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else{$('base-form').querySelectorAll('[data-default-state]').forEach(tag=>{const key=tag.dataset.defaultState;tag.textContent=s[key]===initial[key]?'Default':s[key]===''?'Module setting':'Custom';});output();}};});
+ $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{foundationConfirmed=false;$('cart-foundation').textContent='Not confirmed';s[el.dataset.key]=el.type==='checkbox'?el.checked:el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else{$('base-form').querySelectorAll('[data-default-state]').forEach(tag=>{const key=tag.dataset.defaultState;tag.textContent=s[key]===initial[key]?'Default':s[key]===''?'Module setting':'Custom';});output();}};});
  $('base-form').querySelectorAll('.field-help-toggle').forEach(button=>{const detail=$(button.getAttribute('aria-controls'));if(openHelp.has(detail.id)){detail.hidden=false;button.setAttribute('aria-expanded','true');}button.onclick=()=>{detail.hidden=!detail.hidden;button.setAttribute('aria-expanded',String(!detail.hidden));};});
- $('base-version-choice')?.addEventListener('change',e=>{s.moduleVersion=e.target.value==='current'?'current':'1.0.0';render();});
+ $('base-version-choice')?.addEventListener('change',e=>{foundationConfirmed=false;$('cart-foundation').textContent='Not confirmed';s.moduleVersion=e.target.value==='current'?'current':'1.0.0';render();});
  output();
 }
 
@@ -35,13 +34,14 @@ function output(){
  $('advanced-status').textContent=changed?changed+' changed':'Defaults';
  const errors=S.validateBase(s);
  $('base-errors').innerHTML=errors.map(e=>'<p class="validation">'+esc(e.message)+'</p>').join('');
- const removals=sourceRemovals(s), warning=$('base-removals');
- warning.hidden=!!errors.length || !removals.length;
- warning.innerHTML=warning.hidden ? '' : '<strong>Changing sources removes these items</strong><ul>'+
-   removals.map(item=>'<li>'+esc(item.name)+'</li>').join('')+'</ul>';
- $('commit').disabled=!!errors.length;
- $('commit').textContent=warning.hidden?'Save settings':'Save settings and remove '+removals.length+(removals.length===1?' item':' items');
- $('commit').onclick=()=>{if(!S.validateBase(s).length)commit('base',s)};
+ const next=$('foundation-continue');
+ next.disabled=!!errors.length;
+ next.onclick=()=>{
+   if(S.validateBase(s).length)return;
+   foundationConfirmed=true;
+   commit('base',s);
+   location.hash=link('repository');
+ };
 }
 render();
 

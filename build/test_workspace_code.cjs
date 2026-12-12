@@ -11,6 +11,7 @@ test('readable script has one foundation, structured Office XML and one final ch
  assert(result.code.includes("    $officeXml = @'\r\n<Configuration>"));
  assert(result.code.includes("\r\n'@\r\n    [IO.File]::WriteAllText"));
  assert(result.code.includes('    Add-OSDStage7Zip'));
+ assert(!result.code.includes('\r\n\r\n'), 'No unnecessary structural blank lines');
  assert.equal((result.code.match(/Test-OSDStageDeployment/g)||[]).length,1);
  assert(result.code.indexOf('Add-OSDStageWindowsUpdate')<result.code.indexOf('Test-OSDStageDeployment'));
 });

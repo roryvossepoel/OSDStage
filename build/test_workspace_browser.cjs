@@ -18,14 +18,14 @@ const server=http.createServer(async(req,res)=>{
   try{
     browser=await chromium.launch({headless:true});
     const page=await browser.newPage({viewport:{width:1366,height:900}});
-    const errors=[];
+    const errors=[],archiveRequests=[];
     page.on('pageerror',e=>errors.push(e.message));
     const hash='a'.repeat(64), origin='https://workspace-fixture.test';
     const catalog={SchemaVersion:2,Packages:[{Id:'FixtureApp',Architectures:[{Architecture:'x64',Manifest:'x64/manifest.json'},{Architecture:'arm64',Manifest:'arm64/manifest.json'}]},{Id:'FixtureFont',Architectures:[{Architecture:'any',Manifest:'font/manifest.json'}]}]};
     await page.route(origin+'/**',async route=>{
       const url=route.request().url(),head=route.request().method()==='HEAD';
       const headers={'access-control-allow-origin':'*'};
-      if(head)return route.fulfill({status:200,headers:{...headers,'content-length':'100'}});
+      if(url.endsWith('.zip')||head){archiveRequests.push(url);return route.abort();}
       const body=url.endsWith('catalog.json')?catalog:{SchemaVersion:2,Id:url.includes('/font/')?'FixtureFont':'FixtureApp',Architecture:url.includes('/arm64/')?'arm64':url.includes('/font/')?'any':'x64',Version:'1.0',PackageType:url.includes('/font/')?'Font':'App',SuccessCodes:[0],Payload:{FileName:'Package.zip',Sha256:hash}};
       await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)});
     });
@@ -37,7 +37,18 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#project-aside').isVisible(),false);
     assert.equal(await page.locator('#workspace-items button[data-component]').count(),0);
     await page.locator('#browse-create').click();
+    await page.locator('#foundation-view').waitFor({state:'visible'});
+    assert.equal(await page.locator('#project-aside').isVisible(),true);
+    assert.equal(await page.locator('#base-moduleSource').isVisible(),true);
+    assert.equal(await page.locator('#base-enableBuiltIns').count(),0);
+    assert.equal(await page.locator('#base-advanced').getAttribute('open'),null);
+    await page.locator('#base-final').selectOption('Reboot');
     await page.locator('#foundation-continue').click();
+    await page.locator('#workspace-repository').waitFor({state:'visible'});
+    assert.equal(await page.locator('#project-aside').isVisible(),true);
+    assert.equal(await page.locator('#workspace-url').isVisible(),false);
+    // Built-in-only flow is valid; then return and connect a repository.
+    await page.locator('#repository-continue').click();
     await page.locator('#workspace-items .workspace-card').first().waitFor();
     await page.locator('#workspace-search').fill('7-Zip');
     assert.equal(await page.locator('#workspace-items article').count(),1);
@@ -45,15 +56,21 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#app-dialog[open]').waitFor();
     await page.locator('#app-save').click();
     await page.locator('#selection-list').getByText('7-Zip').waitFor();
-    await page.locator('#catalog-connect').click();
+    await page.locator('#repository-step').click();
+    await page.locator('#foundation-connect').click();
     await page.locator('#workspace-repo-dialog[open]').waitFor();
     await page.locator('#workspace-url').fill(origin+'/catalog.json');
     await page.locator('#workspace-load').click();
     await page.waitForFunction(()=>!document.querySelector('#workspace-use').disabled);
     assert.equal(await page.locator('#workspace-checks .workspace-ok').count(),3);
+    assert.match(await page.locator('#workspace-status').textContent(),/Repository connected/);
     await page.locator('#workspace-use').click();
     await page.locator('#workspace-repo-dialog').waitFor({state:'hidden'});
+    assert.match(await page.locator('#foundation-catalog').textContent(),/Repository connected/);
+    assert.match(await page.locator('#cart-repository').textContent(),/Connected/);
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
+    await page.locator('#repository-continue').click();
+    await page.locator('#workspace-items .workspace-card').first().waitFor();
     await page.locator('#workspace-search').fill('FixtureFont');
     await page.locator('#workspace-items button[data-component]').click();
     await page.locator('#selection-list').getByText('FixtureFont',{exact:true}).waitFor();
@@ -68,6 +85,10 @@ const server=http.createServer(async(req,res)=>{
     assert(code.includes('    Add-OSDStage7Zip'));assert(code.includes('Add-OSDStageFont'));assert(code.includes('FixtureApp'));assert(code.includes('Test-OSDStageDeployment'));
     assert.equal((code.match(/Test-OSDStageRepositoryAvailability/g)||[]).length,1);
     assert(code.indexOf('Test-OSDStageRepositoryAvailability')<code.indexOf('Add-OSDStage7Zip'));
+    assert(code.includes("-FinalAction 'Reboot'"));
+    const metrics=await page.locator('#review-code').evaluate(el=>({whiteSpace:getComputedStyle(el).whiteSpace,heights:[...el.querySelectorAll('.ps-line')].slice(0,5).map(x=>x.getBoundingClientRect().height),gap:el.querySelectorAll('.ps-line')[1].getBoundingClientRect().top-el.querySelectorAll('.ps-line')[0].getBoundingClientRect().top}));
+    assert.equal(metrics.whiteSpace,'normal');assert(metrics.gap<30,JSON.stringify(metrics));
+    assert.equal(archiveRequests.length,0);
     assert.equal(errors.length,0,errors.join('\n'));
     console.log('Unified workspace browser smoke test passed.');
   }finally{await browser?.close();server.close();}

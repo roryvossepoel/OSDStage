@@ -23,19 +23,19 @@ test('invalid success codes and hash do not pass metadata',()=>{
  const r=R.index(catalog,base)[0];
  assert.equal(R.manifest(r,{...manifest('arm64'),SuccessCodes:[],Payload:{FileName:'Package.zip',Sha256:'x'}}).metadata,'failed');
 });
-test('quick scan checks manifests and HEAD only, CORS is unverified',async()=>{
- const calls=[];const fetcher=async(u,o)=>{calls.push([u,o.method||'GET']);if(u===base)return new Response(JSON.stringify(catalog));if(o.method==='HEAD')throw new TypeError('CORS');const a=u.includes('/arm/')?'arm64':u.includes('/neutral/')?'any':'x64';return new Response(JSON.stringify(manifest(a)));};
+test('metadata scan never requests package archives',async()=>{
+ const calls=[];const fetcher=async(u,o)=>{calls.push([u,o.method||'GET']);if(u===base)return new Response(JSON.stringify(catalog));const a=u.includes('/arm/')?'arm64':u.includes('/neutral/')?'any':'x64';return new Response(JSON.stringify(manifest(a)));};
  const rows=await R.scan(base,new AbortController().signal,()=>{},[],fetcher);
- assert.equal(rows.length,3);assert(rows.every(r=>r.metadata==='passed'&&r.reachability==='unchecked'));assert(!calls.some(([u,m])=>u.endsWith('.zip')&&m==='GET'));
+ assert.equal(rows.length,3);assert(rows.every(r=>r.metadata==='passed'&&r.reachability==='unchecked'));assert(!calls.some(([u])=>u.endsWith('.zip')));
  assert(!JSON.stringify(R.exportRows(rows)).includes('example.test'));
 });
 test('browser API exposes metadata checks only, no archive download or ZIP inspection',()=>{
  assert.equal(R.full,undefined);assert.equal(R.inspectZip,undefined);
 });
-test('reports separate catalog, manifest and accessibility stages without GET of archives',async()=>{
+test('reports separate catalog and manifest stages',async()=>{
  const phases=[],calls=[];
- const fetcher=async(u,o)=>{calls.push([u,o.method||'GET']);if(u===base)return new Response(JSON.stringify(catalog));if(o.method==='HEAD')return new Response(null,{status:200});const a=u.includes('/arm/')?'arm64':u.includes('/neutral/')?'any':'x64';return new Response(JSON.stringify(manifest(a)));};
+ const fetcher=async(u,o)=>{calls.push([u,o.method||'GET']);if(u===base)return new Response(JSON.stringify(catalog));const a=u.includes('/arm/')?'arm64':u.includes('/neutral/')?'any':'x64';return new Response(JSON.stringify(manifest(a)));};
  const rows=await R.scan(base,new AbortController().signal,(_n,_total,p)=>phases.push(p.phase),[],fetcher);
- assert.equal(phases[0],'catalog');assert(phases.includes('manifests'));assert.equal(phases.at(-1),'availability');assert(rows.every(r=>r.reachability==='passed'));
- assert(!calls.some(([u,m])=>u.endsWith('.zip')&&m==='GET'));
+ assert.equal(phases[0],'catalog');assert.equal(phases.at(-1),'manifests');assert(rows.every(r=>r.metadata==='passed'));
+ assert(!calls.some(([u])=>u.endsWith('.zip')));
 });

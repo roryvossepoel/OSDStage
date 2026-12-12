@@ -22,7 +22,7 @@ const WorkspaceCode=(()=>{
   }
   function section(output,title,lines){
     if(!lines.length)return;
-    if(output.length&&output.at(-1)!=='')output.push('');
+    // Section comments already separate workloads; do not insert empty lines.
     output.push(indent+'# '+title,...lines);
   }
   function build(project,catalogRows=[]){
@@ -32,7 +32,7 @@ const WorkspaceCode=(()=>{
       const online=D.onlineProject(project), base=S.baseState(online.base||{});
       const compact=base.moduleSource==='gallery'&&['current','1.0.0'].includes(base.moduleVersion);
       const format=c=>formatCommand(c,base.windowsPath,compact);
-      const code=['# OSDStage deployment','# Run in WinPE after Windows has been applied and before the first reboot.','','& {',indent+"$ErrorActionPreference = 'Stop'"];
+      const code=['# OSDStage deployment','# Run in WinPE after Windows has been applied and before the first reboot.','& {',indent+"$ErrorActionPreference = 'Stop'"];
       if(result.files.some(f=>! /^[a-z]:\\/i.test(f.path)))code.push(indent+'$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
       const setup=C.deploymentSetup(base).filter(Boolean).map(s=>indent+s);
       section(code,'Prepare PowerShell',setup);

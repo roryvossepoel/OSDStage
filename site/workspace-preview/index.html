@@ -4,7 +4,7 @@
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
 <link rel="stylesheet" href="../builders/project.css?v=guided-2">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=2">
+<link rel="stylesheet" href="workspace.css?v=3">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="index.html" aria-current="page">Catalog &amp; Builder</a><a href="../guides.html">Documentation</a><a href="../report.html">Delivery report</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="page-intro">
@@ -22,8 +22,9 @@
     <nav class="project-steps project-toolbar workspace-tabs" id="workspace-steps" aria-label="Deployment steps">
       <ol>
         <li><a href="#/start" id="start-step"><span>1</span> Foundation</a></li>
-        <li><a href="#/home" id="choose-step"><span>2</span> Components</a></li>
-        <li><a href="#/review" id="review-step"><span>3</span> Review &amp; export</a></li>
+        <li><a href="#/repository" id="repository-step"><span>2</span> Your repository</a></li>
+        <li><a href="#/home" id="choose-step"><span>3</span> Components</a></li>
+        <li><a href="#/review" id="review-step"><span>4</span> Review &amp; export</a></li>
       </ol>
     </nav>
   </div>
@@ -31,41 +32,35 @@
     <section id="foundation-view" class="project-content" aria-labelledby="foundation-title" tabindex="-1">
       <header class="foundation-heading">
         <h2 id="foundation-title" class="builder-group-title">Deployment foundation</h2>
-        <p>Configure OSDStage once, then choose the components to stage.</p>
+        <p>Choose how OSDStage is installed and what happens after deployment. The defaults are ready to use.</p>
       </header>
-      <dl class="foundation-details workspace-foundation">
-        <div class="foundation-row">
-          <dt>OSDStage module</dt>
-          <dd id="foundation-module">PowerShell Gallery · Latest stable</dd>
-          <dd class="foundation-action"><a class="project-action" href="../builders/deployment.html" data-route="base">Configure</a></dd>
-        </div>
-        <div class="foundation-row">
-          <dt>Built-in components</dt>
-          <dd id="foundation-builtins">Enabled</dd>
-          <dd class="foundation-action"><span class="workspace-muted">Applications and Windows settings</span></dd>
-        </div>
-        <div class="foundation-row">
-          <dt>Final action</dt><dd id="foundation-final">None</dd><dd class="foundation-action"></dd>
-        </div>
-        <div class="foundation-row">
-          <dt>Your repository <span class="workspace-muted">· Optional</span></dt>
-          <dd id="foundation-catalog">Not connected</dd>
-          <dd class="foundation-action"><button type="button" class="project-action" id="foundation-connect" data-repo-open>Connect repository</button></dd>
-        </div>
-      </dl>
+      <div id="base-form" class="workspace-base-form"></div>
+      <div id="base-errors" class="project-messages" role="status"></div>
+      <div id="base-removals" class="project-empty" hidden></div>
+      <div class="workspace-next">
+        <span id="foundation-notice" role="status"></span>
+        <button class="project-action primary" type="button" id="foundation-continue">Next: Your repository →</button>
+      </div>
+    </section>
+    <section id="workspace-repository" class="project-content" aria-labelledby="workspace-repository-title" tabindex="-1" hidden>
+      <div class="workspace-section-head"><div><h2 id="workspace-repository-title">Your repository <span class="workspace-muted">· Optional</span></h2><p>Use OSDStage built-in applications and Windows settings without a repository. Connect your own catalog only if you want to stage your own packages.</p></div></div>
+      <div class="workspace-repository-state" id="foundation-repository-state">
+        <div><strong id="foundation-catalog">No repository connected</strong><p id="foundation-repository-detail" class="workspace-muted">You can continue with the built-in catalog.</p></div>
+        <button type="button" class="project-action" id="foundation-connect" data-repo-open>Connect repository</button>
+      </div>
       <div class="workspace-guide" data-repo-guide>
         <div><strong>Want to stage your own content?</strong><p>Build your own repository with apps, scripts, fonts, certificates and drivers, and use it with OSDStage.</p></div>
         <a class="project-action" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository →</a>
       </div>
-      <div class="project-actions foundation-actions">
-        <button class="project-action primary" type="button" id="foundation-continue">Choose components →</button>
-        <span id="foundation-notice" role="status"></span>
+      <div class="workspace-next">
+        <a class="workspace-back" href="#/start">← Foundation</a>
+        <button type="button" class="project-action primary" id="repository-continue">Continue without a repository →</button>
       </div>
     </section>
     <section id="choose-view" class="project-content" aria-label="Apps and settings" hidden>
       <section id="workspace-catalog" aria-labelledby="workspace-catalog-title">
         <div class="workspace-section-head"><div><h2 id="workspace-catalog-title">Choose components</h2><p id="workspace-catalog-description">Choose what to stage on your next Windows deployment.</p></div><a id="browse-create" class="project-action primary" href="#/start" hidden>Create a deployment →</a></div>
-        <div class="workspace-repo-line">
+        <div class="workspace-repo-line" id="catalog-repo-line">
           <span id="workspace-connection">Built-in components</span>
           <button type="button" class="project-action" id="catalog-connect" data-repo-open>Connect repository</button>
         </div>
@@ -218,7 +213,7 @@
   </section>
   <section id="review-view" class="project-content project-review" aria-labelledby="review-title" tabindex="-1" hidden>
     <h2 id="review-title" class="builder-group-title">Review &amp; export</h2>
-    <p class="workspace-note">Review the script before running it. This preview retains the existing x64 generator and its deployment contract.</p>
+    <p class="workspace-note">Review the selected components and generated x64 PowerShell script before running it in WinPE.</p>
     <div id="review-help"></div>
     <div id="review-output" hidden>
       <p>Run the script in WinPE after Windows has been applied and before the first reboot.</p>
@@ -226,7 +221,7 @@
         <button type="button" class="project-action primary" id="download-script">Download PowerShell script</button>
         <button type="button" class="project-action" id="copy-script">Copy script</button>
       </div>
-      <details id="script-preview">
+      <details id="script-preview" open>
         <summary>View PowerShell script</summary>
         <div class="codebox">
           <div class="codebar"><span>Stage-OSDStage.ps1</span></div>
@@ -242,8 +237,9 @@
     <button id="selection-toggle" type="button" aria-labelledby="summary-title selection-count" aria-controls="selection-panel" aria-expanded="false" hidden></button>
   </div>
   <div id="selection-panel" class="selection-panel">
+    <dl id="workspace-cart-base" class="workspace-cart-base"><div><dt>Foundation</dt><dd id="cart-foundation">Default settings</dd></div><div><dt>Repository</dt><dd id="cart-repository">Built-in only</dd></div></dl>
     <ul id="selection-list" class="project-list" aria-label="Selected items" hidden></ul>
-    <p id="selection-empty">Your apps and settings will appear here.</p>
+    <p id="selection-empty">Selected apps and settings will appear here.</p>
     <a id="selection-review" class="project-action primary" href="#/review" hidden>Review &amp; export</a>
   </div>
 </section></aside></div>
@@ -253,15 +249,15 @@
 <dialog id="workspace-repo-dialog" class="builder-dialog workspace-repo-dialog" aria-labelledby="workspace-repo-title">
   <div class="dialog-head"><h2 id="workspace-repo-title">Connect your repository</h2><button class="dialog-close" id="workspace-repo-close" type="button" aria-label="Close repository dialog">×</button></div>
   <div class="dialog-body">
-    <p>Enter the URL of your published <code>catalog.json</code>. OSDStage checks the catalog and manifests before adding the repository.</p>
-    <form id="workspace-connect-form" class="workspace-connect-form"><label for="workspace-url">Repository catalog URL</label><div><input id="workspace-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.org/catalog.json" required><button type="submit" class="project-action primary" id="workspace-load">Load &amp; validate</button></div></form>
+    <p>Enter the URL of your published <code>catalog.json</code>. OSDStage validates the catalog and manifests before connecting your repository.</p>
+    <form id="workspace-connect-form" class="workspace-connect-form"><label for="workspace-url">Repository catalog URL</label><div><input id="workspace-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.org/catalog.json" required><button type="submit" class="project-action primary" id="workspace-load">Connect &amp; validate</button></div></form>
     <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p>
     <ol id="workspace-checks" class="workspace-checks" aria-label="Repository validation progress"></ol>
     <details id="workspace-findings" hidden><summary id="workspace-findings-title">Validation details</summary><div id="workspace-findings-list"></div></details>
     <p id="workspace-removals" class="workspace-warning" hidden></p>
     <p class="workspace-note">HTTPS and CORS are required. No package archives are downloaded. For SHA-256 and archive validation use <code>Test-OSDStageRepository</code> or <code>Test-OSDStagePackage</code>.</p>
   </div>
-  <div class="dialog-actions"><button type="button" class="project-action" id="workspace-disconnect" hidden>Disconnect</button><button type="button" class="project-action" id="workspace-cancel">Cancel</button><button type="button" class="project-action primary" id="workspace-use" disabled>Use repository</button></div>
+  <div class="dialog-actions"><button type="button" class="project-action" id="workspace-disconnect" hidden>Disconnect</button><button type="button" class="project-action" id="workspace-cancel">Cancel</button><button type="button" class="project-action primary" id="workspace-use" disabled>Done</button></div>
 </dialog>
 <dialog id="app-dialog" class="builder-dialog" aria-labelledby="app-dialog-title">
   <div class="dialog-head">
@@ -288,12 +284,12 @@
 <script defer src="../builders/code-view.js?v=inline-1"></script>
 <script defer src="../builders/project-model.js?v=guided-1"></script>
 <script defer src="../builders/project-views.js?v=guided-1"></script>
-<script defer src="base-preview.js?v=2"></script>
+<script defer src="base-preview.js?v=3"></script>
 <script defer src="../builders/component-ui.js?v=selection-3"></script>
-<script defer src="repository-engine.js?v=2"></script>
-<script defer src="workspace.js?v=2"></script>
+<script defer src="repository-engine.js?v=3"></script>
+<script defer src="workspace.js?v=3"></script>
 <script defer src="../builders/app-options-ui.js?v=guided-1"></script>
-<script defer src="deployment-preview.js?v=2"></script>
-<script defer src="workspace-code.js?v=2"></script>
-<script defer src="project-preview.js?v=2"></script>
+<script defer src="deployment-preview.js?v=3"></script>
+<script defer src="workspace-code.js?v=3"></script>
+<script defer src="project-preview.js?v=3"></script>
 </body></html>
