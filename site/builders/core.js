@@ -91,22 +91,28 @@ const BuilderCore = (() => {
     ...(s.logPath ? {LogPath:s.logPath} : {}), ...(s.resultPath ? {ResultPath:s.resultPath} : {})} : {})
   };
  }
- function renderDeployment(s, blocks, compact) {
-  const setup = s.moduleSource === 'gallery' ? [
+ function deploymentSetup(s) {
+  return s.moduleSource === 'gallery' ? [
    'Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force',
    '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12',
    '$null = Install-PackageProvider -Name NuGet -Scope CurrentUser -Force',
    'Set-PSRepository -Name PSGallery -InstallationPolicy Trusted',
    ''
   ] : [];
+ }
+ function deploymentConfiguration(s, compact) {
   const config = moduleConfiguration(s);
   const defaults = {
    CacheVolumeLabel:'OSDCloud', EnableBuiltIns:true, CleanupMode:'OnSuccess', PreventSleep:true, FinalAction:'None',
    LogPath:'%ProgramData%\\OSDStage\\Logs\\Runtime.log', ResultPath:'%ProgramData%\\OSDStage\\Results\\Latest.json'
   };
   if (compact) for (const [key, val] of Object.entries(defaults)) if (config[key] === val) delete config[key];
+  return config;
+ }
+ function renderDeployment(s, blocks, compact) {
+  const config = deploymentConfiguration(s, compact);
   return [
-   ...setup, ...importModule(s), '',
+   ...deploymentSetup(s), ...importModule(s), '',
    line({name:'Set-OSDStageConfiguration',params:config}), '',
    blocks.join('\r\n\r\n'), '',
    line({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true}, s.windowsPath)
@@ -255,6 +261,6 @@ const BuilderCore = (() => {
 
  function optionParams(s,id,phase){const out={};for(const d of APP_OPTIONS[id]||[]){const name=d[phase];let v=s.appOptions[id][d.key];if(!name||v==='')continue;if(d.key==='outlook')v=v==='Enabled';if(d.kind==='lines')v=v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(d.kind==='json'){const obj=JSON.parse(v);v={raw:'@{ '+Object.entries(obj).map(([k,v])=>ps(k)+' = '+(typeof v==='boolean'?'$'+v:typeof v==='number'?v:ps(v))).join('; ')+' }'};}out[name]=v;}return out;}
  function validateOptions(s,apps){const errors=[];for(const a of selected(s,apps))for(const d of APP_OPTIONS[a.Id]||[]){const v=s.appOptions[a.Id]?.[d.key];let bad=typeof v!==typeof d.default;if(d.values&&!d.values.includes(v))bad=true;if(d.kind==='number'&&(!Number.isInteger(v)||v<1||v>120))bad=true;if(d.kind==='url'&&v){try{url(v)}catch{bad=true}}if(d.kind==='json'&&v){try{const obj=JSON.parse(v);if(!obj||Array.isArray(obj)||typeof obj!=='object'||Object.entries(obj).some(([k,v])=>!k.trim()||!['string','number','boolean'].includes(typeof v)||typeof v==='number'&&!Number.isFinite(v)))bad=true}catch{bad=true}}if(bad)errors.push({step:1,message:a.DisplayName+': invalid '+d.label+'.'});}return errors;}
- return {withDeploymentFiles,renderScript,renderDeployment,line,inputRef,APP_OPTIONS,LANGUAGES,OFFICE_ADDON_LANGUAGES,officeXml,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
+ return {withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,OFFICE_ADDON_LANGUAGES,officeXml,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=BuilderCore;

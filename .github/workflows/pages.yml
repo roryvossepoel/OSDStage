@@ -2,10 +2,10 @@ name: GitHub Pages
 
 on:
   pull_request:
-    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', '.github/workflows/pages.yml']
+    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', 'build/test_workspace_code.cjs', '.github/workflows/pages.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', '.github/workflows/pages.yml']
+    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', 'build/test_workspace_code.cjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,17 @@ jobs:
       - name: Check builder generation
         run: node build/test_builders.cjs
       - name: Check unified workspace repository engine
-        run: node --test build/test_workspace.cjs
+        run: node --test build/test_workspace.cjs build/test_workspace_code.cjs
+      - name: Parse generated PowerShell scripts without executing them
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem dist/workspace-code-tests/*.ps1)
+          if ($files.Count -ne 3) { throw 'Expected three generated script fixtures.' }
+          foreach ($file in $files) {
+              $tokens = $null; $errors = $null
+              $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+              if ($errors) { throw ($file.Name + ': ' + ($errors.Message -join '; ')) }
+          }
       - name: Check JavaScript syntax
         run: |
           node --check site/assets/site.js

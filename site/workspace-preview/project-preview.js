@@ -156,7 +156,7 @@ function reviewIssue(issue) {
 }
 
 function renderReview() {
-  const out = D.build(project, appPicker?.catalogRows), feedback = byId('review-help');
+  const out = WorkspaceCode.build(project, appPicker?.catalogRows), feedback = byId('review-help');
   out.issues.push(...Workspace.reviewIssues(project));
   byId('review-output').hidden = !!out.issues.length;
   if (out.issues.length) {
