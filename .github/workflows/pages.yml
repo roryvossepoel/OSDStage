@@ -2,10 +2,10 @@ name: GitHub Pages
 
 on:
   pull_request:
-    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', '.github/workflows/pages.yml']
+    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', '.github/workflows/pages.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', '.github/workflows/pages.yml']
+    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,12 @@ jobs:
           node --check site/assets/site.js
           node --check site/catalog/app.js
           for file in site/builders/*.js site/workspace-preview/*.js; do node --check "$file"; done
+      - name: Install preview browser test dependencies
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Check unified workspace in Chromium
+        run: node build/test_workspace_browser.cjs
       - name: Upload review artifact
         uses: actions/upload-artifact@v7
         with:

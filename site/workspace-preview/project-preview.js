@@ -31,6 +31,13 @@ function sourceRemovals(nextBase) {
 function commit(key, state) {
   const before = new Set(D.selections(project).map(item => item.key));
   if (key === 'base') {
+    try {
+      if (state.source !== 'builtin') state={...state,catalog:WorkspaceRepository.url(state.catalog)};
+    } catch (e) {
+      const field=byId('base-errors');
+      if(field)field.textContent=e.message;else say(e.message);
+      return;
+    }
     for (const item of sourceRemovals(state)) {
       if (BuilderComponents.isRepository(item.type)) D.removeComponent(project.parts, item);
     }

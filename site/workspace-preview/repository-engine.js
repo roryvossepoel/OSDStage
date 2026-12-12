@@ -97,7 +97,7 @@ const WorkspaceRepository = (() => {
     if(str(m?.Architecture).toLowerCase()!==row.architecture)errors.push(finding('MANIFEST_ARCH','Manifest architecture does not match the catalog.'));
     if(!str(m?.Version).trim())errors.push(finding('VERSION','Manifest version is missing.'));
     const type=TYPES.find(t=>t.toLowerCase()===(str(m?.PackageType).trim()||'App').toLowerCase());
-    if(!type)errors.push(finding('PACKAGE_TYPE','Unsupported package type.'));
+    if(!type||(m?.PackageType!=null&&typeof m.PackageType!=='string'))errors.push(finding('PACKAGE_TYPE','Unsupported package type.'));
     if(type==='Certificate'&&!['root','ca'].includes(str(m.CertificateStore).toLowerCase()))errors.push(finding('CERT_STORE','CertificateStore must be Root or CA.'));
     const codes=m?.SuccessCodes;
     if(!Array.isArray(codes)||!codes.length||codes.some(c=>!Number.isInteger(c)||c < -2147483648||c > 2147483647))errors.push(finding('SUCCESS_CODES','SuccessCodes must contain integer exit codes.'));
