@@ -1,4 +1,4 @@
-/* Preview: one read-only repository model for catalog, validator and builder. */
+/* Preview: shared read-only catalog and manifest validation. No archive requests. */
 const WorkspaceRepository = (() => {
   'use strict';
   const ARCH = ['x64','arm64','any'];
@@ -104,16 +104,6 @@ const WorkspaceRepository = (() => {
     return {...row,name:safeName(m?.DisplayName)||row.id,vendor:safeName(m?.Vendor),version:safeName(m?.Version),type:type||'Unknown',sha256:str(m?.Payload?.Sha256).toLowerCase(),packageUrl:row.manifestUrl?url('Package.zip',row.manifestUrl):'',metadata:errors.length?'failed':'passed',findings:[...row.findings,...errors]};
   }
   const hasError=r=>r.findings.some(f=>f.severity==='error');
-  async function head(row,signal,fetcher) {
-    const scope=bounded(signal,12000);
-    try {
-      const r=await fetcher(row.packageUrl,{method:'HEAD',signal:scope.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
-      if(r.ok)return {...row,reachability:'passed',size:Number(r.headers.get('Content-Length'))||null};
-      if(r.status===404||r.status===410)return {...row,reachability:'failed',findings:[...row.findings,finding('ZIP_MISSING','Package.zip returned HTTP '+r.status+'.')]};
-      return {...row,reachability:'unchecked',findings:[...row.findings,finding('ZIP_HEAD','ZIP accessibility not verified (HTTP '+r.status+').','unchecked')]};
-    } catch {abort(signal);return {...row,findings:[...row.findings,finding('ZIP_ACCESS','ZIP accessibility not verified (network, CORS or timeout).','unchecked')]};}
-    finally{scope.close();}
-  }
   async function scan(base,signal,notify=()=>{},reserved=[],fetcher=fetch) {
     const source=url(base);
     const rows=index(await json(source,signal,fetcher),source,reserved);
@@ -132,16 +122,6 @@ const WorkspaceRepository = (() => {
     }
     await Promise.all(Array.from({length:Math.min(4,rows.length)},worker));
     abort(signal);
-    next=0;done=0;
-    notify(0,rows.length,{phase:'availability',rows});
-    async function accessibility(){
-      while(next<rows.length){
-        abort(signal);const i=next++;
-        if(rows[i].metadata==='passed')rows[i]=await head(rows[i],signal,fetcher);
-        notify(++done,rows.length,{phase:'availability',rows});
-      }
-    }
-    await Promise.all(Array.from({length:Math.min(4,rows.length)},accessibility));
     abort(signal);return rows;
   }
   function builderRows(rows) {

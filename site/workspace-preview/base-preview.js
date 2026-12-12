@@ -23,9 +23,9 @@ function render(){
  `<label class="inlinecheck"><input type="checkbox" data-key="preventSleep" ${s.preventSleep?'checked':''}>Keep the device awake <span class="default-tag">Default: on</span></label>`+
  '</div></details>';
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;});
- $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{foundationConfirmed=false;s[el.dataset.key]=el.type==='checkbox'?el.checked:el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else{$('base-form').querySelectorAll('[data-default-state]').forEach(tag=>{const key=tag.dataset.defaultState;tag.textContent=s[key]===initial[key]?'Default':s[key]===''?'Module setting':'Custom';});output();}};});
+ $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{foundationConfirmed=false;$('cart-foundation').textContent='Not confirmed';s[el.dataset.key]=el.type==='checkbox'?el.checked:el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else{$('base-form').querySelectorAll('[data-default-state]').forEach(tag=>{const key=tag.dataset.defaultState;tag.textContent=s[key]===initial[key]?'Default':s[key]===''?'Module setting':'Custom';});output();}};});
  $('base-form').querySelectorAll('.field-help-toggle').forEach(button=>{const detail=$(button.getAttribute('aria-controls'));if(openHelp.has(detail.id)){detail.hidden=false;button.setAttribute('aria-expanded','true');}button.onclick=()=>{detail.hidden=!detail.hidden;button.setAttribute('aria-expanded',String(!detail.hidden));};});
- $('base-version-choice')?.addEventListener('change',e=>{foundationConfirmed=false;s.moduleVersion=e.target.value==='current'?'current':'1.0.0';render();});
+ $('base-version-choice')?.addEventListener('change',e=>{foundationConfirmed=false;$('cart-foundation').textContent='Not confirmed';s.moduleVersion=e.target.value==='current'?'current':'1.0.0';render();});
  output();
 }
 

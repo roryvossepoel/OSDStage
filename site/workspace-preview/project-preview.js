@@ -190,10 +190,10 @@ function show(scroll = true, initial = false) {
   if (previous?.open) previous.close();
   previous?.remove();
   if (byId('app-dialog').open) byId('app-dialog').close();
-  const isEditor = D.types.includes(route);
+  const isEditor = D.types.includes(route) && foundationConfirmed && repositoryConfirmed;
 
   if (!isEditor) {
-    page = ['landing','start','repository','home','browse','review'].includes(route) ? route : route === 'base' ? 'start' : route === 'validation' ? 'browse' : 'landing';
+    page = ['landing','start','repository','home','browse','review'].includes(route) ? route : route === 'base' || D.types.includes(route) ? 'start' : route === 'validation' ? 'browse' : 'landing';
     if (['repository','home','review'].includes(page) && !foundationConfirmed) page = 'start';
     else if (['home','review'].includes(page) && !repositoryConfirmed) page = 'repository';
     if (page === 'home') category = 'home';
@@ -263,6 +263,9 @@ selectionToggle.hidden = false;
 selectionToggle.addEventListener('click', () => {
   selectionToggle.setAttribute('aria-expanded', String(selectionToggle.getAttribute('aria-expanded') !== 'true'));
 });
+document.querySelectorAll('#repository-step,#choose-step,#review-step').forEach(el=>el.addEventListener('click',event=>{
+  if(!foundationConfirmed&&page==='start'){event.preventDefault();say('Confirm the foundation settings first.');}
+}));
 window.addEventListener('hashchange', () => show());
 Workspace.init();
 appPicker = mountApps();

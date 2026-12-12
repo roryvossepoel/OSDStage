@@ -9,13 +9,13 @@ const Workspace = (() => {
   const repoTypes={Script:'scripts',Font:'fonts',Certificate:'certificates',Driver:'drivers'};
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null;
   let catalogCategory='all', limit=30, displayed=[];
-  let scanState={catalog:'pending',manifests:'pending',availability:'pending'};
+  let scanState={catalog:'pending',manifests:'pending',connection:'pending'};
   const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work and school collaboration',AdobeAcrobatUnified:'PDF reader and Acrobat',GoogleChromeEnterprise:'Enterprise browser',MozillaFirefoxEnterprise:'Enterprise browser',CiscoWebex:'Meetings and collaboration',ZoomWorkplace:'Meetings and collaboration',MicrosoftCompanyPortal:'Intune Company Portal',VisualStudioCode:'Code editor',CMTraceOpen:'Deployment log viewer','7Zip':'File compression',VisualCRedist:'Visual C++ runtime',DotNetRuntime:'.NET runtimes'};
   function host(value){try{return new URL(value).host;}catch{return '';}}
   function status(text){$('workspace-status').textContent=text;}
   function summary(data){
     const count=new Set(data.map(r=>r.owner)).size;
-    return {count,variants:data.length,valid:data.filter(r=>r.metadata==='passed'&&!R.hasError(r)).length,errors:data.filter(R.hasError).length,unverified:data.filter(r=>r.metadata!=='passed'&&!R.hasError(r)||r.metadata==='passed'&&r.reachability==='unchecked').length};
+    return {count,variants:data.length,valid:data.filter(r=>r.metadata==='passed'&&!R.hasError(r)).length,errors:data.filter(R.hasError).length,unverified:data.filter(r=>r.metadata!=='passed'&&!R.hasError(r)).length};
   }
   function setSource(value){
     const next=value?R.url(value):'';
@@ -32,7 +32,7 @@ const Workspace = (() => {
   }
   function configured(value){
     const base=BuilderScopes.baseState(project.base||{});
-    return {...base,source:value?'both':'builtin',catalog:value};
+    return {...base,enableBuiltIns:true,source:value?'both':'builtin',catalog:value};
   }
   function removals(value){return sourceRemovals(configured(value));}
   function showRemovalNotice(value){
@@ -41,18 +41,13 @@ const Workspace = (() => {
     el.textContent=count?'Changing the repository will remove '+count+' selected item(s) from your deployment.':'';
     return count;
   }
-  function stateFor(data,kind){
-    if(kind==='manifests'){
-      const pass=data.filter(r=>r.metadata==='passed').length;
-      const fail=data.filter(r=>r.metadata==='failed').length;
-      return {state:fail?'error':pass===data.length?'ok':'unknown',detail:pass+' / '+data.length+' variants have valid metadata'+(fail?' · '+fail+' failed':'')};
-    }
-    const eligible=data.filter(r=>r.metadata==='passed'), pass=eligible.filter(r=>r.reachability==='passed').length;
-    const fail=eligible.filter(r=>r.reachability==='failed').length;
-    return {state:fail?'error':eligible.length&&pass===eligible.length?'ok':'unknown',detail:pass+' / '+eligible.length+' archive URLs reachable'+(fail?' · '+fail+' missing':'')+(eligible.length>pass+fail?' · '+(eligible.length-pass-fail)+' not verified':'')};
+  function stateFor(data){
+    const pass=data.filter(r=>r.metadata==='passed'&&!R.hasError(r)).length;
+    const fail=data.filter(R.hasError).length;
+    return {state:fail?'error':pass===data.length?'ok':'unknown',detail:pass+' / '+data.length+' variants have valid metadata'+(fail?' · '+fail+' failed':'')+(data.length>pass+fail?' · '+(data.length-pass-fail)+' not verified':'')};
   }
   function drawChecks(){
-    const items=[['catalog','Catalog structure'],['manifests','Package manifests'],['availability','Archive accessibility']];
+    const items=[['catalog','Catalog structure'],['manifests','Package manifests'],['connection','Repository connection']];
     $('workspace-checks').innerHTML=items.map(([key,label])=>{
       const v=scanState[key], state=typeof v==='string'?v:v.state,detail=typeof v==='string'?'':v.detail;
       const icon={ok:'✓',error:'×',unknown:'!',pending:'·',running:'…'}[state]||'·';
@@ -68,22 +63,55 @@ const Workspace = (() => {
   }
   function resetCandidate(){
     candidate=null;
-    scanState={catalog:'pending',manifests:'pending',availability:'pending'};
+    scanState={catalog:'pending',manifests:'pending',connection:'pending'};
     $('workspace-use').disabled=true;
-    $('workspace-use').textContent='Use repository';
+    $('workspace-use').textContent='Done';
+    $('workspace-cancel').hidden=false;
+    $('workspace-cancel').textContent='Cancel';
     $('workspace-removals').hidden=true;
     $('workspace-findings').hidden=true;
     drawChecks();
   }
-  function showCandidate(value,data){
+  function applyCandidate(){
+    if(!candidate?.ready)return;
+    const snapshot=candidate;
+    if(source===snapshot.url){
+      rows=snapshot.rows;
+      appPicker?.replaceRows(R.builderRows(rows));
+    }else{
+      // Install the validated snapshot before the app picker is remounted.
+      commit('base',configured(snapshot.url));
+    }
+    candidate.applied=true;
+    scanState.connection={state:'ok',detail:'Connected · '+host(source)};
+    drawChecks();
+    const stats=summary(rows);
+    status('Repository connected · '+stats.count+' packages · '+stats.valid+' / '+stats.variants+' variants validated'+(stats.errors||stats.unverified?' · Some variants are unavailable':'')+'.');
+    $('workspace-use').textContent='Done';
+    $('workspace-use').disabled=false;
+    $('workspace-cancel').hidden=true;
+    $('workspace-disconnect').hidden=false;
+    $('workspace-removals').hidden=true;
+    $('workspace-load').textContent='Reload & validate';
+    $('workspace-repo-title').textContent='Manage your repository';
+    render();sidebar();if(page==='review')renderReview();
+  }
+  function showCandidate(value,data,alreadyConnected=false){
     const stats=summary(data);
-    candidate={url:value,rows:data,ready:data.length===0||stats.valid>0};
-    scanState={catalog:{state:'ok',detail:'Schema 2 catalog loaded · '+stats.count+' package IDs'},manifests:stateFor(data,'manifests'),availability:stateFor(data,'availability')};
+    candidate={url:value,rows:data,ready:data.length===0||stats.valid>0,applied:alreadyConnected};
+    scanState={catalog:{state:'ok',detail:'Schema 2 catalog loaded · '+stats.count+' package IDs'},manifests:stateFor(data),connection:alreadyConnected?{state:'ok',detail:'Connected · '+host(value)}:'pending'};
     drawChecks();showFindings(data);
-    status(data.length===0?'Catalog is empty. You can connect it and add packages later.':stats.valid+' / '+stats.variants+' variants available by metadata'+(stats.errors?' · '+stats.errors+' failed':'')+(stats.unverified?' · '+stats.unverified+' not fully verified':'')+'. Archive integrity not checked.');
+    if(alreadyConnected){
+      status('Repository connected · '+stats.count+' packages · '+stats.valid+' / '+stats.variants+' variants validated.');
+      $('workspace-use').textContent='Done';$('workspace-use').disabled=false;$('workspace-cancel').hidden=true;
+      return;
+    }
+    if(!candidate.ready){status('No valid package metadata was found. The current repository is unchanged.');return;}
     const n=showRemovalNotice(value);
-    $('workspace-use').textContent=n?'Use repository and remove '+n+' selection(s)':value===source?'Apply validated repository':'Use repository';
-    $('workspace-use').disabled=!candidate.ready;
+    if(!n&&stats.valid===stats.variants){applyCandidate();return;}
+    status(stats.valid+' / '+stats.variants+' variants have valid metadata. Review the findings before connecting.');
+    $('workspace-use').textContent=n?'Connect and remove '+n+' selection(s)':'Connect valid packages';
+    $('workspace-use').disabled=false;
   }
   function openRepo(button){
     trigger=button;
@@ -92,9 +120,8 @@ const Workspace = (() => {
     $('workspace-url').value=source;
     $('workspace-repo-title').textContent=source?'Manage your repository':'Connect your repository';
     $('workspace-disconnect').hidden=!source;
-    $('workspace-load').textContent=source?'Reload & validate':'Load & validate';
-    $('workspace-cancel').textContent='Cancel';
-    if(source){showCandidate(source,rows);status('Last validation · '+$('workspace-status').textContent);}
+    $('workspace-load').textContent=source?'Reload & validate':'Connect & validate';
+    if(source)showCandidate(source,rows,true);
     else status('Enter a catalog URL to begin.');
     dialog.showModal();
     $('workspace-url').focus();
@@ -117,8 +144,7 @@ const Workspace = (() => {
       const data=await R.scan(value,request.signal,(done,total,p)=>{
         if(controller!==request)return;
         if(p.phase==='catalog'){scanState.catalog={state:'ok',detail:'Schema 2 catalog loaded'};scanState.manifests={state:'running',detail:'0 / '+total+' checked'};}
-        else if(p.phase==='manifests')scanState.manifests=done===total?stateFor(p.rows,'manifests'):{state:'running',detail:done+' / '+total+' checked'};
-        else if(p.phase==='availability'){scanState.manifests=stateFor(p.rows,'manifests');scanState.availability=done===total?stateFor(p.rows,'availability'):{state:'running',detail:done+' / '+total+' checked'};}
+        else if(p.phase==='manifests')scanState.manifests=done===total?stateFor(p.rows):{state:'running',detail:done+' / '+total+' checked'};
         drawChecks();
       },reserved);
       if(controller===request&&!request.signal.aborted)showCandidate(value,data);
@@ -133,16 +159,12 @@ const Workspace = (() => {
     $('workspace-repo-dialog').close();
   }
   function useRepo(){
-    if(busy||!candidate?.ready||$('workspace-url').value.trim()!==candidate.url&&R.url($('workspace-url').value.trim())!==candidate.url)return;
-    const snapshot=candidate;
-    if(source===snapshot.url){
-      rows=snapshot.rows;
-      appPicker?.replaceRows(R.builderRows(rows));render();if(page==='review')renderReview();
-    }else{
-      // The exact validated snapshot is installed before the builder is remounted.
-      commit('base',configured(snapshot.url));
-    }
-    closeRepo();
+    if(busy||!candidate?.ready)return;
+    if(candidate.applied){closeRepo();return;}
+    let value;
+    try{value=R.url($('workspace-url').value.trim());}catch{return;}
+    if(value!==candidate.url)return;
+    applyCandidate();
   }
   function disconnect(){
     if(busy||!source)return;
@@ -183,7 +205,7 @@ const Workspace = (() => {
     const label=chosen?'Edit':item.app||item.source==='Repository'?'Add':'Configure';
     const icon=item.icon?'<img src="'+esc(item.icon)+'" alt="">':'▦';
     const summary=item.source==='Repository'?item.description:item.description;
-    const detail='<details><summary>Details &amp; command</summary><p>'+esc(item.id)+' · '+esc(item.vendor)+' · '+esc(item.arch.map(a=>a==='any'?'Any architecture':a).join(', '))+'</p>'+(item.command?'<code>'+esc(item.command)+'</code>':'')+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>'+(item.variants?'<p>'+item.variants.map(r=>esc(r.architecture)+': '+esc(r.metadata)+(R.hasError(r)?' · '+esc(r.findings.filter(f=>f.severity==='error').map(f=>f.message).join(' ')):r.reachability==='unchecked'?' · Archive accessibility not verified':'')).join('<br>')+'</p>':'')+'</details>';
+    const detail='<details><summary>Details &amp; command</summary><p>'+esc(item.id)+' · '+esc(item.vendor)+' · '+esc(item.arch.map(a=>a==='any'?'Any architecture':a).join(', '))+'</p>'+(item.command?'<code>'+esc(item.command)+'</code>':'')+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>'+(item.variants?'<p>'+item.variants.map(r=>esc(r.architecture)+': '+esc(r.metadata)+(R.hasError(r)?' · '+esc(r.findings.filter(f=>f.severity==='error').map(f=>f.message).join(' ')):'')).join('<br>')+'</p>':'')+'</details>';
     const action=browsing?'':(chosen?'<span class="workspace-ok workspace-muted">✓ Selected</span>':'')+'<button type="button" class="project-action '+(available?'primary':'')+'" data-component="'+i+'"'+(available?'':' disabled')+'>'+esc(available?label:'Unavailable')+'</button>';
     return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+'"><div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p>'+esc(summary)+'</p></div></div><div class="workspace-card-actions">'+action+'</div>'+detail+'</article>';
   }
@@ -192,8 +214,12 @@ const Workspace = (() => {
     $('workspace-catalog-title').textContent=browsing?'Explore the catalog':'Choose components';
     $('workspace-catalog-description').textContent=browsing?'Find components and their PowerShell commands.':'Add the apps and settings for your deployment.';
     $('browse-create').hidden=!browsing;
+    $('catalog-repo-line').hidden=!browsing;
+    const repoTab=document.querySelector('[data-workspace-category="repository"]');
+    repoTab.hidden=!source&&!browsing;
+    if(repoTab.hidden&&catalogCategory==='repository'){catalogCategory='all';document.querySelectorAll('[data-workspace-category]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.workspaceCategory==='all')));}
     $('workspace-arch-note').hidden=browsing;
-    $('browse-repo-guide').hidden=!!source||!(browsing||catalogCategory==='repository');
+    $('browse-repo-guide').hidden=!!source||!browsing;
     const matches=[...builtInItems(),...repositoryItems()].filter(item=>{
       const inCategory=catalogCategory==='all'||catalogCategory==='apps'&&item.source==='Built-in'&&item.type==='App'||catalogCategory==='settings'&&item.source==='Built-in'&&item.type==='Configuration'||catalogCategory==='repository'&&item.source==='Repository';
       return inCategory&&(!q||[item.id,item.name,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
@@ -204,11 +230,17 @@ const Workspace = (() => {
     $('workspace-more').hidden=matches.length<=limit;
     $('workspace-more').textContent='Show '+Math.min(30,Math.max(0,matches.length-limit))+' more';
   }
+  function connectionLabel(){return source?'Connected · '+summary(rows).count+' packages':'Built-in only';}
   function render(){
-    const stats=summary(rows);
-    $('workspace-connection').textContent=source?'Repository connected · '+stats.count+' packages'+(stats.errors?' · '+stats.errors+' issues':''):'Built-in components';
-    $('catalog-connect').textContent=source?'Manage repository':'Connect repository';
-    document.querySelectorAll('[data-repo-guide]').forEach(el=>{el.hidden=!!source;});
+    const stats=summary(rows), connected=!!source, problems=stats.errors+stats.unverified;
+    $('workspace-connection').textContent=connected?'Repository connected · '+stats.count+' packages'+(problems?' · '+problems+' issues':''):'Built-in components';
+    $('catalog-connect').textContent=connected?'Manage repository':'Connect repository';
+    $('foundation-catalog').textContent=connected?'✓ Repository connected':'No repository connected';
+    $('foundation-catalog').classList.toggle('workspace-ok',connected);
+    $('foundation-repository-detail').textContent=connected?host(source)+' · '+stats.count+' packages · '+stats.valid+' / '+stats.variants+' variants validated'+(problems?' · '+problems+' unavailable':''):'You can continue with the built-in catalog.';
+    $('foundation-connect').textContent=connected?'Manage repository':'Connect repository';
+    $('repository-continue').textContent=connected?'Choose components →':'Continue without a repository →';
+    document.querySelectorAll('[data-repo-guide]').forEach(el=>{el.hidden=connected;});
     drawCatalog();
   }
   function reviewIssues(p){
@@ -235,12 +267,8 @@ const Workspace = (() => {
     $('workspace-repo-dialog').onclose=()=>{const b=$('workspace-disconnect');delete b.dataset.confirm;b.textContent='Disconnect';trigger?.focus();trigger=null;};
     $('workspace-use').onclick=useRepo;
     $('workspace-disconnect').onclick=disconnect;
-    $('foundation-continue').onclick=()=>{
-      const base=BuilderScopes.baseState(project.base||{});
-      const errors=BuilderScopes.validateBase(base);
-      if(errors.length){say(errors.map(e=>e.message).join(' '));return;}
-      foundationConfirmed=true;
-      if(!project.base)commit('base',base);
+    $('repository-continue').onclick=()=>{
+      repositoryConfirmed=true;
       location.hash=link('home');
     };
     $('workspace-search').oninput=()=>{limit=30;drawCatalog();};
@@ -264,7 +292,7 @@ const Workspace = (() => {
     fetch('../metadata/builtins.json',{credentials:'omit',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Metadata unavailable');return r.json();}).then(data=>{if(Array.isArray(data.Packages)){metadata=data.Packages;drawCatalog();}}).catch(()=>{});
     render();
   }
-  return {init,render,setSource,builderLoad,reviewIssues};
+  return {init,render,setSource,builderLoad,reviewIssues,connectionLabel};
 })();
 const AppCatalog={
   load:(...args)=>Workspace.builderLoad(...args),
