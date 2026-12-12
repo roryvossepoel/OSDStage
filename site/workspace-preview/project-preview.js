@@ -5,7 +5,7 @@ const byId = id => document.getElementById(id);
 const link = key => '#/' + key;
 const clone = data => JSON.parse(JSON.stringify(data));
 let project = {base:null, parts:{}}, appPicker, noticeTimer, previousNotice;
-let page = 'home', category = 'home', editorTrigger, lastSelections = '';
+let page = 'landing', category = 'home', editorTrigger, lastSelections = '', foundationConfirmed = false;
 
 function persist() { /* No persistent storage of repository URLs or project values in preview. */ }
 
@@ -60,7 +60,7 @@ function commit(key, state) {
 }
 
 function current() {
-  return location.hash.startsWith('#/') ? location.hash.slice(2) : 'home';
+  return location.hash.startsWith('#/') ? location.hash.slice(2) : 'landing';
 }
 
 function announceAddition(items) {
@@ -70,7 +70,7 @@ function announceAddition(items) {
 function sidebar() {
   Workspace.render();
   const items = D.selections(project), list = byId('selection-list');
-  const reviewing = page === 'review', choosing = page !== 'start' && !reviewing;
+  const reviewing = page === 'review', choosing = page === 'home';
   const count = items.length + (items.length === 1 ? ' item' : ' items');
   byId('selection-review').hidden = !choosing || !items.length;
   byId('mobile-review').hidden = !choosing || !items.length;
@@ -129,7 +129,8 @@ function updateCards() {
   } else {
     catalog.textContent = 'Add a catalog for your own apps';
   }
-  byId('foundation-connect').textContent = repositoryEnabled ? 'Edit repository' : 'Connect repository';
+  byId('foundation-connect').textContent = repositoryEnabled ? 'Manage repository' : 'Connect repository';
+  byId('foundation-final').textContent = base.final;
   byId('app-repository-setup').hidden = repositoryEnabled;
   byId('repository-setup').hidden = repositoryEnabled;
   byId('repository-packages').hidden = !repositoryEnabled;
@@ -155,7 +156,7 @@ function reviewIssue(issue) {
 }
 
 function renderReview() {
-  const out = D.build(project, appPicker?.catalogRows), feedback = byId('review-help');
+  const out = WorkspaceCode.build(project, appPicker?.catalogRows), feedback = byId('review-help');
   out.issues.push(...Workspace.reviewIssues(project));
   byId('review-output').hidden = !!out.issues.length;
   if (out.issues.length) {
@@ -201,23 +202,30 @@ function show(scroll = true, initial = false) {
   const isEditor = route === 'base' || D.types.includes(route);
 
   if (!isEditor) {
-    page = ['start', 'review', 'validation'].includes(route) ? route : 'home';
+    page = ['landing','start','home','browse','review'].includes(route) ? route : route === 'validation' ? 'browse' : 'landing';
+    if ((page === 'home' || page === 'review') && !foundationConfirmed) page = 'start';
     if (page === 'home') category = 'home';
-  } else if (initial && route !== 'base') {
-    page = category = 'home';
+  } else if (initial) {
+    page = route === 'base' || !foundationConfirmed ? 'start' : 'home';
+    category = 'home';
   }
-  const starting = page === 'start', reviewing = page === 'review', validating = page === 'validation';
+  const starting = page === 'start', reviewing = page === 'review', browsing = page === 'browse', landing = page === 'landing';
   byId('choose-step').href = link('home');
-  const step = starting ? 'start-step' : reviewing ? 'review-step' : validating ? 'validation-step' : 'choose-step';
+  const step = starting ? 'start-step' : reviewing ? 'review-step' : 'choose-step';
   for (const link of document.querySelectorAll('.project-steps a')) {
     if (link.id === step) link.setAttribute('aria-current', 'step');
     else link.removeAttribute('aria-current');
   }
+  byId('workspace-landing').hidden = !landing;
+  byId('workspace-navigation').hidden = landing;
+  byId('workspace-steps').hidden = browsing;
+  byId('workspace-columns').hidden = landing;
+  byId('workspace-columns').classList.toggle('workspace-single',landing||starting||browsing);
+  byId('workspace-intro').hidden = !landing;
   byId('foundation-view').hidden = !starting;
-  byId('choose-view').hidden = starting || reviewing || validating;
-  byId('workspace-validation').hidden = !validating;
+  byId('choose-view').hidden = starting || reviewing || landing;
   byId('review-view').hidden = !reviewing;
-  byId('project-aside').hidden = false;
+  byId('project-aside').hidden = landing || starting || browsing;
   for (const tab of document.querySelectorAll('[data-category]')) {
     if (tab.dataset.category === category) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
@@ -236,16 +244,15 @@ function show(scroll = true, initial = false) {
     editor.setAttribute('aria-labelledby', titleId);
     editor.innerHTML = inlineEditors[isBase ? 'base' : 'component'];
     byId('main').append(editor);
-    const connecting = isBase && editorTrigger?.dataset.baseFocus === 'source';
-    if (isBase) mountBase(connecting); else mountComponent(route);
+    if (isBase) mountBase(false); else mountComponent(route);
     const cancel = () => { location.hash = link(page); };
     editor.oncancel = event => { event.preventDefault(); cancel(); };
     editor.querySelector('[data-cancel]').onclick = cancel;
     editor.querySelector('.dialog-close').onclick = cancel;
     editor.showModal();
-    (connecting ? byId('base-catalog') : byId(titleId)).focus();
+    byId(titleId).focus();
   } else if (scroll) {
-    const fallback = starting ? byId('foundation-view') : reviewing ? byId('review-view') : validating ? byId('workspace-validation') : byId('workspace-search');
+    const fallback = landing ? byId('workspace-landing') : starting ? byId('foundation-view') : reviewing ? byId('review-view') : byId('workspace-search');
     const target = editorTrigger?.isConnected && editorTrigger !== document.body ? editorTrigger : fallback;
     editorTrigger = null;
     target.focus({preventScroll:true});

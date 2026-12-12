@@ -29,4 +29,13 @@ test('quick scan checks manifests and HEAD only, CORS is unverified',async()=>{
  assert.equal(rows.length,3);assert(rows.every(r=>r.metadata==='passed'&&r.reachability==='unchecked'));assert(!calls.some(([u,m])=>u.endsWith('.zip')&&m==='GET'));
  assert(!JSON.stringify(R.exportRows(rows)).includes('example.test'));
 });
-test('invalid ZIP does not pass structure checks',()=>{assert.throws(()=>R.inspectZip(new Uint8Array(24),'App'));});
+test('browser API exposes metadata checks only, no archive download or ZIP inspection',()=>{
+ assert.equal(R.full,undefined);assert.equal(R.inspectZip,undefined);
+});
+test('reports separate catalog, manifest and accessibility stages without GET of archives',async()=>{
+ const phases=[],calls=[];
+ const fetcher=async(u,o)=>{calls.push([u,o.method||'GET']);if(u===base)return new Response(JSON.stringify(catalog));if(o.method==='HEAD')return new Response(null,{status:200});const a=u.includes('/arm/')?'arm64':u.includes('/neutral/')?'any':'x64';return new Response(JSON.stringify(manifest(a)));};
+ const rows=await R.scan(base,new AbortController().signal,(_n,_total,p)=>phases.push(p.phase),[],fetcher);
+ assert.equal(phases[0],'catalog');assert(phases.includes('manifests'));assert.equal(phases.at(-1),'availability');assert(rows.every(r=>r.reachability==='passed'));
+ assert(!calls.some(([u,m])=>u.endsWith('.zip')&&m==='GET'));
+});
