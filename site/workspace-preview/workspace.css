@@ -45,68 +45,42 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-categories{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0;border-bottom:1px solid var(--edge)}
 .workspace-categories button{border:0;border-bottom:2px solid transparent;background:none;color:var(--soft);border-radius:0;font:inherit;font-size:.86rem;font-weight:650;padding:10px 12px}
 .workspace-categories button[aria-pressed=true]{color:var(--accent);border-bottom-color:var(--accent)}
-/* Shared component presentation; switching view does not recreate the cards. */
+/* One compact component card layout; reuse the Foundation help popovers. */
 #workspace-catalog{container-type:inline-size}
 #workspace-catalog .workspace-section-head h2{margin:0;font-size:1.375rem;font-weight:650;line-height:1.3;letter-spacing:-.025em}
 #workspace-catalog .workspace-section-head p{margin:4px 0 0;font-size:1rem;line-height:1.65}
-.workspace-catalog-toolbar{display:flex;align-items:stretch;gap:12px;min-width:0}
+.workspace-catalog-toolbar{display:flex;align-items:stretch;min-width:0}
 .workspace-component-search{position:relative;flex:1;min-width:0}
 .workspace-component-search svg{position:absolute;left:13px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--soft);pointer-events:none}
 #workspace-search{display:block;width:100%;margin:0;padding:9px 12px 9px 40px;font-size:1rem}
-.workspace-view-switch{display:flex;align-items:center;gap:3px;flex:none;padding:3px;border:1px solid var(--edge);border-radius:8px;background:var(--paper)}
-.workspace-view-switch button{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:7px;border:0;border-radius:5px;background:transparent;color:var(--soft)}
-.workspace-view-switch button svg{width:20px;height:20px}
-.workspace-view-switch button:hover{background:var(--wash);color:var(--accent)}
-.workspace-view-switch button[aria-pressed=true]{background:var(--builder-selection);color:var(--accent)}
 .workspace-count{margin:12px 0 10px;font-size:.875rem}
-.workspace-items{display:grid;min-width:0}
-.workspace-items[data-view=cards]{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
-.workspace-items[data-view=cards]:has(.workspace-card details[open]){align-items:start}
-.workspace-items[data-view=list]{grid-template-columns:minmax(0,1fr);gap:0}
-.workspace-card{display:grid;min-width:0;align-items:start;gap:10px 12px;grid-template-columns:minmax(0,1fr) auto}
-.workspace-card-head{grid-area:head;display:flex;align-items:flex-start;gap:12px;min-width:0}
+.workspace-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch;min-width:0}
+.workspace-card{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:start;gap:12px;min-width:0;padding:18px;border:1px solid light-dark(#d7e5de,#314b42);border-radius:12px;background:light-dark(#f3f8f5,#172b25)}
+.workspace-card.is-browse{grid-template-columns:minmax(0,1fr)}
+.workspace-card:hover{border-color:var(--builder-border)}
+.workspace-card.selected{background:light-dark(#e0f0e7,#234438);border-color:light-dark(#7cb49d,#548773)}
+.workspace-card-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .workspace-card-icon{height:36px;width:36px;flex:none;display:grid;place-items:center;color:var(--accent)}
 .workspace-card-icon :is(img,svg){width:32px;height:32px;object-fit:contain}
-.workspace-card-name{min-width:0}
-.workspace-card-name h3{margin:0;color:var(--ink);font-size:1rem;font-weight:650;letter-spacing:0;line-height:1.4;overflow-wrap:anywhere}
+.workspace-card-name{min-width:0;flex:1}
+.workspace-card-title{line-height:1.4;overflow-wrap:anywhere}
+.workspace-card-name h3{display:inline;margin:0;color:var(--ink);font-size:1rem;font-weight:650;letter-spacing:0;line-height:1.4}
+.workspace-card-title .field-help-toggle{vertical-align:middle;margin-left:4px}
 .workspace-card-name p{font-size:.875rem;line-height:1.5;color:var(--soft);margin:3px 0 0;overflow-wrap:anywhere}
-.workspace-card-actions{grid-area:actions;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;align-self:start;min-width:0}
-.workspace-card-actions .project-action{min-height:36px;width:100px;padding:6px 8px;font-size:.875rem}
-.workspace-selected{display:inline-flex;align-items:center;gap:4px;color:light-dark(#11683f,#80d8a5);font-size:.8rem;font-weight:600;white-space:nowrap}
-.workspace-selected svg{width:16px;height:16px;flex:none}
-#workspace-items .workspace-card details{grid-area:details;min-width:0;border:0;padding:0;margin:0;font-size:.83rem;color:var(--soft);overflow-wrap:anywhere}
-#workspace-items .workspace-card details>summary{display:flex;align-items:center;gap:4px;width:fit-content;margin:0;padding:4px 0;border:0;list-style:none;cursor:pointer;color:var(--accent);font-size:.8125rem;font-weight:600;line-height:1.45}
-.workspace-card summary::-webkit-details-marker{display:none}
-.workspace-card summary svg{width:14px;height:14px;flex:none}
-.workspace-card details[open]>summary svg{transform:rotate(90deg)}
-.workspace-card-detail-body{margin:6px 0 0}
-.workspace-card-detail-body p{margin:0 0 8px;font-size:.83rem;line-height:1.55}
-.workspace-card-detail-body p:last-child{margin:8px 0 0}
-.workspace-card code{display:block;padding:8px;background:var(--wash);border-radius:5px;overflow-wrap:anywhere;white-space:pre-wrap;margin:8px 0}
-.workspace-card details a{color:var(--accent);font-weight:600}
-.workspace-items[data-view=cards] .workspace-card{grid-template-areas:"head head" "details actions";grid-template-rows:minmax(0,1fr) auto;border:1px solid var(--edge);border-radius:12px;padding:16px;background:var(--paper)}
-.workspace-items[data-view=cards] .workspace-card.selected{border-color:var(--builder-border);background:color-mix(in srgb,var(--paper) 78%,var(--builder-selection))}
-.workspace-items[data-view=cards] .workspace-card:hover{border-color:var(--builder-border);background:color-mix(in srgb,var(--paper) 88%,var(--builder-selection))}
-.workspace-items[data-view=cards] .workspace-card:has(details[open]){grid-template-areas:"head actions" "details details";grid-template-rows:auto auto}
-.workspace-items[data-view=cards] .workspace-card details{align-self:center}
-.workspace-items[data-view=cards] .workspace-card.is-browse{grid-template-areas:"head head" "details details"}
-.workspace-items[data-view=list] .workspace-card{grid-template-areas:"head actions" "details actions";gap:3px 12px;padding:10px 8px;border:0;border-bottom:1px solid var(--edge);background:transparent}
-.workspace-items[data-view=list] .workspace-card:last-of-type{border-bottom:0}
-.workspace-items[data-view=list] .workspace-card:hover,.workspace-items[data-view=list] .workspace-card.selected{background:color-mix(in srgb,var(--paper) 66%,var(--builder-selection))}
-.workspace-items[data-view=list] .workspace-card details{margin-left:48px!important}
-.workspace-items[data-view=list] .workspace-card-actions{align-self:center}
-.workspace-items[data-view=list] .workspace-card.is-browse{grid-template-areas:"head head" "details details"}
+.workspace-card .workspace-component-action{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;align-self:start;justify-self:end}
+.workspace-component-action svg{width:20px;height:20px}
+.workspace-component-action.primary:hover{background:color-mix(in srgb,var(--accent) 90%,var(--ink))}
+.workspace-component-action:disabled{opacity:.5;cursor:not-allowed}
+.workspace-component-meta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:9px 0 12px;font-size:.85rem}
+.workspace-component-meta dt{color:var(--soft)}
+.workspace-component-meta dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
+.workspace-component-command,.workspace-component-variants{margin:10px 0}
+.workspace-component-command>span,.workspace-component-variants>span{display:block;font-weight:600;color:var(--ink);font-size:.85rem}
+.workspace-component-command code{display:block;padding:8px;margin:5px 0 0;background:var(--wash);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem}
+.workspace-component-variants ul{margin:4px 0;padding-left:18px;font-size:.83rem}
 .workspace-items .workspace-empty{grid-column:1/-1}
-@container(max-width:680px){
-  .workspace-items[data-view=cards]{grid-template-columns:minmax(0,1fr)}
-}
-@container(max-width:420px){
-  .workspace-card-actions{gap:4px}
-  .workspace-card-actions .project-action{width:90px}
-  .workspace-items[data-view=cards] .workspace-card:has(details[open]){grid-template-areas:"head head" "details details" "actions actions";grid-template-rows:auto}
-  .workspace-items[data-view=list] .workspace-card-actions{flex-direction:column;align-items:flex-end}
-  .workspace-items[data-view=list] .workspace-card{padding-inline:0;column-gap:8px}
-}
+@container(max-width:680px){.workspace-items{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:420px){.workspace-card{padding:14px;gap:8px}.workspace-card-head{gap:9px}}
 .workspace-ok{color:light-dark(#11683f,#80d8a5)}.workspace-error{color:light-dark(#ad3030,#ff9d9d)}.workspace-unknown{color:light-dark(#98621a,#f3cf80)}
 .workspace-note{font-size:.79rem;color:var(--soft);line-height:1.6;margin:12px 0}
 .workspace-repo-dialog{width:min(720px,calc(100vw - 32px))}
@@ -149,25 +123,25 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 
 .workspace-base-form .base-field{margin:0 0 16px}
 .workspace-base-form .field-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-bottom:6px;min-height:28px;flex-wrap:wrap}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:28px;padding:3px;border:0;border-radius:50%;background:transparent;color:var(--soft);cursor:pointer}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-toggle:hover,:is(.workspace-base-form,.workspace-repo-dialog) .field-help-toggle[aria-expanded=true]{background:var(--builder-selection);color:var(--accent)}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:28px;padding:3px;border:0;border-radius:50%;background:transparent;color:var(--soft);cursor:pointer}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-toggle:hover,:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-toggle[aria-expanded=true]{background:var(--builder-selection);color:var(--accent)}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .workspace-base-form .field-heading label{font-size:1rem;font-weight:650}
 .workspace-base-form input:not([type=checkbox]),.workspace-base-form select{display:block;width:100%;min-height:44px;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:6px;padding:9px 12px;font:inherit;font-size:.92rem}
 /* Non-modal help remains outside the form layout. */
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-popover{display:none;position:fixed;inset:auto;margin:0;width:min(360px,calc(100vw - 24px));max-width:none;padding:12px 15px;overflow:visible;border:1px solid var(--edge);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 6px 24px #102e3026;white-space:normal;text-align:left;font-size:.875rem;line-height:1.6}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-popover:popover-open{display:block}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-popover:not([data-positioned]){visibility:hidden}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-popover:focus{outline:none}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-popover::before{content:"";position:absolute;left:var(--help-arrow-x,28px);width:10px;height:10px;background:var(--paper);transform:translateX(-50%) rotate(45deg);pointer-events:none}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-popover[data-side="below"]::before{top:-6px;border-top:1px solid var(--edge);border-left:1px solid var(--edge)}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-popover[data-side="above"]::before{bottom:-6px;border-bottom:1px solid var(--edge);border-right:1px solid var(--edge)}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-body{position:relative;max-height:var(--help-body-height,calc(100dvh - 50px));overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-body strong{display:block;font-weight:650;font-size:.9rem;margin:0 0 5px}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-copy{color:var(--soft)}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-copy a{display:inline-block;margin-top:6px;color:var(--accent);font-weight:600}
-:is(.workspace-base-form,.workspace-repo-dialog) .field-help-copy a:focus-visible{outline-offset:1px}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-popover{display:none;position:fixed;inset:auto;margin:0;width:min(360px,calc(100vw - 24px));max-width:none;padding:12px 15px;overflow:visible;border:1px solid var(--edge);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 6px 24px #102e3026;white-space:normal;text-align:left;font-size:.875rem;line-height:1.6}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-popover:popover-open{display:block}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-popover:not([data-positioned]){visibility:hidden}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-popover:focus{outline:none}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-popover::before{content:"";position:absolute;left:var(--help-arrow-x,28px);width:10px;height:10px;background:var(--paper);transform:translateX(-50%) rotate(45deg);pointer-events:none}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-popover[data-side="below"]::before{top:-6px;border-top:1px solid var(--edge);border-left:1px solid var(--edge)}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-popover[data-side="above"]::before{bottom:-6px;border-bottom:1px solid var(--edge);border-right:1px solid var(--edge)}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-body{position:relative;max-height:var(--help-body-height,calc(100dvh - 50px));overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-body strong{display:block;font-weight:650;font-size:.9rem;margin:0 0 5px}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-copy{color:var(--soft)}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-copy a{display:inline-block;margin-top:6px;color:var(--accent);font-weight:600}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card) .field-help-copy a:focus-visible{outline-offset:1px}
 .workspace-base-form .base-advanced{border:0;padding:12px 0}
 .workspace-base-form .base-advanced summary{cursor:pointer;font-size:.92rem;font-weight:650;color:var(--ink)}
 .workspace-base-form .advanced-fields{padding-top:12px}
