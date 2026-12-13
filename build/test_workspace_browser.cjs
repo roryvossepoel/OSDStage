@@ -133,6 +133,13 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#base-moduleSource').isVisible(),true);
     assert.equal(await page.locator('#base-enableBuiltIns').count(),0);
     assert.equal(await page.locator('#base-advanced').getAttribute('open'),null);
+    const advancedBorders=()=>page.locator('#base-advanced').evaluate(el=>{const s=getComputedStyle(el);return [s.borderTopWidth,s.borderBottomWidth];});
+    assert.deepEqual(await advancedBorders(),['0px','0px']);
+    await page.locator('#base-advanced summary').click();
+    assert.equal(await page.locator('#base-advanced').getAttribute('open'),'');
+    assert.deepEqual(await advancedBorders(),['0px','0px']);
+    await page.locator('#base-advanced summary').click();
+    assert.equal(await page.locator('#base-advanced').getAttribute('open'),null);
     assert.equal(await page.locator('#workspace-page-title').textContent(),'Create a deployment');
     assert.equal(await page.locator('#workspace-deployment-eyebrow').isVisible(),true);
     assert.equal(await page.locator('#cart-foundation').textContent(),'Default settings');
