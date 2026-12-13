@@ -190,6 +190,19 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #project-summary{background:linear-gradient(120deg,light-dark(#f0f8f2,#173027),light-dark(#f5faf9,#162a2b));border-color:light-dark(#cfe4d7,#315246);border-radius:12px}
 #project-summary .selection-heading{margin-bottom:10px}
 #project-summary .project-list{margin-top:8px}
+#project-summary .project-list li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:start;gap:8px;padding:12px 0}
+#project-summary .selection-component-icon{width:26px;height:26px;display:grid;place-items:start center;color:var(--accent)}
+#project-summary .selection-component-icon :is(img,svg){display:block;width:24px;height:24px;object-fit:contain}
+#project-summary .selection-label{padding:0;text-decoration:none}
+#project-summary .selection-label strong{font-size:.95rem;font-weight:650;line-height:1.4;text-decoration:none}
+#project-summary .selection-label small{font-size:.83rem;line-height:1.5}
+#project-summary .selection-item-actions{display:flex;align-items:start;gap:2px}
+#project-summary .selection-icon-button{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:4px;border:0;border-radius:6px;background:transparent;color:var(--soft)}
+#project-summary .selection-icon-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#project-summary .selection-icon-button:hover{background:var(--wash);color:var(--accent)}
+#project-summary .selection-icon-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.workspace-remove-dialog{width:min(440px,calc(100vw - 32px))}
+#selection-remove-name{overflow-wrap:anywhere}
 #review-view .codebox{margin-top:10px}
 #review-view #review-code.ps-code{white-space:normal;line-height:1.55;font-size:13px;padding:10px 0;overflow:auto;max-height:68vh}
 #review-code .ps-line{min-height:1.55em;grid-template-columns:3.4em minmax(0,1fr)}

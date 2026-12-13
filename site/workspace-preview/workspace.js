@@ -10,7 +10,33 @@ const Workspace = (() => {
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
   let catalogCategory='all', limit=30, displayed=[];
   let scanState={catalog:'pending',manifests:'pending',connection:'pending'};
-  const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work and school collaboration',AdobeAcrobatUnified:'PDF reader and Acrobat',GoogleChromeEnterprise:'Enterprise browser',MozillaFirefoxEnterprise:'Enterprise browser',CiscoWebex:'Meetings and collaboration',ZoomWorkplace:'Meetings and collaboration',MicrosoftCompanyPortal:'Intune Company Portal',VisualStudioCode:'Code editor',CMTraceOpen:'Deployment log viewer','7Zip':'File compression',VisualCRedist:'Visual C++ runtime',DotNetRuntime:'.NET runtimes'};
+  const descriptions={
+    "Microsoft365Apps": "Microsoft 365 productivity apps",
+    "MicrosoftTeams": "Chat, meetings and collaboration",
+    "AdobeAcrobatUnified": "PDF viewing and licensed editing",
+    "GoogleChromeEnterprise": "Enterprise web browser",
+    "MozillaFirefoxEnterprise": "Enterprise web browser",
+    "CiscoWebex": "Online meetings and messaging",
+    "ZoomWorkplace": "Video meetings and collaboration",
+    "7Zip": "File compression and extraction",
+    "VisualStudioCode": "Code editing and development tools",
+    "VisualCRedist": "Runtime libraries for Visual C++ apps",
+    "DotNetRuntime": "Install .NET and desktop runtimes",
+    "MicrosoftCompanyPortal": "Access company apps and resources",
+    "CMTraceOpen": "View deployment and CMTrace-format logs",
+    "WindowsInboxCleanup": "Remove selected inbox apps or inspect the cleanup plan",
+    "WindowsFeatures": "Enable or disable optional Windows features",
+    "WindowsCapabilities": "Add or remove Features on Demand",
+    "WiFiProfiles": "Configure Wi-Fi network profiles",
+    "Certificates": "Stage public CA certificates from your catalog",
+    "EnvironmentVariables": "Set machine variables and extend PATH",
+    "FileSystem": "Copy, create or remove files and folders",
+    "Services": "Configure service startup and running states",
+    "DesktopSettings": "Configure Start menu and taskbar pins",
+    "DefaultAssociations": "Set default apps for files and protocols",
+    "RegistrySettings": "Configure machine registry keys and values",
+    "WindowsUpdate": "Install updates or scan, with optional drivers and firmware"
+  };
   function host(value){try{return new URL(value).host;}catch{return '';}}
   function status(text){$('workspace-status').textContent=text;}
   function summary(data){
@@ -176,7 +202,7 @@ const Workspace = (() => {
     const fromMetadata=metadata.length?metadata:[...APPS,...definitions.filter(([,d])=>d.catalogId).map(([,d])=>({Id:d.catalogId,DisplayName:d.title,Architectures:['any'],PackageType:'Script'}))];
     return fromMetadata.map(m=>{
       const app=APPS.find(a=>a.Id===m.Id),route=definitions.find(([,d])=>d.catalogId===m.Id);
-      const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||'';
+      const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||(route?'../metadata/icons/'+route[1].icon+'.svg':'');
       return {id:m.Id,name:m.DisplayName||m.Id,source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.AddCommand||'',docs:docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app};
     });
   }
@@ -195,6 +221,16 @@ const Workspace = (() => {
     return selection.some(s=>s.id?.toLowerCase()===item.id.toLowerCase()&&(s.type==='repo'||s.type===item.route));
   }
   const componentKey=item=>item.source+':'+item.id;
+  function componentIcon(item){return item.icon?'<img src="'+esc(item.icon)+'" alt="">':'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v8l9 5 9-5V8M12 13v8M7.5 5.5l9 5"/></svg>';}
+  function presentSelections(items){
+    const builtin=builtInItems(), own=repositoryItems();
+    return items.map(item=>{
+      const match=item.type==='builtin'?builtin.find(c=>c.id===item.id):
+        item.type==='repo'||BuilderComponents.isRepository(item.type)?own.find(c=>c.id.toLowerCase()===item.id?.toLowerCase()&&(item.type==='repo'?c.app:c.route===item.type)):
+        builtin.find(c=>c.route===item.type);
+      return {...item,name:match?.name||item.name,icon:match?.icon||''};
+    });
+  }
   function componentHelp(item,i){
     const id='help-component-'+i;
     const rows=[['Source',item.source],['Type',item.type==='Configuration'?'Windows configuration':item.type],['Publisher',item.vendor],['Architecture',item.arch.map(a=>a==='any'?'Any architecture':a).join(', ')],['Package ID',item.id],['Version',item.version]].filter(([,v])=>v);
@@ -207,7 +243,7 @@ const Workspace = (() => {
     const chosen=selected(item,selection);
     const available=item.source==='Built-in'?base.enableBuiltIns&&(item.app||item.route)&&(!BuilderComponents.isRepository(item.route)||!!source):item.ready&&(item.app||item.route);
     const label=available?(chosen?'Edit':'Add'):'Unavailable';
-    const icon=item.icon?'<img src="'+esc(item.icon)+'" alt="">':'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v8l9 5 9-5V8M12 13v8M7.5 5.5l9 5"/></svg>';
+    const icon=componentIcon(item);
     const action=browsing?'':'<button type="button" class="project-action workspace-component-action '+(available?'primary':'')+'" data-component="'+i+'" data-action="'+(available?(chosen?'edit':'add'):'unavailable')+'" aria-label="'+esc(label+' '+item.name)+'" title="'+esc(label+' '+item.name)+'"'+(available?' aria-haspopup="dialog"':' disabled')+'>'+(available?(chosen?'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>'):'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>')+'</button>';
     return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':'')+'" data-component-key="'+esc(componentKey(item))+'"><div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><div class="workspace-card-title"><h3>'+esc(item.name)+'</h3>'+componentHelp(item,i)+'</div><p>'+esc(item.description)+'</p></div></div>'+action+'</article>';
   }
@@ -312,10 +348,10 @@ const Workspace = (() => {
         openWorkspaceComponent(item.route,b,draft);
       }else if(item.route)openWorkspaceComponent(item.route,b);
     };
-    fetch('../metadata/builtins.json',{credentials:'omit',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Metadata unavailable');return r.json();}).then(data=>{if(Array.isArray(data.Packages)){metadata=data.Packages;drawCatalog();}}).catch(()=>{});
+    fetch('../metadata/builtins.json',{credentials:'omit',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Metadata unavailable');return r.json();}).then(data=>{if(Array.isArray(data.Packages)){metadata=data.Packages;sidebar();}}).catch(()=>{});
     render();
   }
-  return {init,render,setSource,builderLoad,reviewIssues,connectionLabel};
+  return {init,render,setSource,builderLoad,reviewIssues,connectionLabel,presentSelections,componentIcon};
 })();
 const AppCatalog={
   load:(...args)=>Workspace.builderLoad(...args),
