@@ -66,10 +66,11 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-repo-dialog{width:min(720px,calc(100vw - 32px))}
 .workspace-connect-form{margin:16px 0 10px}
 .workspace-connect-form label{font-size:1rem;font-weight:650;display:block;margin-bottom:6px}
-.workspace-connect-form .workspace-connect-submit{display:flex;justify-content:flex-end;align-items:center;margin-top:10px}
-.workspace-connect-form input{display:block;width:100%;font-size:1rem}
-.workspace-connect-form button{white-space:nowrap;min-height:44px}
+.workspace-connect-form .workspace-connect-row{display:flex;align-items:stretch;gap:8px;min-width:0}
+.workspace-connect-form input{display:block;flex:1 1 0;min-width:0;width:100%;font-size:1rem;margin:0}
+.workspace-connect-form button{flex:none;white-space:nowrap;min-height:44px}
 .workspace-status{font-size:.88rem;margin:10px 0;color:var(--ink);overflow-wrap:anywhere}
+.workspace-status:empty{margin:0}
 .workspace-checks{list-style:none;padding:0;margin:10px 0 14px}
 .workspace-checks li{display:flex;align-items:flex-start;gap:12px;padding:8px 0;border:0;font-size:1rem}
 .workspace-check-icon{width:26px;height:26px;flex:none;display:grid;place-items:center}
@@ -83,7 +84,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #workspace-more{margin-top:14px}
 #workspace-legacy-controls[hidden]{display:none!important}
 .workspace-empty{padding:18px 0;color:var(--soft);font-size:.9rem}
-@media(max-width:680px){.workspace-section-head,.workspace-guide{flex-wrap:wrap}.workspace-connect-form>div{flex-wrap:wrap}.workspace-connect-form input{flex-basis:100%}.workspace-tabs a{padding:8px;font-size:.8rem}.workspace-card{gap:6px}.workspace-card-actions{gap:4px}.workspace-categories button{padding:8px 7px;font-size:.8rem}.workspace-foundation .foundation-row{padding:10px 0}}
+@media(max-width:680px){.workspace-section-head,.workspace-guide{flex-wrap:wrap}.workspace-connect-form .workspace-connect-row{flex-direction:column}.workspace-connect-form input{flex:auto}.workspace-connect-form .workspace-connect-row button{align-self:flex-end}.workspace-tabs a{padding:8px;font-size:.8rem}.workspace-card{gap:6px}.workspace-card-actions{gap:4px}.workspace-categories button{padding:8px 7px;font-size:.8rem}.workspace-foundation .foundation-row{padding:10px 0}}
 
 /* Guided foundation, optional repository and persistent deployment cart. */
 #foundation-view{grid-column:auto;max-width:none}

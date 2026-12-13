@@ -112,7 +112,7 @@ const Workspace = (() => {
     const dialog=$('workspace-repo-dialog');
     resetCandidate();
     $('workspace-url').value='';
-    status('Enter a catalog URL to begin.');
+    status('');
     dialog.showModal();
     $('workspace-url').focus();
   }
@@ -266,7 +266,7 @@ const Workspace = (() => {
     document.querySelectorAll('[data-repo-open]').forEach(b=>b.onclick=()=>source?disconnect(b):openRepo(b));
     FoundationHelp.mount($('workspace-repo-dialog'));
     $('workspace-connect-form').onsubmit=e=>{e.preventDefault();loadRepo();};
-    $('workspace-url').oninput=()=>{resetCandidate();status('Load and validate this catalog before connecting.');};
+    $('workspace-url').oninput=()=>{resetCandidate();status('');};
     $('workspace-repo-close').onclick=closeRepo;
     $('workspace-cancel').onclick=closeRepo;
     $('workspace-repo-dialog').oncancel=e=>{e.preventDefault();closeRepo();};
