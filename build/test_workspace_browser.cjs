@@ -340,6 +340,8 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await cardHelp.getByRole('link',{name:'Documentation'}).isVisible(),true);
     assert.match(await cardHelp.textContent(),/Source.*Built-in.*Architecture.*PowerShell command/);
     assert.equal(await firstHelp.locator('svg').evaluate(el=>getComputedStyle(el).width),'22px');
+    // Move off the card so its intentional hover border does not affect the measurement.
+    await page.mouse.move(0,0);
     assert.deepEqual(await layout(),tileLayout,'Help must not resize or recolor the cards');
     await page.keyboard.press('Escape');
     assert.equal(await cardHelp.isVisible(),false);
