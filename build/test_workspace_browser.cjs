@@ -186,6 +186,12 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(wizardStyle[key][field],landingStyle[key][field],'Wizard typography '+key+' '+field);
       }
     }
+    const stepNumbers=await page.locator('#workspace-steps a > span').evaluateAll(nodes=>nodes.map(el=>{
+      const s=getComputedStyle(el),b=el.getBoundingClientRect();
+      return {number:el.textContent.trim(),width:b.width,height:b.height,lineHeight:parseFloat(s.lineHeight),fontSize:parseFloat(s.fontSize),align:s.alignItems,justify:s.justifyItems,padding:s.padding};
+    }));
+    assert.deepEqual(stepNumbers.map(n=>n.number),['1','2','3','4']);
+    assert(stepNumbers.every(n=>Math.abs(n.width-n.height)<0.5&&n.lineHeight===n.fontSize&&n.align==='center'&&n.justify==='center'&&n.padding==='0px'),JSON.stringify(stepNumbers));
     await page.locator('#repository-step').hover();
     assert.equal(await page.locator('#repository-step').evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
     const overview=await page.locator('.workspace-overview-link').boundingBox(),steps=await page.locator('#workspace-steps').boundingBox();
