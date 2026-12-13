@@ -324,9 +324,18 @@ const server=http.createServer(async(req,res)=>{
       await connect.click();
       await page.locator('#workspace-repo-dialog[open]').waitFor();
       assert.equal(await page.locator('#workspace-url').inputValue(),'');
+      const connectionLayout=await page.locator('.workspace-connect-row').evaluate(el=>{
+        const a=el.querySelector('input').getBoundingClientRect(),b=el.querySelector('button').getBoundingClientRect();
+        const status=document.getElementById('workspace-status');
+        return {inputTop:a.top,buttonTop:b.top,inputBottom:a.bottom,buttonBottom:b.bottom,inputRight:a.right,buttonLeft:b.left,statusText:status.textContent,statusHeight:status.getBoundingClientRect().height};
+      });
+      assert(Math.abs(connectionLayout.inputTop-connectionLayout.buttonTop)<1&&Math.abs(connectionLayout.inputBottom-connectionLayout.buttonBottom)<1&&connectionLayout.buttonLeft>connectionLayout.inputRight,JSON.stringify(connectionLayout));
+      assert.equal(connectionLayout.statusText,'');
+      assert.equal(connectionLayout.statusHeight,0);
       assert.equal(await connectDialog.getByRole('button',{name:'Disconnect catalog',exact:true}).count(),0);
       assert.match(await connectDialog.textContent(),/does not collect, track or store your input/);
       await page.locator('#workspace-url').fill(catalogUrl);
+      assert.equal(await page.locator('#workspace-status').textContent(),'');
       await page.locator('#workspace-load').click();
       await page.waitForFunction(()=>!document.querySelector('#workspace-use').disabled);
       assert.equal(await page.locator('#workspace-checks .workspace-ok').count(),3);
@@ -350,6 +359,8 @@ const server=http.createServer(async(req,res)=>{
     await connectDialog.waitFor({state:'visible'});
     const modalBounds=await connectDialog.evaluate(el=>{const b=el.getBoundingClientRect();return {left:b.left,right:b.right,width:innerWidth,scrollWidth:document.documentElement.scrollWidth};});
     assert(modalBounds.left>=0&&modalBounds.right<=modalBounds.width&&modalBounds.scrollWidth<=modalBounds.width+1,JSON.stringify(modalBounds));
+    const mobileConnect=await page.locator('.workspace-connect-row').evaluate(el=>{const a=el.querySelector('input').getBoundingClientRect(),b=el.querySelector('button').getBoundingClientRect();return {inputBottom:a.bottom,buttonTop:b.top,inputRight:a.right,buttonRight:b.right};});
+    assert(mobileConnect.buttonTop>mobileConnect.inputBottom&&Math.abs(mobileConnect.inputRight-mobileConnect.buttonRight)<1,JSON.stringify(mobileConnect));
     await connectDialog.getByRole('button',{name:'Help: Catalog validation',exact:true}).click();
     await opened('#help-catalog-validation');
     assert.match(await page.locator('#help-catalog-validation').textContent(),/HTTPS and CORS are required/);

@@ -71,7 +71,7 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('workspace-full',self.docs[page].ids)
         self.assertIn('workspace-items',self.docs[page].ids)
         self.assertNotIn('workspace-preview/',(OUT/'index.html').read_text())
-        self.assertIn('workspace.js?v=4',self.docs[page].links)
+        self.assertIn('workspace.js?v=5',self.docs[page].links)
 
     def test_homepage_features_office_and_windows_update(self):
         html=(OUT/'index.html').read_text()
