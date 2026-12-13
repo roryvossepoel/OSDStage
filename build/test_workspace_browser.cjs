@@ -85,6 +85,27 @@ const server=http.createServer(async(req,res)=>{
     await reference.close();await compare.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
     assert.equal(cardLayout.length,2);
+    // Keep the full card clickable and its icon aligned with the top of the title.
+    const spacing=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{
+      const card=el.getBoundingClientRect(),icon=el.querySelector('.choice-icon').getBoundingClientRect();
+      const title=el.querySelector('h3').getBoundingClientRect(),copy=el.querySelector('.choice-copy').getBoundingClientRect();
+      const s=getComputedStyle(el);
+      return {iconTop:icon.top,titleTop:title.top,iconLeft:icon.left,cardLeft:card.left,titleLeft:title.left,iconRight:icon.right,padding:parseFloat(s.paddingTop),bottom:card.bottom-Math.max(copy.bottom,icon.bottom),minHeight:s.minHeight,lineHeight:parseFloat(getComputedStyle(el.querySelector('p')).lineHeight)};
+    }));
+    for(const s of spacing){
+      assert(Math.abs(s.iconTop-s.titleTop)<1,'Icon not top-aligned '+JSON.stringify(s));
+      assert(Math.abs(s.iconLeft-s.cardLeft-29)<1,'Left padding changed '+JSON.stringify(s));
+      assert(s.titleLeft>s.iconRight,'Text must be beside the icon');
+      assert.equal(s.padding,28);
+      assert.equal(s.minHeight,'auto');
+      assert(s.bottom<=s.padding+s.lineHeight+2,'Excess bottom space '+JSON.stringify(s));
+    }
+    const calloutSpacing=await page.locator('#workspace-landing .report-callout').evaluate(el=>{
+      const p=el.lastElementChild,s=getComputedStyle(el);
+      return {bottom:el.getBoundingClientRect().bottom-p.getBoundingClientRect().bottom,padding:parseFloat(s.paddingBottom),margin:parseFloat(getComputedStyle(p).marginBottom)};
+    });
+    assert.equal(calloutSpacing.margin,0);
+    assert(Math.abs(calloutSpacing.bottom-calloutSpacing.padding-1)<1.1);
     assert.equal(await page.locator('#workspace-landing .report-callout .eyebrow').textContent(),'Your deployment. Your choices.');
     assert.equal(await page.locator('#landing-title').textContent(),'Ready before OOBE.');
     assert.equal(await page.locator('#workspace-landing').getByText('What would you like to do?',{exact:true}).count(),0);
