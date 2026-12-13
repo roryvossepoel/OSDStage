@@ -328,18 +328,27 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await items.locator('details,.workspace-selected').count(),0);
     assert.deepEqual(await headingStyle('#workspace-catalog-title'),await headingStyle('#foundation-title'));
     const layout=()=>cards.evaluateAll(nodes=>nodes.slice(0,2).map(el=>{
-      const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect();
-      return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width};
+      const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
+      return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
     const tileLayout=await layout();
     assert.equal(tileLayout[0].y,tileLayout[1].y,JSON.stringify(tileLayout));
     assert(Math.abs(tileLayout[0].width-tileLayout[1].width)<1);
     assert(tileLayout[0].x+tileLayout[0].width<tileLayout[1].x);
-    assert(tileLayout.every(x=>x.height<=150&&x.background==='rgb(243, 248, 245)'&&x.actionWidth===36),JSON.stringify(tileLayout));
-    assert.equal(tileLayout[0].actionY,tileLayout[1].actionY);
+    assert(tileLayout.every(x=>x.height<=150&&x.background==='rgb(243, 248, 245)'&&Math.abs(x.actionWidth-x.width+2)<1&&Math.abs(x.actionHeight-x.height+2)<1&&x.infoWidth===28&&x.infoRight===19&&x.infoTop===19),JSON.stringify(tileLayout));
+    assert.equal(await items.locator('[data-component] svg,[data-component] .icon').count(),0);
+    assert.equal(await items.locator('[data-component]').first().textContent(),'');
+    assert.equal(await items.locator('.workspace-selected').count(),0);
+    const categoryStyle=await page.locator('.workspace-categories button[aria-pressed=true]').evaluate(el=>({border:getComputedStyle(el).borderBottomWidth,decoration:getComputedStyle(el).textDecorationLine,background:getComputedStyle(el).backgroundColor}));
+    assert.equal(categoryStyle.border,'0px');
+    assert.equal(categoryStyle.decoration,'none');
+    assert.notEqual(categoryStyle.background,'rgba(0, 0, 0, 0)');
     const firstHelp=cards.first().locator('.field-help-toggle');
     await firstHelp.click();
     await opened('#help-component-0');
+    assert.equal(await page.locator('#app-dialog').isVisible(),false);
+    assert.equal(await page.locator('#inline-editor[open]').count(),0);
+    assert.equal(await page.locator('#selection-count').textContent(),'0 items');
     const cardHelp=page.locator('#help-component-0');
     assert.equal(await cardHelp.getByRole('link',{name:'Documentation'}).isVisible(),true);
     assert.match(await cardHelp.textContent(),/Source.*Built-in.*Architecture.*PowerShell command/);
@@ -419,7 +428,8 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#workspace-search').fill('7-Zip');
     assert.equal(await items.locator('article').count(),1);
     const beforeSelect=(await layout())[0];
-    await cards.first().locator('[data-action="add"]').click();
+    // Activate the card at its icon edge, not at a separate visible action button.
+    await cards.first().locator('[data-action="add"]').click({position:{x:24,y:24}});
     await page.locator('#app-dialog[open]').waitFor();
     await page.locator('#app-cancel').click();
     assert.equal(await cards.first().locator('[data-action="add"]').count(),1);
@@ -432,7 +442,10 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(afterSelect.width,beforeSelect.width);
     assert.equal(afterSelect.background,'rgb(224, 240, 231)');
     assert.notEqual(afterSelect.border,beforeSelect.border);
-    await cards.first().getByRole('button',{name:'Edit 7-Zip',exact:true}).click();
+    const editCard=cards.first().getByRole('button',{name:'Edit 7-Zip',exact:true});
+    assert.equal(await editCard.getAttribute('aria-description'),'Selected for deployment');
+    await editCard.focus();
+    await page.keyboard.press('Enter');
     await page.locator('#app-dialog[open]').waitFor();
     assert.equal(await page.locator('#app-save').textContent(),'Save changes');
     await page.locator('#app-cancel').click();
