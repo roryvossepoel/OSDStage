@@ -19,7 +19,7 @@ Describe 'Canonical OSDStage terminology' {
             }
             $source = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
             # Standard HTTP media types are external contracts, not project terminology.
-            $source = $source -replace ('(?i)' + $script:obsoleteTerm + '/(?:vnd\.github\+json|json|octet-stream)\b'), ''
+            $source = $source -replace ('(?i)' + $script:obsoleteTerm + '/(?:vnd\.github\+json|json|octet-stream|javascript|x-javascript)\b'), ''
             # These are mandatory PSHost API overrides, not OSDStage-owned terminology.
             $source = $source -replace ('Notify(Begin|End)' + $script:obsoleteTerm), ''
             # The WUA session client identity is an external COM property.
@@ -51,6 +51,15 @@ Describe 'Canonical OSDStage terminology' {
             $content = Get-Content -LiteralPath (Join-Path $script:repositoryRoot $relative) -Raw -Encoding UTF8
             $content | Should -Match ([regex]::Escape($expected)) -Because "$relative must retain the external GitHub API media type"
             $content | Should -Not -Match 'app/vnd\.github\+json'
+        }
+    }
+
+    It 'keeps valid JavaScript media types in the Pages asset validation' {
+        $source = Get-Content (Join-Path $script:repositoryRoot '.github/workflows/pages.yml') -Raw -Encoding UTF8
+        foreach ($suffix in @('javascript','x-javascript')) {
+            $expected = $script:obsoleteTerm.ToLowerInvariant() + '/' + $suffix
+            $source | Should -Match ([regex]::Escape($expected))
+            $source | Should -Not -Match ('(?<![A-Za-z])app/' + $suffix)
         }
     }
 
