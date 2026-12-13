@@ -67,7 +67,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-connect-form{margin:16px 0 10px}
 .workspace-connect-form label{font-size:1rem;font-weight:650;display:block;margin-bottom:6px}
 .workspace-connect-form .workspace-connect-row{display:flex;align-items:stretch;gap:8px;min-width:0}
-.workspace-connect-form input{display:block;flex:1 1 0;min-width:0;width:100%;font-size:1rem}
+.workspace-connect-form input{display:block;flex:1 1 0;min-width:0;width:100%;font-size:1rem;margin:0}
 .workspace-connect-form button{flex:none;white-space:nowrap;min-height:44px}
 .workspace-status{font-size:.88rem;margin:10px 0;color:var(--ink);overflow-wrap:anywhere}
 .workspace-status:empty{margin:0}
