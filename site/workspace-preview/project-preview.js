@@ -208,6 +208,9 @@ function show(scroll = true, initial = false) {
     if (link.id === step) link.setAttribute('aria-current', 'step');
     else link.removeAttribute('aria-current');
   }
+  document.body.classList.toggle('workspace-landing-page', landing);
+  byId('workspace-landing-eyebrow').hidden = !landing;
+  byId('workspace-kicker').hidden = landing;
   byId('workspace-landing').hidden = !landing;
   byId('workspace-navigation').hidden = landing;
   byId('workspace-steps').hidden = browsing;
