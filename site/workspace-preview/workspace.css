@@ -93,7 +93,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-overview-link svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .workspace-overview-link:hover{background:var(--wash);text-decoration:none;color:var(--accent)}
 @media(max-width:850px){.workspace-deployment-page #workspace-navigation{flex-wrap:wrap;justify-content:flex-end}.workspace-deployment-page #workspace-steps{flex:1 0 100%}}
-@media(max-width:680px){.workspace-base-form .base-source-grid{grid-template-columns:minmax(0,1fr);gap:0}#workspace-steps ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#workspace-steps a{min-width:0;white-space:normal;overflow-wrap:anywhere;padding:8px 4px;font-size:.8rem;text-align:center}}
+@media(max-width:680px){.workspace-base-form .base-source-grid{display:block}#workspace-steps ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#workspace-steps a{min-width:0;white-space:normal;overflow-wrap:anywhere;padding:8px 4px;font-size:.8rem;text-align:center}}
 
 .workspace-base-form .base-field{margin:0 0 16px}
 .workspace-base-form .field-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-bottom:6px;min-height:28px;flex-wrap:wrap}

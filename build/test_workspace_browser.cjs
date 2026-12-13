@@ -166,9 +166,16 @@ const server=http.createServer(async(req,res)=>{
     const exactBounds=await exact.boundingBox();
     assert(Math.abs(exactBounds.x-version.x)<1&&Math.abs(exactBounds.width-version.width)<1&&exactBounds.y>version.y+version.height);
     await page.setViewportSize({width:390,height:844});
-    const mobileSource=await page.locator('#base-moduleSource').boundingBox(),mobileVersion=await page.locator('#base-version-choice').boundingBox(),mobileExact=await exact.boundingBox();
-    assert(Math.abs(mobileSource.x-mobileVersion.x)<1&&mobileVersion.y>=mobileSource.y+mobileSource.height);
-    assert(Math.abs(mobileExact.width-mobileVersion.width)<1);
+    // Measure the related fields in a single frame: a focused input can cause
+    // asynchronous viewport scrolling after resize.
+    await page.waitForFunction(()=>matchMedia('(max-width:680px)').matches&&getComputedStyle(document.querySelector('.base-source-grid')).display==='block');
+    const mobileFields=await page.evaluate(()=>{
+      const rect=id=>{const b=document.getElementById(id).getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
+      return {source:rect('base-moduleSource'),version:rect('base-version-choice'),exact:rect('base-moduleVersion')};
+    });
+    const {source:mobileSource,version:mobileVersion,exact:mobileExact}=mobileFields;
+    assert(Math.abs(mobileSource.x-mobileVersion.x)<1&&mobileVersion.y>=mobileSource.y+mobileSource.height,JSON.stringify(mobileFields));
+    assert(Math.abs(mobileExact.width-mobileVersion.width)<1,JSON.stringify(mobileFields));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Foundation overflows horizontally on mobile');
     await page.setViewportSize({width:1366,height:900});
     await page.locator('#base-version-choice').selectOption('current');
