@@ -195,20 +195,21 @@ const Workspace = (() => {
     return selection.some(s=>s.id?.toLowerCase()===item.id.toLowerCase()&&(s.type==='repo'||s.type===item.route));
   }
   const componentKey=item=>item.source+':'+item.id;
-  function setView(view){
-    if(!['list','cards'].includes(view))return;
-    $('workspace-items').dataset.view=view;
-    document.querySelectorAll('[data-workspace-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.workspaceView===view)));
+  function componentHelp(item,i){
+    const id='help-component-'+i;
+    const rows=[['Source',item.source],['Type',item.type==='Configuration'?'Windows configuration':item.type],['Publisher',item.vendor],['Architecture',item.arch.map(a=>a==='any'?'Any architecture':a).join(', ')],['Package ID',item.id],['Version',item.version]].filter(([,v])=>v);
+    const metadata='<dl class="workspace-component-meta">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>';
+    const command=item.command?'<div class="workspace-component-command"><span>PowerShell command</span><code>'+esc(item.command)+'</code></div>':'';
+    const variants=item.variants?'<div class="workspace-component-variants"><span>Published variants</span><ul>'+item.variants.map(r=>'<li>'+esc(r.architecture)+': '+esc(r.metadata)+(R.hasError(r)?' · '+esc(r.findings.filter(f=>f.severity==='error').map(f=>f.message).join(' ')):'')+'</li>').join('')+'</ul></div>':'';
+    return '<button type="button" class="field-help-toggle" aria-label="Help: '+esc(item.name)+'" aria-expanded="false" aria-controls="'+id+'" popovertarget="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button><div class="field-help-popover" id="'+id+'" popover="auto" role="group" tabindex="-1" aria-labelledby="'+id+'-title"><div class="field-help-body"><strong id="'+id+'-title">'+esc(item.name)+'</strong><div class="field-help-copy">'+metadata+command+variants+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a></div></div></div>';
   }
-  function card(item,i,selection,base,browsing,openDetails){
+  function card(item,i,selection,base,browsing){
     const chosen=selected(item,selection);
     const available=item.source==='Built-in'?base.enableBuiltIns&&(item.app||item.route)&&(!BuilderComponents.isRepository(item.route)||!!source):item.ready&&(item.app||item.route);
-    const label=available?(chosen?'Edit':item.app||item.source==='Repository'?'Add':'Configure'):'Unavailable';
+    const label=available?(chosen?'Edit':'Add'):'Unavailable';
     const icon=item.icon?'<img src="'+esc(item.icon)+'" alt="">':'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v8l9 5 9-5V8M12 13v8M7.5 5.5l9 5"/></svg>';
-    const key=componentKey(item);
-    const detail='<details'+(openDetails.has(key)?' open':'')+'><summary><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span>Details &amp; command</span></summary><div class="workspace-card-detail-body"><p>'+esc([item.source,item.type,item.vendor,item.id,...item.arch.map(a=>a==='any'?'Any architecture':a)].filter(Boolean).join(' · '))+'</p>'+(item.command?'<code>'+esc(item.command)+'</code>':'')+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>'+(item.variants?'<p>'+item.variants.map(r=>esc(r.architecture)+': '+esc(r.metadata)+(R.hasError(r)?' · '+esc(r.findings.filter(f=>f.severity==='error').map(f=>f.message).join(' ')):'')).join('<br>')+'</p>':'')+'</div></details>';
-    const action=browsing?'':(chosen?'<span class="workspace-selected"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Selected</span>':'')+'<button type="button" class="project-action '+(available?'primary':'')+'" data-component="'+i+'" aria-label="'+esc(label+' '+item.name)+'"'+(available?'':' disabled')+'>'+esc(label)+'</button>';
-    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':'')+'" data-component-key="'+esc(key)+'"><div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p>'+esc(item.description)+'</p></div></div>'+detail+(browsing?'':'<div class="workspace-card-actions">'+action+'</div>')+'</article>';
+    const action=browsing?'':'<button type="button" class="project-action workspace-component-action '+(available?'primary':'')+'" data-component="'+i+'" data-action="'+(available?(chosen?'edit':'add'):'unavailable')+'" aria-label="'+esc(label+' '+item.name)+'" title="'+esc(label+' '+item.name)+'"'+(available?' aria-haspopup="dialog"':' disabled')+'>'+(available?(chosen?'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>'):'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>')+'</button>';
+    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':'')+'" data-component-key="'+esc(componentKey(item))+'"><div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><div class="workspace-card-title"><h3>'+esc(item.name)+'</h3>'+componentHelp(item,i)+'</div><p>'+esc(item.description)+'</p></div></div>'+action+'</article>';
   }
   function drawCatalog(){
     const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
@@ -227,8 +228,10 @@ const Workspace = (() => {
     });
     displayed=matches.slice(0,limit);
     $('workspace-catalog-count').textContent=matches.length+' components';
-    const openDetails=new Set([...$('workspace-items').querySelectorAll('.workspace-card:has(details[open])')].map(el=>el.dataset.componentKey));
-    $('workspace-items').innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing,openDetails)).join('')||'<p class="workspace-empty">'+(!source&&catalogCategory==='repository'?'Connect your catalog to browse your own packages.':'No components match your search.')+'</p>';
+    const root=$('workspace-items');
+    if(root.querySelector(':popover-open'))FoundationHelp.close();
+    root.innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+(!source&&catalogCategory==='repository'?'Connect your catalog to browse your own packages.':'No components match your search.')+'</p>';
+    FoundationHelp.mount(root);
     $('workspace-more').hidden=matches.length<=limit;
     $('workspace-more').textContent='Show '+Math.min(30,Math.max(0,matches.length-limit))+' more';
   }
@@ -291,7 +294,6 @@ const Workspace = (() => {
       repositoryConfirmed=true;
       location.hash=link('home');
     };
-    document.querySelectorAll('[data-workspace-view]').forEach(b=>b.onclick=()=>setView(b.dataset.workspaceView));
     $('workspace-search').oninput=()=>{limit=30;drawCatalog();};
     document.querySelectorAll('[data-workspace-category]').forEach(b=>b.onclick=()=>{
       catalogCategory=b.dataset.workspaceCategory;limit=30;
@@ -306,9 +308,9 @@ const Workspace = (() => {
       if(item.source==='Repository'&&item.route){
         const prev=project.parts[item.route]||{};
         const ids=BuilderCore.list(prev.repositoryIds||'');
-        if(!ids.some(id=>id.toLowerCase()===item.id.toLowerCase()))commit(item.route,{...prev,repositoryIds:[...ids,item.id].join('\n'),repositorySkipRefresh:false});
-        else location.hash=link(item.route);
-      }else if(item.route)location.hash=link(item.route);
+        const draft=ids.some(id=>id.toLowerCase()===item.id.toLowerCase())?{}:{repositoryIds:[...ids,item.id].join('\n'),repositorySkipRefresh:false};
+        openWorkspaceComponent(item.route,b,draft);
+      }else if(item.route)openWorkspaceComponent(item.route,b);
     };
     fetch('../metadata/builtins.json',{credentials:'omit',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Metadata unavailable');return r.json();}).then(data=>{if(Array.isArray(data.Packages)){metadata=data.Packages;drawCatalog();}}).catch(()=>{});
     render();

@@ -6,6 +6,7 @@ const link = key => '#/' + key;
 const clone = data => JSON.parse(JSON.stringify(data));
 let project = {base:null, parts:{}}, appPicker, noticeTimer, previousNotice;
 let page = 'landing', category = 'home', editorTrigger, lastSelections = '', foundationConfirmed = false, repositoryConfirmed = false;
+let pendingComponentDraft=null, editorCardKey=null;
 
 function persist() { /* No persistent storage of repository URLs or project values in preview. */ }
 
@@ -185,9 +186,15 @@ function renderReview() {
   };
 }
 
+function openWorkspaceComponent(type,trigger,draft={}){
+  editorCardKey=trigger.closest('[data-component-key]')?.dataset.componentKey||null;
+  pendingComponentDraft={type,state:draft};
+  location.hash=link(type);
+}
 function show(scroll = true, initial = false) {
   FoundationHelp.close();
   const route = current(), previous = byId('inline-editor');
+  const pending=pendingComponentDraft;pendingComponentDraft=null;
   if (previous?.open) previous.close();
   previous?.remove();
   if (byId('app-dialog').open) byId('app-dialog').close();
@@ -246,7 +253,7 @@ function show(scroll = true, initial = false) {
     editor.setAttribute('aria-labelledby', titleId);
     editor.innerHTML = inlineEditors.component;
     byId('main').append(editor);
-    mountComponent(route);
+    mountComponent(route,pending?.type===route?pending.state:{});
     const cancel = () => { location.hash = link(page); };
     editor.oncancel = event => { event.preventDefault(); cancel(); };
     editor.querySelector('[data-cancel]').onclick = cancel;
@@ -255,8 +262,9 @@ function show(scroll = true, initial = false) {
     byId(titleId).focus();
   } else if (scroll) {
     const fallback = landing ? byId('workspace-landing') : starting ? byId('foundation-view') : connecting ? byId('workspace-repository') : reviewing ? byId('review-view') : byId('workspace-search');
-    const target = editorTrigger?.isConnected && editorTrigger !== document.body ? editorTrigger : fallback;
-    editorTrigger = null;
+    const replacement=editorCardKey&&page==='home'?[...document.querySelectorAll('#workspace-items .workspace-card')].find(el=>el.dataset.componentKey===editorCardKey)?.querySelector('[data-component]'):null;
+    const target = replacement || (editorTrigger?.isConnected && editorTrigger !== document.body ? editorTrigger : fallback);
+    editorTrigger = null;editorCardKey=null;
     target.focus({preventScroll:true});
     target.scrollIntoView({block:'nearest'});
   }
