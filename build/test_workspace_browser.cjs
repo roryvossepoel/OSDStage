@@ -214,8 +214,14 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#foundation-continue').isDisabled(),true);
     await exact.fill('1.0.0');
     assert.equal(await page.locator('#foundation-continue').isEnabled(),true);
-    const exactBounds=await exact.boundingBox();
-    assert(Math.abs(exactBounds.x-version.x)<1&&Math.abs(exactBounds.width-version.width)<1&&exactBounds.y>version.y+version.height);
+    // Opening advanced help and focusing the version input can scroll the page.
+    // Compare current positions in the same frame, not earlier viewport coordinates.
+    const versionFields=await page.evaluate(()=>{
+      const rect=id=>{const b=document.getElementById(id).getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
+      return {choice:rect('base-version-choice'),exact:rect('base-moduleVersion')};
+    });
+    const {choice:currentVersion,exact:exactBounds}=versionFields;
+    assert(Math.abs(exactBounds.x-currentVersion.x)<1&&Math.abs(exactBounds.width-currentVersion.width)<1&&exactBounds.y>currentVersion.y+currentVersion.height,JSON.stringify(versionFields));
     await page.setViewportSize({width:390,height:844});
     // Measure the related fields in a single frame: a focused input can cause
     // asynchronous viewport scrolling after resize.

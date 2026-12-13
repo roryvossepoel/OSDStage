@@ -86,10 +86,10 @@ function render(){
  '</div></div>'+select('Final action','final',[['None','None — leave running (default)'],['Reboot','Reboot'],['Shutdown','Shutdown']],'Runs after successful completion and finalization. Required restarts can still be needed to activate Windows or firmware updates.')+
  `<details id="base-advanced" class="base-advanced" ${advancedOpen?'open':''}><summary><span>Advanced settings</span><span id="advanced-status" class="default-tag"></span></summary><div class="advanced-fields">`+
 
- field('USB cache volume label','cache','Used only when a matching USB drive is connected. Default: <code>OSDCloud</code>. '+helpLink('../guides.html#cache','How caching works'),)+
+ field('USB cache volume label','cache','Used only when a matching USB drive is connected. Default: <code>OSDCloud</code>. '+helpLink('../guides.html#cache','How caching works'))+
  select('Staged files after success','cleanup',[['OnSuccess','Clean up'],['Never','Keep for inspection']])+
- field('Log file path','logPath','Default: <code>%ProgramData%\\OSDStage\\Logs\\Runtime.log</code>. Path on the deployed Windows installation. Leave empty to keep the module setting. '+helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#logging','Log locations and troubleshooting'),)+
- field('Result file path','resultPath','Default: <code>%ProgramData%\\OSDStage\\Results\\Latest.json</code>. JSON result on the deployed Windows installation. Leave empty to keep the module setting. The HTML report (<code>DeliveryReport.html</code>) is saved in the same folder. '+helpLink('../report.html#open-report','Report location')+' · '+helpLink('../examples/DeliveryReport.html','View example HTML report'),)+
+ field('Log file path','logPath','Default: <code>%ProgramData%\\OSDStage\\Logs\\Runtime.log</code>. Path on the deployed Windows installation. Leave empty to keep the module setting. '+helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#logging','Log locations and troubleshooting'))+
+ field('Result file path','resultPath','Default: <code>%ProgramData%\\OSDStage\\Results\\Latest.json</code>. JSON result on the deployed Windows installation. Leave empty to keep the module setting. The HTML report (<code>DeliveryReport.html</code>) is saved in the same folder. '+helpLink('../report.html#open-report','Report location')+' · '+helpLink('../examples/DeliveryReport.html','View example HTML report'))+
  `<label class="inlinecheck"><input type="checkbox" data-key="preventSleep" ${s.preventSleep?'checked':''}>Keep the device awake</label>`+
  '</div></details>';
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;if(!advancedOpen)FoundationHelp.close();});
