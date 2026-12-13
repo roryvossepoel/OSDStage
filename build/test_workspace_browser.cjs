@@ -51,6 +51,12 @@ const server=http.createServer(async(req,res)=>{
     await guides.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
     assert.equal(cardLayout.length,2);
+    assert.equal(await page.locator('#workspace-landing .report-callout .eyebrow').textContent(),'Your deployment. Your choices.');
+    assert.equal(await page.locator('#landing-title').textContent(),'Ready before OOBE.');
+    assert.equal(await page.locator('#workspace-landing').getByText('What would you like to do?',{exact:true}).count(),0);
+    const calloutBounds=await page.locator('#workspace-landing .report-callout').boundingBox();
+    assert(Math.abs(cardLayout[0].x-calloutBounds.x)<1);
+    assert(Math.abs(cardLayout[1].x+cardLayout[1].width-calloutBounds.x-calloutBounds.width)<1);
     assert.equal(cardLayout[0].y,cardLayout[1].y);assert.equal(cardLayout[0].width,cardLayout[1].width);assert.equal(cardLayout[0].height,cardLayout[1].height);
     assert(cardLayout[0].x+cardLayout[0].width<cardLayout[1].x);
     assert.equal(await page.locator('.workspace-choice .choice-arrow,.workspace-choice .link-indicator').count(),0);
