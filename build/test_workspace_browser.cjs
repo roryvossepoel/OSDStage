@@ -49,6 +49,40 @@ const server=http.createServer(async(req,res)=>{
       }
     }
     await guides.close();
+    // All public content shells use the homepage's exact horizontal geometry.
+    const reference=await browser.newPage();
+    const compare=await browser.newPage();
+    const baseAddress='http://127.0.0.1:'+server.address().port+'/';
+    const bounds=async p=>p.evaluate(()=>{
+      const inset=selector=>{
+        const el=document.querySelector(selector),s=getComputedStyle(el),b=el.getBoundingClientRect();
+        return [b.left+parseFloat(s.paddingLeft),b.right-parseFloat(s.paddingRight)];
+      };
+      return {main:inset('main'),nav:inset('.nav-wrap'),footer:inset('.footer-main'),width:innerWidth,scrollWidth:document.documentElement.scrollWidth};
+    });
+    for(const width of [1366,768,390]){
+      await reference.setViewportSize({width,height:900});
+      await compare.setViewportSize({width,height:900});
+      await reference.goto(baseAddress+'index.html');
+      const expected=await bounds(reference);
+      for(const path of ['get-started.html','guides.html','faq.html','report.html','catalog/index.html','workspace-preview/']){
+        await compare.goto(baseAddress+path);
+        const actual=await bounds(compare);
+        for(const section of ['main','nav','footer']){
+          for(let side=0;side<2;side++)assert(Math.abs(actual[section][side]-expected.main[side])<1,path+' '+width+' '+section+' '+JSON.stringify({expected,actual}));
+        }
+        // Verify expanded page panels use the content width, not the retired 960px cap.
+        const panel=await compare.evaluate(()=>{
+          const el=document.querySelector('.workspace-landing,.guide-list,.faq-list,.steps,.report-showcase,.catalog-page .toolbar');
+          if(!el)return null;
+          const b=el.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(document.querySelector('main'));
+          return {left:b.left,right:b.right,expectedLeft:m.left+parseFloat(s.paddingLeft),expectedRight:m.right-parseFloat(s.paddingRight)};
+        });
+        if(panel)assert(Math.abs(panel.left-panel.expectedLeft)<1&&Math.abs(panel.right-panel.expectedRight)<1,path+' '+width+' panel '+JSON.stringify(panel));
+        assert(actual.scrollWidth<=actual.width+1,path+' '+width+' horizontal overflow');
+      }
+    }
+    await reference.close();await compare.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
     assert.equal(cardLayout.length,2);
     assert.equal(await page.locator('#workspace-landing .report-callout .eyebrow').textContent(),'Your deployment. Your choices.');
