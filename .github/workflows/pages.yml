@@ -70,14 +70,37 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import hashlib, json
           from pathlib import Path
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin, urlsplit
           root = Path('dist/site')
           paths = [root / 'index.html', root / 'workspace-preview/index.html',
                    root / 'metadata/builtins.json']
           for folder in ('assets', 'builders', 'workspace-preview'):
               paths.extend(p for p in (root / folder).rglob('*')
                            if p.is_file() and p.suffix in ('.css', '.js'))
-          print('checks=' + json.dumps({p.relative_to(root).as_posix():
-                  hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}))
+          checks = {p.relative_to(root).as_posix():
+                    hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
+          class PageAssets(HTMLParser):
+              def __init__(self, page):
+                  super().__init__()
+                  self.page = page
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  link = attrs.get('src') if tag == 'script' else (
+                      attrs.get('href') if tag == 'link' and attrs.get('rel') == 'stylesheet' else None)
+                  if not link:
+                      return
+                  url = urlsplit(urljoin('https://osdstage.com/' + self.page, link))
+                  if url.netloc != 'osdstage.com':
+                      return
+                  relative = url.path.lstrip('/')
+                  asset = root / relative
+                  if not asset.is_file() or not asset.resolve().is_relative_to(root.resolve()):
+                      raise ValueError(f'Missing local page asset: {link}')
+                  checks[relative + ('?' + url.query if url.query else '')] = hashlib.sha256(asset.read_bytes()).hexdigest()
+          for page in ('index.html', 'workspace-preview/index.html'):
+              PageAssets(page).feed((root / page).read_text(encoding='utf-8'))
+          print('checks=' + json.dumps(checks))
           PY
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -110,6 +133,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import concurrent.futures, hashlib, json, os, time, urllib.request
+          from urllib.parse import urlsplit
           expected = json.loads(os.environ['EXPECTED_FILES'])
           if not expected:
               raise SystemExit('No expected website files')
@@ -123,6 +147,12 @@ jobs:
                       'Cache-Control': 'no-cache', 'User-Agent': 'OSDStage-Pages-Verification/1.0'})
                   with urllib.request.urlopen(request, timeout=15) as response:
                       data = response.read()
+                      content_type = response.headers.get_content_type()
+                  suffix = urlsplit(path).path.rsplit('.', 1)[-1]
+                  valid_types = {'css': ('text/css',), 'js': ('application/javascript', 'text/javascript', 'application/x-javascript'),
+                                 'html': ('text/html',), 'json': ('application/json', 'text/json')}
+                  if suffix in valid_types and content_type not in valid_types[suffix]:
+                      return (path, f'Unexpected Content-Type: {content_type}')
                   if hashlib.sha256(data).hexdigest() != digest:
                       return (path, 'Published content differs from the tested build')
               except Exception as error:
