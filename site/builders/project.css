@@ -42,7 +42,9 @@
   border-radius: 50%;
   font-size: .875rem;
   line-height: 1;
-  padding: 0;
+  box-sizing: border-box;
+  /* Optical centering: lift the numeral, not the circular badge. */
+  padding: 0 0 2px;
   font-variant-numeric: tabular-nums;
 }
 .project-steps a[aria-current] {
