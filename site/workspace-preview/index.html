@@ -5,7 +5,7 @@
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
 <link rel="stylesheet" href="../builders/project.css?v=guided-4">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=13">
+<link rel="stylesheet" href="workspace.css?v=14">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="index.html" aria-current="page">Catalog &amp; Builder</a><a href="../guides.html">Documentation</a><a href="../report.html">Delivery report</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="page-intro">
@@ -42,7 +42,7 @@
     <nav class="project-steps project-toolbar workspace-tabs" id="workspace-steps" aria-label="Deployment steps">
       <ol>
         <li><a href="#/start" id="start-step"><span>1</span> Foundation</a></li>
-        <li><a href="#/repository" id="repository-step"><span>2</span> Your repository</a></li>
+        <li><a href="#/repository" id="repository-step"><span>2</span> Your catalog</a></li>
         <li><a href="#/home" id="choose-step"><span>3</span> Components</a></li>
         <li><a href="#/review" id="review-step"><span>4</span> Review &amp; export</a></li>
       </ol>
@@ -60,22 +60,33 @@
       <div id="base-removals" class="project-empty" hidden></div>
       <div class="workspace-next">
         <span id="foundation-notice" role="status"></span>
-        <button class="project-action primary" type="button" id="foundation-continue">Next: Your repository</button>
+        <button class="project-action primary" type="button" id="foundation-continue">Next: Your catalog</button>
       </div>
     </section>
     <section id="workspace-repository" class="project-content" aria-labelledby="workspace-repository-title" tabindex="-1" hidden>
-      <div class="workspace-section-head"><div><h2 id="workspace-repository-title">Your repository <span class="workspace-muted">· Optional</span></h2><p>Use OSDStage built-in applications and Windows settings without a repository. Connect your own catalog only if you want to stage your own packages.</p></div></div>
-      <div class="workspace-repository-state" id="foundation-repository-state">
-        <div><strong id="foundation-catalog">No repository connected</strong><p id="foundation-repository-detail" class="workspace-muted">You can continue with the built-in catalog.</p></div>
-        <button type="button" class="project-action" id="foundation-connect" data-repo-open>Connect repository</button>
+      <header class="foundation-heading">
+        <h2 id="workspace-repository-title" class="builder-group-title">Your catalog</h2>
+        <p>Extend OSDStage with your own packages. This step is entirely optional.</p>
+      </header>
+      <div class="workspace-catalog-note">
+        <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+        <div><strong>No catalog required</strong><p>All built-in applications and Windows settings are available without connecting your own catalog.</p></div>
       </div>
-      <div class="workspace-guide" data-repo-guide>
-        <div><strong>Want to stage your own content?</strong><p>Build your own repository with apps, scripts, fonts, certificates and drivers, and use it with OSDStage.</p></div>
-        <a class="project-action" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository →</a>
+      <div class="workspace-catalog-options">
+        <div class="workspace-repository-state" id="foundation-repository-state">
+          <span class="workspace-catalog-icon" id="foundation-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg></span>
+          <div class="workspace-catalog-copy" role="status"><strong id="foundation-catalog">Connect your own catalog</strong><p id="foundation-repository-detail">Already have a repository? Connect your published catalog.json to include your own packages.</p></div>
+          <button type="button" class="project-action" id="foundation-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
+        </div>
+        <div class="workspace-guide" data-repo-guide>
+          <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1Zm0 0v15"/></svg></span>
+          <div class="workspace-catalog-copy"><strong>Want to stage your own content?</strong><p>Build your own repository with applications, scripts, fonts, certificates and drivers.</p></div>
+          <a class="project-action" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository</a>
+        </div>
       </div>
       <div class="workspace-next">
-        <a class="workspace-back" href="#/start">← Foundation</a>
-        <button type="button" class="project-action primary" id="repository-continue">Continue without a repository →</button>
+        <a class="workspace-back workspace-step-back" href="#/start"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg> Foundation</a>
+        <button type="button" class="project-action primary" id="repository-continue">Next: Components</button>
       </div>
     </section>
     <section id="choose-view" class="project-content" aria-label="Apps and settings" hidden>
@@ -83,7 +94,7 @@
         <div class="workspace-section-head"><div><h2 id="workspace-catalog-title">Choose components</h2><p id="workspace-catalog-description">Choose what to stage on your next Windows deployment.</p></div><a id="browse-create" class="project-action primary" href="#/start" hidden>Create a deployment →</a></div>
         <div class="workspace-repo-line" id="catalog-repo-line">
           <span id="workspace-connection">Built-in components</span>
-          <button type="button" class="project-action" id="catalog-connect" data-repo-open>Connect repository</button>
+          <button type="button" class="project-action" id="catalog-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
         </div>
         <div class="workspace-guide workspace-guide-small" id="browse-repo-guide" data-repo-guide hidden><div><strong>Want to stage your own content?</strong><p>Build your own repository and use it with OSDStage.</p></div><a href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository →</a></div>
         <label class="sr-only" for="workspace-search">Search components</label><input id="workspace-search" type="search" placeholder="Search components…">
@@ -91,7 +102,7 @@
           <button type="button" data-workspace-category="all" aria-pressed="true">All</button>
           <button type="button" data-workspace-category="apps" aria-pressed="false">Applications</button>
           <button type="button" data-workspace-category="settings" aria-pressed="false">Windows settings</button>
-          <button type="button" data-workspace-category="repository" aria-pressed="false">Your repository</button>
+          <button type="button" data-workspace-category="repository" aria-pressed="false">Your catalog</button>
         </nav>
         <p class="workspace-muted workspace-count" id="workspace-catalog-count"></p>
         <div class="workspace-items" id="workspace-items" aria-live="polite"></div>
@@ -258,7 +269,7 @@
     <button id="selection-toggle" type="button" aria-labelledby="summary-title selection-count" aria-controls="selection-panel" aria-expanded="false" hidden></button>
   </div>
   <div id="selection-panel" class="selection-panel">
-    <dl id="workspace-cart-base" class="workspace-cart-base"><div><dt>Foundation</dt><dd id="cart-foundation">Default settings</dd></div><div><dt>Repository</dt><dd id="cart-repository">Built-in only</dd></div></dl>
+    <dl id="workspace-cart-base" class="workspace-cart-base"><div><dt>Foundation</dt><dd id="cart-foundation">Default settings</dd></div><div><dt>Catalog</dt><dd id="cart-repository">Built-in only</dd></div></dl>
     <ul id="selection-list" class="project-list" aria-label="Selected items" hidden></ul>
     <p id="selection-empty">Selected apps and settings will appear here.</p>
     <a id="selection-review" class="project-action primary" href="#/review" hidden>Review &amp; export</a>
@@ -268,17 +279,37 @@
   <span id="mobile-count"></span><a class="project-action primary" href="#/review">Review &amp; export</a>
 </div>
 <dialog id="workspace-repo-dialog" class="builder-dialog workspace-repo-dialog" aria-labelledby="workspace-repo-title">
-  <div class="dialog-head"><h2 id="workspace-repo-title">Connect your repository</h2><button class="dialog-close" id="workspace-repo-close" type="button" aria-label="Close repository dialog">×</button></div>
+  <div class="dialog-head"><h2 id="workspace-repo-title">Connect your catalog</h2><button class="dialog-close" id="workspace-repo-close" type="button" aria-label="Close catalog dialog">×</button></div>
   <div class="dialog-body">
-    <p>Enter the URL of your published <code>catalog.json</code>. OSDStage validates the catalog and manifests before connecting your repository.</p>
-    <form id="workspace-connect-form" class="workspace-connect-form"><label for="workspace-url">Repository catalog URL</label><div><input id="workspace-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.org/catalog.json" required><button type="submit" class="project-action primary" id="workspace-load">Connect &amp; validate</button></div></form>
+    <p>Enter the URL of your published <code>catalog.json</code> to include your own packages in OSDStage.</p>
+    <form id="workspace-connect-form" class="workspace-connect-form" autocomplete="off">
+      <label for="workspace-url">Catalog URL</label>
+      <input id="workspace-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.org/osdstage/catalog.json" required>
+      <div class="workspace-connect-submit"><button type="submit" class="project-action primary" id="workspace-load">Connect &amp; validate</button></div>
+    </form>
     <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p>
-    <ol id="workspace-checks" class="workspace-checks" aria-label="Repository validation progress"></ol>
+    <ol id="workspace-checks" class="workspace-checks" aria-label="Catalog validation progress"></ol>
     <details id="workspace-findings" hidden><summary id="workspace-findings-title">Validation details</summary><div id="workspace-findings-list"></div></details>
-    <p id="workspace-removals" class="workspace-warning" hidden></p>
-    <p class="workspace-note">HTTPS and CORS are required. No package archives are downloaded. For SHA-256 and archive validation use <code>Test-OSDStageRepository</code> or <code>Test-OSDStagePackage</code>.</p>
+    <div class="workspace-catalog-messages">
+      <div class="workspace-catalog-message">
+        <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 3v6c0 4.5-3.1 7.5-8 9-4.9-1.5-8-4.5-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span>
+        <div><div class="workspace-message-heading"><strong>Package integrity</strong>
+          <button type="button" class="field-help-toggle" aria-label="Help: Catalog validation" aria-expanded="false" aria-controls="help-catalog-validation" popovertarget="help-catalog-validation"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button>
+          <div class="field-help-popover" id="help-catalog-validation" popover="auto" role="group" tabindex="-1" aria-labelledby="help-title-catalog-validation" aria-describedby="help-body-catalog-validation"><div class="field-help-body"><strong id="help-title-catalog-validation">Catalog validation</strong><div id="help-body-catalog-validation" class="field-help-copy">HTTPS and CORS are required. No package archives are downloaded by the Builder. For SHA-256 and archive validation use <code>Test-OSDStageRepository</code> or <code>Test-OSDStagePackage</code>.<br><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/repository.md" target="_blank" rel="noopener noreferrer">Repository documentation →</a></div></div></div>
+        </div><p id="workspace-integrity-copy">Catalog and manifest metadata are checked here. Package integrity is checked separately by OSDStage during staging.</p></div>
+      </div>
+      <div class="workspace-catalog-message">
+        <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
+        <div><strong>Your data stays yours</strong><p>Your catalog URL, deployment settings and selections remain in this browser tab. The Builder does not collect, track or store your input. Reloading or closing the tab clears your workspace. Catalog requests go directly to your repository host, which may log them.</p></div>
+      </div>
+    </div>
   </div>
-  <div class="dialog-actions"><button type="button" class="project-action" id="workspace-disconnect" hidden>Disconnect</button><button type="button" class="project-action" id="workspace-cancel">Cancel</button><button type="button" class="project-action primary" id="workspace-use" disabled>Done</button></div>
+  <div class="dialog-actions"><button type="button" class="project-action" id="workspace-cancel">Cancel</button><button type="button" class="project-action primary" id="workspace-use" disabled>Done</button></div>
+</dialog>
+<dialog id="workspace-disconnect-confirm" class="builder-dialog workspace-disconnect-dialog" aria-labelledby="workspace-disconnect-title">
+  <div class="dialog-head"><h2 id="workspace-disconnect-title">Disconnect catalog?</h2><button type="button" class="dialog-close" id="workspace-disconnect-close" aria-label="Close disconnect confirmation">×</button></div>
+  <div class="dialog-body"><p id="workspace-disconnect-copy"></p><p>Built-in components and Foundation settings will remain unchanged.</p></div>
+  <div class="dialog-actions"><button type="button" class="project-action" id="workspace-disconnect-cancel" autofocus>Cancel</button><button type="button" class="project-action primary" id="workspace-disconnect-accept">Disconnect catalog</button></div>
 </dialog>
 <dialog id="app-dialog" class="builder-dialog" aria-labelledby="app-dialog-title">
   <div class="dialog-head">
@@ -308,7 +339,7 @@
 <script defer src="base-preview.js?v=6"></script>
 <script defer src="../builders/component-ui.js?v=selection-3"></script>
 <script defer src="repository-engine.js?v=3"></script>
-<script defer src="workspace.js?v=3"></script>
+<script defer src="workspace.js?v=4"></script>
 <script defer src="../builders/app-options-ui.js?v=guided-1"></script>
 <script defer src="deployment-preview.js?v=3"></script>
 <script defer src="workspace-code.js?v=3"></script>

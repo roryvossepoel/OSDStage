@@ -300,7 +300,14 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#cart-foundation').textContent(),'Configured');
     assert.equal(await page.locator('#project-aside').isVisible(),true);
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
-    // Built-in-only flow is valid; then return and connect a repository.
+    assert.equal(await page.locator('#repository-step').textContent(),'2 Your catalog');
+    assert.equal(await page.locator('#repository-continue').textContent(),'Next: Components');
+    assert.equal(await page.locator('#workspace-repository').getByText('No catalog required',{exact:true}).isVisible(),true);
+    assert.equal(await page.locator('#workspace-repository .workspace-next').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
+    assert.equal(await page.locator('#foundation-catalog').textContent(),'Connect your own catalog');
+    const headingStyle=sel=>page.locator(sel).evaluate(el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing];});
+    assert.deepEqual(await headingStyle('#workspace-repository-title'),await headingStyle('#foundation-title'));
+    // Built-in-only flow is valid; then return and connect a catalog.
     await page.locator('#repository-continue').click();
     await page.locator('#workspace-items .workspace-card').first().waitFor();
     await page.locator('#workspace-search').fill('7-Zip');
@@ -310,18 +317,46 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#app-save').click();
     await page.locator('#selection-list').getByText('7-Zip').waitFor();
     await page.locator('#repository-step').click();
-    await page.locator('#foundation-connect').click();
-    await page.locator('#workspace-repo-dialog[open]').waitFor();
-    await page.locator('#workspace-url').fill(origin+'/catalog.json');
-    await page.locator('#workspace-load').click();
-    await page.waitForFunction(()=>!document.querySelector('#workspace-use').disabled);
-    assert.equal(await page.locator('#workspace-checks .workspace-ok').count(),3);
-    assert.match(await page.locator('#workspace-status').textContent(),/Repository connected/);
-    await page.locator('#workspace-use').click();
-    await page.locator('#workspace-repo-dialog').waitFor({state:'hidden'});
-    assert.match(await page.locator('#foundation-catalog').textContent(),/Repository connected/);
-    assert.match(await page.locator('#cart-repository').textContent(),/Connected/);
-    assert.equal(await page.locator('#workspace-url').isVisible(),false);
+    const connect=page.locator('#foundation-connect'),connectDialog=page.locator('#workspace-repo-dialog');
+    const catalogUrl=origin+'/catalog.json';
+    const connectCatalog=async()=>{
+      assert.equal(await connect.textContent(),'Connect catalog');
+      await connect.click();
+      await page.locator('#workspace-repo-dialog[open]').waitFor();
+      assert.equal(await page.locator('#workspace-url').inputValue(),'');
+      assert.equal(await connectDialog.getByRole('button',{name:'Disconnect catalog',exact:true}).count(),0);
+      assert.match(await connectDialog.textContent(),/does not collect, track or store your input/);
+      await page.locator('#workspace-url').fill(catalogUrl);
+      await page.locator('#workspace-load').click();
+      await page.waitForFunction(()=>!document.querySelector('#workspace-use').disabled);
+      assert.equal(await page.locator('#workspace-checks .workspace-ok').count(),3);
+      assert.equal(await page.locator('#workspace-checks .workspace-ok svg').count(),3);
+      assert.match(await page.locator('#workspace-status').textContent(),/Catalog connected/);
+      assert.equal(await page.locator('#workspace-integrity-copy').textContent(),'Catalog metadata has been validated. Package integrity is checked separately by OSDStage during staging.');
+      assert.equal(await page.locator('#workspace-url').getAttribute('readonly'),'');
+      assert.equal(await page.locator('#workspace-load').isVisible(),false);
+      await page.locator('#workspace-use').click();
+      await connectDialog.waitFor({state:'hidden'});
+      await page.waitForFunction(()=>document.getElementById('workspace-url').value==='');
+      assert.equal(await page.locator('#foundation-catalog').textContent(),'Catalog connected');
+      assert.equal(await page.locator('#cart-repository').textContent(),'2 packages available');
+      assert.equal(await connect.textContent(),'Disconnect catalog');
+      assert.equal(await page.locator('#workspace-url').isVisible(),false);
+      assert.equal(await page.locator('#repository-continue').textContent(),'Next: Components');
+    };
+    // Closing before connecting must not retain an entered URL.
+    await connect.click();
+    await page.locator('#workspace-url').fill(catalogUrl);
+    await page.locator('#workspace-cancel').click();
+    await connectDialog.waitFor({state:'hidden'});
+    await connectCatalog();
+    // With no own packages selected, disconnect immediately, without a modal.
+    await connect.click();
+    assert.equal(await connect.textContent(),'Connect catalog');
+    assert.equal(await page.locator('#workspace-disconnect-confirm').isVisible(),false);
+    assert.equal(await page.locator('#cart-repository').textContent(),'Built-in only');
+    assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
+    await connectCatalog();
     await page.locator('#repository-continue').click();
     await page.locator('#workspace-items .workspace-card').first().waitFor();
     await page.locator('#workspace-search').fill('FixtureFont');
@@ -341,6 +376,42 @@ const server=http.createServer(async(req,res)=>{
     assert(code.includes("-FinalAction 'Reboot'"));
     const metrics=await page.locator('#review-code').evaluate(el=>({whiteSpace:getComputedStyle(el).whiteSpace,heights:[...el.querySelectorAll('.ps-line')].slice(0,5).map(x=>x.getBoundingClientRect().height),gap:el.querySelectorAll('.ps-line')[1].getBoundingClientRect().top-el.querySelectorAll('.ps-line')[0].getBoundingClientRect().top}));
     assert.equal(metrics.whiteSpace,'normal');assert(metrics.gap<30,JSON.stringify(metrics));
+    // Disconnecting selected catalog packages needs confirmation; preserve built-in
+    // selections and Foundation. Reconnect starts a fresh, empty catalog dialog.
+    await page.locator('#repository-step').click();
+    await connect.click();
+    const confirmation=page.locator('#workspace-disconnect-confirm');
+    await confirmation.waitFor({state:'visible'});
+    assert.match(await confirmation.textContent(),/removes 2 selected catalog packages/);
+    await page.locator('#workspace-disconnect-cancel').click();
+    await confirmation.waitFor({state:'hidden'});
+    assert.equal(await connect.textContent(),'Disconnect catalog');
+    assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),1);
+    await connect.click();
+    await page.locator('#workspace-disconnect-accept').click();
+    await confirmation.waitFor({state:'hidden'});
+    assert.equal(await connect.textContent(),'Connect catalog');
+    assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
+    assert.equal(await page.locator('#selection-list').getByText('FixtureFont',{exact:true}).count(),0);
+    assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
+    assert.equal(await page.locator('#cart-foundation').textContent(),'Configured');
+    await page.locator('#review-step').click();
+    await page.locator('#review-output').waitFor({state:'visible'});
+    const disconnectedCode=await page.locator('#review-code').textContent();
+    assert(disconnectedCode.includes('Add-OSDStage7Zip')&&disconnectedCode.includes("-FinalAction 'Reboot'"));
+    assert(!disconnectedCode.includes('FixtureApp')&&!disconnectedCode.includes('FixtureFont')&&!disconnectedCode.includes(catalogUrl));
+    await page.locator('#repository-step').click();
+    await connectCatalog();
+    assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
+    // Verify the catalog and project are kept in memory, not browser storage.
+    const storage=await page.evaluate(()=>({local:Object.keys(localStorage),session:Object.keys(sessionStorage)}));
+    assert.deepEqual(storage.local.filter(k=>k!=='osdstage.theme'),[]);
+    assert.deepEqual(storage.session,[]);
+    await page.reload();
+    await page.locator('#foundation-view').waitFor({state:'visible'});
+    assert.equal(await page.locator('#cart-repository').textContent(),'Built-in only');
+    assert.equal(await page.locator('#selection-count').textContent(),'0 items');
+    assert.equal(await page.locator('#workspace-url').inputValue(),'');
     assert.equal(archiveRequests.length,0);
     assert.equal(errors.length,0,errors.join('\n'));
     console.log('Unified workspace browser smoke test passed.');
