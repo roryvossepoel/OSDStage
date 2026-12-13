@@ -48,6 +48,32 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(landingStyle[key][field],guideStyle[key][field],key+' '+field);
       }
     }
+    // The preview must use the same light and dark background as Guides,
+    // with an explicit theme preference overriding the system preference.
+    const themePage=await browser.newPage({viewport:{width:1366,height:900}});
+    await themePage.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/#/start');
+    await themePage.locator('#foundation-view').waitFor({state:'visible'});
+    const background=p=>p.evaluate(()=>{
+      const body=getComputedStyle(document.body),main=getComputedStyle(document.querySelector('main'));
+      return {image:body.backgroundImage,color:body.backgroundColor,mainColor:main.backgroundColor,mainImage:main.backgroundImage};
+    });
+    for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
+      await Promise.all([themePage,guides].map(async p=>{
+        await p.emulateMedia({colorScheme:scheme});
+        await p.locator('[data-theme-mode="'+preference+'"]').evaluate(el=>el.click());
+      }));
+      const expected=await background(guides),actual=await background(themePage);
+      const effective=preference==='system'?scheme:preference;
+      assert.equal(actual.image,expected.image,preference+'/'+scheme+' background gradient');
+      assert.equal(actual.color,expected.color,preference+'/'+scheme+' background color');
+      assert.equal(actual.color,effective==='dark'?'rgb(16, 27, 32)':'rgb(255, 255, 255)');
+      assert.equal((actual.image.match(/radial-gradient/g)||[]).length,2);
+      assert.equal(actual.mainColor,'rgba(0, 0, 0, 0)','Main must not cover the background');
+      assert.equal(actual.mainImage,'none');
+      const fieldColor=await themePage.locator('#base-moduleSource').evaluate(el=>getComputedStyle(el).backgroundColor);
+      assert.equal(fieldColor,actual.color,'Form controls retain a solid theme surface');
+    }
+    await themePage.close();
     await guides.close();
     // All public content shells use the homepage's exact horizontal geometry.
     const reference=await browser.newPage();
