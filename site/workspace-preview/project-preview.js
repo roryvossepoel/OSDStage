@@ -186,6 +186,7 @@ function renderReview() {
 }
 
 function show(scroll = true, initial = false) {
+  FoundationHelp.close();
   const route = current(), previous = byId('inline-editor');
   if (previous?.open) previous.close();
   previous?.remove();

@@ -97,14 +97,25 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 
 .workspace-base-form .base-field{margin:0 0 16px}
 .workspace-base-form .field-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-bottom:6px;min-height:28px;flex-wrap:wrap}
-.workspace-base-form .field-heading .default-tag{margin-left:auto}
 .workspace-base-form .field-help-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:28px;padding:4px;border:0;border-radius:50%;background:transparent;color:var(--soft);cursor:pointer}
 .workspace-base-form .field-help-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .workspace-base-form .field-help-toggle:hover,.workspace-base-form .field-help-toggle[aria-expanded=true]{background:var(--builder-selection);color:var(--accent)}
 .workspace-base-form .field-help-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .workspace-base-form .field-heading label{font-size:1rem;font-weight:650}
 .workspace-base-form input:not([type=checkbox]),.workspace-base-form select{display:block;width:100%;min-height:44px;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:6px;padding:9px 12px;font:inherit;font-size:.92rem}
-.workspace-base-form .field-explanation{font-size:.83rem;color:var(--soft);line-height:1.55;padding:8px 0}
+/* Non-modal help remains outside the form layout. */
+.workspace-base-form .field-help-popover{display:none;position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 24px));max-width:none;padding:12px 15px;overflow:visible;border:1px solid var(--edge);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 6px 24px #102e3026;white-space:normal;text-align:left;font-size:.875rem;line-height:1.6}
+.workspace-base-form .field-help-popover:popover-open{display:block}
+.workspace-base-form .field-help-popover:not([data-positioned]){visibility:hidden}
+.workspace-base-form .field-help-popover:focus{outline:none}
+.workspace-base-form .field-help-popover::before{content:"";position:absolute;left:var(--help-arrow-x,28px);width:10px;height:10px;background:var(--paper);transform:translateX(-50%) rotate(45deg);pointer-events:none}
+.workspace-base-form .field-help-popover[data-side="below"]::before{top:-6px;border-top:1px solid var(--edge);border-left:1px solid var(--edge)}
+.workspace-base-form .field-help-popover[data-side="above"]::before{bottom:-6px;border-bottom:1px solid var(--edge);border-right:1px solid var(--edge)}
+.workspace-base-form .field-help-body{position:relative;max-height:var(--help-body-height,calc(100dvh - 50px));overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.workspace-base-form .field-help-body strong{display:block;font-weight:650;font-size:.9rem;margin:0 0 5px}
+.workspace-base-form .field-help-copy{color:var(--soft)}
+.workspace-base-form .field-help-copy a{display:inline-block;margin-top:6px;color:var(--accent);font-weight:600}
+.workspace-base-form .field-help-copy a:focus-visible{outline-offset:1px}
 .workspace-base-form .base-advanced{border:0;padding:12px 0}
 .workspace-base-form .base-advanced summary{cursor:pointer;font-size:.92rem;font-weight:650;color:var(--ink)}
 .workspace-base-form .advanced-fields{padding-top:16px}
