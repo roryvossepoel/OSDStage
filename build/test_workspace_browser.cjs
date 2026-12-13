@@ -344,6 +344,21 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await page.locator('#workspace-url').isVisible(),false);
       assert.equal(await page.locator('#repository-continue').textContent(),'Next: Components');
     };
+    // Technical help uses the Foundation popover, including inside the dialog.
+    await page.setViewportSize({width:390,height:844});
+    await connect.click();
+    await connectDialog.waitFor({state:'visible'});
+    const modalBounds=await connectDialog.evaluate(el=>{const b=el.getBoundingClientRect();return {left:b.left,right:b.right,width:innerWidth,scrollWidth:document.documentElement.scrollWidth};});
+    assert(modalBounds.left>=0&&modalBounds.right<=modalBounds.width&&modalBounds.scrollWidth<=modalBounds.width+1,JSON.stringify(modalBounds));
+    await connectDialog.getByRole('button',{name:'Help: Catalog validation',exact:true}).click();
+    await opened('#help-catalog-validation');
+    assert.match(await page.locator('#help-catalog-validation').textContent(),/HTTPS and CORS are required/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#help-catalog-validation').isVisible(),false);
+    assert.equal(await connectDialog.isVisible(),true);
+    await page.locator('#workspace-cancel').click();
+    await connectDialog.waitFor({state:'hidden'});
+    await page.setViewportSize({width:1366,height:900});
     // Closing before connecting must not retain an entered URL.
     await connect.click();
     await page.locator('#workspace-url').fill(catalogUrl);
