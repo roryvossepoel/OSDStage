@@ -40,7 +40,7 @@ const server=http.createServer(async(req,res)=>{
         const el=document.querySelector(selector),s=getComputedStyle(el),b=el.getBoundingClientRect();
         return {x:b.x,width:b.width,font:s.fontFamily,size:s.fontSize,weight:s.fontWeight,letterSpacing:s.letterSpacing,lineHeight:s.lineHeight,padding:s.padding,margin:s.margin,color:s.color};
       };
-      return {main:measure('main'),intro:measure('.page-intro'),eyebrow:measure('.page-intro .eyebrow'),title:measure('.page-intro h1'),lead:measure('.page-intro .lead'),callout:measure('.report-callout'),calloutTitle:measure('.report-callout h2')};
+      return {main:measure('main'),intro:measure('.page-intro'),eyebrow:measure('.page-intro .eyebrow:not([hidden])'),title:measure('.page-intro h1'),lead:measure('.page-intro .lead'),callout:measure('.report-callout'),calloutTitle:measure('.report-callout h2')};
     });
     const [landingStyle,guideStyle]=await Promise.all([pageStyle(page),pageStyle(guides)]);
     for(const key of ['main','intro','eyebrow','title','lead','callout','calloutTitle']){
@@ -133,9 +133,53 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#base-moduleSource').isVisible(),true);
     assert.equal(await page.locator('#base-enableBuiltIns').count(),0);
     assert.equal(await page.locator('#base-advanced').getAttribute('open'),null);
+    assert.equal(await page.locator('#workspace-page-title').textContent(),'Create a deployment');
+    assert.equal(await page.locator('#workspace-deployment-eyebrow').isVisible(),true);
+    assert.equal(await page.locator('#cart-foundation').textContent(),'Default settings');
+    const wizardStyle=await pageStyle(page);
+    for(const key of ['main','intro','eyebrow','title']){
+      for(const field of ['x','width','font','size','weight','letterSpacing','lineHeight','padding','color']){
+        assert.equal(wizardStyle[key][field],landingStyle[key][field],'Wizard typography '+key+' '+field);
+      }
+    }
+    await page.locator('#repository-step').hover();
+    assert.equal(await page.locator('#repository-step').evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
+    const overview=await page.locator('.workspace-overview-link').boundingBox(),steps=await page.locator('#workspace-steps').boundingBox();
+    assert(overview.x>=steps.x+steps.width,'Overview link must be separate from steps');
+    assert.equal(await page.locator('#project-summary').evaluate(el=>getComputedStyle(el).backgroundImage.startsWith('linear-gradient')),true);
+    assert.equal(await page.locator('#foundation-view .workspace-next').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
+    const source=await page.locator('#base-moduleSource').boundingBox(),version=await page.locator('#base-version-choice').boundingBox(),final=await page.locator('#base-final').boundingBox();
+    assert(Math.abs(source.y-version.y)<1);
+    assert(source.x+source.width<version.x);
+    assert(Math.abs(final.width-(version.x+version.width-source.x))<1);
+    await page.getByRole('button',{name:'Help: Module version',exact:true}).click();
+    assert.equal(await page.locator('#help-version-choice').isVisible(),true);
+    await page.getByRole('button',{name:'Help: Module version',exact:true}).click();
+    assert.equal(await page.locator('#help-version-choice').isVisible(),false);
+    await page.locator('#base-version-choice').selectOption('specific');
+    const exact=page.locator('#base-moduleVersion');
+    assert.equal(await exact.isVisible(),true);
+    await exact.fill('not-a-version');
+    assert.equal(await page.locator('#foundation-continue').isDisabled(),true);
+    await exact.fill('1.0.0');
+    assert.equal(await page.locator('#foundation-continue').isEnabled(),true);
+    const exactBounds=await exact.boundingBox();
+    assert(Math.abs(exactBounds.x-version.x)<1&&Math.abs(exactBounds.width-version.width)<1&&exactBounds.y>version.y+version.height);
+    await page.setViewportSize({width:390,height:844});
+    const mobileSource=await page.locator('#base-moduleSource').boundingBox(),mobileVersion=await page.locator('#base-version-choice').boundingBox(),mobileExact=await exact.boundingBox();
+    assert(Math.abs(mobileSource.x-mobileVersion.x)<1&&mobileVersion.y>=mobileSource.y+mobileSource.height);
+    assert(Math.abs(mobileExact.width-mobileVersion.width)<1);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Foundation overflows horizontally on mobile');
+    await page.setViewportSize({width:1366,height:900});
+    await page.locator('#base-version-choice').selectOption('current');
+    assert.equal(await exact.count(),0);
+    await page.locator('#base-moduleSource').selectOption('local');
+    assert.equal(await page.locator('#base-modulePath').isVisible(),true);
+    await page.locator('#base-moduleSource').selectOption('gallery');
     await page.locator('#base-final').selectOption('Reboot');
     await page.locator('#foundation-continue').click();
     await page.locator('#workspace-repository').waitFor({state:'visible'});
+    assert.equal(await page.locator('#cart-foundation').textContent(),'Configured');
     assert.equal(await page.locator('#project-aside').isVisible(),true);
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
     // Built-in-only flow is valid; then return and connect a repository.
