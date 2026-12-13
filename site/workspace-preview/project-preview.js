@@ -291,7 +291,8 @@ function show(scroll = true, initial = false) {
     editor.showModal();
     byId(titleId).focus();
   } else if (scroll) {
-    const fallback = landing ? byId('workspace-landing') : starting ? byId('foundation-view') : connecting ? byId('workspace-repository') : reviewing ? byId('review-view') : byId('workspace-search');
+    // Announce the new page through its heading, without outlining the entire form.
+    const fallback = landing ? byId('workspace-page-title') : starting ? byId('foundation-title') : connecting ? byId('workspace-repository-title') : reviewing ? byId('review-title') : byId('workspace-search');
     const replacement=editorCardKey&&page==='home'?[...document.querySelectorAll('#workspace-items .workspace-card')].find(el=>el.dataset.componentKey===editorCardKey)?.querySelector('[data-component]'):null;
     const target = replacement || (editorTrigger?.isConnected && editorTrigger !== document.body ? editorTrigger : fallback);
     editorTrigger = null;editorCardKey=null;

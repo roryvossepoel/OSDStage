@@ -26,6 +26,8 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-tabs{margin-top:0}.workspace-tabs ol{gap:4px}.workspace-tabs a{font-size:.92rem;padding:8px 14px}
 #workspace-columns.workspace-single{grid-template-columns:minmax(0,1fr);max-width:none}
 #foundation-view{max-width:900px;border:0;border-radius:0;background:transparent}
+/* Navigation focus is announced by non-interactive headings; preserve control focus rings. */
+:is(#workspace-page-title,#foundation-title,#workspace-repository-title,#review-title)[tabindex="-1"]:focus{outline:none}
 #foundation-view .foundation-heading,#workspace-repository .foundation-heading{padding:0 0 14px;background:none;border-radius:0;color:var(--ink)}
 #foundation-view .foundation-heading p,#workspace-repository .foundation-heading p{color:var(--soft)}
 .workspace-foundation .foundation-row{padding:14px 0;min-height:60px;border-bottom:1px solid var(--edge)}
