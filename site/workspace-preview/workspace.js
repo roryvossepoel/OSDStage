@@ -238,7 +238,7 @@ const Workspace = (() => {
     $('foundation-repository-state').classList.toggle('is-connected',connected);
     $('foundation-catalog-icon').innerHTML=catalogIcon(connected?'ok':'catalog');
     $('foundation-catalog-icon').classList.toggle('workspace-ok',connected);
-    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Already have a repository? Connect your published catalog.json to include your own packages.';
+    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Already have a repository? Connect your published catalog.json.';
     for(const id of ['foundation-connect','catalog-connect']){
       const button=$(id);
       button.textContent=connected?'Disconnect catalog':'Connect catalog';

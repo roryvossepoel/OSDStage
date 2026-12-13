@@ -5,7 +5,7 @@
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
 <link rel="stylesheet" href="../builders/project.css?v=guided-4">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=16">
+<link rel="stylesheet" href="workspace.css?v=17">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="index.html" aria-current="page">Catalog &amp; Builder</a><a href="../guides.html">Documentation</a><a href="../report.html">Delivery report</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="page-intro">
@@ -66,22 +66,21 @@
     <section id="workspace-repository" class="project-content" aria-labelledby="workspace-repository-title" tabindex="-1" hidden>
       <header class="foundation-heading">
         <h2 id="workspace-repository-title" class="builder-group-title">Your catalog</h2>
-        <p>Extend OSDStage with your own packages. This step is entirely optional.</p>
+        <p id="catalog-intro">A custom catalog is entirely optional. You can use all built-in applications and Windows settings without connecting your own catalog. Simply continue to the next step.</p>
       </header>
-      <div class="workspace-catalog-note">
-        <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
-        <div><strong>No catalog required</strong><p>All built-in applications and Windows settings are available without connecting your own catalog.</p></div>
+      <div class="workspace-catalog-guide" id="catalog-build-guide" data-repo-guide>
+        <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1Zm0 0v15"/></svg></span>
+        <div class="workspace-catalog-copy">
+          <strong>Want to stage your own content?</strong>
+          <p>Build your own repository with applications, scripts, fonts, certificates and drivers. Publish your catalog and connect it below.</p>
+          <a class="project-action" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository</a>
+        </div>
       </div>
       <div class="workspace-catalog-options">
         <div class="workspace-repository-state" id="foundation-repository-state">
           <span class="workspace-catalog-icon" id="foundation-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg></span>
-          <div class="workspace-catalog-copy" role="status"><strong id="foundation-catalog">Connect your own catalog</strong><p id="foundation-repository-detail">Already have a repository? Connect your published catalog.json to include your own packages.</p></div>
+          <div class="workspace-catalog-copy" role="status"><strong id="foundation-catalog">Connect your own catalog</strong><p id="foundation-repository-detail">Already have a repository? Connect your published catalog.json.</p></div>
           <button type="button" class="project-action" id="foundation-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
-        </div>
-        <div class="workspace-guide" data-repo-guide>
-          <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1Zm0 0v15"/></svg></span>
-          <div class="workspace-catalog-copy"><strong>Want to stage your own content?</strong><p>Build your own repository with applications, scripts, fonts, certificates and drivers.</p></div>
-          <a class="project-action" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository</a>
         </div>
       </div>
       <div class="workspace-next">
@@ -341,7 +340,7 @@
 <script defer src="base-preview.js?v=6"></script>
 <script defer src="../builders/component-ui.js?v=selection-3"></script>
 <script defer src="repository-engine.js?v=3"></script>
-<script defer src="workspace.js?v=5"></script>
+<script defer src="workspace.js?v=6"></script>
 <script defer src="../builders/app-options-ui.js?v=guided-1"></script>
 <script defer src="deployment-preview.js?v=3"></script>
 <script defer src="workspace-code.js?v=3"></script>
