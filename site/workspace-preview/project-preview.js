@@ -72,7 +72,7 @@ function sidebar() {
   Workspace.render();
   const items = D.selections(project), list = byId('selection-list');
   const reviewing = page === 'review', choosing = page === 'home';
-  byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : 'Default / not confirmed';
+  byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : 'Default settings';
   byId('cart-repository').textContent = Workspace.connectionLabel();
   const count = items.length + (items.length === 1 ? ' item' : ' items');
   byId('selection-review').hidden = !choosing || !items.length;
@@ -208,9 +208,13 @@ function show(scroll = true, initial = false) {
     if (link.id === step) link.setAttribute('aria-current', 'step');
     else link.removeAttribute('aria-current');
   }
+  const deploying = !landing && !browsing;
   document.body.classList.toggle('workspace-landing-page', landing);
+  document.body.classList.toggle('workspace-deployment-page', deploying);
   byId('workspace-landing-eyebrow').hidden = !landing;
-  byId('workspace-kicker').hidden = landing;
+  byId('workspace-deployment-eyebrow').hidden = !deploying;
+  byId('workspace-kicker').hidden = !browsing;
+  byId('workspace-page-title').textContent = deploying ? 'Create a deployment' : 'Catalog & Builder';
   byId('workspace-landing').hidden = !landing;
   byId('workspace-navigation').hidden = landing;
   byId('workspace-steps').hidden = browsing;

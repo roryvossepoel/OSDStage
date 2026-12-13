@@ -5,8 +5,8 @@
   font-size: 1rem;
 }
 .builders-home-page:not(.workspace-landing-page) main { max-width: var(--site-width); }
-.builders-home-page:not(.workspace-landing-page) .page-intro { padding-block: clamp(2rem, 3.5vw, 3rem) 1.25rem; }
-.builders-home-page:not(.workspace-landing-page) .page-intro .lead { margin-top: .75rem; }
+.builders-home-page:not(.workspace-landing-page):not(.workspace-deployment-page) .page-intro { padding-block: clamp(2rem, 3.5vw, 3rem) 1.25rem; }
+.builders-home-page:not(.workspace-landing-page):not(.workspace-deployment-page) .page-intro .lead { margin-top: .75rem; }
 .builders-home-page [hidden] { display: none !important; }
 .builders-home-page main:focus:not(:focus-visible) { outline: none; }
 
