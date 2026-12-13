@@ -194,20 +194,26 @@ const Workspace = (() => {
     if(item.source==='Built-in')return selection.some(s=>item.app?s.type==='builtin'&&s.id===item.id:s.type===item.route);
     return selection.some(s=>s.id?.toLowerCase()===item.id.toLowerCase()&&(s.type==='repo'||s.type===item.route));
   }
-  function card(item,i,selection,base,browsing){
+  const componentKey=item=>item.source+':'+item.id;
+  function setView(view){
+    if(!['list','cards'].includes(view))return;
+    $('workspace-items').dataset.view=view;
+    document.querySelectorAll('[data-workspace-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.workspaceView===view)));
+  }
+  function card(item,i,selection,base,browsing,openDetails){
     const chosen=selected(item,selection);
     const available=item.source==='Built-in'?base.enableBuiltIns&&(item.app||item.route)&&(!BuilderComponents.isRepository(item.route)||!!source):item.ready&&(item.app||item.route);
-    const label=chosen?'Edit':item.app||item.source==='Repository'?'Add':'Configure';
-    const icon=item.icon?'<img src="'+esc(item.icon)+'" alt="">':'▦';
-    const summary=item.source==='Repository'?item.description:item.description;
-    const detail='<details><summary>Details &amp; command</summary><p>'+esc(item.id)+' · '+esc(item.vendor)+' · '+esc(item.arch.map(a=>a==='any'?'Any architecture':a).join(', '))+'</p>'+(item.command?'<code>'+esc(item.command)+'</code>':'')+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>'+(item.variants?'<p>'+item.variants.map(r=>esc(r.architecture)+': '+esc(r.metadata)+(R.hasError(r)?' · '+esc(r.findings.filter(f=>f.severity==='error').map(f=>f.message).join(' ')):'')).join('<br>')+'</p>':'')+'</details>';
-    const action=browsing?'':(chosen?'<span class="workspace-ok workspace-muted">✓ Selected</span>':'')+'<button type="button" class="project-action '+(available?'primary':'')+'" data-component="'+i+'"'+(available?'':' disabled')+'>'+esc(available?label:'Unavailable')+'</button>';
-    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+'"><div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p>'+esc(summary)+'</p></div></div><div class="workspace-card-actions">'+action+'</div>'+detail+'</article>';
+    const label=available?(chosen?'Edit':item.app||item.source==='Repository'?'Add':'Configure'):'Unavailable';
+    const icon=item.icon?'<img src="'+esc(item.icon)+'" alt="">':'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v8l9 5 9-5V8M12 13v8M7.5 5.5l9 5"/></svg>';
+    const key=componentKey(item);
+    const detail='<details'+(openDetails.has(key)?' open':'')+'><summary><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span>Details &amp; command</span></summary><div class="workspace-card-detail-body"><p>'+esc([item.source,item.type,item.vendor,item.id,...item.arch.map(a=>a==='any'?'Any architecture':a)].filter(Boolean).join(' · '))+'</p>'+(item.command?'<code>'+esc(item.command)+'</code>':'')+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>'+(item.variants?'<p>'+item.variants.map(r=>esc(r.architecture)+': '+esc(r.metadata)+(R.hasError(r)?' · '+esc(r.findings.filter(f=>f.severity==='error').map(f=>f.message).join(' ')):'')).join('<br>')+'</p>':'')+'</div></details>';
+    const action=browsing?'':(chosen?'<span class="workspace-selected"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Selected</span>':'')+'<button type="button" class="project-action '+(available?'primary':'')+'" data-component="'+i+'" aria-label="'+esc(label+' '+item.name)+'"'+(available?'':' disabled')+'>'+esc(label)+'</button>';
+    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':'')+'" data-component-key="'+esc(key)+'"><div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p>'+esc(item.description)+'</p></div></div>'+detail+(browsing?'':'<div class="workspace-card-actions">'+action+'</div>')+'</article>';
   }
   function drawCatalog(){
     const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
     $('workspace-catalog-title').textContent=browsing?'Explore the catalog':'Choose components';
-    $('workspace-catalog-description').textContent=browsing?'Find components and their PowerShell commands.':'Add the apps and settings for your deployment.';
+    $('workspace-catalog-description').textContent=browsing?'Find components and their PowerShell commands.':'Select and configure the components for your deployment.';
     $('browse-create').hidden=!browsing;
     $('catalog-repo-line').hidden=!browsing;
     const repoTab=document.querySelector('[data-workspace-category="repository"]');
@@ -221,7 +227,8 @@ const Workspace = (() => {
     });
     displayed=matches.slice(0,limit);
     $('workspace-catalog-count').textContent=matches.length+' components';
-    $('workspace-items').innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+(!source&&catalogCategory==='repository'?'Connect your catalog to browse your own packages.':'No components match your search.')+'</p>';
+    const openDetails=new Set([...$('workspace-items').querySelectorAll('.workspace-card:has(details[open])')].map(el=>el.dataset.componentKey));
+    $('workspace-items').innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing,openDetails)).join('')||'<p class="workspace-empty">'+(!source&&catalogCategory==='repository'?'Connect your catalog to browse your own packages.':'No components match your search.')+'</p>';
     $('workspace-more').hidden=matches.length<=limit;
     $('workspace-more').textContent='Show '+Math.min(30,Math.max(0,matches.length-limit))+' more';
   }
@@ -284,6 +291,7 @@ const Workspace = (() => {
       repositoryConfirmed=true;
       location.hash=link('home');
     };
+    document.querySelectorAll('[data-workspace-view]').forEach(b=>b.onclick=()=>setView(b.dataset.workspaceView));
     $('workspace-search').oninput=()=>{limit=30;drawCatalog();};
     document.querySelectorAll('[data-workspace-category]').forEach(b=>b.onclick=()=>{
       catalogCategory=b.dataset.workspaceCategory;limit=30;
