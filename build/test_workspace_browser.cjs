@@ -32,6 +32,36 @@ const server=http.createServer(async(req,res)=>{
     await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/');
     await page.locator('#workspace-landing').waitFor({state:'visible'});
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
+    // The landing page uses the actual Guides page shell, not approximated font sizes.
+    const guides=await browser.newPage({viewport:{width:1366,height:900}});
+    await guides.goto('http://127.0.0.1:'+server.address().port+'/guides.html');
+    const pageStyle=async p=>p.evaluate(()=>{
+      const measure=selector=>{
+        const el=document.querySelector(selector),s=getComputedStyle(el),b=el.getBoundingClientRect();
+        return {x:b.x,width:b.width,font:s.fontFamily,size:s.fontSize,weight:s.fontWeight,letterSpacing:s.letterSpacing,lineHeight:s.lineHeight,padding:s.padding,margin:s.margin,color:s.color};
+      };
+      return {main:measure('main'),intro:measure('.page-intro'),eyebrow:measure('.page-intro .eyebrow'),title:measure('.page-intro h1'),lead:measure('.page-intro .lead'),callout:measure('.report-callout'),calloutTitle:measure('.report-callout h2')};
+    });
+    const [landingStyle,guideStyle]=await Promise.all([pageStyle(page),pageStyle(guides)]);
+    for(const key of ['main','intro','eyebrow','title','lead','callout','calloutTitle']){
+      for(const field of ['x','width','font','size','weight','letterSpacing','lineHeight','padding','color']){
+        assert.equal(landingStyle[key][field],guideStyle[key][field],key+' '+field);
+      }
+    }
+    await guides.close();
+    const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
+    assert.equal(cardLayout.length,2);
+    assert.equal(cardLayout[0].y,cardLayout[1].y);assert.equal(cardLayout[0].width,cardLayout[1].width);assert.equal(cardLayout[0].height,cardLayout[1].height);
+    assert(cardLayout[0].x+cardLayout[0].width<cardLayout[1].x);
+    assert.equal(await page.locator('.workspace-choice .choice-arrow,.workspace-choice .link-indicator').count(),0);
+    await page.setViewportSize({width:1366,height:1450});
+    const footer=await page.locator('.site-footer').evaluate(el=>({bottom:el.getBoundingClientRect().bottom,height:innerHeight}));
+    assert(Math.abs(footer.bottom-footer.height)<2,JSON.stringify(footer));
+    await page.setViewportSize({width:390,height:844});
+    const mobile=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
+    assert.equal(mobile[0].x,mobile[1].x);assert(mobile[1].y>=mobile[0].y+mobile[0].height);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile landing overflows horizontally');
+    await page.setViewportSize({width:1366,height:900});
     await page.locator('#workspace-landing a[href="#/browse"]').click();
     await page.locator('#workspace-items .workspace-card').first().waitFor();
     assert.equal(await page.locator('#project-aside').isVisible(),false);

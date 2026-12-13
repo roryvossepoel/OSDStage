@@ -1,21 +1,38 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="description" content="Explore supported components or create a Windows deployment with OSDStage."><title>Catalog &amp; Builder preview · OSDStage</title><link rel="icon" href="../favicon.ico"><meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/report.css">
 <link id="editor-style" rel="stylesheet" href="../builders/builder.css?v=site-5">
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
-<link rel="stylesheet" href="../builders/project.css?v=guided-2">
+<link rel="stylesheet" href="../builders/project.css?v=guided-3">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=3">
-<script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page"><a class="skip-link" href="#main">Skip to content</a>
+<link rel="stylesheet" href="workspace.css?v=4">
+<script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="index.html" aria-current="page">Catalog &amp; Builder</a><a href="../guides.html">Documentation</a><a href="../report.html">Delivery report</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="page-intro">
-    <div class="workspace-kicker">OSDStage Workspace <span>Website preview</span></div>
+    <p class="eyebrow" id="workspace-landing-eyebrow">Pick a task</p>
+    <div class="workspace-kicker" id="workspace-kicker" hidden>OSDStage Workspace <span>Website preview</span></div>
     <h1>Catalog &amp; Builder</h1>
-    <p class="lead" id="workspace-intro">Explore components or prepare a Windows deployment.</p>
+    <p class="lead" id="workspace-intro">Choose how to get started with OSDStage.</p>
   </div>
   <section id="workspace-landing" class="workspace-landing" aria-labelledby="landing-title" tabindex="-1">
+    <div class="report-callout">
+      <p class="eyebrow">Before OOBE</p>
+      <h2>Prepare Windows for the next user.</h2>
+      <p>OSDStage stages applications and Windows settings in WinPE. They are applied automatically during SetupComplete, before OOBE.</p>
+    </div>
     <h2 id="landing-title">What would you like to do?</h2>
-    <a class="workspace-choice" href="#/start"><span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span><span><strong>Create a deployment</strong><small>Choose applications and Windows settings. Generate a PowerShell script for WinPE.</small></span><span class="choice-arrow" aria-hidden="true">→</span></a>
-    <a class="workspace-choice" href="#/browse"><span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span><strong>Explore the catalog</strong><small>Find available components, supported architectures, commands and documentation.</small></span><span class="choice-arrow" aria-hidden="true">→</span></a>
+    <div class="workspace-choices">
+      <a class="workspace-choice" href="#/start">
+        <span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span>
+        <h3>Create a deployment</h3>
+        <p>Choose applications and Windows settings. Generate a PowerShell script for WinPE.</p>
+      </a>
+      <a class="workspace-choice" href="#/browse">
+        <span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+        <h3>Explore the catalog</h3>
+        <p>Find available components, supported architectures, commands and documentation.</p>
+      </a>
+    </div>
   </section>
   <div id="workspace-navigation" hidden>
     <a class="workspace-back" href="#/landing">← Workspace home</a>
@@ -291,5 +308,5 @@
 <script defer src="../builders/app-options-ui.js?v=guided-1"></script>
 <script defer src="deployment-preview.js?v=3"></script>
 <script defer src="workspace-code.js?v=3"></script>
-<script defer src="project-preview.js?v=3"></script>
+<script defer src="project-preview.js?v=4"></script>
 </body></html>
