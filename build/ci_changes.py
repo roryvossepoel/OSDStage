@@ -1,4 +1,4 @@
-"""Select the icon-only CI fast path; unknown changes always require module tests."""
+"""Select the website CI fast path; unknown or module-impacting changes run full CI."""
 import json
 import math
 import os
@@ -41,9 +41,24 @@ def icon_only(changes):
     )
 
 
+# Only files explicitly covered by the Pages workflow are eligible here.
+# Keep these paths in sync with .github/workflows/pages.yml.
+WEBSITE_BUILD_FILES = frozenset({
+    'build/build_pages.py',
+    'build/test_pages.py',
+    'build/test_catalog.cjs',
+    'build/test_builders.cjs',
+    'build/test_workspace.cjs',
+    'build/test_workspace_browser.cjs',
+    'build/test_workspace_code.cjs',
+})
+
+
 def site_only(changes):
     return bool(changes) and all(
-        status in ('A', 'M', 'D') and path.startswith('site/')
+        (status in ('A', 'M', 'D') and path.startswith('site/'))
+        or (status in ('A', 'M') and path in WEBSITE_BUILD_FILES)
+        or icon_only([(status, path)])
         for status, path in changes
     )
 
@@ -84,7 +99,7 @@ def main():
         if icons_only:
             reason = 'Only SVG icons added or modified'
         elif website_only:
-            reason = 'Only website files changed'
+            reason = 'Only website files, website build/tests or SVG icon changes'
         else:
             reason = 'Full validation required'
     except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:

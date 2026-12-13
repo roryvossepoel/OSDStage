@@ -22,6 +22,61 @@ class ChangesTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertFalse(site_only(changes))
 
+    def test_website_build_and_test_files_skip_module_validation(self):
+        for path in [
+            'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs',
+            'build/test_builders.cjs', 'build/test_workspace.cjs',
+            'build/test_workspace_browser.cjs', 'build/test_workspace_code.cjs',
+        ]:
+            for status in ('A', 'M'):
+                with self.subTest(path=path, status=status):
+                    self.assertTrue(site_only([(status, path)]))
+                    self.assertTrue(site_only([
+                        ('M', 'site/builders/project.css'),
+                        (status, path),
+                        ('M', 'metadata/icons/windowsupdate.svg'),
+                    ]))
+
+    def test_website_fast_path_preserves_full_validation_for_other_changes(self):
+        for change in [
+            ('M', 'metadata/builtins.json'),
+            ('M', 'Public/Get-OSDStage.ps1'),
+            ('M', 'Runtime/Invoke-OSDStageRunner.ps1'),
+            ('M', 'Tests/Terminology.Tests.ps1'),
+            ('M', 'build/Build-Module.ps1'),
+            ('M', 'build/Test-Module.ps1'),
+            ('M', 'build/ci_changes.py'),
+            ('M', 'build/test_ci_changes.py'),
+            ('M', 'build/test_unknown.cjs'),
+            ('M', '.github/workflows/pages.yml'),
+            ('M', '.github/workflows/ci.yml'),
+            ('D', 'build/test_workspace_browser.cjs'),
+            ('T', 'site/assets/site.css'),
+            ('D', 'metadata/icons/windowsupdate.svg'),
+            ('M', 'metadata/icons/sub/icon.svg'),
+        ]:
+            with self.subTest(change=change):
+                self.assertFalse(site_only([('M', 'site/index.html'), change]))
+                self.assertFalse(icon_only([('M', 'site/index.html'), change]))
+
+    def test_module_selection_for_website_regression_tests(self):
+        cases = [
+            ([('M', 'site/builders/project.css'), ('M', 'build/test_workspace_browser.cjs')], False),
+            ([('M', 'site/workspace-preview/workspace.js'), ('M', 'build/test_workspace_browser.cjs')], False),
+            ([('M', 'build/test_workspace_browser.cjs')], False),
+            ([('M', 'metadata/icons/windowsupdate.svg'), ('M', 'site/index.html')], False),
+            ([('M', 'site/builders/project.css'), ('M', 'metadata/builtins.json')], True),
+            ([('M', 'site/builders/project.css'), ('M', 'Tests/Terminology.Tests.ps1')], True),
+            ([], True),
+        ]
+        for changes, full in cases:
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as folder:
+                event_path, output = Path(folder, 'event.json'), Path(folder, 'output')
+                event_path.write_text('{}')
+                with patch.dict(os.environ, GITHUB_EVENT_PATH=str(event_path), GITHUB_EVENT_NAME='pull_request', GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=''), patch('ci_changes.changed_files', return_value=changes), patch('ci_changes.validate_icons', return_value=15):
+                    main()
+                self.assertEqual(output.read_text(), f'run_module={str(full).lower()}\n')
+
     def test_mixed_deleted_renamed_unknown_and_empty_changes_run_full(self):
         for changes in [[], [('D', 'metadata/icons/7zip.svg')], [('T', 'metadata/icons/7zip.svg')],
                         [('M', 'metadata/icons/7zip.svg'), ('M', 'Public/Test.ps1')],
