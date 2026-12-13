@@ -1,0 +1,43 @@
+name: Diagnose live Pages assets
+on:
+  push:
+    branches: [diagnostics/live-pages-assets]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify the public HTTP responses against this revision
+        shell: bash
+        run: |
+          set -u
+          probe() {
+            local url="$1" localfile="$2" tag="$3"
+            echo "::group::$tag"
+            echo "$url"
+            if curl -sS -L --max-redirs 5 --connect-timeout 8 --max-time 20 -D "/tmp/$tag.headers" -o "/tmp/$tag.body" -w 'HTTP=%{http_code} TYPE=%{content_type} SIZE=%{size_download} FINAL=%{url_effective}\n' "$url"; then
+              grep -iE '^(HTTP/|content-type:|content-length:|last-modified:|etag:|age:|x-cache:|cache-control:|server:)' "/tmp/$tag.headers" || true
+              if [ -f "$localfile" ]; then
+                sha256sum "$localfile" "/tmp/$tag.body"
+              fi
+              head -c 260 "/tmp/$tag.body"; echo
+              if [ "$tag" = preview ] || [ "$tag" = previewfresh ]; then
+                grep -E 'workspace\.css|workspace\.js|base-preview\.js|project-preview\.js' "/tmp/$tag.body" || true
+              fi
+            else
+              echo "HTTP request failed"
+            fi
+            echo "::endgroup::"
+          }
+          probe https://osdstage.com/ site/index.html root
+          probe https://osdstage.com/workspace-preview/ site/workspace-preview/index.html preview
+          probe "https://osdstage.com/workspace-preview/?verify=d3fc5bc" site/workspace-preview/index.html previewfresh
+          probe "https://osdstage.com/workspace-preview/workspace.css?v=22" site/workspace-preview/workspace.css css22
+          probe "https://osdstage.com/workspace-preview/workspace.css" site/workspace-preview/workspace.css cssbare
+          probe "https://osdstage.com/workspace-preview/workspace.js?v=10" site/workspace-preview/workspace.js workspacejs
+          probe "https://osdstage.com/workspace-preview/base-preview.js?v=7" site/workspace-preview/base-preview.js basejs
+          probe "https://osdstage.com/workspace-preview/project-preview.js?v=9" site/workspace-preview/project-preview.js projectjs
+          probe "https://osdstage.com/assets/site.css" site/assets/site.css sharedcss
