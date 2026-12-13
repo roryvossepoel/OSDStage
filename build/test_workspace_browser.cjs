@@ -342,6 +342,8 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(descriptions.length,25);
     assert(descriptions.every(s=>s.length>0&&s.length<=85&&!['Windows configuration','Office applications'].includes(s)),JSON.stringify(descriptions));
     assert.equal(await cards.filter({has:page.getByRole('heading',{name:'Microsoft 365 Apps',exact:true})}).locator('.workspace-card-name p').textContent(),'Microsoft 365 productivity apps');
+    assert.equal(await cards.getByRole('heading',{name:'Windows Update',exact:true}).count(),1);
+    assert.equal(await cards.getByRole('heading',{name:'Windows Update (experimental)',exact:true}).count(),0);
     assert.equal(await items.locator('details,.workspace-selected').count(),0);
     assert.deepEqual(await headingStyle('#workspace-catalog-title'),await headingStyle('#foundation-title'));
     const layout=()=>cards.evaluateAll(nodes=>nodes.slice(0,2).map(el=>{
