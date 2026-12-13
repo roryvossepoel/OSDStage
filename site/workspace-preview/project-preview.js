@@ -6,7 +6,7 @@ const link = key => '#/' + key;
 const clone = data => JSON.parse(JSON.stringify(data));
 let project = {base:null, parts:{}}, appPicker, noticeTimer, previousNotice;
 let page = 'landing', category = 'home', editorTrigger, lastSelections = '', foundationConfirmed = false, repositoryConfirmed = false;
-let pendingComponentDraft=null, editorCardKey=null;
+let pendingComponentDraft=null, editorCardKey=null, pendingRemoval=null;
 
 function persist() { /* No persistent storage of repository URLs or project values in preview. */ }
 
@@ -71,7 +71,7 @@ function announceAddition(items) {
 
 function sidebar() {
   Workspace.render();
-  const items = D.selections(project), list = byId('selection-list');
+  const items = Workspace.presentSelections(D.selections(project)), list = byId('selection-list');
   const reviewing = page === 'review', choosing = page === 'home';
   byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : 'Default settings';
   byId('cart-repository').textContent = Workspace.connectionLabel();
@@ -88,11 +88,12 @@ function sidebar() {
   byId('selection-empty').hidden = !!items.length;
   const scrollTop = list.scrollTop;
   list.innerHTML = items.map((item, index) => {
-    const label = '<strong>' + h(item.name) + '</strong><small>' + h(item.detail) + '</small>';
+    const label = '<div class="selection-label"><strong>' + h(item.name) + '</strong><small>' + h(item.detail) + '</small></div>';
     const edit = item.editable
-      ? '<button type="button" class="selection-edit" data-edit="' + index + '" aria-haspopup="dialog" aria-label="Edit ' + h(item.name) + '">' + label + '</button>'
-      : '<div class="selection-label">' + label + '</div>';
-    return '<li>' + edit + '<button type="button" class="part-remove" data-remove-item="' + index + '" aria-label="Remove ' + h(item.name) + '" title="Remove ' + h(item.name) + '">×</button></li>';
+      ? '<button type="button" class="selection-icon-button selection-edit-action" data-edit="' + index + '" aria-haspopup="dialog" aria-label="Edit ' + h(item.name) + '" title="Edit ' + h(item.name) + '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/></svg></button>'
+      : '';
+    const remove='<button type="button" class="selection-icon-button part-remove" data-remove-item="' + index + '" aria-haspopup="dialog" aria-label="Remove ' + h(item.name) + '" title="Remove ' + h(item.name) + '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>';
+    return '<li data-selection-key="'+h(item.key)+'"><span class="selection-component-icon" aria-hidden="true">'+Workspace.componentIcon(item)+'</span>'+label+'<div class="selection-item-actions">'+edit+remove+'</div></li>';
   }).join('');
   list.scrollTop = scrollTop;
   list.onclick = event => {
@@ -100,24 +101,52 @@ function sidebar() {
     if (!button) return;
     const editing = button.hasAttribute('data-edit');
     const index = Number(editing ? button.dataset.edit : button.dataset.removeItem), item = items[index];
+    if(!item)return;
     const isApp = item.type === 'builtin' || item.type === 'repo';
     if (editing) {
       if (isApp) appPicker.open(item.type, item.id, button);
-      else location.hash = link(item.type);
+      else openWorkspaceComponent(item.type,button);
       return;
     }
-    if (isApp) appPicker.remove(item.type, item.id);
-    else {
-      D.removeComponent(project.parts, item);
+    requestSelectionRemoval(item,index);
+  };
+}
+
+function requestSelectionRemoval(item,index){
+  const dialog=byId('selection-remove-confirm');
+  if(dialog.open)return;
+  pendingRemoval={key:item.key,index};
+  byId('selection-remove-name').textContent=item.name;
+  dialog.showModal();
+  byId('selection-remove-cancel').focus();
+}
+
+function confirmSelectionRemoval(){
+  if(!pendingRemoval)return;
+  const item=Workspace.presentSelections(D.selections(project)).find(i=>i.key===pendingRemoval.key);
+  if(item){
+    if(item.type==='builtin'||item.type==='repo')appPicker.remove(item.type,item.id);
+    else{
+      D.removeComponent(project.parts,item);
       persist();
       sidebar();
       updateCards();
-      if (page === 'review') renderReview();
+      if(page==='review')renderReview();
     }
-    say(item.name + ' removed.');
-    const next = list.children[Math.min(index, list.children.length - 1)]?.querySelector('.part-remove');
-    (next || byId('choose-step')).focus({preventScroll:true});
-  };
+    say(item.name+' removed.');
+  }
+  byId('selection-remove-confirm').close();
+}
+
+function restoreRemovalFocus(){
+  const previous=pendingRemoval;
+  pendingRemoval=null;
+  if(!previous)return;
+  const list=byId('selection-list');
+  const same=[...list.children].find(el=>el.dataset.selectionKey===previous.key);
+  const next=same||list.children[Math.min(previous.index,list.children.length-1)];
+  const target=next?.querySelector('.part-remove')||(page==='review'?byId('review-step'):byId('choose-step'));
+  target.focus({preventScroll:true});
 }
 
 function updateCards() {
@@ -193,6 +222,7 @@ function openWorkspaceComponent(type,trigger,draft={}){
 }
 function show(scroll = true, initial = false) {
   FoundationHelp.close();
+  if(byId('selection-remove-confirm').open)byId('selection-remove-confirm').close();
   const route = current(), previous = byId('inline-editor');
   const pending=pendingComponentDraft;pendingComponentDraft=null;
   if (previous?.open) previous.close();
@@ -282,6 +312,11 @@ selectionToggle.addEventListener('click', () => {
 document.querySelectorAll('#repository-step,#choose-step,#review-step').forEach(el=>el.addEventListener('click',event=>{
   if(!foundationConfirmed&&page==='start'){event.preventDefault();say('Confirm the foundation settings first.');}
 }));
+const removalDialog=byId('selection-remove-confirm');
+byId('selection-remove-close').onclick=()=>removalDialog.close();
+byId('selection-remove-cancel').onclick=()=>removalDialog.close();
+byId('selection-remove-accept').onclick=confirmSelectionRemoval;
+removalDialog.onclose=restoreRemovalFocus;
 window.addEventListener('hashchange', () => show());
 Workspace.init();
 appPicker = mountApps();
