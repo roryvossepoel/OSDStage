@@ -707,6 +707,11 @@ const server=http.createServer(async(req,res)=>{
     await checkModalActions(wifiEditor.locator('[data-cancel]'),wifiEditor.locator('#commit'));
     assert.equal(await wifiEditor.locator('#wifiMode').inputValue(),'xml');
     assert.match(await wifiEditor.locator('#component-form').textContent(),/Supply the XML file separately/);
+    const credentialWarning=wifiEditor.locator('.wifi-credential-warning');
+    assert.equal(await credentialWarning.isVisible(),true);
+    assert.match(await credentialWarning.textContent(),/plain text in XML files or the generated PowerShell script/);
+    assert.match(await credentialWarning.textContent(),/Use with caution/);
+    assert.equal(await wifiEditor.locator('#component-form').evaluate(el=>el.firstElementChild.classList.contains('wifi-credential-warning')),true);
     assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/wifi-staging.md');
     assert.equal(await wifiEditor.locator('#commit').isDisabled(),true);
     const wifiHelp=wifiEditor.getByRole('button',{name:'Help: XML file path',exact:true});
@@ -718,8 +723,9 @@ const server=http.createServer(async(req,res)=>{
     await wifiEditor.locator('#wifiPath').fill('Files\\WiFi.xml');
     assert.equal(await wifiEditor.locator('#commit').isEnabled(),true);
     await wifiEditor.locator('#wifiMode').selectOption('settings');
-    const password=wifiEditor.locator('#wifiPassword'),prompt=wifiEditor.getByRole('radio',{name:'Prompt in WinPE (recommended)',exact:true}),inline=wifiEditor.getByRole('radio',{name:'Include in generated script',exact:true});
+    const password=wifiEditor.locator('#wifiPassword'),prompt=wifiEditor.getByRole('radio',{name:'Prompt in WinPE',exact:true}),inline=wifiEditor.getByRole('radio',{name:'Include in generated script',exact:true});
     assert.equal(await prompt.isChecked(),true);
+    assert.equal(await credentialWarning.isVisible(),true);
     assert.equal(await password.count(),0);
     await wifiEditor.locator('[data-field="wifiSSID"]').fill('Fixture Wi-Fi');
     assert.equal(await wifiEditor.locator('#commit').isEnabled(),true);
@@ -732,7 +738,7 @@ const server=http.createServer(async(req,res)=>{
     await password.fill(wifiSecret);
     assert.equal(await wifiEditor.locator('#commit').isEnabled(),true);
     assert.equal(await password.getAttribute('value'),null);
-    assert.match(await wifiEditor.locator('#wifi-password-note').textContent(),/plain text/);
+    assert.match(await wifiEditor.locator('#wifi-password-note').textContent(),/not in browser storage or exported Builder settings/);
     await wifiEditor.locator('[data-field="wifiSecurity"]').selectOption('Open');
     assert.equal(await password.count(),0);
     assert.equal(await inline.count(),0);
