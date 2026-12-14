@@ -1215,6 +1215,17 @@ const server=http.createServer(async(req,res)=>{
     await removeDialog.waitFor({state:'hidden'});
     assert.equal(await teamsRow.count(),0);
     await page.locator('[data-workspace-category="apps"]').click();
+    await page.locator('#workspace-search').fill('Adobe Acrobat');
+    const adobeCard=items.locator('[data-component-key="Built-in:AdobeAcrobatUnified"]');
+    await adobeCard.locator('[data-action="add"]').click();
+    const adobeDialog=page.locator('#app-dialog[open]');
+    await adobeDialog.waitFor();
+    assert.equal(await adobeDialog.locator('[data-field="appOptions.AdobeAcrobatUnified.architecture"]').inputValue(),'x64');
+    assert.equal(await adobeDialog.locator('#appsettings [data-field]').count(),1);
+    assert.equal(await adobeDialog.locator('[data-field$=".timeout"],[data-field$=".packageUri"]').count(),0);
+    assert.match((await adobeDialog.locator('#app-save').textContent()).trim(),/^Add to deployment$/i);
+    await adobeDialog.locator('#app-cancel').click();
+    await adobeDialog.waitFor({state:'hidden'});
     await page.locator('#workspace-search').fill('7-Zip');
     assert.equal(await items.locator('article').count(),1);
     const beforeSelect=(await layout())[0];
@@ -1222,6 +1233,7 @@ const server=http.createServer(async(req,res)=>{
     await cards.first().locator('[data-action="add"]').click({position:{x:24,y:24}});
     await page.locator('#app-dialog[open]').waitFor();
     await checkModalActions(page.locator('#app-cancel'),page.locator('#app-save'));
+    assert.equal(await page.locator('#app-dialog[open] [data-field$=".timeout"]').count(),0);
     await page.locator('#app-cancel').click();
     assert.equal(await cards.first().locator('[data-action="add"]').count(),1);
     await cards.first().locator('[data-action="add"]').click();
