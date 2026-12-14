@@ -4,7 +4,7 @@ for (const link of document.querySelectorAll('main [data-route]')) {
 }
 
 const closeEditor = '<button type="button" class="dialog-close" aria-label="Close settings">×</button></div>';
-const saveBar = '<div class="dialog-actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn primary" id="commit"></button></div>';
+const saveBar = '<div class="dialog-actions"><button type="button" class="project-action" data-cancel>Cancel</button><button type="button" class="project-action primary" id="commit"></button></div>';
 const inlineEditors = {
   base: '<div class="dialog-head"><h2 tabindex="-1" id="editor-title">Deployment settings</h2>' + closeEditor +
     '<div class="dialog-body"><div id="base-form"></div><div class="project-messages" id="base-errors"></div><div id="base-removals" class="project-empty" role="status" hidden></div></div>' + saveBar,
