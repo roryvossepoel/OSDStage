@@ -24,7 +24,7 @@ const Deployment = (() => {
         if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
         if(item.taskbarEnabled)parts.taskbar={taskbarEnabled:true,taskbarPins:item.taskbarPins||[]};
         if(!item.startEnabled&&!item.taskbarEnabled)parts.desktop=item;
-      }else parts[key]=item;
+      }else parts[key]=key==='apps'?C.normalizeRuntimeSelection(item):item;
     }
     const seen=new Set(),entries=Object.entries(parts).filter(([key])=>fileTypes.includes(key));
     let next=1+Math.max(-1,...entries.flatMap(([,item])=>(item.fileOperations||[]).map(r=>Number.isSafeInteger(r._order)&&r._order>=0?r._order:-1)));
@@ -114,7 +114,7 @@ const Deployment = (() => {
     const result=[];
     for (const [type,state] of rows(project)) {
       if (type === 'apps') {
-        for (const id of state.selected) {
+        for (const id of C.normalizeRuntimeSelection(state).selected) {
           const app=APPS.find(a=>a.Id===id);
           result.push({key:'builtin:'+id, type:'builtin', id, name:app?.DisplayName || id, detail:'Built-in app', editable:!!app});
         }

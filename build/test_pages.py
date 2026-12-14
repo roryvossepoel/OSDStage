@@ -71,7 +71,7 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('workspace-full',self.docs[page].ids)
         self.assertIn('workspace-items',self.docs[page].ids)
         self.assertNotIn('workspace-preview/',(OUT/'index.html').read_text())
-        self.assertIn('workspace.js?v=catalog-filters-1',self.docs[page].links)
+        self.assertTrue(any(urlsplit(link).path == 'workspace.js' and urlsplit(link).query.startswith('v=') and len(urlsplit(link).query) > 2 for link in self.docs[page].links), 'Workspace must load its versioned script')
 
     def test_homepage_features_office_and_windows_update(self):
         html=(OUT/'index.html').read_text()

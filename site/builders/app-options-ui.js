@@ -18,7 +18,9 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
      const change = el.tagName === 'SELECT' || el.type === 'checkbox';
      el[change ? 'onchange' : 'oninput'] = () => {
        const key = el.dataset.field;
-       set(key, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value);
+       if(el.hasAttribute('data-architecture-choice')){
+         set(key,Array.from(root.querySelectorAll('[data-architecture-choice]:checked'),check=>check.value).join('+'));
+       }else set(key, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value);
        if(app.Id==='Microsoft365Apps'&&['officeVisio','officeProject'].includes(key)&&s.officeAddonLanguage)renderOfficeField('[data-field="'+key+'"]');
        validateConferenceFields();
        validate();
@@ -163,7 +165,12 @@ function firefoxHelpField(label,path,control,hint){
    return `<section class="app-preferences app-stacked-fields teams-fields">${appArchitecture()}${plainCheck('appOptions.MicrosoftTeams.addin','Outlook meeting add-in')}</section>`;
  }
  const archLabels={x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64','x86+x64':'x86 + x64'};
- function appArchitecture(){return select('Architecture','appOptions.'+app.Id+'.architecture',C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(v=>[v,archLabels[v]||v]));}
+ function appArchitecture(){
+   const path='appOptions.'+app.Id+'.architecture';
+   if(!C.isPrerequisiteApp(app.Id))return select('Architecture',path,C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(v=>[v,archLabels[v]||v]));
+   const selected=String(get(path)||'').split('+');
+   return '<fieldset class="app-architecture-choices"><legend>Architecture</legend>'+['x86','x64','arm64'].filter(value=>app.Architectures.includes(value)).map(value=>`<label class="teams-addin app-plain-check"><input type="checkbox" data-field="${path}" data-architecture-choice value="${value}" ${selected.includes(value)?'checked':''}><span>${archLabels[value]}</span></label>`).join('')+'</fieldset>';
+ }
  function plainCheck(path,label,hint=''){return `<div class="component-help-field app-check-row"><label class="teams-addin app-plain-check"><input type="checkbox" data-field="${path}" ${get(path)?'checked':''}><span>${esc(label)}</span></label>${FoundationHelp.control(label,path.replaceAll('.','-'),hint)}</div>`;}
  function appHelpField(key,label,hint,{options=null,editor=false,example='',error=false}={}){
    const path='appOptions.'+app.Id+'.'+key,id='app-'+key,attr=`id="${id}" data-field="${path}" ${error?`aria-describedby="${id}-error"`:''}`;
@@ -196,15 +203,16 @@ function renderAppSettings(){let h='';
    const preferences=app.Id==='MozillaFirefoxEnterprise'?firefoxSettings():'';
    h+=`<section class="app-preferences app-stacked-fields browser-fields">${architecture}${preferences}</section>`;
  }
- if (app.Id === 'DotNetRuntime') {
-   const channels = C.supportedDotNetChannels(app).reverse();
-   const labels={'10.0':'10.0 (LTS)','11.0':'11.0 (STS)','10.0+11.0':'10.0 + 11.0'};
+ if(C.isRuntimeApp(app.Id)){
+   const channels=C.supportedDotNetChannels(app).reverse();
+   const labels={'10.0':'10.0 (LTS)','11.0':'11.0 (STS)'};
    const choices=[...channels,...(channels.includes('10.0')&&channels.includes('11.0')?['10.0+11.0']:[])];
-   const options=choices.map(v=>[v,labels[v]||v]);
-   if(!choices.includes(s.dotnetChannel))options.unshift([s.dotnetChannel,s.dotnetChannel+' (unavailable)']);
-   h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${select('.NET version','dotnetChannel',options)}${plainCheck('dotnetRuntime','.NET Runtime','Standalone runtime for console applications and services.')}${plainCheck('dotnetDesktop','.NET Desktop Runtime','Supports Windows desktop apps and includes the ordinary .NET Runtime.')}</section>`;
+   const current=get('appOptions.'+app.Id+'.channel');
+   const options=choices.map(v=>[v,v==='10.0+11.0'?'10.0 + 11.0':labels[v]||v]);
+   if(!choices.includes(current))options.unshift([current,current+' (unavailable)']);
+   h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${select('.NET version','appOptions.'+app.Id+'.channel',options)}</section>`;
  }
- if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
+ if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetStandaloneRuntime','DotNetDesktopRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
  root.innerHTML=h;
  bind(root);
  FoundationHelp.mount(root);
@@ -220,7 +228,7 @@ function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];i
      return BuilderScopes.validateApps({...s, source:'builtin', selected:[app.Id], repoSelected:[], repoItems:[]}, APPS);
    },
    apply(target) {
-     const group={Microsoft365Apps:'office', MozillaFirefoxEnterprise:'firefox', DotNetRuntime:'dotnet'}[app.Id];
+     const group={Microsoft365Apps:'office', MozillaFirefoxEnterprise:'firefox'}[app.Id];
      if (group) {
        for (const key of Object.keys(s)) if (key.startsWith(group)) target[key]=s[key];
      }
