@@ -376,7 +376,7 @@ const server=http.createServer(async(req,res)=>{
         })};
       });
       assert(fields.primary&&Math.abs(fields.primary.left)<2&&Math.abs(fields.primary.right)<2,JSON.stringify(fields));
-      assert(fields.controls.length>0,JSON.stringify(fields));
+      assert(fields.controls.length>0||(await dialog.locator('[data-architecture-choice]').count())>0,JSON.stringify(fields));
       for(const field of fields.controls)assert(Math.abs(field.left)<2&&Math.abs(field.right)<2,JSON.stringify(field));
       assert(!(await dialog.locator('#appsettings').textContent()).includes('Blank custom URLs'));
     };
@@ -386,7 +386,7 @@ const server=http.createServer(async(req,res)=>{
     await cards.first().waitFor();
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
-    assert.equal(descriptions.length,31);
+    assert.equal(descriptions.length,32);
     assert.equal(await items.locator('[data-component-key="Built-in:Certificates"]').count(),0);
     for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script']]){
       const placeholder=items.locator('article[data-component-key="Repository type:'+type+'"]');
@@ -412,7 +412,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await items.locator('[data-component-key="Built-in:RegistrySettings"]').count(),1);
     assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),0);
     await chooseCategory('all');
-    assert.equal(await cards.count(),31);
+    assert.equal(await cards.count(),32);
     assert(descriptions.every(s=>s.length>0&&s.length<=85&&!['Windows configuration','Office applications'].includes(s)),JSON.stringify(descriptions));
     assert.equal(await cards.filter({has:page.getByRole('heading',{name:'Microsoft 365 Apps',exact:true})}).locator('.workspace-card-name p').textContent(),'Microsoft 365 productivity apps');
     assert.equal(await cards.getByRole('heading',{name:'Windows Update',exact:true}).count(),1);
@@ -1339,7 +1339,8 @@ const server=http.createServer(async(req,res)=>{
     for(const app of [
       {id:'VisualStudioCode',name:'Visual Studio Code',doc:'visual-studio-code.md'},
       {id:'VisualCRedist',name:'Visual C++',doc:'runtime-prerequisites.md'},
-      {id:'DotNetRuntime',name:'.NET Runtime',doc:'runtime-prerequisites.md'},
+      {id:'DotNetStandaloneRuntime',name:'.NET Runtime',doc:'runtime-prerequisites.md'},
+      {id:'DotNetDesktopRuntime',name:'.NET Desktop Runtime',doc:'runtime-prerequisites.md'},
       {id:'MicrosoftCompanyPortal',name:'Microsoft Company Portal',doc:'microsoft-company-portal.md'},
       {id:'CMTraceOpen',name:'CMTrace Open',doc:'cmtrace-open.md'}
     ]){
@@ -1350,6 +1351,30 @@ const server=http.createServer(async(req,res)=>{
       await dialog.waitFor();
       await checkAppDocumentation(dialog,app.doc);
       await checkFullWidthAppFields(dialog);
+      await dialog.locator('#app-cancel').click();
+      await dialog.waitFor({state:'hidden'});
+    }
+    for(const entry of [{id:'VisualCRedist',name:'Visual C++'},{id:'DotNetStandaloneRuntime',name:'.NET Runtime'},{id:'DotNetDesktopRuntime',name:'.NET Desktop Runtime'}]){
+      await page.locator('#workspace-search').fill(entry.name);
+      const card=items.locator('[data-component-key="Built-in:'+entry.id+'"]');
+      await card.locator('[data-action="add"],[data-action="edit"]').click();
+      const dialog=page.locator('#app-dialog[open]');
+      await dialog.waitFor();
+      const choices=dialog.locator('[data-architecture-choice]');
+      assert.deepEqual(await choices.evaluateAll(nodes=>nodes.map(el=>el.value)),['x86','x64','arm64']);
+      assert.deepEqual(await choices.evaluateAll(nodes=>nodes.filter(el=>el.checked).map(el=>el.value)),['x64']);
+      await dialog.locator('[data-architecture-choice][value="x64"]').uncheck();
+      assert.equal(await dialog.locator('#app-save').isDisabled(),true);
+      await dialog.locator('[data-architecture-choice][value="x86"]').check();
+      await dialog.locator('[data-architecture-choice][value="x64"]').check();
+      assert.equal(await dialog.locator('#app-save').isEnabled(),true);
+      if(entry.id!=='VisualCRedist'){
+        assert.equal(await dialog.locator('[data-field="dotnetRuntime"],[data-field="dotnetDesktop"]').count(),0);
+        const versions=dialog.locator('[data-field="appOptions.'+entry.id+'.channel"]');
+        assert.equal(await versions.inputValue(),'10.0');
+        await versions.selectOption('10.0+11.0');
+        assert.equal(await dialog.locator('#app-save').isEnabled(),true);
+      }
       await dialog.locator('#app-cancel').click();
       await dialog.waitFor({state:'hidden'});
     }
@@ -1491,7 +1516,7 @@ const server=http.createServer(async(req,res)=>{
     await chooseCategory('all');
     assert.equal(await cards.count(),2);
     await sourceFilter.selectOption('all');
-    assert.equal(await cards.count(),29);
+    assert.equal(await cards.count(),30);
     assert.equal(await items.locator('[data-component-key^="Repository type:"]').count(),0);
     await page.setViewportSize({width:390,height:844});
     const filterLayout=await sourceFilter.evaluate(el=>{
@@ -1609,7 +1634,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await sourceFilter.inputValue(),'all');
     await page.locator('#workspace-search').fill('');
     await chooseCategory('all');
-    assert.equal(await cards.count(),31);
+    assert.equal(await cards.count(),32);
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
