@@ -76,6 +76,29 @@ test('capabilities accept literal identities and normalize separate action lists
  assert.equal(B.commands('capabilities',{capabilitiesAdd:'',capabilitiesRemove:'VBSCRIPT~~~~'}).length,1);
 });
 
+test('Wi-Fi inline password is validated and escaped, never exported as settings',()=>{
+ const password="Example'123$!";
+ const input={wifiMode:'settings',wifiSSID:'Test Wi-Fi',wifiSecurity:'WPA3Personal',wifiPasswordMode:'inline',wifiPassword:password};
+ assert.deepEqual(B.validate('wifi',input),[]);
+ assert.deepEqual(B.commands('wifi',input)[0].params.Password,password);
+ const script=B.generate('wifi',input);
+ assert.match(script,/-Password 'Example''123\$!'/);
+ assert.doesNotMatch(script,/Read-Host/);
+ const state=B.state('wifi',input);
+ assert.equal(JSON.stringify(C.withoutWifiPassword(state)).includes(password),false);
+ assert.equal(JSON.stringify(C.review(state,[])).includes(password),false);
+ const exported=C.packageFiles(state,[]);
+ assert.equal(exported['OSDStage-builder-settings.json'].includes(password),false);
+ assert.equal(exported['Prepare-OSDStage.ps1'].includes(password),false);
+ assert.match(exported['Stage-OSDStage.ps1'],/-Password 'Example''123\$!'/);
+ assert.throws(()=>C.importSettings({...JSON.parse(exported['OSDStage-builder-settings.json']),wifiPassword:password},[]),/Unsupported settings/);
+ for(const invalid of ['', 'short', 'é12345678', 'x'.repeat(64), 'Example123\n'])assert.throws(()=>B.generate('wifi',{...input,wifiPassword:invalid}),/8–63 printable ASCII/);
+ assert.equal(B.state('wifi',{...input,wifiPasswordMode:'prompt'}).wifiPassword,undefined);
+ assert.match(B.generate('wifi',{...input,wifiPasswordMode:'prompt'}),/Read-Host 'Wi-Fi password' -AsSecureString/);
+ assert.doesNotMatch(B.generate('wifi',{...input,wifiSecurity:'Open'}),/-Password|Read-Host|Example/);
+ assert.doesNotMatch(B.generate('wifi',{...input,wifiMode:'xml',wifiPath:'Files\\WiFi.xml'}),/-Password|Read-Host|Example/);
+});
+
 const componentExamples={
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},
