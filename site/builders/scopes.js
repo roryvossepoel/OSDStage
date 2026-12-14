@@ -14,7 +14,7 @@ const BuilderScopes=(()=>{
    if(id==='MicrosoftTeams')delete values.bootstrapper;
    options[id]=id==='Microsoft365Apps'?{}:values;
   }
-  s.appOptions=options;return s;
+  s.appOptions=options;return C.normalizeRuntimeSelection(s);
  }
  function validateBase(input){const s=baseState(input),errors=C.validate({...s,source:'builtin'},[]);if(typeof s.enableBuiltIns!=='boolean')errors.push({step:0,message:'Choose whether built-in apps are enabled.'});if(!s.enableBuiltIns&&s.source==='builtin')errors.push({step:0,message:'Keep at least one app source enabled: built-in apps or your own repository.'});if(!['builtin','both','repository'].includes(s.source))errors.push({step:0,message:'Choose a supported repository setting.'});if(s.source!=='builtin')try{C.url(s.catalog)}catch{errors.push({step:0,message:'Enter the HTTPS catalog URL used by your repository components.'})}return errors;}
  function validateApps(input,apps){const s=appState(input);return C.validate(s.mode==='offline'?{...s,moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}:s,apps);}
