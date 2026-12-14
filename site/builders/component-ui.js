@@ -26,18 +26,15 @@ function pinRows(key,title){return rows(key,title,'pin',(r,p)=>select('Pin type'
 function inboxForm(){
  const sample='Microsoft.BingNews\nMicrosoft.BingWeather\nMicrosoft.GamingApp';
  return '<div class="field inbox-field"><div class="inbox-label-row"><label for="inbox-input">Packages to remove</label>'+
-  '<button type="button" class="inbox-help-toggle" id="inbox-help-toggle" aria-label="Help: Packages to remove" aria-expanded="false" aria-controls="inbox-help"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button></div>'+
-  '<div id="inbox-help" class="inbox-help" hidden>Enter exact Windows inbox package names. Use new lines, commas, semicolons, spaces or tabs. The names shown are samples only.</div>'+
-  '<textarea id="inbox-input" data-field="inboxRemove" rows="5" aria-describedby="inbox-help inbox-input-message" placeholder="'+escapeHTML(sample)+'" spellcheck="false" autocapitalize="off" autocomplete="off">'+escapeHTML(state.inboxRemove)+'</textarea>'+
+  FoundationHelp.control('Packages to remove','inbox-packages','Enter exact Windows inbox package names, one per line. The displayed names are samples only.')+'</div>'+
+  '<textarea id="inbox-input" data-field="inboxRemove" rows="5" aria-describedby="help-body-inbox-packages inbox-input-message" placeholder="'+escapeHTML(sample)+'" spellcheck="false" autocapitalize="off" autocomplete="off">'+escapeHTML(state.inboxRemove)+'</textarea>'+
   '<div class="inbox-feedback" id="inbox-input-message" aria-live="polite"></div></div>'+
-  check('Diagnose only (no apps removed)','inboxDiagnose');
+  '<div class="inbox-diagnose">'+check('Diagnose only','inboxDiagnose')+
+  FoundationHelp.control('Diagnose only','inbox-diagnose','Checks and logs which selected apps would be removed during SetupComplete. No apps are removed.')+'</div>';
 }
 function mountInbox(){
- const B=BuilderComponents,input=$('inbox-input'),help=$('inbox-help'),toggle=$('inbox-help-toggle');
- toggle.onclick=()=>{
-  help.hidden=!help.hidden;
-  toggle.setAttribute('aria-expanded',String(!help.hidden));
- };
+ const B=BuilderComponents,input=$('inbox-input');
+ FoundationHelp.mount($('component-form'));
  // Keep typing, selecting, copying and editing native to the textarea.
  // Normalize pasted or completed lists without discarding invalid tokens.
  function normalize(value){
