@@ -5,19 +5,30 @@ const context=vm.createContext({console,URL,TextEncoder,TextDecoder,Date});
 for(const f of files)vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
 const evaluate=s=>vm.runInContext(s,context);
 const result=evaluate("WorkspaceCode.build({base:{},parts:{apps:BuilderScopes.appState({selected:['7Zip','Microsoft365Apps']}),updates:{scanOnly:true}}})");
-test('readable script has one foundation, structured Office XML and one final check',()=>{
+test('readable script has one foundation, native Office parameters and one final check',()=>{
  assert.deepEqual(Array.from(result.issues),[]);
  assert(result.code.includes('    # Configure OSDStage\r\n    Set-OSDStageConfiguration -EnableRepository:$false'));
- assert(result.code.includes("    $officeXml = @'\r\n<Configuration>"));
- assert(result.code.includes("\r\n'@\r\n    [IO.File]::WriteAllText"));
  assert(result.code.includes('    Add-OSDStage7Zip'));
+ assert.match(result.code,/Add-OSDStageMicrosoft365Apps/);
+ assert.match(result.code,/-ProductId 'O365ProPlusRetail'/);
+ assert.match(result.code,/-Channel 'MonthlyEnterprise'/);
+ assert.match(result.code,/-Language @\('nl-nl',\s*'en-us'\)/);
+ assert.match(result.code,/-UpdatesEnabled:\$true/);
+ assert.doesNotMatch(result.code,/ConfigurationXml|\$officeXmlPath|WriteAllText|<Configuration>/);
  for(const title of ['Prepare PowerShell','Install and import OSDStage','Configure OSDStage','Built-in applications','Windows Update','Validate the staged deployment']){
   assert(result.code.includes('\r\n\r\n    # '+title+'\r\n'),title+' needs one real blank line');
  }
  assert(!result.code.includes('\r\n\r\n\r\n'),'Avoid consecutive structural blank lines');
- assert.match(result.code,/\r\n\r\n    Add-OSDStage7Zip\b|\r\n\r\n    \$officeXmlPath\b/);
+ assert.match(result.code,/\r\n\r\n    Add-OSDStage(?:7Zip|Microsoft365Apps)\b/);
  assert.equal((result.code.match(/Test-OSDStageDeployment/g)||[]).length,1);
  assert(result.code.indexOf('Add-OSDStageWindowsUpdate')<result.code.indexOf('Test-OSDStageDeployment'));
+});
+test('workspace supplied Office XML uses the external file without generated configuration',()=>{
+ const custom=evaluate("WorkspaceCode.build({base:{},parts:{apps:BuilderScopes.appState({selected:['Microsoft365Apps'],officeMode:'xml',officeXmlPath:'Files\\\\Office.xml'})}})");
+ assert.deepEqual(Array.from(custom.issues),[]);
+ assert.match(custom.code,/-ConfigurationXml \(Join-Path \$stageFilesRoot 'Files\\Office.xml'\)/);
+ assert.doesNotMatch(custom.code,/\$officeXmlPath|WriteAllText|<Configuration>|-Channel|-Language|-ProductId|-Architecture/);
+ assert.deepEqual(Array.from(custom.files,f=>f.path),['Files\\Office.xml']);
 });
 const mixed=evaluate("WorkspaceCode.build({base:{source:'both',catalog:'https://example.test/catalog.json',final:'Reboot',windowsPath:'D:\\\\'},parts:{apps:BuilderScopes.appState({source:'both',catalog:'https://example.test/catalog.json',selected:['7Zip'],repoSelected:['ExampleApp'],repoItems:[{id:'ExampleApp',name:'ExampleApp',architecture:'x64',version:'1',type:'App',status:'ready',blocked:false}]}),fonts:{repositoryIds:'ExampleFont'},filesystem:{files:[{action:'Content',path:'C:\\\\Example\\\\Notes.txt',content:'Line 1\\r\\n#requires is literal file content',encoding:'UTF8',force:false}]},updates:{scanOnly:true}}},[{id:'ExampleApp',type:'App',status:'ready',aliases:[]},{id:'ExampleFont',type:'Font',status:'ready',aliases:[]}])");
 test('one repository preflight precedes all workloads and literal file content is unchanged',()=>{
