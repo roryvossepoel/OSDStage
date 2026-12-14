@@ -11,7 +11,11 @@ test('readable script has one foundation, structured Office XML and one final ch
  assert(result.code.includes("    $officeXml = @'\r\n<Configuration>"));
  assert(result.code.includes("\r\n'@\r\n    [IO.File]::WriteAllText"));
  assert(result.code.includes('    Add-OSDStage7Zip'));
- assert(!result.code.includes('\r\n\r\n'), 'No unnecessary structural blank lines');
+ for(const title of ['Prepare PowerShell','Install and import OSDStage','Configure OSDStage','Built-in applications','Windows Update','Validate the staged deployment']){
+  assert(result.code.includes('\r\n\r\n    # '+title+'\r\n'),title+' needs one real blank line');
+ }
+ assert(!result.code.includes('\r\n\r\n\r\n'),'Avoid consecutive structural blank lines');
+ assert.match(result.code,/\r\n\r\n    Add-OSDStage7Zip\b|\r\n\r\n    \$officeXmlPath\b/);
  assert.equal((result.code.match(/Test-OSDStageDeployment/g)||[]).length,1);
  assert(result.code.indexOf('Add-OSDStageWindowsUpdate')<result.code.indexOf('Test-OSDStageDeployment'));
 });
@@ -22,6 +26,9 @@ test('one repository preflight precedes all workloads and literal file content i
  assert(mixed.code.indexOf('Test-OSDStageRepositoryAvailability')<mixed.code.indexOf('Add-OSDStage7Zip'));
  assert(mixed.code.includes('ExampleApp'));assert(mixed.code.includes('ExampleFont'));
  assert(mixed.code.includes("'Line 1\r\n#requires is literal file content'"));
+ for(const title of ['Validate repository packages','Built-in applications','Repository applications','Fonts','Files & folders','Windows Update','Validate the staged deployment']){
+  assert(mixed.code.includes('\r\n\r\n    # '+title+'\r\n'),title);
+ }
  assert(mixed.code.includes("-FinalAction 'Reboot'"));
 });
 const long=evaluate("WorkspaceCode.formatCommand({name:'Add-OSDStage',params:{Name:Array.from({length:12},(_,i)=>'ExamplePackage'+i)},dest:true},'D:\\\\',true)");
