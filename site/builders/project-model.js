@@ -10,6 +10,12 @@ const Deployment = (() => {
     }
     return {base:project.base ? {...project.base, mode:'online'} : null, parts};
   }
+  // Legacy session storage must never serialize a Wi-Fi passphrase.
+  function storageProject(project) {
+    const parts={...project.parts};
+    if(parts.wifi)parts.wifi=C.withoutWifiPassword(parts.wifi);
+    return {...project,parts};
+  }
   function appsForBase(saved, base) {
     const apps = S.appState({...saved, mode:'online', skipRefresh:false});
     const catalog = base.source === 'builtin' ? '' : base.catalog.trim();
@@ -121,6 +127,6 @@ const Deployment = (() => {
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
     return {issues, files, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
-  return {types, title, rows, selections, removeComponent, onlineProject, appsForBase,
+  return {types, title, rows, selections, removeComponent, onlineProject, storageProject, appsForBase,
     build: (project, catalogRows = []) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows))};
 })();
