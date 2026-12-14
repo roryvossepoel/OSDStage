@@ -1246,6 +1246,19 @@ const server=http.createServer(async(req,res)=>{
     assert(code.includes("-FinalAction 'Reboot'"));
     const metrics=await page.locator('#review-code').evaluate(el=>({whiteSpace:getComputedStyle(el).whiteSpace,heights:[...el.querySelectorAll('.ps-line')].slice(0,5).map(x=>x.getBoundingClientRect().height),gap:el.querySelectorAll('.ps-line')[1].getBoundingClientRect().top-el.querySelectorAll('.ps-line')[0].getBoundingClientRect().top}));
     assert.equal(metrics.whiteSpace,'normal');assert(metrics.gap<30,JSON.stringify(metrics));
+    // The preview has one numbered row for every physical script line, including empty lines.
+    const numbered=await page.locator('#review-code').evaluate(el=>[...el.querySelectorAll('.ps-line')].map(row=>({number:Number(row.dataset.line),text:row.querySelector('.ps-text').textContent,height:row.getBoundingClientRect().height,marker:getComputedStyle(row,'::before').content})));
+    const generated=await page.evaluate(()=>WorkspaceCode.build(project,appPicker?.catalogRows).code);
+    const scriptLines=generated.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n');
+    assert.deepEqual(numbered.map(r=>r.text),scriptLines);
+    assert.deepEqual(numbered.map(r=>r.number),scriptLines.map((_,i)=>i+1));
+    const emptyRows=numbered.filter(r=>r.text==='');
+    assert(emptyRows.length>=5,'Expected numbered blank lines between sections');
+    for(const row of emptyRows){
+      assert(row.height>0,'Blank script lines must occupy a real preview row');
+      assert.equal(row.marker,'"'+row.number+'"');
+    }
+    assert.equal(code,scriptLines.join('\n'));
     // Disconnecting selected catalog packages needs confirmation; preserve built-in
     // selections and Foundation. Reconnect starts a fresh, empty catalog dialog.
     await page.locator('#repository-step').click();

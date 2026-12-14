@@ -22,7 +22,8 @@ const WorkspaceCode=(()=>{
   }
   function section(output,title,lines){
     if(!lines.length)return;
-    // Section comments already separate workloads; do not insert empty lines.
+    // Real empty script lines, not visual spacing. Never modify multiline literal values.
+    if(output.length&&output[output.length-1]!=='')output.push('');
     output.push(indent+'# '+title,...lines);
   }
   function build(project,catalogRows=[]){
@@ -55,6 +56,7 @@ const WorkspaceCode=(()=>{
           const repository=commands.filter(c=>c.name==='Add-OSDStage');
           const lines=[];
           for(const command of builtin){
+            if(lines.length)lines.push('');
             if(command.name==='Add-OSDStageMicrosoft365Apps'&&apps.officeMode!=='xml'){
               lines.push(indent+"$officeXmlPath = Join-Path $env:TEMP ('OSDStage-Office-' + [guid]::NewGuid().ToString('N') + '.xml')");
               // The closing delimiter must begin in column one for Windows PowerShell 5.1.
