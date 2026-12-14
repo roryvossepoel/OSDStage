@@ -362,3 +362,36 @@ body:has(.builder-dialog[open]){overflow:hidden}
   .builtin-tools { grid-template-columns: minmax(0, 1fr); }
   .builtin-tools select { max-width: none; }
 }
+
+/* Inbox cleanup: one package editor, shared with both Builder entry points. */
+.builder-dialog .inbox-presets{margin:16px 0 20px}
+.builder-dialog .inbox-presets>label,.builder-dialog .inbox-heading>label{font-weight:600;font-size:1rem}
+.builder-dialog .inbox-preset-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+.builder-dialog .inbox-preset-row select{flex:1;min-width:0;margin:0}
+.builder-dialog .inbox-preset-row .btn{flex:none}
+.builder-dialog .inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.builder-dialog .inbox-actions{display:flex;align-items:center;gap:12px}
+.builder-dialog :is(.inbox-actions button,.inbox-add){border:0;background:none;color:var(--accent);font:inherit;font-weight:600;font-size:.875rem;padding:5px 0;white-space:nowrap;cursor:pointer}
+.builder-dialog .inbox-actions button:hover,.builder-dialog .inbox-add:hover{text-decoration:underline;text-underline-offset:3px}
+.builder-dialog .inbox-package-editor{border:1px solid var(--edge);border-radius:8px;background:var(--paper);padding:10px 12px}
+.builder-dialog .inbox-package-editor:focus-within{border-color:var(--accent)}
+.builder-dialog .inbox-pills{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;margin-bottom:8px}
+.builder-dialog .inbox-pill{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;border-radius:20px;background:var(--builder-selection);color:var(--accent);padding:3px 4px 3px 10px;font-size:.875rem;line-height:1.35}
+.builder-dialog .inbox-pill-label{min-width:0;overflow-wrap:anywhere;user-select:text}
+.builder-dialog .inbox-pill button{flex:none;border:0;border-radius:50%;background:transparent;color:inherit;width:26px;height:26px;padding:0;display:grid;place-items:center;font-size:1.15rem;line-height:1;cursor:pointer}
+.builder-dialog .inbox-pill button:hover{background:var(--edge)}
+.builder-dialog .inbox-pill-invalid{color:#aa473c;border:1px solid currentColor}
+.builder-dialog .inbox-input-row{display:flex;align-items:flex-end;gap:12px}
+.builder-dialog #inbox-input{flex:1;min-width:0;width:100%;padding:5px 0;border:0;background:transparent;margin:0;resize:vertical;min-height:44px;line-height:1.5;color:var(--ink);outline-offset:0}
+.builder-dialog #inbox-input:focus{outline:none}
+.builder-dialog #inbox-input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.builder-dialog .inbox-add{flex:none;padding:6px 0}
+.builder-dialog .inbox-hint,.builder-dialog .inbox-feedback{display:block;color:var(--soft);font-size:.875rem;line-height:1.5;margin:6px 0 0;overflow-wrap:anywhere}
+.builder-dialog .inbox-feedback:empty{display:none}
+.builder-dialog .inbox-feedback.inbox-error{color:#aa473c}
+.builder-dialog #inbox-copy-fallback{margin-top:8px;width:100%}
+@media(max-width:480px){
+ .builder-dialog .inbox-input-row{flex-wrap:wrap;gap:4px}
+ .builder-dialog #inbox-input{flex-basis:100%}
+ .builder-dialog .inbox-add{margin-left:auto}
+}
