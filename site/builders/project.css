@@ -277,6 +277,10 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .dialog-close:hover,.remove-app:hover{background:var(--wash);color:var(--ink)}
 .dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:22px 24px}
 .dialog-actions{justify-content:flex-end;flex-wrap:wrap;background:var(--wash);border-top:1px solid var(--edge)}
+.dialog-actions .dialog-documentation{display:inline-flex;align-items:center;margin-right:auto;min-height:44px;color:var(--accent);font-size:.875rem;font-weight:600;line-height:1.35;text-decoration:underline;text-underline-offset:3px}
+.dialog-actions .dialog-documentation[hidden]{display:none}
+.dialog-actions .dialog-documentation:hover{color:var(--ink)}
+@media(max-width:480px){.dialog-actions .dialog-documentation{flex:1 0 100%;min-height:28px}}
 .remove-app{margin-right:auto;background:transparent;color:var(--soft);padding:8px;border:0;text-decoration:underline;text-underline-offset:3px}
 .builder-dialog .btn,.builder-dialog .remove-app{font-size:1rem;min-height:2.75rem}
 .builder-page main .builder-dialog .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--paper)}
