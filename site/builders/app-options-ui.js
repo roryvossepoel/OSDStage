@@ -156,13 +156,14 @@ function teamsSettings(){
 function renderAppSettings(){let h='';
  if(app.Id==='Microsoft365Apps')h+=officeSettings();
  if(app.Id==='MicrosoftTeams')h+=teamsSettings();
+ if(app.Id==='AdobeAcrobatUnified')h+=`<section class="app-preferences"><div class="fields">${select('Architecture','appOptions.AdobeAcrobatUnified.architecture',C.APP_OPTIONS.AdobeAcrobatUnified.find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)'}[value]]))}</div></section>`;
  if(app.Id==='MozillaFirefoxEnterprise')h+=`<section class="app-preferences"><div class="fields">${select('Firefox channel','firefoxChannel',[['ESR','Extended Support Release'],['Rapid','Rapid release']])}${field('Firefox language','firefoxLanguage')}</div></section>`;
  if (app.Id === 'DotNetRuntime') {
    const channels = C.supportedDotNetChannels(app).reverse();
    const options = channels.includes(s.dotnetChannel) ? channels : [[s.dotnetChannel, s.dotnetChannel+' (unavailable)'], ...channels];
    h+=`<section class="app-preferences"><p class="small muted">Select either runtime or both. Each variant uses its own module cache and package ID.</p><div class="twocol">${toggle('dotnetRuntime','.NET Runtime')}${toggle('dotnetDesktop','.NET Desktop Runtime')}</div>${select('.NET channel','dotnetChannel',options)}</section>`;
  }
- if(app.Id!=='MicrosoftTeams')h+=appAdvanced(app, Boolean(h));
+ if(!['MicrosoftTeams','AdobeAcrobatUnified'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
  root.innerHTML=h;
  bind(root);
  bindOffice();
@@ -180,8 +181,7 @@ function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];i
      if (group) {
        for (const key of Object.keys(s)) if (key.startsWith(group)) target[key]=s[key];
      }
-     target.appOptions[app.Id]=app.Id==='Microsoft365Apps'?{}:s.appOptions[app.Id];
-     if(app.Id==='MicrosoftTeams')delete target.appOptions[app.Id].bootstrapper;
+     target.appOptions[app.Id]=BuilderScopes.appState(s).appOptions[app.Id];
    }
  };
 }
