@@ -23,7 +23,7 @@ Desktop already includes the ordinary runtime. Different .NET channels and
 architectures may coexist. `-Channel` defaults to `10.0`; `-RuntimeType` defaults
 to `Desktop`. All four runtime Add/Sync cmdlets require an explicit `-Architecture`
 value: `x86`, `x64` or `arm64`. There is no default or combined architecture selection.
-Separate explicit calls remain separate deployment items. Native ARM64 runtimes use
+Separate explicit calls remain separate deployment items. The Builder can select both supported .NET major versions, generating separate commands; expired channels remain blocked. .NET 10 (LTS) and 11 (STS) are supported through November 14, 2028. Native ARM64 runtimes use
 Microsoft's official installers and still require physical deployment validation.
 Legacy .NET Framework, ASP.NET Core, SDKs, Java and older
 Visual C++ runtime families such as 2013 are separate products and are not installed.
@@ -70,7 +70,7 @@ and [latest supported downloads](https://learn.microsoft.com/en-us/cpp/windows/l
 - .NET uses Microsoft's `builds.dotnet.microsoft.com/dotnet/release-metadata/<channel>/releases.json`.
   It selects the latest published stable patch within the requested channel and
   the exact Windows Runtime or Desktop EXE. Preview channels are rejected.
-  Only channels `8.0`, `9.0` and `10.0` are currently offered, and only during their
+  Only channels `8.0`, `9.0`, `10.0` and `11.0` are offered, and only during their
   support lifecycle. Microsoft metadata must report active or maintenance support
   for online acquisition. EOL and preview status blocks acquisition and fallback.
   The requested channel is never silently upgraded to another major version.
