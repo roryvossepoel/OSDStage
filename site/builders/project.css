@@ -223,7 +223,7 @@
 .builder-search svg { flex: none; width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
 .builtin-tools .builder-search input { margin: 0; padding-inline: 0; border: 0; background: transparent; color: inherit; outline: none; }
 .builder-search input::placeholder, #repo-search::placeholder { color: var(--soft); opacity: 1; }
-.builder-search:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.builder-search:focus-within { border-color: var(--soft); outline: 1px solid var(--soft); outline-offset: -1px; }
 #repo-search { width: min(100%, 22rem); margin: .75rem 0 0; }
 #inline-apps .small, #repo-unavailable, #repo-section .btn { font-size: .9rem; }
 #repo-unavailable:not(:empty) { margin-top: .75rem; }
@@ -397,8 +397,13 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .registry-add{margin-top:10px}
 .builder-dialog .registry-entry .fields{margin-top:0;gap:14px}
 .builder-dialog .registry-entry .fields>.field{margin:0 0 10px}
-.builder-dialog .registry-entry .fields>label.field{padding-top:2px}
-.builder-dialog .registry-entry .fields>label.field select{margin-top:10px}
+.builder-dialog #component-form .fields>.field .component-list-label{min-height:28px}
+.builder-dialog #component-form .fields>.field :is(input[type=text],input[type=number],select){display:block;box-sizing:border-box;height:44px;min-height:44px;margin-top:6px;line-height:1.5;font-weight:400}
+.builder-dialog #component-form .fields>.field>label{line-height:1.5}
+.builder-card[aria-disabled=true]{cursor:default}
+.builder-card[aria-disabled=true]:hover{transform:none;box-shadow:none;border-color:var(--edge)}
+.builder-card .repository-required-label{display:block;color:var(--soft);font-size:.875rem;margin-top:4px}
+.builder-card .repository-required-label[hidden]{display:none}
 
 /* Remaining Windows settings use the same flat entry and help patterns. */
 .builder-dialog .component-row-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
@@ -436,3 +441,16 @@ body:has(.builder-dialog[open]){overflow:hidden}
 :is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-copy{color:var(--soft)}
 :is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-copy a{display:inline-block;margin-top:6px;color:var(--accent);font-weight:600}
 :is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-copy a:focus-visible{outline-offset:1px}
+
+/* Keep data-entry focus visible without an oversized, detached green ring. */
+.builder-page :is(input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=range],[type=color],[type=file]),select,textarea):focus {
+  border-color: var(--soft);
+  outline: 1px solid var(--soft);
+  outline-offset: -1px;
+}
+.builder-page .builder-search input:focus { outline: none; }
+@media (forced-colors: active) {
+  .builder-page :is(input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=range],[type=color],[type=file]),select,textarea):focus-visible,
+  .builder-search:focus-within { outline: 2px solid Highlight; outline-offset: -2px; }
+  .builder-page .builder-search input:focus { outline: none; }
+}

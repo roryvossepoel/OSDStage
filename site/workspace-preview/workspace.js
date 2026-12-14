@@ -8,7 +8,8 @@ const Workspace = (() => {
   const docRoot='https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
   const repoTypes={Script:'scripts',Font:'fonts',Certificate:'certificates',Driver:'drivers'};
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
-  let catalogCategory='all', limit=30, displayed=[];
+  const pageSize=36;
+  let catalogCategory='all', limit=pageSize, displayed=[];
   let scanState={catalog:'pending',manifests:'pending',connection:'pending'};
   const descriptions={
     "Microsoft365Apps": "Microsoft 365 productivity apps",
@@ -200,10 +201,23 @@ const Workspace = (() => {
   function builtInItems(){
     const definitions=Object.entries(BuilderComponents.definitions);
     const fromMetadata=metadata.length?metadata:[...APPS,...definitions.filter(([,d])=>d.catalogId).map(([,d])=>({Id:d.catalogId,DisplayName:d.title,Architectures:['any'],PackageType:'Script'}))];
-    return fromMetadata.map(m=>{
+    return fromMetadata.flatMap(m=>{
       const app=APPS.find(a=>a.Id===m.Id),route=definitions.find(([,d])=>d.catalogId===m.Id);
+      if(route?.[1].repositoryType)return [];
+      if(route?.[1].splitInto)return route[1].splitInto.map(key=>{
+        const d=BuilderComponents.definitions[key];
+        const cmd={path:'Add-OSDStageEnvironmentVariable -AppendPath',files:'Add-OSDStageFile',folders:'Add-OSDStageDirectory',startmenu:'Add-OSDStageStartPins',taskbar:'Add-OSDStageTaskbarPins'}[key]||m.AddCommand||'';
+        return {id:d.builderId||d.catalogId,name:d.title,source:'Built-in',type:'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon:'../metadata/icons/'+d.icon+'.svg',command:cmd,docs:BuilderComponents.documentationUrl(key),description:d.description,route:key,app:false};
+      });
       const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||(route?'../metadata/icons/'+route[1].icon+'.svg':'');
-      return {id:m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app};
+      return [{id:m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app}];
+    });
+  }
+  function repositoryPlaceholders(){
+    if(source)return [];
+    return ['certificates','fonts','drivers','scripts'].map(route=>{
+      const d=BuilderComponents.definitions[route];
+      return {id:'',name:d.title,source:'Repository',type:d.repositoryType,arch:[],vendor:'',icon:'../metadata/icons/'+d.icon+'.svg',command:'',docs:BuilderComponents.documentationUrl(route),description:d.description,route,app:false,ready:false,placeholder:true};
     });
   }
   function repositoryItems(){
@@ -213,14 +227,15 @@ const Workspace = (() => {
       const pick=resolved.get(g[0].id.toLowerCase()), variant=g.find(x=>x.architecture===pick.architecture)||g.find(x=>x.metadata==='passed')||g[0],type=variant.type;
       const ready=pick.status==='ready'&&!pick.blocked;
       const cmd={Certificate:'Add-OSDStageCertificate -Id',Font:'Add-OSDStageFont -Id',Driver:'Add-OSDStageDriver -Id'}[type]||'Add-OSDStage -Name';
-      return {id:variant.id,name:variant.name,source:'Repository',type,arch:[...new Set(g.map(r=>r.architecture))],vendor:variant.vendor||'Your repository',icon:'',version:variant.version,description:[type,variant.version].filter(Boolean).join(' · '),command:ready?cmd+" '"+variant.id+"'":'',docs:docRoot+'repository.md',app:type==='App',route:repoTypes[type],ready,variant,variants:g};
+      return {id:variant.id,name:variant.name,source:'Repository',type,arch:[...new Set(g.map(r=>r.architecture))],vendor:variant.vendor||'Your repository',icon:repoTypes[type]?'../metadata/icons/'+BuilderComponents.definitions[repoTypes[type]].icon+'.svg':'',version:variant.version,description:[type,variant.version].filter(Boolean).join(' · '),command:ready?cmd+" '"+variant.id+"'":'',docs:repoTypes[type]?BuilderComponents.documentationUrl(repoTypes[type]):docRoot+'repository.md',app:type==='App',route:repoTypes[type],ready,variant,variants:g};
     });
   }
   function selected(item,selection){
+    if(item.placeholder)return false;
     if(item.source==='Built-in')return selection.some(s=>item.app?s.type==='builtin'&&s.id===item.id:s.type===item.route);
     return selection.some(s=>s.id?.toLowerCase()===item.id.toLowerCase()&&(s.type==='repo'||s.type===item.route));
   }
-  const componentKey=item=>item.source+':'+item.id;
+  const componentKey=item=>item.placeholder?'Repository type:'+item.route:item.source+':'+item.id;
   function componentIcon(item){return item.icon?'<img src="'+esc(item.icon)+'" alt="">':'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v8l9 5 9-5V8M12 13v8M7.5 5.5l9 5"/></svg>';}
   function presentSelections(items){
     const builtin=builtInItems(), own=repositoryItems();
@@ -242,10 +257,11 @@ const Workspace = (() => {
   function card(item,i,selection,base,browsing){
     const chosen=selected(item,selection);
     const available=item.source==='Built-in'?base.enableBuiltIns&&(item.app||item.route)&&(!BuilderComponents.isRepository(item.route)||!!source):item.ready&&(item.app||item.route);
-    const label=available?(chosen?'Edit':'Add'):'Unavailable';
+    const reason=item.placeholder?'Repository required':'Unavailable';
+    const label=available?(chosen?'Edit':'Add'):reason;
     const icon=componentIcon(item);
-    const action=browsing?'':'<button type="button" class="workspace-component-action" data-component="'+i+'" data-action="'+(available?(chosen?'edit':'add'):'unavailable')+'" aria-label="'+esc(label+' '+item.name)+'" aria-describedby="component-description-'+i+'"'+(chosen?' aria-description="Selected for deployment"':'')+(available?' aria-haspopup="dialog"':' disabled title="Unavailable for this deployment"')+'></button>';
-    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':available?' is-interactive':' is-unavailable')+'" data-component-key="'+esc(componentKey(item))+'">'+action+'<div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p id="component-description-'+i+'">'+esc(item.description)+'</p>'+(!browsing&&!available?'<small class="workspace-card-unavailable">Unavailable</small>':'')+'</div></div>'+componentHelp(item,i)+'</article>';
+    const action=browsing?'':'<button type="button" class="workspace-component-action" data-component="'+i+'" data-action="'+(available?(chosen?'edit':'add'):'unavailable')+'" aria-label="'+esc(label+' '+item.name)+'" aria-describedby="component-description-'+i+'"'+(chosen?' aria-description="Selected for deployment"':'')+(available?' aria-haspopup="dialog"':' disabled title="'+esc(reason)+'"')+'></button>';
+    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':available?' is-interactive':' is-unavailable')+'" data-component-key="'+esc(componentKey(item))+'">'+action+'<div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p id="component-description-'+i+'">'+esc(item.description)+'</p>'+(!browsing&&!available||item.placeholder?'<small class="workspace-card-unavailable">'+esc(reason)+'</small>':'')+'</div></div>'+componentHelp(item,i)+'</article>';
   }
   function drawCatalog(){
     const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
@@ -254,13 +270,14 @@ const Workspace = (() => {
     $('browse-create').hidden=!browsing;
     $('catalog-repo-line').hidden=!browsing;
     const repoTab=document.querySelector('[data-workspace-category="repository"]');
-    repoTab.hidden=!source&&!browsing;
-    if(repoTab.hidden&&catalogCategory==='repository'){catalogCategory='all';document.querySelectorAll('[data-workspace-category]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.workspaceCategory==='all')));}
+    repoTab.hidden=false;
     $('workspace-arch-note').hidden=browsing;
     $('browse-repo-guide').hidden=!!source||!browsing;
-    const matches=[...builtInItems(),...repositoryItems()].filter(item=>{
+    const matches=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()].filter(item=>{
       const inCategory=catalogCategory==='all'||catalogCategory==='apps'&&item.source==='Built-in'&&item.type==='App'||catalogCategory==='settings'&&item.source==='Built-in'&&item.type==='Configuration'||catalogCategory==='repository'&&item.source==='Repository';
-      return inCategory&&(!q||[item.id,item.name,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
+      // A component's editor title is a searchable alias for its public catalog name.
+      const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
+      return inCategory&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
     });
     displayed=matches.slice(0,limit);
     $('workspace-catalog-count').textContent=matches.length+' components';
@@ -269,7 +286,7 @@ const Workspace = (() => {
     root.innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+(!source&&catalogCategory==='repository'?'Connect your catalog to browse your own packages.':'No components match your search.')+'</p>';
     FoundationHelp.mount(root);
     $('workspace-more').hidden=matches.length<=limit;
-    $('workspace-more').textContent='Show '+Math.min(30,Math.max(0,matches.length-limit))+' more';
+    $('workspace-more').textContent='Show '+Math.min(pageSize,Math.max(0,matches.length-limit))+' more';
   }
   function connectionLabel(){
     if(!source)return 'Built-in only';
@@ -330,13 +347,13 @@ const Workspace = (() => {
       repositoryConfirmed=true;
       location.hash=link('home');
     };
-    $('workspace-search').oninput=()=>{limit=30;drawCatalog();};
+    $('workspace-search').oninput=()=>{limit=pageSize;drawCatalog();};
     document.querySelectorAll('[data-workspace-category]').forEach(b=>b.onclick=()=>{
-      catalogCategory=b.dataset.workspaceCategory;limit=30;
+      catalogCategory=b.dataset.workspaceCategory;limit=pageSize;
       document.querySelectorAll('[data-workspace-category]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
       drawCatalog();
     });
-    $('workspace-more').onclick=()=>{limit+=30;drawCatalog();};
+    $('workspace-more').onclick=()=>{limit+=pageSize;drawCatalog();};
     $('workspace-items').onclick=e=>{
       const b=e.target.closest('[data-component]');if(!b||b.disabled||page!=='home')return;
       const item=displayed[Number(b.dataset.component)];if(!item)return;

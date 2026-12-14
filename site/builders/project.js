@@ -48,7 +48,7 @@ function commit(key, state) {
     appPicker = mountApps();
     say('Deployment settings saved.');
   } else {
-    project.parts[key] = clone(state);
+    project.parts = D.savePart(project.parts,key,clone(state));
     const added = D.selections(project).filter(item => !before.has(item.key));
     if (added.length) announceAddition(added);
     else say(D.title(key) + ' saved.');
@@ -58,7 +58,7 @@ function commit(key, state) {
 }
 
 function current() {
-  return location.hash.startsWith('#/') ? location.hash.slice(2) : 'start';
+  return D.route(location.hash.startsWith('#/') ? location.hash.slice(2) : 'start',project);
 }
 
 function announceAddition(items) {
@@ -129,8 +129,10 @@ function updateCards() {
   byId('foundation-connect').textContent = repositoryEnabled ? 'Edit repository' : 'Connect repository';
   byId('app-repository-setup').hidden = repositoryEnabled;
   byId('repository-setup').hidden = repositoryEnabled;
-  byId('repository-packages').hidden = !repositoryEnabled;
+  byId('repository-packages').hidden = false;
   for (const card of document.querySelectorAll('.builder-card[data-route]')) {
+    const requiresRepo=BuilderComponents.isRepository(card.dataset.route),unavailable=requiresRepo&&!repositoryEnabled;
+    if(requiresRepo){card.setAttribute('aria-disabled',String(unavailable));card.classList.toggle('repository-required',unavailable);card.tabIndex=unavailable?-1:0;const status=card.querySelector('.repository-required-label');if(status)status.hidden=!unavailable;}
     const added = Object.hasOwn(project.parts, card.dataset.route);
     const tag = card.querySelector('.project-badge');
     if (!added) tag?.remove();
@@ -200,7 +202,9 @@ function renderReview() {
 
 function show(scroll = true, initial = false) {
   FoundationHelp.close();
-  const route = current(), previous = byId('inline-editor');
+  let route = current();
+  if(BuilderComponents.isRepository(route)&&BuilderScopes.baseState(project.base||{}).source==='builtin')route='repository';
+  const previous = byId('inline-editor');
   if (previous?.open) previous.close();
   previous?.remove();
   if (byId('app-dialog').open) byId('app-dialog').close();
@@ -264,6 +268,7 @@ function show(scroll = true, initial = false) {
   }
 }
 
+document.addEventListener('click',event=>{if(event.target.closest('.builder-card[aria-disabled=true]')){event.preventDefault();event.stopImmediatePropagation();}},true);
 document.querySelector('.skip-link').addEventListener('click', event => {
   event.preventDefault();
   byId('main').focus();

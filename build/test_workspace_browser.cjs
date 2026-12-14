@@ -361,7 +361,19 @@ const server=http.createServer(async(req,res)=>{
     await cards.first().waitFor();
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
-    assert.equal(descriptions.length,25);
+    assert.equal(descriptions.length,31);
+    assert.equal(await items.locator('[data-component-key="Built-in:Certificates"]').count(),0);
+    for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script']]){
+      const placeholder=items.locator('article[data-component-key="Repository type:'+type+'"]');
+      assert.equal(await placeholder.locator('[data-component]').isDisabled(),true);
+      assert.equal(await placeholder.locator('.workspace-card-unavailable').textContent(),'Repository required');
+      assert.equal(await placeholder.locator('.workspace-card-icon img').getAttribute('src'),'../metadata/icons/'+icon+'.svg');
+      assert.equal(await placeholder.locator('.field-help-toggle').isEnabled(),true);
+    }
+    await page.locator('[data-workspace-category="repository"]').click();
+    assert.equal(await cards.count(),4);
+    await page.locator('[data-workspace-category="all"]').click();
+    assert.equal(await cards.count(),31);
     assert(descriptions.every(s=>s.length>0&&s.length<=85&&!['Windows configuration','Office applications'].includes(s)),JSON.stringify(descriptions));
     assert.equal(await cards.filter({has:page.getByRole('heading',{name:'Microsoft 365 Apps',exact:true})}).locator('.workspace-card-name p').textContent(),'Microsoft 365 productivity apps');
     assert.equal(await cards.getByRole('heading',{name:'Windows Update',exact:true}).count(),1);
@@ -849,7 +861,13 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#workspace-search').fill('');
     const settingsEditor=page.locator('#inline-editor[open]');
     const openSettings=async(id,title,doc)=>{
-      await items.locator('article[data-component-key="Built-in:'+id+'"] [data-action="add"]').click();
+      // Reset the category and search explicitly so the card cannot be hidden
+      // by the previous component's search or a catalog redraw.
+      await page.locator('[data-workspace-category="settings"]').click();
+      await page.locator('#workspace-search').fill(title);
+      const target=items.locator('article[data-component-key="Built-in:'+id+'"]');
+      await target.waitFor({state:'visible'});
+      await target.locator('[data-action="add"]').click();
       await settingsEditor.waitFor();
       assert.equal(await settingsEditor.locator('#component-title').textContent(),title);
       assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+doc);
@@ -864,39 +882,69 @@ const server=http.createServer(async(req,res)=>{
       await settingsEditor.waitFor({state:'detached'});
     };
     const commandsFor=type=>page.evaluate(type=>BuilderComponents.commands(type,project.parts[type]),type);
+    const aligned=async(a,b)=>{
+      const x=await field(a).boundingBox(),y=await field(b).boundingBox();
+      assert(Math.abs(x.y-y.y)<0.5&&Math.abs(x.height-y.height)<0.5,JSON.stringify({a,b,x,y}));
+    };
     await openSettings('EnvironmentVariables','Environment variables','environment-variables.md');
     assert.equal(await field('commit').isDisabled(),true);
+    assert.equal(await field('appendPath').count(),0);
     assert((await field('variables-0-name').boundingBox()).width>(await field('variables-0-action').boundingBox()).width*1.5);
+    await aligned('variables-0-name','variables-0-action');
+    const checkEntryFocus=async(locator)=>{
+      await locator.focus();
+      const style=await locator.evaluate(el=>{const s=getComputedStyle(el);return {width:s.outlineWidth,offset:s.outlineOffset,color:s.outlineColor,style:s.outlineStyle,focused:document.activeElement===el,expected:s.getPropertyValue('--soft').trim()};});
+      assert.equal(style.focused,true);
+      assert.equal(style.width,'1px',JSON.stringify(style));
+      assert.equal(style.offset,'-1px',JSON.stringify(style));
+      assert.equal(style.style,'solid');
+      const neutral=await locator.evaluate(el=>{const s=getComputedStyle(el);return s.outlineColor===s.borderTopColor;});
+      assert.equal(neutral,true,'Entry focus should use the existing border, not a detached ring');
+    };
+    await checkEntryFocus(field('variables-0-name'));
+    await checkEntryFocus(field('variables-0-action'));
     await field('variables-0-name').fill('ToolsRoot');
     await field('variables-0-action').selectOption('Remove');
     assert.equal(await field('variables-0-value').count(),0);
     await field('variables-0-action').selectOption('Set');
     await field('variables-0-value').fill('%ProgramData%\\Tools');
     await settingsEditor.locator('[data-field="variables.0.expand"]').check();
-    await field('appendPath').fill('%ProgramData%\\Tools\\bin');
     await saveSettings();
-    assert.deepEqual((await commandsFor('variables')).map(c=>c.params),[
-      {Name:'ToolsRoot',Value:'%ProgramData%\\Tools',ExpandString:true},{AppendPath:['%ProgramData%\\Tools\\bin']}
-    ]);
-    await openSettings('FileSystem','Files & folders','file-system.md');
-    await field('fileOperations-0-action').selectOption('CreateFolder');
+    assert.deepEqual((await commandsFor('variables')).map(c=>c.params),[{Name:'ToolsRoot',Value:'%ProgramData%\\Tools',ExpandString:true}]);
+    await openSettings('ExtendPath','Extend PATH','environment-variables.md');
+    assert.equal(await field('appendPath').inputValue(),'');
+    assert.equal(await field('commit').isDisabled(),true);
+    await checkEntryFocus(field('appendPath'));
+    await field('appendPath').fill('%ProgramData%\\Tools\\bin\nC:\\Tools');
+    await saveSettings();
+    assert.deepEqual((await commandsFor('path'))[0].params,{AppendPath:['%ProgramData%\\Tools\\bin','C:\\Tools']});
+    await openSettings('Folders','Folders','file-system.md');
+    assert.deepEqual(await field('fileOperations-0-action').locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['CreateFolder','RemoveFolder']);
+    assert.equal(await field('fileOperations-0-action').inputValue(),'CreateFolder');
     await field('fileOperations-0-path').fill('%SystemDrive%\\Tools');
-    await settingsEditor.getByRole('button',{name:'+ Add operation',exact:true}).click();
-    await field('fileOperations-1-source').fill('Files\\config.ini');
-    await field('fileOperations-1-path').fill('%SystemDrive%\\Tools\\config.ini');
+    await saveSettings();
+    assert.equal((await commandsFor('folders'))[0].name,'Add-OSDStageDirectory');
+    await openSettings('Files','Files','file-system.md');
+    assert.deepEqual(await field('fileOperations-0-action').locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['Copy','Content','RemoveFile']);
+    await field('fileOperations-0-source').fill('Files\\config.ini');
+    await field('fileOperations-0-path').fill('%SystemDrive%\\Tools\\config.ini');
     const sourceHelp=settingsEditor.getByRole('button',{name:'Help: Source file',exact:true});
     await sourceHelp.click();
-    await opened('#help-fileOperations-1-source');
-    assert.match(await field('help-body-fileOperations-1-source').textContent(),/Supply the source file separately.*WinPE.*absolute path/);
+    await opened('#help-fileOperations-0-source');
+    assert.match(await field('help-body-fileOperations-0-source').textContent(),/Supply the source file separately.*WinPE.*absolute path/);
     await page.keyboard.press('Escape');
+    await settingsEditor.locator('[data-field="fileOperations.0.force"]').check();
+    await settingsEditor.getByRole('button',{name:'+ Add operation',exact:true}).click();
+    await field('fileOperations-1-action').selectOption('Content');
+    await field('fileOperations-1-path').fill('%SystemDrive%\\Tools\\notes.txt');
+    await field('fileOperations-1-content').fill('Fixture');
     await settingsEditor.getByRole('button',{name:'Move operation 2 up',exact:true}).click();
-    assert.equal(await field('fileOperations-0-action').inputValue(),'Copy');
+    assert.equal(await field('fileOperations-0-action').inputValue(),'Content');
     await settingsEditor.getByRole('button',{name:'Move operation 1 down',exact:true}).click();
-    assert.equal(await field('fileOperations-0-action').inputValue(),'CreateFolder');
-    await settingsEditor.locator('[data-field="fileOperations.1.force"]').check();
+    assert.equal(await field('fileOperations-0-action').inputValue(),'Copy');
     await saveSettings();
-    assert.deepEqual((await commandsFor('filesystem')).map(c=>c.name),['Add-OSDStageDirectory','Add-OSDStageFile']);
-    assert.equal(await page.evaluate(()=>BuilderCore.requiredFiles(BuilderComponents.state('filesystem',project.parts.filesystem),[])[0].path),'Files\\config.ini');
+    assert.deepEqual((await commandsFor('files')).map(c=>c.name),['Add-OSDStageFile','Add-OSDStageFile']);
+    assert.equal(await page.evaluate(()=>BuilderCore.requiredFiles(BuilderComponents.state('files',project.parts.files),[])[0].path),'Files\\config.ini');
     await openSettings('Services','Services','services.md');
     assert.equal(await settingsEditor.getByRole('button',{name:'+ Add service configuration',exact:true}).count(),1);
     await field('services-0-name').fill('Spooler');
@@ -910,11 +958,14 @@ const server=http.createServer(async(req,res)=>{
     await field('services-0-timeout').fill('30');
     await saveSettings();
     assert.deepEqual((await commandsFor('services'))[0].params,{Name:'Spooler',StartupType:'Disabled',State:'Stopped',TimeoutSeconds:30});
-    await openSettings('DesktopSettings','Start & taskbar','desktop-settings.md');
-    assert.equal(await field('start-mode').inputValue(),'none');
-    assert.equal(await field('taskbar-mode').inputValue(),'none');
+    await openSettings('StartMenu','Start menu','desktop-settings.md');
+    assert.equal(await field('start-mode').inputValue(),'pins');
+    assert.equal(await field('taskbar-mode').count(),0);
+    assert.equal(await field('start-mode').locator('option[value="none"]').count(),0);
     assert.equal(await field('commit').isDisabled(),true);
-    await field('start-mode').selectOption('pins');
+    await aligned('startPins-0-kind','startPins-0-value');
+    await checkEntryFocus(field('start-mode'));
+    await checkEntryFocus(field('startPins-0-value'));
     await field('startPins-0-value').fill('MSEdge');
     await settingsEditor.getByRole('button',{name:'+ Add pin',exact:true}).click();
     await field('startPins-1-value').fill('Microsoft.Windows.Explorer');
@@ -930,9 +981,17 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await field('settings-input-message').textContent(),/applyOnce must be omitted or set to true/);
     assert.equal(await field('commit').isDisabled(),true);
     await field('startInlineJson').fill('{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":true}');
+    await saveSettings();
+    assert.deepEqual((await commandsFor('startmenu')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"}}]);
+    await openSettings('Taskbar','Taskbar','desktop-settings.md');
+    assert.equal(await field('taskbar-mode').inputValue(),'pins');
+    assert.equal(await field('start-mode').count(),0);
+    assert.equal(await field('taskbar-mode').locator('option[value="none"]').count(),0);
+    assert.equal(await field('commit').isDisabled(),true);
+    await aligned('taskbarPins-0-kind','taskbarPins-0-value');
     await field('taskbar-mode').selectOption('empty');
     await saveSettings();
-    assert.deepEqual((await commandsFor('desktop')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"}},{Pins:{raw:'@()'}}]);
+    assert.deepEqual((await commandsFor('taskbar')).map(c=>c.params),[{Pins:{raw:'@()'}}]);
     await openSettings('DefaultAssociations','Default associations','default-associations.md');
     await field('associations-0-identifiers').fill('https');
     await field('associations-0-progid').fill('ChromeHTML');
@@ -986,7 +1045,7 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageWindowsUpdate/);
     await page.locator('#choose-step').click();
     await page.locator('#choose-view').waitFor({state:'visible'});
-    for(const key of ['variables','filesystem','services','desktop','associations','updates']){
+    for(const key of ['variables','path','files','folders','services','startmenu','taskbar','associations','updates']){
       const row=cart.locator('li[data-selection-key="'+key+'"]');
       await row.locator('[data-remove-item]').click();
       await removeDialog.waitFor({state:'visible'});
@@ -1110,6 +1169,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#workspace-items .workspace-card').first().waitFor();
     await page.locator('[data-workspace-category="repository"]').click();
     await page.locator('#workspace-search').fill('FixtureFont');
+    assert.equal(await items.locator('.workspace-card-icon img').getAttribute('src'),'../metadata/icons/fonts.svg');
     await items.locator('[data-action="add"]').click();
     await page.locator('#inline-editor[open]').waitFor();
     assert.equal(await page.locator('#inline-editor [data-field="repositoryIds"]').inputValue(),'FixtureFont');
@@ -1143,7 +1203,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#selection-remove-cancel').click();
     await removeDialog.waitFor({state:'hidden'});
     assert.equal(await cart.getByText('FixtureFont',{exact:true}).count(),1);
-    assert.equal(await cart.locator('li').filter({has:page.getByText('FixtureFont',{exact:true})}).locator('.selection-component-icon svg').count(),1);
+    assert.equal(await cart.locator('li').filter({has:page.getByText('FixtureFont',{exact:true})}).locator('.selection-component-icon img').getAttribute('src'),'../metadata/icons/fonts.svg');
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     const code=await page.locator('#review-code').textContent();
