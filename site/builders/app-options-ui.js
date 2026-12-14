@@ -173,7 +173,7 @@ function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];i
      if (group) {
        for (const key of Object.keys(s)) if (key.startsWith(group)) target[key]=s[key];
      }
-     target.appOptions[app.Id]=s.appOptions[app.Id];
+     target.appOptions[app.Id]=app.Id==='Microsoft365Apps'?{}:s.appOptions[app.Id];
    }
  };
 }

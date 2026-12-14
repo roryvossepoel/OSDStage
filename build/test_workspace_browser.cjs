@@ -1114,6 +1114,8 @@ const server=http.createServer(async(req,res)=>{
     await officeCard.locator('[data-action="add"]').click();
     await officeDialog.waitFor();
     assert.equal(await officeDialog.locator('#office-format').inputValue(),'designer');
+    assert.equal(await officeDialog.locator('.appdetail').count(),0);
+    assert.equal(await officeField('appOptions.Microsoft365Apps.odtUri').count(),0);
     for(const key of ['officeVersion','officeRemoveMsi','officeFileFormat','officeAddonLanguage','officeMode','officeFallback'])assert.equal(await officeField(key).count(),0,key);
     assert.deepEqual(await officeField('officeChannel').locator('option').evaluateAll(nodes=>nodes.map(el=>el.value).sort()),['BetaChannel','Current','CurrentPreview','MonthlyEnterprise','SemiAnnual','SemiAnnualPreview']);
     await officeField('officeArchitecture').selectOption('x86');
@@ -1140,11 +1142,13 @@ const server=http.createServer(async(req,res)=>{
     const nativeOffice=await page.locator('#review-code').textContent();
     assert.match(nativeOffice,/Add-OSDStageMicrosoft365Apps/);
     assert.match(nativeOffice,/-ExcludeApp @\('Access',\s*'Teams'\)/);
-    assert.doesNotMatch(nativeOffice,/ConfigurationXml|\$officeXmlPath|WriteAllText|<Configuration>/);
+    assert.doesNotMatch(nativeOffice,/ConfigurationXml|\$officeXmlPath|WriteAllText|<Configuration>|OfficeDeploymentToolUri/);
     await page.locator('#choose-step').click();
     await officeCard.locator('[data-action="edit"]').click();
     await officeDialog.waitFor();
     await officeDialog.locator('#office-format').selectOption('xml');
+    assert.equal(await officeDialog.locator('.appdetail').count(),0);
+    assert.equal(await officeField('appOptions.Microsoft365Apps.odtUri').count(),0);
     assert.equal(await officeField('officeArchitecture').count(),0);
     assert.equal(await officeDialog.locator('#app-save').isDisabled(),true);
     await officeField('officeXmlPath').fill('Files\\Office.xml');
@@ -1155,7 +1159,7 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await page.locator('#review-help').textContent(),/Office configuration.*Files\\Office\.xml/);
     const suppliedOffice=await page.locator('#review-code').textContent();
     assert.match(suppliedOffice,/-ConfigurationXml \(Join-Path \$stageFilesRoot 'Files\\Office\.xml'\)/);
-    assert.doesNotMatch(suppliedOffice,/\$officeXmlPath|WriteAllText|<Configuration>|-IncludeVisio|-ProductId|-Language/);
+    assert.doesNotMatch(suppliedOffice,/\$officeXmlPath|WriteAllText|<Configuration>|-IncludeVisio|-ProductId|-Language|OfficeDeploymentToolUri/);
     await page.locator('#choose-step').click();
     const officeRow=cart.locator('li[data-selection-key="builtin:Microsoft365Apps"]');
     await officeRow.locator('[data-remove-item]').click();

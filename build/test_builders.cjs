@@ -417,11 +417,10 @@ test('Office designer maps all supported options to native Add and Sync paramete
  const state=S.appState({selected:['Microsoft365Apps'],officeArchitecture:'x86',officeProduct:'O365BusinessRetail',
   officeChannel:'CurrentPreview',officeLanguages:['de-de','nl-nl'],officeShared:true,officeDevice:false,
   officeAcceptEula:false,officeUpdates:false,officeVisio:true,officeProject:true,officeExclude:['Teams','Access','Groove']});
- state.appOptions.Microsoft365Apps.odtUri='https://example.org/setup.exe';
  const restored=S.appState(C.importSettings(JSON.parse(JSON.stringify(state)),apps));
  const expected={ProductId:'O365BusinessRetail',Architecture:'x86',Channel:'CurrentPreview',Language:['de-de','nl-nl'],
   ExcludeApp:['Teams','Access','Groove'],IncludeVisio:true,IncludeProject:true,SharedComputerLicensing:true,
-  DeviceBasedLicensing:false,UpdatesEnabled:false,AcceptEula:false,OfficeDeploymentToolUri:'https://example.org/setup.exe'};
+  DeviceBasedLicensing:false,UpdatesEnabled:false,AcceptEula:false};
  for(const phase of ['stage','prepare']){
   const name=(phase==='stage'?'Add':'Sync')+'-OSDStageMicrosoft365Apps';
   const command=C.commands(restored,apps,phase)[0];
@@ -441,6 +440,24 @@ test('Office designer maps all supported options to native Add and Sync paramete
  assert.throws(()=>S.appCode({...restored,officeDevice:true},apps),/cannot be combined/);
  assert.throws(()=>S.appCode({...restored,officeLanguages:[]},apps),/Choose at least one valid Office language/);
  assert.throws(()=>S.appCode({...restored,officeExclude:['Invalid']},apps),/Choose supported Office apps/);
+});
+test('Removed Office Deployment Tool URL is never emitted and older settings remain usable',()=>{
+ const state=S.appState({selected:['Microsoft365Apps']});
+ assert.deepEqual(C.APP_OPTIONS.Microsoft365Apps,[]);
+ assert.deepEqual(state.appOptions.Microsoft365Apps,{});
+ for(const value of ['', 'https://example.org/legacy-setup.exe']){
+  const legacy={...state,appOptions:{...state.appOptions,Microsoft365Apps:{odtUri:value}}};
+  const imported=C.importSettings(JSON.parse(JSON.stringify(legacy)),apps);
+  assert.deepEqual(imported.appOptions.Microsoft365Apps,{});
+  assert.deepEqual(S.appState(legacy).appOptions.Microsoft365Apps,{});
+  for(const phase of ['stage','prepare']){
+   assert.doesNotMatch(C.generate(legacy,apps,phase),/-OfficeDeploymentToolUri|legacy-setup\.exe/);
+   assert.doesNotMatch(S.appCode(imported,apps,phase),/-OfficeDeploymentToolUri|legacy-setup\.exe/);
+  }
+  const xml={...legacy,officeMode:'xml',officeXmlPath:'Files\\Office.xml'};
+  assert.match(S.appCode(xml,apps),/-ConfigurationXml/);
+  assert.doesNotMatch(S.appCode(xml,apps),/-OfficeDeploymentToolUri/);
+ }
 });
 test('Office designer retains current Builder defaults and rejects unsupported legacy selections',()=>{
  const old={schemaVersion:2,selected:['Microsoft365Apps'],officeLanguages:['nl-nl','en-us']};
