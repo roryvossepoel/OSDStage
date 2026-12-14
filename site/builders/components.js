@@ -1,6 +1,31 @@
 /* Website-only component definitions and generation. No deployment runtime code. */
 const BuilderComponents=(()=>{
  const C=typeof BuilderCore!=='undefined'?BuilderCore:require('./core.js');
+ // Keep the original module preset frozen for previously saved deployments.
+ const tested13=Object.freeze(["Microsoft.MicrosoftSolitaireCollection","Microsoft.BingWeather","Microsoft.BingNews","Microsoft.BingSearch","Microsoft.Xbox.TCUI","Microsoft.XboxGamingOverlay","Microsoft.XboxIdentityProvider","Microsoft.XboxSpeechToTextOverlay","Microsoft.MicrosoftOfficeHub","Microsoft.OutlookForWindows","Microsoft.WindowsAlarms","Microsoft.WindowsTerminal","Microsoft.GamingApp"]);
+ const validInboxPackage=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)&&!value.includes('..');
+ function parseInboxPackages(value){
+  const seen=new Set(),result=[];
+  for(const name of String(value??'').split(/[\s,;]+/).filter(Boolean)){
+   const key=name.toLowerCase();
+   if(!seen.has(key)){seen.add(key);result.push(name);}
+  }
+  return result;
+ }
+ function inboxPackages(input){
+  return input.inboxMode==='preset'||input.inboxMode===undefined?[...tested13]:parseInboxPackages(input.inboxRemove);
+ }
+ function inboxPresetCategories(data){
+  if(data?.schemaVersion!==1||!Array.isArray(data.categories))throw Error('Invalid cleanup preset catalog.');
+  const seen=new Set();
+  return data.categories.map(group=>{
+   if(!group||typeof group.id!=='string'||!/^[a-z0-9][a-z0-9-]*$/.test(group.id)||seen.has(group.id)||
+      typeof group.label!=='string'||!group.label.trim()||!Array.isArray(group.packages)||!group.packages.length||
+      !group.packages.every(validInboxPackage))throw Error('Invalid cleanup preset category.');
+   seen.add(group.id);
+   return {id:group.id,label:group.label.trim(),packages:parseInboxPackages(group.packages.join('\n'))};
+  });
+ }
  const definitions={
   wifi:{title:'Wi-Fi',icon:'wifi',catalogId:'WiFiProfiles',description:'Use your XML profile or enter network settings.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName']},
   registry:{title:'Registry',icon:'registry',catalogId:'RegistrySettings',description:'Machine keys and typed values, always under HKLM.',keys:['registry']},
@@ -12,7 +37,7 @@ const BuilderComponents=(()=>{
   associations:{title:'Default associations',icon:'associations',catalogId:'DefaultAssociations',description:'Associate file types and protocols with your apps.',keys:['associations','associationXml']},
   features:{title:'Windows features',icon:'windowsfeatures',catalogId:'WindowsFeatures',description:'Enable or disable optional Windows features.',keys:['featuresEnable','featuresDisable']},
   capabilities:{title:'Windows capabilities',icon:'capabilities',catalogId:'WindowsCapabilities',description:'Add or remove Features on Demand by capability name.',keys:['capabilitiesAdd','capabilitiesRemove']},
-  inbox:{title:'Inbox app cleanup',icon:'inboxcleanup',catalogId:'WindowsInboxCleanup',description:'Remove selected inbox apps or inspect the cleanup plan.',keys:['inboxEnabled','inboxMode','inboxRemove','inboxDiagnose']},
+  inbox:{title:'Windows Inbox App Cleanup',icon:'inboxcleanup',catalogId:'WindowsInboxCleanup',description:'Remove selected inbox apps before OOBE.',keys:['inboxEnabled','inboxMode','inboxRemove','inboxDiagnose']},
   updates:{title:'Windows Update',icon:'windowsupdate',catalogId:'WindowsUpdate',description:'Install updates, include drivers or run a scan only.',keys:['updates','drivers','driverClasses','scanOnly','updateTimeout']},
   fonts:{title:'Fonts',icon:'fonts',repositoryType:'Font',description:'Stage font packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
   drivers:{title:'Driver packages',icon:'drivers',repositoryType:'Driver',description:'Stage driver packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
@@ -22,7 +47,7 @@ const BuilderComponents=(()=>{
   if(!Object.hasOwn(definitions,type))throw Error('Unknown configuration builder.');
   const s={...C.defaults(),repositoryIds:'',repositorySkipRefresh:false};
   for(const k of definitions[type].keys)if(Object.hasOwn(input,k))s[k]=input[k];
-  if(type==='wifi')s.wifi=true;if(type==='updates')s.updates=true;if(type==='inbox')s.inboxEnabled=true;
+  if(type==='wifi')s.wifi=true;if(type==='updates')s.updates=true;if(type==='inbox'){s.inboxEnabled=true;if(s.inboxMode==='custom')s.inboxRemove=parseInboxPackages(s.inboxRemove).join('\n');}
   if(isRepository(type,s)){s.baseOnly=true;s.certificates=[];}
   return s;
  }
@@ -39,7 +64,13 @@ const BuilderComponents=(()=>{
   if(s.startEnabled&&!['pins','json'].includes(s.startMode))add('Choose a Start JSON file or individual pins.');
   if(s.startEnabled&&s.startMode==='json'&&!s.startJson.toLowerCase().endsWith('.json'))add('Supply a Start layout .json file.');
   if(s.associationXml&&!s.associationXml.toLowerCase().endsWith('.xml'))add('Supply a default-associations .xml file.');
-  if(s.inboxEnabled&&!['preset','custom'].includes(s.inboxMode))add('Choose the cleanup preset or a custom list.');
+  if(s.inboxEnabled){
+   if(!['preset','custom'].includes(s.inboxMode))add('Invalid cleanup selection.');
+   if(s.inboxMode==='custom'){
+    const invalid=inboxPackages(s).filter(name=>!validInboxPackage(name));
+    if(invalid.length)add('Invalid package names: '+invalid.join(', '));
+   }
+  }
   return e;
  }
  function commands(type,input){
@@ -54,5 +85,5 @@ const BuilderComponents=(()=>{
   if(type==='wifi'&&s.wifiMode==='settings'&&s.wifiSecurity!=='Open')a.push("$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
   a.push(...commands(type,input).map(c=>C.line(c,windowsPath,compact)));return a.join('\r\n')+'\r\n';
  }
- return {definitions,state,validate,generate,commands,isRepository};
+ return {definitions,state,validate,generate,commands,isRepository,parseInboxPackages,validInboxPackage,inboxPackages,inboxPresetCategories};
 })();if(typeof module!=='undefined'&&module.exports)module.exports=BuilderComponents;
