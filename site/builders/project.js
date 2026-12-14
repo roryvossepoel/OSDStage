@@ -202,7 +202,9 @@ function renderReview() {
 
 function show(scroll = true, initial = false) {
   FoundationHelp.close();
-  const route = current(), previous = byId('inline-editor');
+  let route = current();
+  if(BuilderComponents.isRepository(route)&&BuilderScopes.baseState(project.base||{}).source==='builtin')route='repository';
+  const previous = byId('inline-editor');
   if (previous?.open) previous.close();
   previous?.remove();
   if (byId('app-dialog').open) byId('app-dialog').close();
@@ -266,6 +268,7 @@ function show(scroll = true, initial = false) {
   }
 }
 
+document.addEventListener('click',event=>{if(event.target.closest('.builder-card[aria-disabled=true]')){event.preventDefault();event.stopImmediatePropagation();}},true);
 document.querySelector('.skip-link').addEventListener('click', event => {
   event.preventDefault();
   byId('main').focus();
