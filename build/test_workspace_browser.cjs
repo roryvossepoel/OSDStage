@@ -1261,6 +1261,43 @@ const server=http.createServer(async(req,res)=>{
       await dialog.locator('#app-cancel').click();
       await dialog.waitFor({state:'hidden'});
     }
+    for(const app of [{id:'ZoomWorkplace',name:'Zoom Workplace'},{id:'CiscoWebex',name:'Cisco Webex'}]){
+      await page.locator('#workspace-search').fill(app.name);
+      const card=items.locator('[data-component-key="Built-in:'+app.id+'"]');
+      await card.locator('[data-action="add"]').click();
+      const dialog=page.locator('#app-dialog[open]');
+      await dialog.waitFor();
+      const save=dialog.locator('#app-save');
+      assert.equal(await dialog.locator('[data-field$=".packageUri"],[data-field$=".timeout"]').count(),0);
+      assert.equal(await dialog.locator('.app-plain-check span').first().evaluate(el=>getComputedStyle(el).fontWeight),'400');
+      assert.equal(await save.isEnabled(),true);
+      await dialog.locator('.conferencing-advanced summary').click();
+      if(app.id==='ZoomWorkplace'){
+        const config=dialog.locator('#app-config'),recommend=dialog.locator('#app-recommend'),sso=dialog.locator('#app-sso');
+        assert.equal(await dialog.locator('.field-help-toggle').count(),3);
+        const geometry=await dialog.locator('.conferencing-advanced').evaluate(el=>{const a=el.querySelector('#app-config').getBoundingClientRect(),b=el.querySelector('#app-recommend').getBoundingClientRect();return {stacked:b.top>a.bottom,equal:Math.abs(a.width-b.width)<1};});
+        assert.deepEqual(geometry,{stacked:true,equal:true});
+        await config.fill('{"Bad":}');
+        assert.equal(await save.isDisabled(),true);
+        assert.equal(await config.getAttribute('aria-invalid'),'true');
+        await config.fill('{"DisableZoomOnboarding":true}');
+        await recommend.fill('[]');
+        assert.equal(await save.isDisabled(),true);
+        await recommend.fill('{"AudioAutoAdjust":true}');
+        await sso.fill('https://example.zoom.us');
+        assert.equal(await save.isDisabled(),true);
+        await sso.fill('example.zoom.us');
+        assert.equal(await save.isEnabled(),true);
+      }else{
+        assert.equal(await dialog.locator('[data-field="appOptions.CiscoWebex.eula"]').isChecked(),true);
+        await dialog.locator('#app-msi').fill('ALLUSERS=2');
+        assert.equal(await save.isDisabled(),true);
+        await dialog.locator('#app-msi').fill('INSTALLWV2=1');
+        assert.equal(await save.isEnabled(),true);
+      }
+      await dialog.locator('#app-cancel').click();
+      await dialog.waitFor({state:'hidden'});
+    }
     await page.locator('#workspace-search').fill('7-Zip');
     assert.equal(await items.locator('article').count(),1);
     const beforeSelect=(await layout())[0];
