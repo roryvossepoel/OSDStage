@@ -31,7 +31,10 @@ const Deployment = (() => {
     if (key === 'wifi') return item.wifiMode === 'xml' ? item.wifiPath : item.wifiSSID;
     if (B.isRepository(key)) return C.list(item.repositoryIds).join(', ');
     if (key === 'desktop') return [item.startEnabled && 'Start menu', item.taskbarEnabled && 'Taskbar'].filter(Boolean).join(' · ');
-    if (key === 'inbox') return [item.inboxMode === 'preset' ? 'Tested13' : 'Custom list', item.inboxDiagnose ? 'Inspect' : 'Remove'].join(' · ');
+    if (key === 'inbox') {
+      const count = B.inboxPackages(item).length;
+      return `${count} ${count === 1 ? 'package' : 'packages'} · ${item.inboxDiagnose ? 'Inspect' : 'Remove'}`;
+    }
     const commands = B.commands(key, item);
     return commands.length === 1 ? '1 staging command' : commands.length + ' staging commands';
   }

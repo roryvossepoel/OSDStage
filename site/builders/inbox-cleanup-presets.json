@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "categories": [
+    {
+      "id": "gaming",
+      "label": "Gaming",
+      "packages": [
+        "Microsoft.MicrosoftSolitaireCollection",
+        "Microsoft.Xbox.TCUI",
+        "Microsoft.XboxGamingOverlay",
+        "Microsoft.XboxIdentityProvider",
+        "Microsoft.XboxSpeechToTextOverlay",
+        "Microsoft.GamingApp"
+      ]
+    },
+    {
+      "id": "news-weather",
+      "label": "News & weather",
+      "packages": [
+        "Microsoft.BingNews",
+        "Microsoft.BingWeather"
+      ]
+    },
+    {
+      "id": "microsoft-365-outlook",
+      "label": "Microsoft 365 & Outlook",
+      "packages": [
+        "Microsoft.MicrosoftOfficeHub",
+        "Microsoft.OutlookForWindows"
+      ]
+    },
+    {
+      "id": "search",
+      "label": "Search",
+      "packages": [
+        "Microsoft.BingSearch"
+      ]
+    },
+    {
+      "id": "clock",
+      "label": "Clock",
+      "packages": [
+        "Microsoft.WindowsAlarms"
+      ]
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "packages": [
+        "Microsoft.WindowsTerminal"
+      ]
+    }
+  ]
+}

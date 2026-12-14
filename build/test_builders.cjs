@@ -21,6 +21,47 @@ test('unknown imported selections remain visible and block generation',()=>{cons
 test('deployment export retains the two-script layout',()=>{const files=C.packageFiles(base(),apps);assert.ok(files['Stage-OSDStage.ps1'].includes('BEGIN CONFIGURATION COMPONENTS'));assert.ok(files['Prepare-OSDStage.ps1']);assert.ok(files['Files/README.txt']);assert.ok(Z.create(files).length>100);});
 test('component command and parameter contracts exist in module',()=>{const examples=[['wifi',{wifiMode:'settings',wifiSSID:'Example'}],['registry',{registry:[{path:'HKLM:\\SOFTWARE\\X',name:'A',type:'DWord',value:'1',view:'Registry64'}]}],['certificates',{repositoryIds:'IntermediateCA'}]];for(const [type,input]of examples)for(const c of B.commands(type,input)){const src=fs.readFileSync(path.join(__dirname,'../Public',c.name+'.ps1'),'utf8');for(const k of Object.keys(c.params))assert.ok(src.includes('$'+k),c.name+' -'+k);}});
 
+test('inbox cleanup parses pasted package names and keeps the first case-insensitive occurrence',()=>{
+ const text='Microsoft.BingWeather, Microsoft.BingNews;\r\nMicrosoft.Xbox.TCUI Microsoft.GamingApp\tmicrosoft.bingweather';
+ const expected=['Microsoft.BingWeather','Microsoft.BingNews','Microsoft.Xbox.TCUI','Microsoft.GamingApp'];
+ assert.deepEqual(B.parseInboxPackages(text),expected);
+ const input={inboxMode:'custom',inboxRemove:text,inboxDiagnose:true};
+ assert.deepEqual(B.validate('inbox',input),[]);
+ assert.deepEqual(B.commands('inbox',input)[0].params,{Remove:expected,DiagnoseOnly:true});
+ assert.match(B.generate('inbox',input),/-Remove /);
+ assert.match(B.generate('inbox',input),/-DiagnoseOnly\b/);
+ for(const invalid of ['Bad..Name','Microsoft.*','/Microsoft.Name',"Microsoft.Name'"]){
+  assert.equal(B.validInboxPackage(invalid),false);
+  assert.throws(()=>B.generate('inbox',{inboxMode:'custom',inboxRemove:'Microsoft.BingWeather;'+invalid}),/Invalid package names/);
+ }
+ assert.throws(()=>B.generate('inbox',{inboxMode:'custom',inboxRemove:' ;,\n\t '}),/at least one/i);
+});
+test('inbox cleanup legacy preset remains fixed and editable without changing the module contract',()=>{
+ const native=fs.readFileSync(path.join(__dirname,'../Public/Add-OSDStageWindowsInboxCleanup.ps1'),'utf8');
+ const block=native.match(/\$selected = if \(\$PSCmdlet\.ParameterSetName -eq 'Preset'\) \{\s*@\(([\s\S]*?)\)\s*\}/);
+ assert.ok(block,'Expected the original native Tested13 list');
+ const names=Array.from(block[1].matchAll(/'([^']+)'/g),m=>m[1]);
+ assert.equal(names.length,13);
+ assert.deepEqual(B.inboxPackages({inboxMode:'preset'}),names);
+ assert.deepEqual(B.commands('inbox',{inboxMode:'preset',inboxDiagnose:true})[0].params,{Preset:'Tested13',DiagnoseOnly:true});
+ const explicit={inboxMode:'custom',inboxRemove:names.slice(1).join('\n'),inboxDiagnose:false};
+ assert.deepEqual(B.commands('inbox',explicit)[0].params.Remove,names.slice(1));
+ assert.equal(B.commands('inbox',explicit)[0].params.Preset,undefined);
+});
+test('website inbox preset catalog is validated and permits independent future categories',()=>{
+ const data=JSON.parse(fs.readFileSync(path.join(__dirname,'../site/builders/inbox-cleanup-presets.json'),'utf8'));
+ const categories=B.inboxPresetCategories(data);
+ assert.ok(categories.length>=2);
+ assert.ok(categories.find(g=>g.id==='gaming'));
+ assert.ok(categories.find(g=>g.id==='news-weather').packages.includes('Microsoft.BingWeather'));
+ assert.ok(categories.every(g=>g.packages.every(B.validInboxPackage)));
+ const future={id:'future',label:'Future apps',packages:['Contoso.NewApp','contoso.newapp']};
+ assert.deepEqual(B.inboxPresetCategories({...data,categories:[...data.categories,future]}).at(-1).packages,['Contoso.NewApp']);
+ assert.throws(()=>B.inboxPresetCategories({...data,categories:[...data.categories,data.categories[0]]}),/Invalid cleanup preset category/);
+ assert.throws(()=>B.inboxPresetCategories({...data,categories:[{...future,packages:['Bad..Name']}]}),/Invalid cleanup preset category/);
+ assert.throws(()=>B.inboxPresetCategories({schemaVersion:2,categories:[]}),/Invalid cleanup preset catalog/);
+});
+
 const componentExamples={
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},
