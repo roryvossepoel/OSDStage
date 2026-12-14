@@ -454,3 +454,6 @@ body:has(.builder-dialog[open]){overflow:hidden}
   .builder-search:focus-within { outline: 2px solid Highlight; outline-offset: -2px; }
   .builder-page .builder-search input:focus { outline: none; }
 }
+
+/* Hide example text while editing; empty, unfocused fields retain their hints. */
+.builder-dialog :is(input,textarea):focus::placeholder { opacity: 0; color: transparent; }

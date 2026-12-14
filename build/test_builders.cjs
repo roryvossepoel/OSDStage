@@ -73,7 +73,17 @@ test('capabilities accept literal identities and normalize separate action lists
  assert.throws(()=>B.generate('capabilities',{}));
  assert.throws(()=>B.generate('capabilities',{capabilitiesAdd:'XPS.Viewer~~~~0.0.1.0',capabilitiesRemove:'xps.viewer~~~~0.0.1.0'}),/enabled and disabled/);
  for(const name of ['XPS.Viewer','Bad*Name~~~~','Bad:Name~~~~','~MissingName','a'.repeat(256)+'~'])assert.throws(()=>B.generate('capabilities',{capabilitiesAdd:name}),/exact Windows capability names/);
- assert.equal(B.commands('capabilities',{capabilitiesAdd:'',capabilitiesRemove:'VBSCRIPT~~~~'}).length,1);
+ for(const [input,action,name] of [
+  [{capabilitiesAdd:'XPS.Viewer~~~~0.0.1.0',capabilitiesRemove:''},'Add','XPS.Viewer~~~~0.0.1.0'],
+  [{capabilitiesAdd:'',capabilitiesRemove:'VBSCRIPT~~~~'},'Remove','VBSCRIPT~~~~'],
+  [{capabilitiesAdd:'OpenSSH.Server~~~~0.0.1.0'},'Add','OpenSSH.Server~~~~0.0.1.0'],
+  [{capabilitiesRemove:'OpenSSH.Client~~~~0.0.1.0'},'Remove','OpenSSH.Client~~~~0.0.1.0']
+ ]){
+  assert.deepEqual(B.validate('capabilities',input),[]);
+  assert.deepEqual(B.commands('capabilities',input).map(c=>[c.name,c.params]),[['Add-OSDStageWindowsCapability',{Name:[name],Action:action}]]);
+  assert.match(B.generate('capabilities',input),new RegExp("-Action '"+action+"'(?:\\s|$)"));
+ }
+ assert.throws(()=>B.generate('capabilities',{capabilitiesAdd:'hbjhjhj',capabilitiesRemove:''}),/exact Windows capability names/);
 });
 
 test('Wi-Fi inline password is validated and escaped, never exported as settings',()=>{
