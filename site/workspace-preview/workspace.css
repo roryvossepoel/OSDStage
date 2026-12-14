@@ -169,7 +169,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
   .workspace-catalog-options .project-action{grid-column:2;justify-self:start}
   .workspace-catalog-guide{padding:18px;gap:10px}
 }
-.workspace-cart-base{margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--edge);font-size:.8rem}
+.workspace-cart-base{margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--edge);font-size:.875rem}
 .workspace-cart-base>div{display:flex;justify-content:space-between;gap:8px;margin:6px 0}
 .workspace-cart-base dt{color:var(--soft)}
 .workspace-cart-base dd{margin:0;max-width:65%;text-align:right;font-weight:600;overflow-wrap:anywhere}
@@ -181,7 +181,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #project-summary .selection-component-icon :is(img,svg){display:block;width:24px;height:24px;object-fit:contain}
 #project-summary .selection-label{padding:0;text-decoration:none}
 #project-summary .selection-label strong{font-size:.95rem;font-weight:650;line-height:1.4;text-decoration:none}
-#project-summary .selection-label small{font-size:.83rem;line-height:1.5}
+#project-summary .selection-label small{font-size:.875rem;line-height:1.5}
 #project-summary .selection-item-actions{display:flex;align-items:start;gap:2px}
 #project-summary .selection-icon-button{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:4px;border:0;border-radius:6px;background:transparent;color:var(--soft)}
 #project-summary .selection-icon-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -189,7 +189,9 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #project-summary .selection-icon-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .workspace-remove-dialog{width:min(440px,calc(100vw - 32px))}
 #selection-remove-name{overflow-wrap:anywhere}
-#review-view .codebox{margin-top:10px}
+#review-view .review-intro{font-size:.95rem;line-height:1.6;color:var(--soft);margin:12px 0}
+#review-view .review-actions{justify-content:flex-end;margin-top:1rem}
+#review-view .codebox{margin-top:12px}
 #review-view #review-code.ps-code{white-space:normal;line-height:1.55;font-size:13px;padding:10px 0;overflow:auto;max-height:68vh}
 #review-code .ps-line{min-height:1.55em;grid-template-columns:3.4em minmax(0,1fr)}
 #review-code .ps-line:before{font-size:11px;line-height:1.83;padding-right:10px}
