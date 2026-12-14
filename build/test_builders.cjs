@@ -282,7 +282,7 @@ test('every configuration editor links to its existing command documentation',()
 });
 test('every built-in app links to its existing GitHub command documentation',()=>{
  const root='https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
- const expected={Microsoft365Apps:'microsoft-365-apps.md',MicrosoftTeams:'microsoft-teams.md',AdobeAcrobatUnified:'adobe-acrobat.md',GoogleChromeEnterprise:'google-chrome.md',MozillaFirefoxEnterprise:'mozilla-firefox.md',CiscoWebex:'cisco-webex.md',ZoomWorkplace:'zoom-workplace.md','7Zip':'7zip.md',VisualStudioCode:'visual-studio-code.md',VisualCRedist:'runtime-prerequisites.md',DotNetRuntime:'runtime-prerequisites.md',MicrosoftCompanyPortal:'microsoft-company-portal.md',CMTraceOpen:'cmtrace-open.md'};
+ const expected={Microsoft365Apps:'microsoft-365-apps.md',MicrosoftTeams:'microsoft-teams.md',AdobeAcrobatUnified:'adobe-acrobat.md',GoogleChromeEnterprise:'google-chrome.md',MozillaFirefoxEnterprise:'mozilla-firefox.md',CiscoWebex:'cisco-webex.md',ZoomWorkplace:'zoom-workplace.md','7Zip':'7zip.md',VisualStudioCode:'visual-studio-code.md',VisualCRedist:'runtime-prerequisites.md',DotNetRuntime:'runtime-prerequisites.md',DotNetStandaloneRuntime:'runtime-prerequisites.md',DotNetDesktopRuntime:'runtime-prerequisites.md',MicrosoftCompanyPortal:'microsoft-company-portal.md',CMTraceOpen:'cmtrace-open.md'};
  assert.deepEqual(Object.keys(expected).sort(),Object.keys(C.APP_OPTIONS).sort());
  for(const [id,file] of Object.entries(expected)){
   assert.equal(C.appDocumentationUrl(id),root+file);
@@ -294,7 +294,7 @@ test('every built-in app links to its existing GitHub command documentation',()=
 });
 test('every catalog configuration item has a builder with the exact catalog icon',()=>{
  const metadata=JSON.parse(fs.readFileSync(path.join(__dirname,'../metadata/builtins.json'),'utf8'));
- const config=metadata.Packages.filter(p=>!apps.some(a=>a.Id===p.Id));
+ const config=metadata.Packages.filter(p=>!apps.some(a=>(a.CatalogId||a.Id)===p.Id));
  const hub=fs.readFileSync(path.join(__dirname,'../site/builders/index.html'),'utf8');
  for(const item of config){
   const entry=Object.entries(B.definitions).find(([,d])=>d.catalogId===item.Id);assert.ok(entry,item.Id);
@@ -535,7 +535,7 @@ test('Teams defaults to the meeting add-in and retains the native architecture c
  }
 });
 test('Built-in apps always use module installer timeouts and legacy values are ignored',()=>{
- const ids=["AdobeAcrobatUnified","GoogleChromeEnterprise","MozillaFirefoxEnterprise","CiscoWebex","ZoomWorkplace","7Zip","VisualStudioCode","VisualCRedist","DotNetRuntime","CMTraceOpen"];
+ const ids=["AdobeAcrobatUnified","GoogleChromeEnterprise","MozillaFirefoxEnterprise","CiscoWebex","ZoomWorkplace","7Zip","VisualStudioCode","VisualCRedist","DotNetStandaloneRuntime","DotNetDesktopRuntime","CMTraceOpen"];
  assert(Object.values(C.APP_OPTIONS).every(defs=>defs.every(d=>d.key!=='timeout')));
  for(const id of ids){
   const state=S.appState({selected:[id]});
@@ -581,13 +581,13 @@ test('Browser options are native and keep the module package sources',()=>{
  }
 });
 test('Builder exposes every module-supported built-in app architecture',()=>{
- const ids=['MicrosoftTeams','GoogleChromeEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','MicrosoftCompanyPortal','CMTraceOpen','VisualCRedist','DotNetRuntime'];
+ const ids=['MicrosoftTeams','GoogleChromeEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','MicrosoftCompanyPortal','CMTraceOpen','VisualCRedist','DotNetStandaloneRuntime','DotNetDesktopRuntime'];
  const metadata=JSON.parse(fs.readFileSync(path.join(__dirname,'../metadata/builtins.json'),'utf8')).Packages;
  for(const app of apps){
   const definition=C.APP_OPTIONS[app.Id]?.find(d=>d.key==='architecture');
   if(!definition)continue;
-  const catalog=metadata.find(p=>p.Id===app.Id);
-  assert.deepEqual(definition.values.filter(v=>v!=='x86+x64').sort(),[...catalog.Architectures].sort(),app.Id);
+  const catalog=metadata.find(p=>p.Id===(app.CatalogId||app.Id));
+  assert.deepEqual(definition.values.filter(v=>!v.includes('+')).sort(),[...catalog.Architectures].sort(),app.Id);
  }
  for(const id of ids){
   const state=S.appState({selected:[id]});
@@ -611,8 +611,8 @@ test('Combined architecture and version choices generate individual native prere
   assert.deepEqual(C.commands(vc,apps,phase).map(c=>c.params.Architecture),['x86','x64']);
   assert.deepEqual(S.validateApps(vc,apps),[]);
  }
- const dotnet=S.appState({selected:['DotNetRuntime'],dotnetChannel:'10.0+11.0',dotnetRuntime:true,dotnetDesktop:true});
- dotnet.appOptions.DotNetRuntime.architecture='x86+x64';
+ const dotnet=S.appState({selected:['DotNetRuntime'],dotnetChannel:'10.0+11.0',dotnetRuntime:true,dotnetDesktop:true,appOptions:{DotNetRuntime:{architecture:'x86+x64'}}});
+ assert.deepEqual(dotnet.selected,['DotNetStandaloneRuntime','DotNetDesktopRuntime']);
  for(const phase of ['stage','prepare']){
   const commands=C.commands(dotnet,apps,phase);
   assert.equal(commands.length,8);
@@ -621,11 +621,56 @@ test('Combined architecture and version choices generate individual native prere
   assert(!S.appCode(dotnet,apps,phase).includes('x86+x64'));
   assert(!S.appCode(dotnet,apps,phase).includes('10.0+11.0'));
  }
- assert.equal(C.importSettings(dotnet,apps).dotnetChannel,'10.0+11.0');
+ assert.equal(C.importSettings(dotnet,apps).appOptions.DotNetDesktopRuntime.channel,'10.0+11.0');
+ assert.equal(C.importSettings(dotnet,apps).appOptions.DotNetStandaloneRuntime.channel,'10.0+11.0');
  assert.equal(C.defaults().dotnetDesktop,true);
  assert.equal(C.defaults().appOptions.CMTraceOpen.updates,true);
  assert.equal(C.defaults().appOptions.CiscoWebex.eula,false);
  assert.equal(C.defaults().appOptions.MicrosoftTeams.addin,true);
+});
+test('Runtime cards have independent selections, parameters and cache preparation without new module commands',()=>{
+ const ids=['DotNetStandaloneRuntime','DotNetDesktopRuntime'];
+ const cards=apps.filter(a=>a.CatalogId==='DotNetRuntime');
+ assert.deepEqual(cards.map(a=>[a.Id,a.DisplayName,a.RuntimeType]),[
+  [ids[0],'.NET Runtime','Runtime'],[ids[1],'.NET Desktop Runtime','Desktop']
+ ]);
+ assert(cards.every(a=>a.AddCommand==='Add-OSDStageDotNetRuntime'&&a.SyncCommand==='Sync-OSDStageDotNetRuntime'));
+ const state=S.appState({selected:ids,appOptions:{
+  [ids[0]]:{architecture:'arm64',channel:'11.0'},
+  [ids[1]]:{architecture:'x86+x64',channel:'10.0'}
+ }});
+ for(const phase of ['stage','prepare']){
+  assert.deepEqual(S.validateApps(state,apps),[]);
+  assert.deepEqual(C.commands(state,apps,phase).map(c=>c.params),[
+   {Architecture:'arm64',Channel:'11.0',RuntimeType:'Runtime'},
+   {Architecture:'x86',Channel:'10.0',RuntimeType:'Desktop'},
+   {Architecture:'x64',Channel:'10.0',RuntimeType:'Desktop'}
+  ]);
+  assert(C.commands(state,apps,phase).every(c=>c.name===(phase==='stage'?'Add':'Sync')+'-OSDStageDotNetRuntime'));
+ }
+ const restored=C.importSettings(state,apps);
+ assert.deepEqual(restored.selected,ids);
+ assert.deepEqual(restored.appOptions[ids[0]],state.appOptions[ids[0]]);
+ assert.deepEqual(restored.appOptions[ids[1]],state.appOptions[ids[1]]);
+ const old={...C.defaults(),selected:['DotNetRuntime'],dotnetRuntime:true,dotnetDesktop:true,dotnetChannel:'11.0',appOptions:{DotNetRuntime:{architecture:'arm64'}}};
+ for(const migrated of [C.importSettings(old,apps),S.appState(old)]){
+  assert.deepEqual(migrated.selected,ids);
+  for(const id of ids)assert.deepEqual(migrated.appOptions[id],{architecture:'arm64',channel:'11.0'});
+ }
+ assert.deepEqual(S.appState({...old,dotnetRuntime:false}).selected,[ids[1]]);
+ assert.deepEqual(S.appState({...old,dotnetDesktop:false}).selected,[ids[0]]);
+ assert(S.validateApps({...old,dotnetRuntime:false,dotnetDesktop:false},apps).length);
+ const vc=S.appState({selected:['VisualCRedist'],appOptions:{VisualCRedist:{architecture:'x86+x64+arm64'}}});
+ for(const phase of ['stage','prepare']){
+  assert.deepEqual(S.validateApps(vc,apps),[]);
+  assert.deepEqual(C.commands(vc,apps,phase).map(c=>c.params.Architecture),['x86','x64','arm64']);
+ }
+ vc.appOptions.VisualCRedist.architecture='';
+ assert(S.validateApps(vc,apps).length);
+ assert.throws(()=>S.appCode(vc,apps,'stage'));
+ state.appOptions[ids[0]].architecture='';
+ assert(S.validateApps(state,apps).length);
+ assert.throws(()=>S.appCode(state,apps,'stage'));
 });
 test('Conferencing checkboxes require an explicit choice and Webex does not silently accept the EULA',()=>{
  const state=S.appState({selected:['CiscoWebex']});
@@ -737,7 +782,7 @@ test('known repository types are checked while manual IDs work without their man
  assert.match(model.build({base,parts:{fonts:{repositoryIds:row.id}}},[row]).code,/Add-OSDStageFont -Id 'ExampleFont'/);
 });
 test('.NET channels follow the UTC deadline in the bundled metadata',()=>{
- const runtime=apps.find(app=>app.Id==='DotNetRuntime');
+ const runtime=apps.find(app=>app.Id==='DotNetDesktopRuntime');
  assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-10T23:59:59Z')),['8.0','9.0','10.0','11.0']);
  assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-11T00:00:00Z')),['10.0','11.0']);
  const unsupported={...runtime,ChannelSupportEndDates:{...runtime.ChannelSupportEndDates,'8.0':'2000-01-01'}};
