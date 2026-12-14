@@ -275,7 +275,9 @@ const Workspace = (() => {
     $('browse-repo-guide').hidden=!!source||!browsing;
     const matches=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()].filter(item=>{
       const inCategory=catalogCategory==='all'||catalogCategory==='apps'&&item.source==='Built-in'&&item.type==='App'||catalogCategory==='settings'&&item.source==='Built-in'&&item.type==='Configuration'||catalogCategory==='repository'&&item.source==='Repository';
-      return inCategory&&(!q||[item.id,item.name,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
+      // A component's editor title is a searchable alias for its public catalog name.
+      const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
+      return inCategory&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
     });
     displayed=matches.slice(0,limit);
     $('workspace-catalog-count').textContent=matches.length+' components';
