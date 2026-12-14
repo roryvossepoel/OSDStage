@@ -473,3 +473,17 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .browser-fields:has(.component-help-field)>.field{line-height:28px}
 .builder-dialog .browser-fields .component-list-label{min-height:28px}
 .builder-dialog .browser-fields .field-help-popover{line-height:1.6}
+
+/* Unified app fields, plain checkboxes and inline installer validation. */
+.builder-dialog .app-stacked-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:0}
+.builder-dialog .app-stacked-fields>.field{margin:0;line-height:1.5}
+.builder-dialog .app-stacked-fields :is(select,input:not([type=checkbox]),textarea){display:block;width:100%;box-sizing:border-box;margin-top:6px;line-height:1.5;font-weight:400}
+.builder-dialog .app-stacked-fields :is(select,input:not([type=checkbox])){height:44px;min-height:44px}
+.builder-dialog .app-stacked-fields textarea{min-height:96px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:.95rem}
+.builder-dialog .app-check-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-weight:400}
+.builder-dialog .app-plain-check,.builder-dialog .app-plain-check span{font-weight:400;min-height:28px}
+.builder-dialog .conferencing-advanced{margin-top:16px}
+.builder-dialog .conferencing-advanced[open]>.app-stacked-fields{margin-top:12px}
+.builder-dialog .app-field-error{display:block;color:#a52a2a;font-weight:400;line-height:1.4;margin-top:5px}
+.builder-dialog .app-field-error:empty{display:none}
+.builder-dialog .app-stacked-fields [aria-invalid=true]{border-color:#a52a2a}
