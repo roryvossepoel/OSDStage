@@ -65,6 +65,18 @@ const componentExamples={
  drivers:{repositoryIds:'RealtekDrivers'},
  scripts:{repositoryIds:'ExampleScript\nSecondScript'}
 };
+test('every configuration editor links to its existing command documentation',()=>{
+ const root='https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
+ for(const [type,definition] of Object.entries(B.definitions)){
+  assert.match(definition.documentation,/^[a-z0-9-]+\.md$/);
+  assert.equal(B.documentationUrl(type),root+definition.documentation);
+  const source=fs.readFileSync(path.join(__dirname,'../docs',definition.documentation),'utf8');
+  const commands=B.commands(type,componentExamples[type]).filter(c=>c.name.startsWith('Add-OSDStage'));
+  assert.ok(commands.some(c=>source.includes(c.name)),type+' must link to the corresponding command guide');
+ }
+ assert.equal(B.documentationUrl('unknown'),'');
+ assert.equal(B.documentationUrl('__proto__'),'');
+});
 test('every catalog configuration item has a builder with the exact catalog icon',()=>{
  const metadata=JSON.parse(fs.readFileSync(path.join(__dirname,'../metadata/builtins.json'),'utf8'));
  const config=metadata.Packages.filter(p=>!apps.some(a=>a.Id===p.Id));

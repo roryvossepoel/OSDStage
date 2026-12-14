@@ -78,6 +78,8 @@ function render(){
  if(!definition){$('component-title').textContent='Builder not found';$('component-form').textContent='Choose a component from All builders.';$('component-copy').disabled=true;$('component-download').disabled=true;return;}
  $('component-title').textContent=definition.title;$('component-description').textContent=definition.description;document.title=definition.title+' Builder · OSDStage';
  $('component-icon').src='../metadata/icons/'+definition.icon+'.svg';$('component-icon').hidden=false;
+ const documentation=$('component-documentation');
+ if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
  $('component-form').innerHTML=form();
  $('component-form').querySelectorAll('[data-field]').forEach(el=>{const change=el.tagName==='SELECT'||el.type==='checkbox';el[change?'onchange':'oninput']=()=>{
   const p=el.dataset.field;set(p,el.type==='checkbox'?el.checked:(p.endsWith('.timeout')||p==='updateTimeout')?Number(el.value):el.value);
