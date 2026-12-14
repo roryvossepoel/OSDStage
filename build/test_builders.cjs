@@ -568,6 +568,30 @@ test('Browser options are native and keep the module package sources',()=>{
   }
  }
 });
+test('Builder exposes every module-supported built-in app architecture',()=>{
+ const ids=['MicrosoftTeams','GoogleChromeEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','MicrosoftCompanyPortal','CMTraceOpen'];
+ const metadata=JSON.parse(fs.readFileSync(path.join(__dirname,'../metadata/builtins.json'),'utf8')).Packages;
+ for(const app of apps){
+  const definition=C.APP_OPTIONS[app.Id]?.find(d=>d.key==='architecture');
+  if(!definition)continue;
+  const catalog=metadata.find(p=>p.Id===app.Id);
+  assert.deepEqual([...definition.values].sort(),[...catalog.Architectures].sort(),app.Id);
+ }
+ for(const id of ids){
+  const state=S.appState({selected:[id]});
+  state.appOptions[id].architecture='arm64';
+  assert.deepEqual(S.validateApps(state,apps),[],id);
+  const restored=C.importSettings(state,apps);
+  assert.equal(restored.appOptions[id].architecture,'arm64');
+  for(const phase of ['stage','prepare']){
+   const command=C.commands(restored,apps,phase)[0];
+   assert.equal(command.params.Architecture,'arm64',id);
+   assert.match(S.appCode(restored,apps,phase),/-Architecture 'arm64'/);
+   const source=fs.readFileSync(path.join(__dirname,'../Public',command.name+'.ps1'),'utf8');
+   assert.match(source,/ValidateSet\\([^)]*['"]arm64['"]/i,id);
+  }
+ }
+});
 test('repository app components retain availability checks before staging',()=>{
  const input={source:'repository',catalog:'https://example.org/catalog.json',repoSelected:['App'],repoItems:[{id:'App',name:'App',architecture:'x64',status:'index',blocked:false}]};
  const code=S.appCode(input,apps);assert.ok(code.indexOf('Test-OSDStageRepositoryAvailability')<code.indexOf('\r\nAdd-OSDStage -Name'));
