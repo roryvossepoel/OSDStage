@@ -569,7 +569,7 @@ test('Browser options are native and keep the module package sources',()=>{
  }
 });
 test('Builder exposes every module-supported built-in app architecture',()=>{
- const ids=['MicrosoftTeams','GoogleChromeEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','MicrosoftCompanyPortal','CMTraceOpen'];
+ const ids=['MicrosoftTeams','GoogleChromeEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','MicrosoftCompanyPortal','CMTraceOpen','VisualCRedist','DotNetRuntime'];
  const metadata=JSON.parse(fs.readFileSync(path.join(__dirname,'../metadata/builtins.json'),'utf8')).Packages;
  for(const app of apps){
   const definition=C.APP_OPTIONS[app.Id]?.find(d=>d.key==='architecture');
