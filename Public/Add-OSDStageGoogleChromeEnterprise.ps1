@@ -1,7 +1,7 @@
 function Add-OSDStageGoogleChromeEnterprise {
     [CmdletBinding(SupportsShouldProcess)]
     param(
-        [ValidateSet('x64','x86')]
+        [ValidateSet('x64','x86','arm64')]
         [string]$Architecture = 'x64',
 
         [string]$PackageUri,
@@ -18,6 +18,7 @@ function Add-OSDStageGoogleChromeEnterprise {
         $PackageUri = switch ($Architecture) {
             'x64' { 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' }
             'x86' { 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise.msi' }
+            'arm64' { 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise_arm64.msi' }
         }
     }
 
