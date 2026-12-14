@@ -529,7 +529,7 @@ test('Built-in apps always use module installer timeouts and legacy values are i
   const state=S.appState({selected:[id]});
   const legacy=JSON.parse(JSON.stringify(state));
   legacy.appOptions[id].timeout=25;
-  if(id==='AdobeAcrobatUnified')legacy.appOptions[id].packageUri='https://example.org/legacy.zip';
+  if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise'].includes(id))legacy.appOptions[id].packageUri='https://example.org/legacy.zip';
   const restored=C.importSettings(legacy,apps);
   assert.deepEqual(restored.appOptions[id],state.appOptions[id]);
   assert.deepEqual(S.appState(legacy).appOptions[id],state.appOptions[id]);
@@ -545,6 +545,28 @@ test('Built-in apps always use module installer timeouts and legacy values are i
  assert.deepEqual(adobe.appOptions.AdobeAcrobatUnified,{architecture:'x64'});
  adobe.appOptions.AdobeAcrobatUnified.architecture='x86';
  for(const phase of ['stage','prepare'])assert.deepEqual(C.commands(adobe,apps,phase)[0].params,{Architecture:'x86'});
+});
+test('Browser options are native and keep the module package sources',()=>{
+ for(const id of ['GoogleChromeEnterprise','MozillaFirefoxEnterprise']){
+  const state=S.appState({selected:[id]});
+  assert.deepEqual(C.APP_OPTIONS[id].map(d=>d.key),['architecture']);
+  assert.equal(state.appOptions[id].architecture,'x64');
+  const architectures=id==='GoogleChromeEnterprise'?['x64','x86','arm64']:['x64','x86'];
+  assert.deepEqual(C.APP_OPTIONS[id][0].values,architectures);
+  assert.deepEqual(apps.find(a=>a.Id===id).Architectures,architectures);
+  for(const architecture of architectures){
+   const configured={...state,firefoxChannel:'ESR',firefoxLanguage:'nl',appOptions:{...state.appOptions,[id]:{architecture,timeout:25,packageUri:'https://example.org/legacy.msi'}}};
+   const restored=C.importSettings(configured,apps);
+   assert.deepEqual(restored.appOptions[id],{architecture});
+   for(const phase of ['stage','prepare']){
+    const command=C.commands(restored,apps,phase)[0];
+    assert.deepEqual(command.params,id==='GoogleChromeEnterprise'?{Architecture:architecture}:{Channel:'ESR',Language:'nl',Architecture:architecture});
+    assert.doesNotMatch(S.appCode(configured,apps,phase),/PackageUri|InstallTimeoutMinutes/);
+    const moduleSource=fs.readFileSync(path.join(__dirname,'../Public',command.name+'.ps1'),'utf8');
+    if(architecture==='arm64')assert(moduleSource.includes('googlechromestandaloneenterprise_arm64.msi'));
+   }
+  }
+ }
 });
 test('repository app components retain availability checks before staging',()=>{
  const input={source:'repository',catalog:'https://example.org/catalog.json',repoSelected:['App'],repoItems:[{id:'App',name:'App',architecture:'x64',status:'index',blocked:false}]};
