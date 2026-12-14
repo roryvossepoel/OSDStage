@@ -1,7 +1,7 @@
 function Add-OSDStageZoomWorkplace {
     [CmdletBinding(SupportsShouldProcess)]
     param(
-        [ValidateSet('x64','arm64')][string]$Architecture = 'x64',
+        [ValidateSet('x64','x86','arm64')][string]$Architecture = 'x64',
         [switch]$NoDesktopShortcut,
         [string]$SsoHost,
         [hashtable]$ZConfig,
@@ -17,6 +17,7 @@ function Add-OSDStageZoomWorkplace {
         $PackageUri = switch ($Architecture) {
             'x64' { 'https://zoom.us/client/latest/ZoomInstallerFull.msi?archType=x64' }
             'arm64' { 'https://zoom.us/client/latest/ZoomInstallerFull.msi?archType=winarm64' }
+            'x86' { 'https://zoom.us/client/latest/ZoomInstallerFull.msi' }
         }
     }
 
