@@ -1,7 +1,7 @@
 function Add-OSDStageVisualCRedist {
     [CmdletBinding(SupportsShouldProcess)]
     param(
-        [Parameter(Mandatory)][ValidateSet('x86','x64')][string]$Architecture,
+        [Parameter(Mandatory)][ValidateSet('x86','x64','arm64')][string]$Architecture,
         [ValidateRange(1,120)][int]$InstallTimeoutMinutes = 10,
         [string]$WindowsPath
     )
