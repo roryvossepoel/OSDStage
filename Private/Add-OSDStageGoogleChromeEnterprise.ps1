@@ -3,7 +3,7 @@ function Add-OSDStageGoogleChromeEnterpriseInternal {
     param(
         [string]$CachePath,
         [Parameter(Mandatory)][string]$WindowsPath,
-        [ValidateSet('x64','x86')][string]$Architecture = 'x64',
+        [ValidateSet('x64','x86','arm64')][string]$Architecture = 'x64',
         [Parameter(Mandatory)][string]$PackageUri,
         [ValidateRange(1,120)][int]$InstallTimeoutMinutes = 10,
         [string]$StagedRelativePath = 'Windows\Temp\OSDStage'
