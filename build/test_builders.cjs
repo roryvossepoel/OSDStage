@@ -48,6 +48,21 @@ test('inbox cleanup legacy preset remains fixed and editable without changing th
  assert.deepEqual(B.commands('inbox',explicit)[0].params.Remove,names.slice(1));
  assert.equal(B.commands('inbox',explicit)[0].params.Preset,undefined);
 });
+test('optional features normalize pasted lists without changing the command contract',()=>{
+ const input={featuresEnable:'TelnetClient, NetFx3;\r\ntelnetclient',featuresDisable:'WorkFolders-Client SMB1Protocol\tworkfolders-client'};
+ assert.deepEqual(B.validate('features',input),[]);
+ const command=B.commands('features',input);
+ assert.equal(command.length,1);
+ assert.equal(command[0].name,'Add-OSDStageWindowsFeature');
+ assert.deepEqual(command[0].params,{Enable:['TelnetClient','NetFx3'],Disable:['WorkFolders-Client','SMB1Protocol']});
+ assert.deepEqual(B.commands('features',{featuresEnable:'',featuresDisable:'SMB1Protocol'})[0].params,{Disable:['SMB1Protocol']});
+ assert.deepEqual(B.commands('features',{featuresEnable:'NetFx3',featuresDisable:''})[0].params,{Enable:['NetFx3']});
+ assert.throws(()=>B.generate('features',{}));
+ assert.throws(()=>B.generate('features',{featuresEnable:'NetFx3;TelnetClient',featuresDisable:'NETFX3'}),/enabled and disabled/);
+ assert.throws(()=>B.generate('features',{featuresEnable:'Bad*Name'}),/valid feature/);
+ assert.throws(()=>B.generate('features',{featuresEnable:'x'.repeat(257)}),/256 characters/);
+});
+
 const componentExamples={
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},
