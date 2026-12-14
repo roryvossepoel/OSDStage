@@ -340,6 +340,21 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#foundation-catalog').textContent(),'Connect your own catalog');
     const headingStyle=sel=>page.locator(sel).evaluate(el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing];});
     assert.deepEqual(await headingStyle('#workspace-repository-title'),await headingStyle('#foundation-title'));
+    // Modal footer actions must use the same style as the Builder navigation.
+    const actionStyle=el=>{
+      const s=getComputedStyle(el);
+      return Object.fromEntries(['fontFamily','fontSize','fontWeight','lineHeight','padding','minHeight','borderRadius','borderWidth','borderStyle','borderColor','backgroundColor','color','display','alignItems','justifyContent','gap'].map(key=>[key,s[key]]));
+    };
+    const primaryActionStyle=await page.locator('#repository-continue').evaluate(actionStyle);
+    const secondaryActionStyle=await page.locator('#workspace-cancel').evaluate(actionStyle);
+    assert.equal(primaryActionStyle.fontWeight,'650');
+    assert.equal(primaryActionStyle.minHeight,'44px');
+    assert.equal(primaryActionStyle.borderRadius,'8px');
+    const checkModalActions=async(cancel,save)=>{
+      assert.deepEqual(await cancel.evaluate(actionStyle),secondaryActionStyle);
+      assert.deepEqual(await save.evaluate(actionStyle),primaryActionStyle);
+      for(const button of [cancel,save])assert(Math.abs((await button.boundingBox()).height-44)<1,'Expected a 44px modal action');
+    };
     // One responsive card layout; help and selection do not resize a card.
     await page.locator('#repository-continue').click();
     const items=page.locator('#workspace-items'),cards=items.locator('.workspace-card');
@@ -409,6 +424,7 @@ const server=http.createServer(async(req,res)=>{
     await inboxCard.locator('[data-action="add"]').click();
     await page.locator('#inline-editor[open]').waitFor();
     assert.equal(await inboxEditor.locator('#component-title').textContent(),'Windows Inbox App Cleanup');
+    await checkModalActions(inboxEditor.locator('[data-cancel]'),inboxEditor.locator('#commit'));
     assert.equal(await inboxInput.inputValue(),'');
     assert.equal(await inboxInput.getAttribute('placeholder'),'Microsoft.BingNews\nMicrosoft.BingWeather\nMicrosoft.GamingApp');
     assert.equal(await inboxEditor.locator('#commit').isDisabled(),true);
@@ -555,6 +571,7 @@ const server=http.createServer(async(req,res)=>{
     // Activate the card at its icon edge, not at a separate visible action button.
     await cards.first().locator('[data-action="add"]').click({position:{x:24,y:24}});
     await page.locator('#app-dialog[open]').waitFor();
+    await checkModalActions(page.locator('#app-cancel'),page.locator('#app-save'));
     await page.locator('#app-cancel').click();
     assert.equal(await cards.first().locator('[data-action="add"]').count(),1);
     await cards.first().locator('[data-action="add"]').click();
