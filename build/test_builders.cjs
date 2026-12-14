@@ -537,7 +537,7 @@ test('Built-in apps always use module installer timeouts and legacy values are i
    const commands=C.commands(legacy,apps,phase);
    assert.ok(commands.length,id);
    assert(commands.every(command=>!Object.hasOwn(command.params,'InstallTimeoutMinutes')),id);
-   for(const code of [C.generate(legacy,apps,phase),S.appCode(legacy,apps,phase)])assert.doesNotMatch(code,/-InstallTimeoutMinutes\\b|legacy\\.zip/);
+    for(const code of [C.generate(legacy,apps,phase),S.appCode(legacy,apps,phase)]){assert(!code.includes('-InstallTimeoutMinutes'),id);assert(!code.includes('legacy.zip'),id);}
   }
  }
  assert.deepEqual(C.APP_OPTIONS.AdobeAcrobatUnified.map(d=>d.key),['architecture']);
@@ -588,7 +588,7 @@ test('Builder exposes every module-supported built-in app architecture',()=>{
    assert.equal(command.params.Architecture,'arm64',id);
    assert.match(S.appCode(restored,apps,phase),/-Architecture 'arm64'/);
    const source=fs.readFileSync(path.join(__dirname,'../Public',command.name+'.ps1'),'utf8');
-   assert.match(source,/ValidateSet\\([^)]*['"]arm64['"]/i,id);
+    assert.match(source,/ValidateSet[(][^)]*['"]arm64['"]/i,id);
   }
  }
 });
