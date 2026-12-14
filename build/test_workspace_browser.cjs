@@ -560,6 +560,13 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(cartLayout.iconWidth,24);
     assert(Math.abs(cartLayout.iconTop-cartLayout.titleTop)<2&&Math.abs(cartLayout.actionsTop-cartLayout.titleTop)<2,JSON.stringify(cartLayout));
     assert.equal(cartLayout.underlined,'none');
+    const summarySizes=await page.locator('#project-summary').evaluate(el=>{
+      const root=parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const size=selector=>parseFloat(getComputedStyle(el.querySelector(selector)).fontSize)/root;
+      return {foundation:size('.workspace-cart-base dt'),value:size('.workspace-cart-base dd'),detail:size('.selection-label small'),title:size('.selection-label strong')};
+    });
+    for(const size of [summarySizes.foundation,summarySizes.value,summarySizes.detail])assert(Math.abs(size-.875)<.01,JSON.stringify(summarySizes));
+    assert(Math.abs(summarySizes.title-.95)<.01,JSON.stringify(summarySizes));
     await inboxRow.getByRole('button',{name:'Edit Windows Inbox App Cleanup',exact:true}).click();
     await page.locator('#inline-editor[open]').waitFor();
     assert.equal(await page.locator('#inline-editor [data-field="inboxDiagnose"]').isChecked(),true);
@@ -1239,6 +1246,22 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await cart.locator('li').filter({has:page.getByText('FixtureFont',{exact:true})}).locator('.selection-component-icon img').getAttribute('src'),'../metadata/icons/fonts.svg');
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
+    assert.match(await page.locator('#review-step').textContent(),/Review & Download/);
+    assert.equal(await page.locator('#review-title').textContent(),'Review & Download');
+    assert.equal(await page.locator('#review-view .review-intro').count(),1);
+    assert.match(await page.locator('#review-view .review-intro').textContent(),/after Windows has been applied and before the first reboot/);
+    assert.equal(await page.locator('#review-view details').count(),0);
+    assert.equal(await page.locator('#review-code').isVisible(),true);
+    const reviewLayout=await page.locator('#review-output').evaluate(el=>{
+      const actions=el.querySelector('.review-actions'),download=el.querySelector('#download-script'),copy=el.querySelector('#copy-script'),codebox=el.querySelector('.codebox');
+      const a=actions.getBoundingClientRect(),d=download.getBoundingClientRect(),c=copy.getBoundingClientRect(),b=codebox.getBoundingClientRect();
+      return {alignment:getComputedStyle(actions).justifyContent,rightAligned:Math.abs(d.right-b.right)<1,copyBeforeDownload:c.right<=d.left+1,buttonsAbove:a.bottom<b.top,actionsBorder:getComputedStyle(actions).borderBottomWidth,boxTopBorder:getComputedStyle(codebox).borderTopWidth,boxBottomBorder:getComputedStyle(codebox).borderBottomWidth};
+    });
+    assert.equal(reviewLayout.alignment,'flex-end');
+    assert(reviewLayout.rightAligned&&reviewLayout.copyBeforeDownload&&reviewLayout.buttonsAbove,JSON.stringify(reviewLayout));
+    assert.equal(reviewLayout.actionsBorder,'0px');
+    assert.equal(reviewLayout.boxTopBorder,'0px');
+    assert.equal(reviewLayout.boxBottomBorder,'0px');
     const code=await page.locator('#review-code').textContent();
     assert(code.includes('    Add-OSDStage7Zip'));assert(code.includes('Add-OSDStageFont'));assert(code.includes('FixtureApp'));assert(code.includes('Test-OSDStageDeployment'));
     assert.equal((code.match(/Test-OSDStageRepositoryAvailability/g)||[]).length,1);
