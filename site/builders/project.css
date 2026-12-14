@@ -469,3 +469,7 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .dialog-body .browser-fields{margin:0;gap:14px;align-items:start}
 .builder-dialog .browser-fields>.field{margin:0;line-height:1.5}
 .builder-dialog .browser-fields :is(select,input){display:block;width:100%;box-sizing:border-box;height:44px;min-height:44px;margin-top:6px;line-height:1.5;font-weight:400}
+/* Keep labels and inputs aligned when a browser field includes a help control. */
+.builder-dialog .browser-fields:has(.component-help-field)>.field{line-height:28px}
+.builder-dialog .browser-fields .component-list-label{min-height:28px}
+.builder-dialog .browser-fields .field-help-popover{line-height:1.6}
