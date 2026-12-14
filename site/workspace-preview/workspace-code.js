@@ -47,7 +47,7 @@ const WorkspaceCode=(()=>{
       }
       if(ids.length)section(code,'Validate repository packages',[format({name:'Test-OSDStageRepositoryAvailability',params:{Name:ids,ThrowOnFailure:true},dest:true})]);
 
-      for(const [key,state] of D.rows(online)){
+      for(const [key,state] of D.executionRows(online)){
         if(key==='apps'){
           const apps=S.appState(state);
           const commands=C.commands(apps,APPS,'stage');
