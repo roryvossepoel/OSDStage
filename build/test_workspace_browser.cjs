@@ -760,6 +760,7 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await page.locator('#review-code').textContent(),/-Password 'Example''123\$!'/);
     assert.match(await page.locator('#review-help').textContent(),/clear-text Wi-Fi password/);
     await page.locator('#choose-step').click();
+    await page.locator('#choose-view').waitFor({state:'visible'});
     assert.equal(await page.locator('#review-code').textContent(),'');
     const wifiRow=cart.locator('li').filter({has:page.getByText('Wi-Fi profiles',{exact:true})});
     await wifiRow.getByRole('button',{name:'Edit Wi-Fi profiles',exact:true}).click();
