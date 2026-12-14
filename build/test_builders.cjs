@@ -81,7 +81,7 @@ test('capabilities accept literal identities and normalize separate action lists
  ]){
   assert.deepEqual(B.validate('capabilities',input),[]);
   assert.deepEqual(B.commands('capabilities',input).map(c=>[c.name,c.params]),[['Add-OSDStageWindowsCapability',{Name:[name],Action:action}]]);
-  assert.match(B.generate('capabilities',input),new RegExp('-Action '+action+'(?:\\s|$)'));
+  assert.match(B.generate('capabilities',input),new RegExp("-Action '"+action+"'(?:\\s|$)"));
  }
  assert.throws(()=>B.generate('capabilities',{capabilitiesAdd:'hbjhjhj',capabilitiesRemove:''}),/exact Windows capability names/);
 });
