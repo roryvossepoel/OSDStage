@@ -161,6 +161,81 @@ test('registry validation rejects unsupported, malformed and ambiguous locations
  assert.equal(B.commands('registry',{registry:[{...row,value:'0xFF'}]})[0].params.Value.raw,'([uint32]255)');
 });
 
+test('environment settings retain machine-only commands and literal expandable values',()=>{
+ const input={variables:[{name:'ToolsRoot',action:'Set',value:'%ProgramData%\\Tools',expand:true},{name:'Legacy',action:'Remove',value:'',expand:false}],appendPath:'C:\\Tools\n\\\\server\\share\\bin\n%VendorRoot%\\bin'};
+ assert.deepEqual(B.validate('variables',input),[]);
+ const commands=B.commands('variables',input);
+ assert.deepEqual(commands.map(c=>c.params),[
+  {Name:'ToolsRoot',Value:'%ProgramData%\\Tools',ExpandString:true},
+  {Name:'Legacy',Remove:true},
+  {AppendPath:['C:\\Tools','\\\\server\\share\\bin','%VendorRoot%\\bin']}
+ ]);
+ assert.match(B.generate('variables',input),/-Value '%ProgramData%\\Tools' -ExpandString/);
+ assert.equal(B.commands('variables',{appendPath:'C:\\Tools'}).length,1);
+ for(const name of ['PATH','Bad=Name',' leading','X'.repeat(256)])assert.throws(()=>B.generate('variables',{variables:[{name,action:'Set',value:'x',expand:false}]}));
+ for(const appendPath of ['relative\\path','C:\\Tools;C:\\Other','"C:\\Tools"'])assert.throws(()=>B.generate('variables',{appendPath}));
+});
+test('ordered filesystem operations preserve mixed action order and external file requirements',()=>{
+ const blank={source:'',content:'',encoding:'UTF8',force:false,recurse:false};
+ const fileOperations=[
+  {...blank,action:'CreateFolder',path:'%SystemDrive%\\Tools'},
+  {...blank,action:'Copy',source:'Files\\config.ini',path:'%SystemDrive%\\Tools\\config.ini',force:true},
+  {...blank,action:'RemoveFile',path:'%SystemDrive%\\Tools\\config.ini'},
+  {...blank,action:'Content',path:'%SystemDrive%\\Tools\\notes.txt',content:'Test'},
+  {...blank,action:'RemoveFolder',path:'%SystemDrive%\\Tools',recurse:true}
+ ];
+ const input={fileOperations},cfg=B.state('filesystem',input),commands=B.commands('filesystem',input);
+ assert.deepEqual(B.validate('filesystem',input),[]);
+ assert.deepEqual(commands.map(c=>c.name),['Add-OSDStageDirectory','Add-OSDStageFile','Add-OSDStageFile','Add-OSDStageFile','Add-OSDStageDirectory']);
+ assert.deepEqual(commands[0].params.Path,['%SystemDrive%\\Tools']);
+ assert.match(C.line(commands[1]),/-SourcePath \(Join-Path \$PSScriptRoot 'Files\\config.ini'\).* -Force/);
+ assert.equal(commands[4].params.Recurse,true);
+ assert.deepEqual(C.requiredFiles(cfg,[]),[{path:'Files\\config.ini',purpose:'File to copy'}]);
+ assert.deepEqual(C.importSettings({...C.defaults(),fileOperations},apps).fileOperations,fileOperations);
+ const legacy={files:[{...blank,action:'Remove',path:'C:\\Tools\\Old.txt'}],directories:[{...blank,action:'Remove',path:'C:\\Tools',recurse:true}]};
+ assert.deepEqual(B.commands('filesystem',legacy).map(c=>c.name),['Add-OSDStageFile','Add-OSDStageDirectory']);
+ assert.throws(()=>B.generate('filesystem',{...input,...legacy}),/not both/);
+ for(const operation of [{...blank,action:'Copy',path:'C:\\Tools\\a.txt',source:'Files\\..\\secret.txt'},{...blank,action:'CreateFolder',path:'%SystemDrive%\\'},{...blank,action:'Content',path:'C:\\a.txt',content:'é',encoding:'ASCII'}])assert.throws(()=>B.generate('filesystem',{fileOperations:[operation]}));
+});
+test('service configuration validates exact names, state, timeout and independent modes',()=>{
+ const input={services:[{name:'Spooler',startup:'Disabled',state:'Stopped',timeout:30},{name:'VendorService',startup:'',state:'Running',timeout:60}]};
+ const commands=B.commands('services',input);
+ assert.deepEqual(B.validate('services',input),[]);
+ assert.deepEqual(commands[1].params,{Name:'VendorService',State:'Running',TimeoutSeconds:60});
+ for(const row of [{name:'Spool*',startup:'Manual',timeout:30},{name:'Spooler',startup:'Disabled',state:'Running',timeout:30},{name:'Spooler',startup:'',state:'',timeout:30},{name:'Spooler',startup:'Manual',timeout:0}])assert.throws(()=>B.generate('services',{services:[row]}));
+});
+test('inline Start JSON is validated and converted to existing ordered Pins; empty is explicit',()=>{
+ const input={startEnabled:true,startMode:'inline',startInlineJson:JSON.stringify({pinnedList:[{desktopAppId:'MSEdge'},{packagedAppId:'Example_123!App'},{desktopAppLink:'%ProgramData%\\Example.lnk'}],applyOnce:true}),taskbarEnabled:true,taskbarPins:[]};
+ assert.deepEqual(B.validate('desktop',input),[]);
+ const commands=B.commands('desktop',input);
+ assert.equal(commands[0].params.Pins.raw,"@(@{ desktopAppId = 'MSEdge' }, @{ packagedAppId = 'Example_123!App' }, @{ desktopAppLink = '%ProgramData%\\Example.lnk' })");
+ assert.deepEqual(commands[1].params.Pins,{raw:'@()'});
+ assert.deepEqual(C.requiredFiles(B.state('desktop',input),[]),[]);
+ assert.equal(B.generate('desktop',{startEnabled:true,startMode:'inline',startInlineJson:'{"pinnedList":[]}'}),"Add-OSDStageStartPins -Pins @()\r\n");
+ for(const json of ['{','{"pinnedList":[],"applyOnce":false}','{"pinnedList":[],"applyOnce":false,"applyOnce":true}','{"pinnedList":[{"desktopAppId":"MSEdge","desktopAppId":"Other"}]}','{"pinnedList":[{"desktopAppId":"MSEdge"},{"desktopAppId":"msedge"}]}','{"pinnedList":[{"desktopAppId":"MSEdge","packagedAppId":"App"}]}','{"pinnedList":[{"unknown":"App"}]}','{"pinnedList":[{"desktopAppLink":"C:\\\\bad.txt"}]}','{"pinnedList":[],"unexpected":true}'])assert.throws(()=>B.generate('desktop',{startEnabled:true,startMode:'inline',startInlineJson:json}));
+});
+test('default association rules mirror module validation and preserve grouped identifiers',()=>{
+ const associations=[{identifiers:'.htm,.html\nhttp\nhttps',progId:'ChromeHTML',appName:'Google Chrome'},{identifiers:'.pdf',progId:'Acrobat.Document.DC',appName:'Adobe Acrobat'}];
+ assert.deepEqual(B.validate('associations',{associations}),[]);
+ assert.deepEqual(B.commands('associations',{associations})[0].params.Identifier,['.htm','.html','http','https']);
+ for(const rows of [[{identifiers:'https:',progId:'ChromeHTML',appName:'Chrome'}],[{identifiers:'.pdf',progId:'C:\\Handler',appName:'App'}],[{identifiers:'.pdf',progId:'Handler',appName:' App'}],[associations[1],{...associations[1],identifiers:'.PDF'}]])assert.throws(()=>B.generate('associations',{associations:rows}));
+ assert.match(B.generate('associations',{associationXml:'E:\\Files\\DefaultAssociations.xml'}),/-XmlPath 'E:\\Files\\DefaultAssociations.xml'/);
+});
+test('Windows Update supports all and explicit inclusion without accidentally widening empty filters',()=>{
+ const all=B.commands('updates',{drivers:true,driverClassMode:'all'})[0];
+ assert.equal(all.params.IncludeDrivers,true);
+ assert.equal(Object.hasOwn(all.params,'DriverClass'),false);
+ const include={drivers:true,driverClassMode:'include',driverClasses:'Networking\nFirmware\nnetworking\nFuture Class',scanOnly:true};
+ assert.deepEqual(B.validate('updates',include),[]);
+ assert.deepEqual(B.commands('updates',include)[0].params.DriverClass,['Networking','Firmware','Future Class']);
+ assert.deepEqual(B.commands('updates',{drivers:true,driverClasses:'Sound, Video'})[0].params.DriverClass,['Sound','Video']);
+ assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'include'}),/Select at least one driver class/);
+ assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'all',driverClasses:'Firmware'}));
+ assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'exclude',driverClasses:'Firmware'}));
+ assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'include',driverClasses:'Net*'}));
+ assert.throws(()=>B.generate('updates',{drivers:false,driverClassMode:'include',driverClasses:'Firmware'}));
+});
+
 const componentExamples={
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},
