@@ -646,7 +646,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await featureRow.count(),0);
     // Capabilities follows the same reference modal, with native Add/Remove terminology.
     await page.locator('#workspace-search').fill('Windows capabilities');
-    const capabilityCard=cards.locator('article[data-component-key="Built-in:WindowsCapabilities"]').or(cards.filter({has:page.getByRole('heading',{name:'Windows capabilities',exact:true})}));
+    const capabilityCard=items.locator('article[data-component-key="Built-in:WindowsCapabilities"]');
     await capabilityCard.locator('[data-action="add"]').click();
     const capabilityEditor=page.locator('#inline-editor[open]');
     await capabilityEditor.waitFor();
@@ -691,8 +691,8 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await capRemove.inputValue(),'OpenSSH.Client~~~~0.0.1.0\nVBSCRIPT~~~~');
     await capabilityEditor.locator('[data-cancel]').click();
     await capabilityEditor.waitFor({state:'detached'});
-    const capabilityRow=cart.locator('li').filter({has:page.getByText('Windows capabilities',{exact:true})});
-    await capabilityRow.getByRole('button',{name:'Remove Windows capabilities',exact:true}).click();
+    const capabilityRow=cart.locator('li').filter({has:page.getByText('Windows capabilities (Features on Demand)',{exact:true})});
+    await capabilityRow.getByRole('button',{name:'Remove Windows capabilities (Features on Demand)',exact:true}).click();
     await removeDialog.waitFor({state:'visible'});
     await page.locator('#selection-remove-accept').click();
     await removeDialog.waitFor({state:'hidden'});
