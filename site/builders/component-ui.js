@@ -76,8 +76,8 @@ function featuresForm(){
   listFeedback('features-input-message');
 }
 function capabilitiesForm(){
- return nameListField('Capabilities to add','capabilitiesAdd','capabilities-add','capabilities-add','Enter full Windows capability names, one per line. Adding capabilities may require access to Windows servicing content. The displayed names are samples only.','XPS.Viewer~~~~0.0.1.0\nOpenSSH.Server~~~~0.0.1.0',3,'capabilities-input-message')+
-  nameListField('Capabilities to remove','capabilitiesRemove','capabilities-remove','capabilities-remove','Enter full Windows capability names, one per line. The displayed name is a sample only.','OpenSSH.Client~~~~0.0.1.0',3,'capabilities-input-message')+
+ return nameListField('Capabilities to add','capabilitiesAdd','capabilities-add','capabilities-add','Enter full Windows capability names from Get-WindowsCapability, one per line. Leave empty when no capabilities need to be added. Adding capabilities may require Windows servicing content. The displayed names are samples only.','XPS.Viewer~~~~0.0.1.0\nOpenSSH.Server~~~~0.0.1.0',3,'capabilities-input-message')+
+  nameListField('Capabilities to remove','capabilitiesRemove','capabilities-remove','capabilities-remove','Enter full Windows capability names from Get-WindowsCapability, one per line. Leave empty when no capabilities need to be removed. The displayed name is a sample only.','OpenSSH.Client~~~~0.0.1.0',3,'capabilities-input-message')+
   listFeedback('capabilities-input-message');
 }
 function mountNameLists(){
@@ -407,10 +407,13 @@ function updateOutput(){
  }else if(type==='capabilities'){
   const B=BuilderComponents,add=B.parseNameList(state.capabilitiesAdd),remove=B.parseNameList(state.capabilitiesRemove);
   const conflict=add.some(name=>remove.some(other=>other.toLowerCase()===name.toLowerCase()));
-  const visibleErrors=errors.filter(e=>!['Add at least one configuration item.','Use valid feature/capability names (one per line).'].includes(e.message)).map(e=>e.message==='The same feature/capability cannot be enabled and disabled.'?'The same capability cannot be added and removed.':e.message);
+  const invalidAdd=add.filter(name=>!B.validCapabilityName(name)),invalidRemove=remove.filter(name=>!B.validCapabilityName(name));
+  const visibleErrors=errors.filter(e=>!['Add at least one configuration item.','Use valid feature/capability names (one per line).','Use exact Windows capability names from Get-WindowsCapability, one per line.'].includes(e.message)).map(e=>e.message==='The same feature/capability cannot be enabled and disabled.'?'The same capability cannot be added and removed.':e.message);
+  if(invalidAdd.length)visibleErrors.push('Capabilities to add: invalid capability name(s). Use full names from Get-WindowsCapability, e.g. XPS.Viewer~~~~0.0.1.0.');
+  if(invalidRemove.length)visibleErrors.push('Capabilities to remove: invalid capability name(s). Use full names from Get-WindowsCapability, e.g. OpenSSH.Client~~~~0.0.1.0.');
   $('capabilities-input-message').textContent=[...new Set(visibleErrors)].join(' ');
-  $('capabilities-add').setAttribute('aria-invalid',String(conflict||add.some(name=>!B.validCapabilityName(name))));
-  $('capabilities-remove').setAttribute('aria-invalid',String(conflict||remove.some(name=>!B.validCapabilityName(name))));
+  $('capabilities-add').setAttribute('aria-invalid',String(conflict||invalidAdd.length>0));
+  $('capabilities-remove').setAttribute('aria-invalid',String(conflict||invalidRemove.length>0));
   $('component-errors').textContent='';
  }else if(['variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type)){
   const untouched=(type==='variables'&&!state.appendPath&&state.variables.every(r=>!r.name&&!r.value&&r.action==='Set'&&!r.expand))||
