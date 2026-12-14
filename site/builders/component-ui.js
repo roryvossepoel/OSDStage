@@ -87,15 +87,16 @@ function wifiText(path,placeholder=''){
  return '<input type="text" id="'+path+'" data-field="'+path+'" value="'+escapeHTML(state[path])+'" placeholder="'+escapeHTML(placeholder)+'">';
 }
 function wifiForm(){
- const source=helpField('Profile source','wifiMode','<select id="wifiMode" data-field="wifiMode">'+[['xml','XML file'],['settings','Network settings']].map(([value,label])=>'<option value="'+value+'"'+(state.wifiMode===value?' selected':'')+'>'+label+'</option>').join('')+'</select>','Use an exported Windows WLAN XML profile or generate the profile from network settings.');
+ const warning='<div class="wifi-credential-warning"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg><div><strong>Security warning</strong><p>Wi-Fi passwords may be stored in plain text in XML files or the generated PowerShell script. Use with caution and keep these files secure.</p></div></div>';
+ const source=warning+helpField('Profile source','wifiMode','<select id="wifiMode" data-field="wifiMode">'+[['xml','XML file'],['settings','Network settings']].map(([value,label])=>'<option value="'+value+'"'+(state.wifiMode===value?' selected':'')+'>'+label+'</option>').join('')+'</select>','Use an exported Windows WLAN XML profile or generate the profile from network settings.');
  if(state.wifiMode==='xml')return source+
   helpField('XML file path','wifiPath',wifiText('wifiPath','Files\\WiFi.xml'),'Use an exported Windows WLAN profile. The XML may contain a clear-text password; keep it secure.','Supply the XML file separately at this path. Relative paths start in the generated WinPE script folder.')+
   listFeedback('wifi-input-message');
  const personal=state.wifiSecurity!=='Open',inline=state.wifiPasswordMode==='inline';
  const password=personal?'<fieldset class="wifi-password-options"><legend>Password</legend>'+
-  '<label><input type="radio" name="wifiPasswordMode" value="prompt"'+(inline?'':' checked')+'> Prompt in WinPE (recommended)</label>'+
+  '<label><input type="radio" name="wifiPasswordMode" value="prompt"'+(inline?'':' checked')+'> Prompt in WinPE</label>'+
   '<label><input type="radio" name="wifiPasswordMode" value="inline"'+(inline?' checked':'')+'> Include in generated script</label></fieldset>'+
-  (inline?'<label class="field" for="wifiPassword">Wi-Fi password<input type="password" id="wifiPassword" data-field="wifiPassword" autocomplete="new-password" spellcheck="false" autocapitalize="off" aria-describedby="wifi-password-note wifi-input-message" placeholder="Wi-Fi password"></label><p class="wifi-password-note" id="wifi-password-note">The generated script contains the password in plain text. The Builder does not save it in browser storage or configuration files.</p>':'<p class="wifi-password-note">The Wi-Fi password is requested securely in WinPE.</p>'):'';
+  (inline?'<label class="field" for="wifiPassword">Wi-Fi password<input type="password" id="wifiPassword" data-field="wifiPassword" autocomplete="new-password" spellcheck="false" autocapitalize="off" aria-describedby="wifi-password-note wifi-input-message" placeholder="Wi-Fi password"></label><p class="wifi-password-note" id="wifi-password-note">The password is included in the generated script, not in browser storage or exported Builder settings.</p>':'<p class="wifi-password-note">The Wi-Fi password is requested securely in WinPE.</p>'):'';
  return source+field('Network name (SSID)','wifiSSID','','CorporateWiFi')+
   helpField('Profile name (optional)','wifiProfileName',wifiText('wifiProfileName'),'Defaults to the network name when left empty.')+
   '<div class="fields">'+select('Security','wifiSecurity',[['WPA2Personal','WPA2-Personal'],['WPA3Personal','WPA3-Personal'],['Open','Open']])+select('Connection mode','wifiConnection',[['Auto','Automatic'],['Manual','Manual']])+'</div>'+
