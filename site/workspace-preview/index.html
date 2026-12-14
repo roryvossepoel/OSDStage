@@ -5,7 +5,7 @@
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
 <link rel="stylesheet" href="../builders/project.css?v=placeholder-1">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=23">
+<link rel="stylesheet" href="workspace.css?v=24">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="index.html" aria-current="page">Catalog &amp; Builder</a><a href="../guides.html">Documentation</a><a href="../report.html">Delivery report</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="page-intro">
@@ -44,7 +44,7 @@
         <li><a href="#/start" id="start-step"><span>1</span> Foundation</a></li>
         <li><a href="#/repository" id="repository-step"><span>2</span> Your catalog</a></li>
         <li><a href="#/home" id="choose-step"><span>3</span> Components</a></li>
-        <li><a href="#/review" id="review-step"><span>4</span> Review &amp; export</a></li>
+        <li><a href="#/review" id="review-step"><span>4</span> Review &amp; Download</a></li>
       </ol>
     </nav>
     <a class="workspace-back workspace-overview-link" href="#/landing"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7"/></svg>Back to overview</a>
@@ -249,22 +249,18 @@
       </div>
   </section>
   <section id="review-view" class="project-content project-review" aria-labelledby="review-title" tabindex="-1" hidden>
-    <h2 id="review-title" tabindex="-1" class="builder-group-title">Review &amp; export</h2>
-    <p class="workspace-note">Review the selected components and generated x64 PowerShell script before running it in WinPE.</p>
+    <h2 id="review-title" tabindex="-1" class="builder-group-title">Review &amp; Download</h2>
+    <p class="review-intro">Review your deployment and the generated x64 PowerShell script. Run the script in WinPE after Windows has been applied and before the first reboot.</p>
     <div id="review-help"></div>
     <div id="review-output" hidden>
-      <p>Run the script in WinPE after Windows has been applied and before the first reboot.</p>
-      <div class="project-actions">
-        <button type="button" class="project-action primary" id="download-script">Download PowerShell script</button>
+      <div class="project-actions review-actions">
         <button type="button" class="project-action" id="copy-script">Copy script</button>
+        <button type="button" class="project-action primary" id="download-script">Download PowerShell script</button>
       </div>
-      <details id="script-preview" open>
-        <summary>View PowerShell script</summary>
-        <div class="codebox">
-          <div class="codebar"><span>Stage-OSDStage.ps1</span></div>
-          <pre id="review-code" tabindex="0" aria-label="Generated PowerShell"></pre>
-        </div>
-      </details>
+      <div class="codebox">
+        <div class="codebar"><span>Stage-OSDStage.ps1</span></div>
+        <pre id="review-code" tabindex="0" aria-label="Generated PowerShell"></pre>
+      </div>
     </div>
   </section>
 <aside id="project-aside" class="project-aside" hidden><section id="project-summary" class="project-summary" aria-labelledby="summary-title">
@@ -277,11 +273,11 @@
     <dl id="workspace-cart-base" class="workspace-cart-base"><div><dt>Foundation</dt><dd id="cart-foundation">Default settings</dd></div><div><dt>Catalog</dt><dd id="cart-repository">Built-in only</dd></div></dl>
     <ul id="selection-list" class="project-list" aria-label="Selected items" hidden></ul>
     <p id="selection-empty">Selected apps and settings will appear here.</p>
-    <a id="selection-review" class="project-action primary" href="#/review" hidden>Review &amp; export</a>
+    <a id="selection-review" class="project-action primary" href="#/review" hidden>Review &amp; Download</a>
   </div>
 </section></aside></div>
 <div id="mobile-review" class="mobile-review" hidden>
-  <span id="mobile-count"></span><a class="project-action primary" href="#/review">Review &amp; export</a>
+  <span id="mobile-count"></span><a class="project-action primary" href="#/review">Review &amp; Download</a>
 </div>
 <dialog id="workspace-repo-dialog" class="builder-dialog workspace-repo-dialog" aria-labelledby="workspace-repo-title">
   <div class="dialog-head"><h2 id="workspace-repo-title">Connect your catalog</h2><button class="dialog-close" id="workspace-repo-close" type="button" aria-label="Close catalog dialog">×</button></div>
@@ -356,5 +352,5 @@
 <script defer src="../builders/app-options-ui.js?v=guided-1"></script>
 <script defer src="deployment-preview.js?v=3"></script>
 <script defer src="workspace-code.js?v=sections-1"></script>
-<script defer src="project-preview.js?v=split-1"></script>
+<script defer src="project-preview.js?v=review-1"></script>
 </body></html>
