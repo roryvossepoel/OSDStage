@@ -1304,12 +1304,15 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await dialog.locator('.app-plain-check span').first().evaluate(el=>getComputedStyle(el).fontWeight),'400');
       assert.equal(await save.isEnabled(),true);
       await checkAppDocumentation(dialog,app.id==='ZoomWorkplace'?'zoom-workplace.md':'cisco-webex.md');
-      await dialog.locator('.conferencing-advanced summary').click();
+      assert.equal(await dialog.locator('.appdetail,details,summary').count(),0);
+      for(const check of await dialog.locator('#appsettings input[type=checkbox]').all())assert.equal(await check.isChecked(),false);
       await checkFullWidthAppFields(dialog);
       if(app.id==='ZoomWorkplace'){
         const config=dialog.locator('#app-config'),recommend=dialog.locator('#app-recommend'),sso=dialog.locator('#app-sso');
         assert.equal(await dialog.locator('.field-help-toggle').count(),3);
-        const geometry=await dialog.locator('.conferencing-advanced').evaluate(el=>{const a=el.querySelector('#app-config').getBoundingClientRect(),b=el.querySelector('#app-recommend').getBoundingClientRect();return {stacked:b.top>a.bottom,equal:Math.abs(a.width-b.width)<1};});
+        assert.equal(await config.isVisible(),true);
+        assert.equal(await recommend.isVisible(),true);
+        const geometry=await dialog.locator('.app-preferences.app-stacked-fields').evaluate(el=>{const a=el.querySelector('#app-config').getBoundingClientRect(),b=el.querySelector('#app-recommend').getBoundingClientRect();return {stacked:b.top>a.bottom,equal:Math.abs(a.width-b.width)<1};});
         assert.deepEqual(geometry,{stacked:true,equal:true});
         await config.fill('{"Bad":}');
         assert.equal(await save.isDisabled(),true);
@@ -1323,7 +1326,8 @@ const server=http.createServer(async(req,res)=>{
         await sso.fill('example.zoom.us');
         assert.equal(await save.isEnabled(),true);
       }else{
-        assert.equal(await dialog.locator('[data-field="appOptions.CiscoWebex.eula"]').isChecked(),true);
+        assert.equal(await dialog.locator('[data-field="appOptions.CiscoWebex.eula"]').isChecked(),false);
+        assert.equal(await dialog.locator('#app-msi').isVisible(),true);
         await dialog.locator('#app-msi').fill('ALLUSERS=2');
         assert.equal(await save.isDisabled(),true);
         await dialog.locator('#app-msi').fill('INSTALLWV2=1');
