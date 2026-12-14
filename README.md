@@ -97,7 +97,7 @@ The optional Windows Inbox Cleanup script is staged with `Add-OSDStageWindowsInb
 | Zoom Workplace | `Add-OSDStageZoomWorkplace` |
 | 7-Zip | `Add-OSDStage7Zip` |
 | Visual Studio Code | `Add-OSDStageVisualStudioCode` |
-| Visual C++ v14 (x86 or x64) | `Add-OSDStageVisualCRedist -Architecture x64` |
+| Visual C++ v14 (x86, x64 or ARM64) | `Add-OSDStageVisualCRedist -Architecture x64` |
 | .NET Runtime / Desktop Runtime | `Add-OSDStageDotNetRuntime -Architecture x64` |
 
 Installers come directly from their vendors. Supported architectures and options differ by app; see the [built-in guide](docs/built-in-apps.md) for Office configuration, Firefox channels and other settings. OSDStage does not bundle vendor installers or provide product licenses.
