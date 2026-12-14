@@ -1203,7 +1203,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#selection-remove-cancel').click();
     await removeDialog.waitFor({state:'hidden'});
     assert.equal(await cart.getByText('FixtureFont',{exact:true}).count(),1);
-    assert.equal(await cart.locator('li').filter({has:page.getByText('FixtureFont',{exact:true})}).locator('.selection-component-icon svg').count(),1);
+    assert.equal(await cart.locator('li').filter({has:page.getByText('FixtureFont',{exact:true})}).locator('.selection-component-icon img').getAttribute('src'),'../metadata/icons/fonts.svg');
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     const code=await page.locator('#review-code').textContent();
