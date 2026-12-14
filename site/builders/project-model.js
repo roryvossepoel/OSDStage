@@ -2,8 +2,60 @@ const Deployment = (() => {
   const B = BuilderComponents, C = BuilderCore, S = BuilderScopes;
   const types = Object.keys(B.definitions);
   const title = key => key === 'apps' ? 'Apps' : B.definitions[key].title;
+  const fileTypes=['files','folders'];
+  const isFolder=r=>['CreateFolder','RemoveFolder'].includes(r.action);
+  // Preserve interleaved file/folder operations when migrating a saved combined
+  // editor. Sequence is project-only metadata; it never becomes a module parameter.
+  function normalizeParts(input){
+    const parts={};
+    for(const [key,item] of Object.entries(input)){
+      if(key==='variables'&&item.appendPath&&!input.path){
+        if(item.variables?.length)parts.variables={...item,appendPath:''};
+        parts.path={appendPath:item.appendPath};
+      }else if(key==='filesystem'&&!input.files&&!input.folders){
+        const operations=C.orderedFileOperations(item).map((r,i)=>({...r,_order:i}));
+        for(const r of operations){
+          const type=isFolder(r)?'folders':'files';
+          (parts[type]??={fileOperations:[]}).fileOperations.push(r);
+        }
+        // Keep invalid/empty legacy configurations visible to validation.
+        if(!operations.length)parts.filesystem=item;
+      }else if(key==='desktop'&&!input.startmenu&&!input.taskbar){
+        if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
+        if(item.taskbarEnabled)parts.taskbar={taskbarEnabled:true,taskbarPins:item.taskbarPins||[]};
+        if(!item.startEnabled&&!item.taskbarEnabled)parts.desktop=item;
+      }else parts[key]=item;
+    }
+    const seen=new Set(),entries=Object.entries(parts).filter(([key])=>fileTypes.includes(key));
+    let next=1+Math.max(-1,...entries.flatMap(([,item])=>(item.fileOperations||[]).map(r=>Number.isSafeInteger(r._order)&&r._order>=0?r._order:-1)));
+    for(const [key,item] of entries){
+      parts[key]={...item,fileOperations:(item.fileOperations||[]).map(r=>{
+        let order=r._order;
+        if(!Number.isSafeInteger(order)||order<0||seen.has(order))order=next++;
+        seen.add(order);return {...r,_order:order};
+      })};
+    }
+    return parts;
+  }
+  function savePart(input,key,item){
+    const parts=normalizeParts(input);
+    if(fileTypes.includes(key)){
+      const previous=new Set((parts[key]?.fileOperations||[]).map(r=>r._order));
+      const slots=[...new Set((item.fileOperations||[]).map(r=>r._order).filter(n=>previous.has(n)))].sort((a,b)=>a-b);
+      let next=1+Math.max(-1,...fileTypes.flatMap(k=>(parts[k]?.fileOperations||[]).map(r=>r._order)));
+      while(slots.length<item.fileOperations.length)slots.push(next++);
+      item={...item,fileOperations:item.fileOperations.map((r,i)=>({...r,_order:slots[i]}))};
+    }
+    parts[key]=item;
+    return normalizeParts(parts);
+  }
+  function route(key,project){
+    if(key==='filesystem')return project.parts.folders&&!project.parts.files?'folders':'files';
+    if(key==='desktop')return project.parts.taskbar&&!project.parts.startmenu?'taskbar':'startmenu';
+    return key;
+  }
   function onlineProject(project) {
-    const parts = {...project.parts};
+    const parts = normalizeParts(project.parts);
     if (parts.apps) parts.apps = {...parts.apps, mode:'online', skipRefresh:false};
     for (const key of Object.keys(parts)) {
       if (B.isRepository(key)) parts[key] = {...parts[key], repositorySkipRefresh:false};
@@ -32,6 +84,16 @@ const Deployment = (() => {
     // Match the staging flow in the module's builder. Check updates after the other workloads.
     return Object.entries(project.parts).sort(([a],[b]) => Number(a === 'updates') - Number(b === 'updates'));
   }
+  function executionRows(project){
+    const items=rows(project),combined=items.filter(([key])=>fileTypes.includes(key)).flatMap(([,item])=>item.fileOperations||[]).sort((a,b)=>a._order-b._order);
+    let emitted=false;
+    return items.flatMap(([key,item])=>{
+      if(!fileTypes.includes(key))return [[key,item]];
+      if(emitted)return [];
+      emitted=true;
+      return [['filesystem',{fileOperations:combined}]];
+    });
+  }
   function detail(key, item) {
     if (key === 'updates') return [item.scanOnly ? 'Scan only' : 'Install updates', item.drivers ? 'Include drivers' : '', item.updateTimeout + ' min'].filter(Boolean).join(' · ');
     if (key === 'wifi') return item.wifiMode === 'xml' ? item.wifiPath : item.wifiSSID;
@@ -42,7 +104,7 @@ const Deployment = (() => {
       return `${count} ${count === 1 ? 'package' : 'packages'} · ${item.inboxDiagnose ? 'Inspect' : 'Remove'}`;
     }
     if(key==='registry')return item.registry.length===1?'1 staging command':item.registry.length+' staging commands';
-    if(key==='filesystem'){const count=C.orderedFileOperations(item).length;return count===1?'1 operation':count+' operations';}
+    if(key==='filesystem'||fileTypes.includes(key)){const count=C.orderedFileOperations(item).length;return count===1?'1 operation':count+' operations';}
     try{
       const commands = B.commands(key, item);
       return commands.length === 1 ? '1 staging command' : commands.length + ' staging commands';
@@ -84,7 +146,10 @@ const Deployment = (() => {
   }
   function build(project, catalogRows) {
     const base = S.baseState(project.base || {}), apps = project.parts.apps;
-    const items = rows(project), files = [], issues = [];
+    const items = executionRows(project), files = [], issues = [];
+    for(const key of fileTypes)if(project.parts[key])issues.push(...B.validate(key,project.parts[key]).map(e=>title(key)+' · '+e.message));
+    if(project.parts.filesystem&&fileTypes.some(key=>project.parts[key]))issues.push('Resolve overlapping legacy and split file operations before exporting.');
+    if(project.parts.desktop&&(project.parts.startmenu||project.parts.taskbar))issues.push('Resolve overlapping legacy and split desktop settings before exporting.');
     const compact = base.moduleSource === 'gallery' && ['current','1.0.0'].includes(base.moduleVersion);
     const scriptOptions = {compact, windowsPath:base.windowsPath};
     if (!items.length) issues.push('Add a component to your deployment.');
@@ -131,6 +196,6 @@ const Deployment = (() => {
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
     return {issues, files, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
-  return {types, title, rows, selections, removeComponent, onlineProject, storageProject, appsForBase,
+  return {types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
     build: (project, catalogRows = []) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows))};
 })();
