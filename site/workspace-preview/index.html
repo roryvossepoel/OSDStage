@@ -5,7 +5,7 @@
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
 <link rel="stylesheet" href="../builders/project.css?v=placeholder-1">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=24">
+<link rel="stylesheet" href="workspace.css?v=25">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="index.html" aria-current="page">Catalog &amp; Builder</a><a href="../guides.html">Documentation</a><a href="../report.html">Delivery report</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="page-intro">
@@ -96,19 +96,27 @@
           <button type="button" class="project-action" id="catalog-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
         </div>
         <div class="workspace-guide workspace-guide-small" id="browse-repo-guide" data-repo-guide hidden><div><strong>Want to stage your own content?</strong><p>Build your own repository and use it with OSDStage.</p></div><a href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository →</a></div>
+        <nav class="workspace-categories" aria-label="Catalog categories">
+          <button type="button" data-workspace-category="all" aria-pressed="true">All</button>
+          <button type="button" data-workspace-category="apps" aria-pressed="false">Apps</button>
+          <button type="button" data-workspace-category="settings" aria-pressed="false">Windows settings</button>
+          <button type="button" data-workspace-category="drivers" aria-pressed="false">Drivers</button>
+          <button type="button" data-workspace-category="fonts" aria-pressed="false">Fonts</button>
+          <button type="button" data-workspace-category="certificates" aria-pressed="false">Certificates</button>
+          <button type="button" data-workspace-category="scripts" aria-pressed="false">Scripts</button>
+        </nav>
         <div class="workspace-catalog-toolbar">
           <div class="workspace-component-search">
             <label class="sr-only" for="workspace-search">Search components</label>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
             <input id="workspace-search" type="search" placeholder="Search components…">
           </div>
+          <select id="workspace-source-filter" aria-label="Component source" hidden>
+            <option value="all">All sources</option>
+            <option value="builtin">Built-in</option>
+            <option value="repository">Your catalog</option>
+          </select>
         </div>
-        <nav class="workspace-categories" aria-label="Catalog categories">
-          <button type="button" data-workspace-category="all" aria-pressed="true">All</button>
-          <button type="button" data-workspace-category="apps" aria-pressed="false">Applications</button>
-          <button type="button" data-workspace-category="settings" aria-pressed="false">Windows settings</button>
-          <button type="button" data-workspace-category="repository" aria-pressed="false">Your catalog</button>
-        </nav>
         <p class="workspace-muted workspace-count" id="workspace-catalog-count"></p>
         <div class="workspace-items" id="workspace-items" aria-live="polite"></div>
         <button id="workspace-more" type="button" class="project-action" hidden>Show more</button>
@@ -348,7 +356,7 @@
 <script defer src="base-preview.js?v=8"></script>
 <script defer src="../builders/component-ui.js?v=capabilities-2"></script>
 <script defer src="repository-engine.js?v=3"></script>
-<script defer src="workspace.js?v=split-2"></script>
+<script defer src="workspace.js?v=catalog-filters-1"></script>
 <script defer src="../builders/app-options-ui.js?v=guided-1"></script>
 <script defer src="deployment-preview.js?v=3"></script>
 <script defer src="workspace-code.js?v=sections-1"></script>
