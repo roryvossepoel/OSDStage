@@ -167,8 +167,11 @@ function Get-OSDStageBuiltInPayloadSpec {
                     if ($architecture -notin @('x86','x64') -or [string]$App.Channel -notin @('Rapid','ESR') -or
                         [string]$App.Language -notmatch '^[a-zA-Z0-9-]+$') { throw 'Invalid Firefox payload variant.' }
                 }
-                { $_ -in @('CiscoWebex','ZoomWorkplace') } {
+                'CiscoWebex' {
                     if ($architecture -notin @('x64','arm64')) { throw 'Invalid MSI architecture.' }
+                }
+                'ZoomWorkplace' {
+                    if ($architecture -notin @('x64','x86','arm64')) { throw 'Invalid Zoom architecture.' }
                 }
                 default { throw 'Unsupported vendor MSI identity.' }
             }
