@@ -1007,13 +1007,15 @@ try {
             }
             'GoogleChromeEnterprise' {
                 $architecture = if ($app.Architecture) { [string]$app.Architecture } else { 'x64' }
+                if ($architecture -notin @('x86','x64','arm64')) { throw [IO.InvalidDataException]::new('Invalid Chrome architecture.') }
                 $packageUri = if ($app.PackageUri) {
                     [string]$app.PackageUri
                 }
                 else {
                     switch ($architecture) {
                         'x86' { 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise.msi' }
-                        default { 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' }
+                        'x64' { 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' }
+                        'arm64' { 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise_arm64.msi' }
                     }
                 }
 
