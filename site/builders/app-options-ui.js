@@ -160,10 +160,7 @@ function firefoxHelpField(label,path,control,hint){
      firefoxHelpField('Firefox language','firefoxLanguage',language,'Enter a Mozilla installer locale. Examples: <code>en-US</code> (English, US), <code>en-GB</code> (English, UK), <code>nl</code> (Dutch), <code>de</code> (German), <code>fr</code> (French). The locale determines the language of the downloaded installer.');
  }
  function teamsSettings(){
-   const path='appOptions.MicrosoftTeams.';
-   return `<section class="app-preferences"><div class="fields teams-fields">${select('Architecture',path+'architecture',C.APP_OPTIONS.MicrosoftTeams.find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[value]]))}
-     <label class="teams-addin"><input type="checkbox" data-field="${path}addin" ${get(path+'addin')?'checked':''}><span>Outlook meeting add-in</span></label>
-   </div></section>`;
+   return `<section class="app-preferences app-stacked-fields teams-fields">${appArchitecture()}${plainCheck('appOptions.MicrosoftTeams.addin','Outlook meeting add-in')}</section>`;
  }
  const archLabels={x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64','x86+x64':'x86 + x64'};
  function appArchitecture(){return select('Architecture','appOptions.'+app.Id+'.architecture',C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(v=>[v,archLabels[v]||v]));}
@@ -196,9 +193,9 @@ function renderAppSettings(){let h='';
  if(app.Id==='ZoomWorkplace')h+=zoomSettings();
  if(['7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen'].includes(app.Id))h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${app.Id==='CMTraceOpen'?plainCheck('appOptions.CMTraceOpen.updates','Disable application update checks','Prevent built-in application update checks when deployment updates are managed centrally.'):''}</section>`;
  if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise'].includes(app.Id)){
-   const architecture=select('Architecture','appOptions.'+app.Id+'.architecture',C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[value]]));
+   const architecture=appArchitecture();
    const preferences=app.Id==='MozillaFirefoxEnterprise'?firefoxSettings():'';
-   h+=`<section class="app-preferences"><div class="fields browser-fields">${architecture}${preferences}</div></section>`;
+   h+=`<section class="app-preferences app-stacked-fields browser-fields">${architecture}${preferences}</section>`;
  }
  if (app.Id === 'DotNetRuntime') {
    const channels = C.supportedDotNetChannels(app).reverse();
@@ -215,7 +212,7 @@ function renderAppSettings(){let h='';
  validateConferenceFields();
  bindOffice();
 }
-function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];if(!defs.length)return '';return `${hasPreferences ? '<details class="appdetail"><summary>Advanced settings</summary>' : '<section>'}<p class="small muted">Optional installation settings. Blank custom URLs use the module source. Target: x64 Windows.</p><div class="fields">${defs.map(d=>{const path='appOptions.'+app.Id+'.'+d.key;return d.kind==='boolean'?toggle(path,d.label):d.values?select(d.label,path,d.values.map(v=>[v,d.key==='architecture'?({x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[v]||v):v||'Module default'])):['json','lines'].includes(d.kind)?area(d.label,path):field(d.label,path,d.kind==='number'?'number':d.kind==='url'?'url':'text')}).join('')}</div>${hasPreferences ? '</details>' : '</section>'}`}
+function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];if(!defs.length)return '';return `${hasPreferences ? '<details class="appdetail"><summary>Advanced settings</summary>' : '<section>'}<div class="app-stacked-fields">${defs.map(d=>{const path='appOptions.'+app.Id+'.'+d.key;return d.kind==='boolean'?plainCheck(path,d.label):d.values?select(d.label,path,d.values.map(v=>[v,d.key==='architecture'?({x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[v]||v):v||'Module default'])):['json','lines'].includes(d.kind)?area(d.label,path):field(d.label,path,d.kind==='number'?'number':d.kind==='url'?'url':'text')}).join('')}</div>${hasPreferences ? '</details>' : '</section>'}`}
 
 
  renderAppSettings();
