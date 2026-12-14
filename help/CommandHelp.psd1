@@ -315,7 +315,7 @@
             Link = 'docs/built-in-apps.md'
         }
         'Add-OSDStageVisualCRedist' = @{
-            Parameters = @{ Architecture = 'Required single package architecture: x86 or x64. No default and no combined selection.' }
+            Parameters = @{ Architecture = 'Required single package architecture: x86, x64 or arm64. No default and no combined selection.' }
             Synopsis = 'Add Microsoft runtime prerequisites.'
             Description = 'Specify one architecture explicitly: x86 or x64. DotNetRuntime defaults to Desktop and channel 10.0; choose Runtime for the standalone runtime. Only supported stable .NET channels are offered; expired channels cannot use cached fallback. Each architecture, runtime type and channel has a separate cache and deployment identity. Downloads require Microsoft Authenticode; .NET also requires the official release SHA-512. Existing suitable installed versions are retained. No SDK, ASP.NET Core or legacy .NET Framework is installed.'
             Environment = 'WinPE after applying Windows.'
@@ -324,7 +324,7 @@
             Link = 'docs/built-in-apps.md'
         }
         'Sync-OSDStageVisualCRedist' = @{
-            Parameters = @{ Architecture = 'Required single package architecture: x86 or x64. No default and no combined selection.' }
+            Parameters = @{ Architecture = 'Required single package architecture: x86, x64 or arm64. No default and no combined selection.' }
             Synopsis = 'Sync Microsoft runtime prerequisites.'
             Description = 'Specify one architecture explicitly: x86 or x64. DotNetRuntime defaults to Desktop and channel 10.0; choose Runtime for the standalone runtime. Only supported stable .NET channels are offered; expired channels cannot use cached fallback. Each architecture, runtime type and channel has a separate cache and deployment identity. Downloads require Microsoft Authenticode; .NET also requires the official release SHA-512. Existing suitable installed versions are retained. No SDK, ASP.NET Core or legacy .NET Framework is installed.'
             Environment = 'Full Windows preparation computer.'
@@ -334,7 +334,7 @@
         }
         'Add-OSDStageDotNetRuntime' = @{
             Parameters = @{
-                Architecture = 'Required single package architecture: x86 or x64. No default and no combined selection.'
+                Architecture = 'Required single package architecture: x86, x64 or arm64. No default and no combined selection.'
                 RuntimeType = 'Runtime selects the standalone Microsoft.NETCore.App runtime. Desktop includes Microsoft.WindowsDesktop.App and the ordinary runtime. Default: Desktop.'
                 Channel = 'Supported stable release channel: 8.0, 9.0 or 10.0. Default: 10.0. Selects its newest stable patch. The support deadline is enforced even offline; preview and EOL channels are rejected.'
             }
@@ -347,7 +347,7 @@
         }
         'Sync-OSDStageDotNetRuntime' = @{
             Parameters = @{
-                Architecture = 'Required single package architecture: x86 or x64. No default and no combined selection.'
+                Architecture = 'Required single package architecture: x86, x64 or arm64. No default and no combined selection.'
                 RuntimeType = 'Runtime selects the standalone Microsoft.NETCore.App runtime. Desktop includes Microsoft.WindowsDesktop.App and the ordinary runtime. Default: Desktop.'
                 Channel = 'Supported stable release channel: 8.0, 9.0 or 10.0. Default: 10.0. Selects its newest stable patch. The support deadline is enforced even offline; preview and EOL channels are rejected.'
             }
