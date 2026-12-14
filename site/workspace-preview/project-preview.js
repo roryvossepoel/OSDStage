@@ -49,7 +49,7 @@ function commit(key, state) {
     appPicker = mountApps();
     say('Deployment settings saved.');
   } else {
-    project.parts[key] = clone(state);
+    project.parts = D.savePart(project.parts,key,clone(state));
     const added = D.selections(project).filter(item => !before.has(item.key));
     if (added.length) announceAddition(added);
     else say(D.title(key) + ' saved.');
@@ -62,7 +62,7 @@ function commit(key, state) {
 }
 
 function current() {
-  return location.hash.startsWith('#/') ? location.hash.slice(2) : 'landing';
+  return D.route(location.hash.startsWith('#/') ? location.hash.slice(2) : 'landing',project);
 }
 
 function announceAddition(items) {
