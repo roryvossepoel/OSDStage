@@ -522,6 +522,30 @@ test('Teams defaults to the meeting add-in and retains the native architecture c
   for(const phase of ['stage','prepare'])assert(S.appCode(restored,apps,phase).includes("-Architecture '"+architecture+"'"));
  }
 });
+test('Built-in apps always use module installer timeouts and legacy values are ignored',()=>{
+ const ids=["AdobeAcrobatUnified","GoogleChromeEnterprise","MozillaFirefoxEnterprise","CiscoWebex","ZoomWorkplace","7Zip","VisualStudioCode","VisualCRedist","DotNetRuntime","CMTraceOpen"];
+ assert(Object.values(C.APP_OPTIONS).every(defs=>defs.every(d=>d.key!=='timeout')));
+ for(const id of ids){
+  const state=S.appState({selected:[id]});
+  const legacy=JSON.parse(JSON.stringify(state));
+  legacy.appOptions[id].timeout=25;
+  if(id==='AdobeAcrobatUnified')legacy.appOptions[id].packageUri='https://example.org/legacy.zip';
+  const restored=C.importSettings(legacy,apps);
+  assert.deepEqual(restored.appOptions[id],state.appOptions[id]);
+  assert.deepEqual(S.appState(legacy).appOptions[id],state.appOptions[id]);
+  for(const phase of ['stage','prepare']){
+   const commands=C.commands(legacy,apps,phase);
+   assert.ok(commands.length,id);
+   assert(commands.every(command=>!Object.hasOwn(command.params,'InstallTimeoutMinutes')),id);
+   for(const code of [C.generate(legacy,apps,phase),S.appCode(legacy,apps,phase)])assert.doesNotMatch(code,/-InstallTimeoutMinutes\\b|legacy\\.zip/);
+  }
+ }
+ assert.deepEqual(C.APP_OPTIONS.AdobeAcrobatUnified.map(d=>d.key),['architecture']);
+ const adobe=S.appState({selected:['AdobeAcrobatUnified']});
+ assert.deepEqual(adobe.appOptions.AdobeAcrobatUnified,{architecture:'x64'});
+ adobe.appOptions.AdobeAcrobatUnified.architecture='x86';
+ for(const phase of ['stage','prepare'])assert.deepEqual(C.commands(adobe,apps,phase)[0].params,{Architecture:'x86'});
+});
 test('repository app components retain availability checks before staging',()=>{
  const input={source:'repository',catalog:'https://example.org/catalog.json',repoSelected:['App'],repoItems:[{id:'App',name:'App',architecture:'x64',status:'index',blocked:false}]};
  const code=S.appCode(input,apps);assert.ok(code.indexOf('Test-OSDStageRepositoryAvailability')<code.indexOf('\r\nAdd-OSDStage -Name'));
@@ -563,7 +587,7 @@ test('a configured deployment retains custom settings, file text and the Windows
  }]}}});
  assert.equal(result.issues.length,0);
  assert.match(result.code,/-CacheVolumeLabel 'DeploymentUSB'.*-FinalAction 'Shutdown'/);
- assert.match(result.code,/^Add-OSDStage7Zip -InstallTimeoutMinutes 25 -WindowsPath 'D:\\'$/m);
+ assert.match(result.code,/^Add-OSDStage7Zip -WindowsPath 'D:\\'$/m);
  assert.match(result.code,/^Add-OSDStageFont -Id 'ExampleFont' -WindowsPath 'D:\\'$/m);
  assert.match(result.code,/^Test-OSDStageRepositoryAvailability .* -WindowsPath 'D:\\'$/m);
  assert.match(result.code,/^Test-OSDStageDeployment -ThrowOnFailure -WindowsPath 'D:\\'$/m);
