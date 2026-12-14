@@ -149,7 +149,7 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
  }
 function teamsSettings(){
    const path='appOptions.MicrosoftTeams.';
-   return `<section class="app-preferences"><div class="fields teams-fields">${select('Architecture',path+'architecture',[['x64','64-bit (x64)'],['x86','32-bit (x86)']])}
+   return `<section class="app-preferences"><div class="fields teams-fields">${select('Architecture',path+'architecture',C.APP_OPTIONS.MicrosoftTeams.find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[value]]))}
      <label class="teams-addin"><input type="checkbox" data-field="${path}addin" ${get(path+'addin')?'checked':''}><span>Outlook meeting add-in</span></label>
    </div></section>`;
  }
