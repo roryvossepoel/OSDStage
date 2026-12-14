@@ -23,14 +23,14 @@ const BuilderComponents=(()=>{
   registry:{documentation:'registry-staging.md',title:'Registry',icon:'registry',catalogId:'RegistrySettings',description:'Create registry keys and configure registry values.',keys:['registry']},
   certificates:{documentation:'certificate-staging.md',title:'Certificates',icon:'certificates',catalogId:'Certificates',repositoryType:'Certificate',description:'Stage certificate packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
   variables:{documentation:'environment-variables.md',title:'Environment variables',icon:'variables',catalogId:'EnvironmentVariables',description:'Set machine variables or append directories to PATH.',keys:['variables','appendPath']},
-  filesystem:{documentation:'file-system.md',title:'Files & folders',icon:'filesystem',catalogId:'FileSystem',description:'Copy or write files. Create or remove folders.',keys:['files','directories']},
-  services:{documentation:'services.md',title:'Services',icon:'services',catalogId:'Services',description:'Choose service startup types and running states.',keys:['services']},
-  desktop:{documentation:'desktop-settings.md',title:'Start & taskbar',icon:'desktop',catalogId:'DesktopSettings',description:'Set your Start menu and taskbar pins.',keys:['startEnabled','startMode','startJson','startPins','taskbarEnabled','taskbarPins']},
-  associations:{documentation:'default-associations.md',title:'Default associations',icon:'associations',catalogId:'DefaultAssociations',description:'Associate file types and protocols with your apps.',keys:['associations','associationXml']},
+  filesystem:{documentation:'file-system.md',title:'Files & folders',icon:'filesystem',catalogId:'FileSystem',description:'Copy or write files. Create or remove folders.',keys:['files','directories','fileOperations']},
+  services:{documentation:'services.md',title:'Services',icon:'services',catalogId:'Services',description:'Configure startup types and running states of existing Windows services.',keys:['services']},
+  desktop:{documentation:'desktop-settings.md',title:'Start & taskbar',icon:'desktop',catalogId:'DesktopSettings',description:'Configure the initial Start menu and taskbar app pins.',keys:['startEnabled','startMode','startJson','startInlineJson','startPins','taskbarEnabled','taskbarPins']},
+  associations:{documentation:'default-associations.md',title:'Default associations',icon:'associations',catalogId:'DefaultAssociations',description:'Configure initial default applications for file types and protocols.',keys:['associations','associationXml','associationInlineXml']},
   features:{documentation:'windows-features.md',title:'Windows Optional Features',icon:'windowsfeatures',catalogId:'WindowsFeatures',description:'Enable or disable optional Windows features.',keys:['featuresEnable','featuresDisable']},
   capabilities:{documentation:'windows-capabilities.md',title:'Windows Capabilities',icon:'capabilities',catalogId:'WindowsCapabilities',description:'Add or remove Windows capabilities (Features on Demand).',keys:['capabilitiesAdd','capabilitiesRemove']},
   inbox:{documentation:'windows-inbox-cleanup.md',title:'Windows Inbox App Cleanup',icon:'inboxcleanup',catalogId:'WindowsInboxCleanup',description:'Remove selected inbox apps before OOBE.',keys:['inboxEnabled','inboxMode','inboxRemove','inboxDiagnose']},
-  updates:{documentation:'windows-update.md',title:'Windows Update',icon:'windowsupdate',catalogId:'WindowsUpdate',description:'Install updates, include drivers or run a scan only.',keys:['updates','drivers','driverClasses','scanOnly','updateTimeout']},
+  updates:{documentation:'windows-update.md',title:'Windows Update',icon:'windowsupdate',catalogId:'WindowsUpdate',description:'Scan for or install Windows updates during SetupComplete.',keys:['updates','drivers','driverClasses','driverClassMode','scanOnly','updateTimeout']},
   fonts:{documentation:'repository.md',title:'Fonts',icon:'fonts',repositoryType:'Font',description:'Stage font packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
   drivers:{documentation:'driver-packages.md',title:'Driver packages',icon:'drivers',repositoryType:'Driver',description:'Stage driver packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
   scripts:{documentation:'repository.md',title:'Scripts',icon:'script',repositoryType:'Script',description:'Stage script packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']}
@@ -55,9 +55,6 @@ const BuilderComponents=(()=>{
    if(new Set(ids.map(id=>id.toLowerCase())).size!==ids.length)add('Each repository package ID must be unique.');
   }
   if(s.variables.some(r=>!['Set','Remove'].includes(r.action)))add('Choose Set or Remove for each variable.');
-  if(s.startEnabled&&!['pins','json'].includes(s.startMode))add('Choose a Start JSON file or individual pins.');
-  if(s.startEnabled&&s.startMode==='json'&&!s.startJson.toLowerCase().endsWith('.json'))add('Supply a Start layout .json file.');
-  if(s.associationXml&&!s.associationXml.toLowerCase().endsWith('.xml'))add('Supply a default-associations .xml file.');
   if(type==='features'){
    const names=[...parseNameList(s.featuresEnable),...parseNameList(s.featuresDisable)];
    if(names.some(name=>name.length>256))add('Windows feature names must not exceed 256 characters.');
