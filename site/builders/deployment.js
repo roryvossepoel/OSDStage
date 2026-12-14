@@ -5,8 +5,8 @@ function mountApps() {
  let s = D.appsForBase(project.parts.apps || {}, base);
  let catalogRows = s.repoItems.slice(), activeRequest, closed = false, importVersion = 0;
  let status = '';
-const categories={Microsoft365Apps:'Productivity',MicrosoftTeams:'Productivity',AdobeAcrobatUnified:'Productivity',GoogleChromeEnterprise:'Browsers',MozillaFirefoxEnterprise:'Browsers',CiscoWebex:'Productivity',ZoomWorkplace:'Productivity',MicrosoftCompanyPortal:'Utilities',VisualStudioCode:'Utilities',CMTraceOpen:'Utilities','7Zip':'Utilities',VisualCRedist:'Runtimes',DotNetRuntime:'Runtimes'};
-const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work and school',AdobeAcrobatUnified:'PDF reader & licensed Acrobat',GoogleChromeEnterprise:'Enterprise browser',MozillaFirefoxEnterprise:'Rapid or ESR channel',CiscoWebex:'Meetings & collaboration',ZoomWorkplace:'Meetings & collaboration',MicrosoftCompanyPortal:'Company Portal',VisualStudioCode:'System-wide code editor',CMTraceOpen:'Deployment log viewer','7Zip':'File compression',VisualCRedist:'Visual C++ v14 prerequisites',DotNetRuntime:'Runtime, Desktop Runtime or both'};
+const categories={Microsoft365Apps:'Productivity',MicrosoftTeams:'Productivity',AdobeAcrobatUnified:'Productivity',GoogleChromeEnterprise:'Browsers',MozillaFirefoxEnterprise:'Browsers',CiscoWebex:'Productivity',ZoomWorkplace:'Productivity',MicrosoftCompanyPortal:'Utilities',VisualStudioCode:'Utilities',CMTraceOpen:'Utilities','7Zip':'Utilities',VisualCRedist:'Runtimes',DotNetStandaloneRuntime:'Runtimes',DotNetDesktopRuntime:'Runtimes'};
+const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work and school',AdobeAcrobatUnified:'PDF reader & licensed Acrobat',GoogleChromeEnterprise:'Enterprise browser',MozillaFirefoxEnterprise:'Rapid or ESR channel',CiscoWebex:'Meetings & collaboration',ZoomWorkplace:'Meetings & collaboration',MicrosoftCompanyPortal:'Company Portal',VisualStudioCode:'System-wide code editor',CMTraceOpen:'Deployment log viewer','7Zip':'File compression',VisualCRedist:'Visual C++ v14 prerequisites',DotNetStandaloneRuntime:'Runtime for console applications and services',DotNetDesktopRuntime:'Runtime for Windows desktop applications'};
  function saveSelection() {
    // The generator's source describes the selected workloads. The base controls which catalogs are shown.
    s.source = s.repoSelected.length ? (s.selected.length ? 'both' : 'repository') : 'builtin';
@@ -34,7 +34,7 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
  const dialog = $('app-dialog');
  let activeApp = null;
  const fields = {builtin:'selected', repo:'repoSelected'};
- const configureFirst = new Set(['Microsoft365Apps', 'MozillaFirefoxEnterprise', 'VisualCRedist', 'DotNetRuntime']);
+ const configureFirst = new Set(['Microsoft365Apps', 'MozillaFirefoxEnterprise', 'VisualCRedist', 'DotNetStandaloneRuntime', 'DotNetDesktopRuntime']);
 
  function visibleApps(source, items) {
    const more = $(source+'-more');
