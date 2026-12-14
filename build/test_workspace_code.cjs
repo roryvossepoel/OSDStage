@@ -30,6 +30,23 @@ test('long command uses safe parameter and array boundaries',()=>{
  assert(long.includes("'ExamplePackage11'\r\n"));
  assert(long.includes("-WindowsPath 'D:\\'"));
 });
+const wifiPassword="Example'123$!";
+context.wifiFixture={base:{},parts:{wifi:{wifiMode:'settings',wifiSSID:'Fixture Wi-Fi',wifiSecurity:'WPA2Personal',wifiPasswordMode:'inline',wifiPassword}}};
+const wifi=evaluate('WorkspaceCode.build(wifiFixture)');
+test('both deployment generators include inline Wi-Fi credentials only in the stage script',()=>{
+ assert.deepEqual(Array.from(wifi.issues),[]);
+ for(const code of [wifi.code,evaluate('Deployment.build(wifiFixture)').code]){
+  assert.match(code,/-Password 'Example''123\$!'/);
+  assert.doesNotMatch(code,/Read-Host 'Wi-Fi password'/);
+ }
+ const stored=evaluate('Deployment.storageProject(wifiFixture)');
+ assert.equal(JSON.stringify(stored).includes(wifiPassword),false);
+ assert.equal(stored.parts.wifi.wifiPasswordMode,'inline');
+ assert.equal(context.wifiFixture.parts.wifi.wifiPassword,wifiPassword);
+ assert.equal(evaluate('WorkspaceCode.build(Deployment.storageProject(wifiFixture))').code,'');
+ assert.match(evaluate('WorkspaceCode.build(Deployment.storageProject(wifiFixture))').issues.join(' '),/8–63 printable ASCII/);
+ assert.equal(wifi.files.length,0);
+});
 const out=path.join(root,'dist','workspace-code-tests');
 fs.mkdirSync(out,{recursive:true});
-for(const [name,code] of [['office.ps1',result.code],['mixed.ps1',mixed.code],['long.ps1',long]])if(code)fs.writeFileSync(path.join(out,name),'\ufeff'+code);
+for(const [name,code] of [['office.ps1',result.code],['mixed.ps1',mixed.code],['long.ps1',long],['wifi.ps1',wifi.code]])if(code)fs.writeFileSync(path.join(out,name),'\ufeff'+code);

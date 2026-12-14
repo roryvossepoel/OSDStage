@@ -375,20 +375,34 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .component-list-feedback{color:#aa473c;font-weight:400;font-size:.875rem;line-height:1.5;margin:6px 0 0;overflow-wrap:anywhere}
 .builder-dialog .component-list-feedback:empty{display:none}
 
+/* Compact Wi-Fi choices: native radios, masked password and credential warning. */
+.builder-dialog .wifi-credential-warning{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:0 0 16px;border:1px solid #b68b49;border-radius:8px;background:color-mix(in srgb,var(--paper) 94%,#d99b37);color:var(--ink);font-size:.875rem;line-height:1.5}
+.builder-dialog .wifi-credential-warning svg{width:20px;height:20px;flex:none;margin-top:1px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#b08038}
+.builder-dialog .wifi-credential-warning strong{font-weight:650}
+.builder-dialog .dialog-body .wifi-credential-warning p{margin:2px 0 0}
+.builder-dialog .component-help-field{font-weight:600}
+.builder-dialog .wifi-password-options{border:0;padding:0;margin:18px 0 8px;min-width:0}
+.builder-dialog .wifi-password-options legend{font-weight:600;padding:0;margin-bottom:6px}
+.builder-dialog .wifi-password-options label{display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:400;cursor:pointer}
+.builder-dialog .wifi-password-options input{accent-color:var(--green);margin:0;flex:none}
+.builder-dialog input[type=password]{width:100%;border:1px solid var(--line);border-radius:6px;padding:10px 11px;background:var(--paper);color:var(--ink);margin-top:6px;font-size:1rem;font-weight:400}
+.builder-dialog .dialog-body .wifi-password-note{color:var(--soft);font-size:.875rem;line-height:1.5;margin:6px 0}
+.wifi-script-warning{color:var(--ink);font-size:.9rem;line-height:1.5;margin:10px 0}
+
 /* Shared help controls for Foundation, catalog cards, repository and component editors. */
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:28px;padding:3px;border:0;border-radius:50%;background:transparent;color:var(--soft);cursor:pointer}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-toggle:hover,:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-toggle[aria-expanded=true]{background:var(--builder-selection);color:var(--accent)}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-popover{display:none;position:fixed;inset:auto;margin:0;width:min(360px,calc(100vw - 24px));max-width:none;padding:12px 15px;overflow:visible;border:1px solid var(--edge);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 6px 24px #102e3026;white-space:normal;text-align:left;font-size:.875rem;line-height:1.6}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-popover:popover-open{display:block}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-popover:not([data-positioned]){visibility:hidden}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-popover:focus{outline:none}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-popover::before{content:"";position:absolute;left:var(--help-arrow-x,28px);width:10px;height:10px;background:var(--paper);transform:translateX(-50%) rotate(45deg);pointer-events:none}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-popover[data-side="below"]::before{top:-6px;border-top:1px solid var(--edge);border-left:1px solid var(--edge)}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-popover[data-side="above"]::before{bottom:-6px;border-bottom:1px solid var(--edge);border-right:1px solid var(--edge)}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-body{position:relative;max-height:var(--help-body-height,calc(100dvh - 50px));overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-body strong{display:block;font-weight:650;font-size:.9rem;margin:0 0 5px}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-copy{color:var(--soft)}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-copy a{display:inline-block;margin-top:6px;color:var(--accent);font-weight:600}
-:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.inbox-diagnose) .field-help-copy a:focus-visible{outline-offset:1px}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:28px;padding:3px;border:0;border-radius:50%;background:transparent;color:var(--soft);cursor:pointer}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle:hover,:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle[aria-expanded=true]{background:var(--builder-selection);color:var(--accent)}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-popover{display:none;position:fixed;inset:auto;margin:0;width:min(360px,calc(100vw - 24px));max-width:none;padding:12px 15px;overflow:visible;border:1px solid var(--edge);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 6px 24px #102e3026;white-space:normal;text-align:left;font-size:.875rem;line-height:1.6}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-popover:popover-open{display:block}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-popover:not([data-positioned]){visibility:hidden}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-popover:focus{outline:none}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-popover::before{content:"";position:absolute;left:var(--help-arrow-x,28px);width:10px;height:10px;background:var(--paper);transform:translateX(-50%) rotate(45deg);pointer-events:none}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-popover[data-side="below"]::before{top:-6px;border-top:1px solid var(--edge);border-left:1px solid var(--edge)}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-popover[data-side="above"]::before{bottom:-6px;border-bottom:1px solid var(--edge);border-right:1px solid var(--edge)}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-body{position:relative;max-height:var(--help-body-height,calc(100dvh - 50px));overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-body strong{display:block;font-weight:650;font-size:.9rem;margin:0 0 5px}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-copy{color:var(--soft)}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-copy a{display:inline-block;margin-top:6px;color:var(--accent);font-weight:600}
+:is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-copy a:focus-visible{outline-offset:1px}

@@ -19,7 +19,7 @@ const BuilderComponents=(()=>{
   return input.inboxMode==='preset'||input.inboxMode===undefined?[...tested13]:parseInboxPackages(input.inboxRemove);
  }
  const definitions={
-  wifi:{documentation:'wifi-staging.md',title:'Wi-Fi',icon:'wifi',catalogId:'WiFiProfiles',description:'Use your XML profile or enter network settings.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName']},
+  wifi:{documentation:'wifi-staging.md',title:'Wi-Fi profiles',icon:'wifi',catalogId:'WiFiProfiles',description:'Configure Wi-Fi profiles before OOBE.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName','wifiPasswordMode','wifiPassword']},
   registry:{documentation:'registry-staging.md',title:'Registry',icon:'registry',catalogId:'RegistrySettings',description:'Machine keys and typed values, always under HKLM.',keys:['registry']},
   certificates:{documentation:'certificate-staging.md',title:'Certificates',icon:'certificates',catalogId:'Certificates',repositoryType:'Certificate',description:'Stage certificate packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
   variables:{documentation:'environment-variables.md',title:'Environment variables',icon:'variables',catalogId:'EnvironmentVariables',description:'Set machine variables or append directories to PATH.',keys:['variables','appendPath']},
@@ -39,7 +39,7 @@ const BuilderComponents=(()=>{
   if(!Object.hasOwn(definitions,type))throw Error('Unknown configuration builder.');
   const s={...C.defaults(),repositoryIds:'',repositorySkipRefresh:false};
   for(const k of definitions[type].keys)if(Object.hasOwn(input,k))s[k]=input[k];
-  if(type==='wifi')s.wifi=true;if(type==='updates')s.updates=true;if(type==='inbox'){s.inboxEnabled=true;if(s.inboxMode==='custom')s.inboxRemove=parseInboxPackages(s.inboxRemove).join('\n');}
+  if(type==='wifi'){s.wifi=true;if(!C.hasInlineWifiPassword(s))delete s.wifiPassword;}if(type==='updates')s.updates=true;if(type==='inbox'){s.inboxEnabled=true;if(s.inboxMode==='custom')s.inboxRemove=parseInboxPackages(s.inboxRemove).join('\n');}
   if(type==='features'||type==='capabilities')for(const key of definitions[type].keys)s[key]=parseNameList(s[key]).join('\n');
   if(isRepository(type,s)){s.baseOnly=true;s.certificates=[];}
   return s;
@@ -85,7 +85,7 @@ const BuilderComponents=(()=>{
  }
  function generate(type,input,{compact=false,windowsPath=''}={}){
   const s=state(type,input),errors=validate(type,input);if(errors.length)throw Error(errors.map(x=>x.message).join('\n'));const a=[];
-  if(type==='wifi'&&s.wifiMode==='settings'&&s.wifiSecurity!=='Open')a.push("$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
+  if(type==='wifi'&&C.wifiPasswordPrompt(s))a.push("$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
   a.push(...commands(type,input).map(c=>C.line(c,windowsPath,compact)));return a.join('\r\n')+'\r\n';
  }
  return {definitions,state,validate,generate,commands,isRepository,documentationUrl,parseNameList,validFeatureName,validCapabilityName,parseInboxPackages,validInboxPackage,inboxPackages};

@@ -3,6 +3,10 @@ function mountComponent(type,draft){
 const $=id=>document.getElementById(id),escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const definition=Object.hasOwn(BuilderComponents.definitions,type)?BuilderComponents.definitions[type]:null;
 let state={...BuilderCore.defaults(),repositoryIds:'',repositorySkipRefresh:false,...clone(project.parts[type] || {}),...clone(draft||{})},associationMode=state.associationXml?'xml':'rules';
+if(type==='wifi'){
+ state.wifi=true;
+ if(!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
+}
 if(type==='inbox'){
  const previous={...(project.parts[type]||{}),...(draft||{})};
  // A new component never selects removal targets implicitly. Existing Tested13
@@ -76,8 +80,30 @@ function mountNameLists(){
  });
  updateOutput();
 }
+function helpField(label,id,control,hint,note=''){
+ return '<div class="field component-help-field"><div class="component-list-label"><label for="'+id+'">'+escapeHTML(label)+'</label>'+FoundationHelp.control(label,id,hint)+'</div>'+control+(note?'<small>'+escapeHTML(note)+'</small>':'')+'</div>';
+}
+function wifiText(path,placeholder=''){
+ return '<input type="text" id="'+path+'" data-field="'+path+'" value="'+escapeHTML(state[path])+'" placeholder="'+escapeHTML(placeholder)+'">';
+}
+function wifiForm(){
+ const warning='<div class="wifi-credential-warning"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg><div><strong>Security warning</strong><p>Wi-Fi passwords may be stored in plain text in XML files or the generated PowerShell script. Use with caution and keep these files secure.</p></div></div>';
+ const source=warning+helpField('Profile source','wifiMode','<select id="wifiMode" data-field="wifiMode">'+[['xml','XML file'],['settings','Network settings']].map(([value,label])=>'<option value="'+value+'"'+(state.wifiMode===value?' selected':'')+'>'+label+'</option>').join('')+'</select>','Use an exported Windows WLAN XML profile or generate the profile from network settings.');
+ if(state.wifiMode==='xml')return source+
+  helpField('XML file path','wifiPath',wifiText('wifiPath','Files\\WiFi.xml'),'Use an exported Windows WLAN profile. The XML may contain a clear-text password; keep it secure.','Supply the XML file separately at this path. Relative paths start in the generated WinPE script folder.')+
+  listFeedback('wifi-input-message');
+ const personal=state.wifiSecurity!=='Open',inline=state.wifiPasswordMode==='inline';
+ const password=personal?'<fieldset class="wifi-password-options"><legend>Password</legend>'+
+  '<label><input type="radio" name="wifiPasswordMode" value="prompt"'+(inline?'':' checked')+'> Prompt in WinPE</label>'+
+  '<label><input type="radio" name="wifiPasswordMode" value="inline"'+(inline?' checked':'')+'> Include in generated script</label></fieldset>'+
+  (inline?'<label class="field" for="wifiPassword">Wi-Fi password<input type="password" id="wifiPassword" data-field="wifiPassword" autocomplete="new-password" spellcheck="false" autocapitalize="off" aria-describedby="wifi-password-note wifi-input-message" placeholder="Wi-Fi password"></label><p class="wifi-password-note" id="wifi-password-note">The password is included in the generated script, not in browser storage or exported Builder settings.</p>':'<p class="wifi-password-note">The Wi-Fi password is requested securely in WinPE.</p>'):'';
+ return source+field('Network name (SSID)','wifiSSID','','CorporateWiFi')+
+  helpField('Profile name (optional)','wifiProfileName',wifiText('wifiProfileName'),'Defaults to the network name when left empty.')+
+  '<div class="fields">'+select('Security','wifiSecurity',[['WPA2Personal','WPA2-Personal'],['WPA3Personal','WPA3-Personal'],['Open','Open']])+select('Connection mode','wifiConnection',[['Auto','Automatic'],['Manual','Manual']])+'</div>'+
+  check('Hidden network','wifiHidden')+password+listFeedback('wifi-input-message');
+}
 function form(){switch(type){
- case 'wifi':return select('Profile source','wifiMode',[['xml','My XML file'],['settings','Network settings']])+(state.wifiMode==='xml'?field('Wi-Fi XML path','wifiPath','You supply this file. Place the Files folder beside the saved WinPE script.','Files\\WiFi.xml'):`${field('Network name (SSID)','wifiSSID')}${field('Profile name (optional)','wifiProfileName')}<div class="fields">${select('Security','wifiSecurity',[['WPA2Personal','WPA2-Personal'],['WPA3Personal','WPA3-Personal'],['Open','Open network']])}${select('Connection mode','wifiConnection',[['Auto','Automatic'],['Manual','Manual']])}</div>${check('Hidden network','wifiHidden')}${state.wifiSecurity!=='Open'?notice('The script asks for the password locally in WinPE. No password is entered or saved on this website. Choose XML for unattended staging.'):''}`);
+ case 'wifi':return wifiForm();
  case 'registry':return rows('registry','Registry entries','entry',(r,p,i)=>`<label class="field">Registry key<div class="fixed-prefix">HKEY_LOCAL_MACHINE</div><input type="text" aria-label="Registry subkey ${i+1}" data-subkey="${i}" value="${escapeHTML(r.path.replace(/^(HKLM:|HKEY_LOCAL_MACHINE)\\/i,''))}" placeholder="SOFTWARE\\Example"><small>Enter only the subkey. User hives are not supported.</small></label>`+select('Entry type',p+'.type',['String','ExpandString','DWord','QWord','MultiString','Binary','Key'])+(r.type==='Key'?'':field('Value name',p+'.name','Leave empty for the default value.')+field(r.type==='MultiString'?'Values · one per line':'Value',p+'.value',r.type==='Binary'?'Hexadecimal byte pairs, for example 01 FF 2A.':'','',r.type==='MultiString'))+select('Registry view',p+'.view',[['Registry64','64-bit'],['Registry32','32-bit'],['Default','Host default']]));
  case 'variables':return rows('variables','Machine variables','variable',(r,p)=>select('Action',p+'.action',['Set','Remove'])+field('Variable name',p+'.name')+(r.action==='Remove'?'':field('Value',p+'.value')+check('Expand environment references (REG_EXPAND_SZ)',p+'.expand')))+field('Append to machine PATH','appendPath','One absolute directory per line. Existing PATH entries are kept.','C:\\Tools',true);
  case 'filesystem':return rows('files','Files','file',(r,p)=>select('Action',p+'.action',[['Copy','Copy a file'],['Content','Write text content'],['Remove','Remove a file']])+(r.action==='Copy'?field('Source file',p+'.source','You supply this file.','Files\\settings.json'):'')+field('Target file path',p+'.path','Path on the deployed Windows installation.','C:\\ProgramData\\Example\\settings.json')+(r.action==='Content'?field('Text content',p+'.content','','',true)+select('Encoding',p+'.encoding',['UTF8','UTF8BOM','Unicode','ASCII']):'')+check('Force',p+'.force'))+rows('directories','Folders','folder',(r,p)=>select('Action',p+'.action',['Create','Remove'])+field('Target folder path',p+'.path','','C:\\Tools')+(r.action==='Remove'?check('Remove contents recursively',p+'.recurse'):'')+check('Force',p+'.force'));
@@ -97,10 +123,23 @@ function render(){
  $('component-icon').src='../metadata/icons/'+definition.icon+'.svg';$('component-icon').hidden=false;
  const documentation=$('component-documentation');
  if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
+ FoundationHelp.close();
  $('component-form').innerHTML=form();
+ if(type==='wifi'){
+  if($('wifiPassword'))$('wifiPassword').value=state.wifiPassword||'';
+  $('component-form').querySelectorAll('input[name="wifiPasswordMode"]').forEach(input=>input.onchange=()=>{
+   if(!input.checked)return;
+   state.wifiPasswordMode=input.value;
+   if(!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
+   render();
+   $('component-form').querySelector('input[name="wifiPasswordMode"]:checked')?.focus({preventScroll:true});
+  });
+  FoundationHelp.mount($('component-form'));
+ }
  $('component-form').querySelectorAll('[data-field]').forEach(el=>{const change=el.tagName==='SELECT'||el.type==='checkbox';el[change?'onchange':'oninput']=()=>{
   const p=el.dataset.field;set(p,el.type==='checkbox'?el.checked:(p.endsWith('.timeout')||p==='updateTimeout')?Number(el.value):el.value);
   if(p==='drivers'&&!state.drivers)state.driverClasses='';
+  if(type==='wifi'&&!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
   if(change&&p!=='inboxDiagnose')render();else updateOutput();
  }});
  $('component-form').querySelectorAll('[data-subkey]').forEach(el=>el.oninput=()=>{state.registry[+el.dataset.subkey].path='HKEY_LOCAL_MACHINE\\'+el.value;updateOutput()});
@@ -116,6 +155,14 @@ function updateOutput(){
   const message=$('inbox-input-message'),visibleErrors=errors.filter(e=>e.message!=='Enter at least one inbox app package name to remove.');
   message.textContent=visibleErrors.map(e=>e.message).join(' ');
   $('inbox-input').setAttribute('aria-invalid',String(!!visibleErrors.length));
+  $('component-errors').textContent='';
+ }else if(type==='wifi'){
+  const visibleErrors=errors.filter(e=>!(e.message.startsWith('Enter a Wi-Fi XML path')&&!state.wifiPath)&&!(e.message.startsWith('Wi-Fi SSID must')&&!state.wifiSSID)&&!(e.message.startsWith('Enter a Wi-Fi password')&&!state.wifiPassword));
+  $('wifi-input-message').textContent=visibleErrors.map(e=>e.message).join(' ');
+  for(const [path,prefix] of [['wifiPath','Enter a Wi-Fi XML path'],['wifiSSID','Wi-Fi SSID must'],['wifiPassword','Enter a Wi-Fi password']]){
+   const input=$('component-form').querySelector('[data-field="'+path+'"]');
+   if(input)input.setAttribute('aria-invalid',String(visibleErrors.some(e=>e.message.startsWith(prefix))));
+  }
   $('component-errors').textContent='';
  }else if(type==='features'){
   const B=BuilderComponents,enable=B.parseNameList(state.featuresEnable),disable=B.parseNameList(state.featuresDisable);

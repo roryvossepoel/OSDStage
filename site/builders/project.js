@@ -10,12 +10,12 @@ let page = 'start', category = 'home', editorTrigger, lastSelections = '';
 try {
   const saved = JSON.parse(sessionStorage.getItem(storageKey));
   if (saved && saved.parts && Object.keys(saved.parts).every(k => k === 'apps' || D.types.includes(k))) {
-    project = D.onlineProject(saved);
+    project = D.onlineProject(D.storageProject(saved));
   }
 } catch {}
 
 function persist() {
-  try { sessionStorage.setItem(storageKey, JSON.stringify(project)); } catch {}
+  try { sessionStorage.setItem(storageKey, JSON.stringify(D.storageProject(project))); } catch {}
 }
 
 function say(text) {
@@ -155,6 +155,9 @@ function renderReview() {
   const out = D.build(project, appPicker?.catalogRows), feedback = byId('review-help');
   byId('review-output').hidden = !!out.issues.length;
   if (out.issues.length) {
+    byId('review-code').replaceChildren();
+    byId('copy-script').onclick=null;
+    byId('download-script').onclick=null;
     feedback.innerHTML = '<div class="project-empty"><ul>' + out.issues.map(reviewIssue).join('') + '</ul></div>';
     return;
   }
@@ -163,6 +166,12 @@ function renderReview() {
     feedback.innerHTML = '<div class="project-empty"><strong>Files to supply</strong><ul>' +
       out.files.map(file => '<li>' + h(file.purpose) + ' <code>' + h(file.path) + '</code></li>').join('') +
       '</ul><p>Keep relative paths next to the saved script. When pasting the script, first change to the directory containing those files.</p></div>';
+  }
+  if(BuilderCore.hasInlineWifiPassword(BuilderComponents.state('wifi',project.parts.wifi||{}))){
+    const warning=document.createElement('p');
+    warning.className='wifi-script-warning';
+    warning.textContent='This script contains a clear-text Wi-Fi password. Keep the script and any copies secure.';
+    feedback.append(warning);
   }
   BuilderCodeView.render(byId('review-code'), out.code);
   byId('copy-script').onclick = async () => {
@@ -222,6 +231,11 @@ function show(scroll = true, initial = false) {
   updateCards();
   sidebar();
   if (reviewing) renderReview();
+  else {
+    byId('review-code').replaceChildren();
+    byId('copy-script').onclick=null;
+    byId('download-script').onclick=null;
+  }
 
   if (isEditor) {
     editorTrigger = document.activeElement;
