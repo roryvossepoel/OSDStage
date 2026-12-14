@@ -42,8 +42,11 @@ const Deployment = (() => {
       return `${count} ${count === 1 ? 'package' : 'packages'} · ${item.inboxDiagnose ? 'Inspect' : 'Remove'}`;
     }
     if(key==='registry')return item.registry.length===1?'1 staging command':item.registry.length+' staging commands';
-    const commands = B.commands(key, item);
-    return commands.length === 1 ? '1 staging command' : commands.length + ' staging commands';
+    if(key==='filesystem'){const count=C.orderedFileOperations(item).length;return count===1?'1 operation':count+' operations';}
+    try{
+      const commands = B.commands(key, item);
+      return commands.length === 1 ? '1 staging command' : commands.length + ' staging commands';
+    }catch{return 'Review configuration';}
   }
   function selections(project) {
     const result=[];
