@@ -16,21 +16,21 @@ const BuilderComponents=(()=>{
   return input.inboxMode==='preset'||input.inboxMode===undefined?[...tested13]:parseInboxPackages(input.inboxRemove);
  }
  const definitions={
-  wifi:{title:'Wi-Fi',icon:'wifi',catalogId:'WiFiProfiles',description:'Use your XML profile or enter network settings.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName']},
-  registry:{title:'Registry',icon:'registry',catalogId:'RegistrySettings',description:'Machine keys and typed values, always under HKLM.',keys:['registry']},
-  certificates:{title:'Certificates',icon:'certificates',catalogId:'Certificates',repositoryType:'Certificate',description:'Stage certificate packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
-  variables:{title:'Environment variables',icon:'variables',catalogId:'EnvironmentVariables',description:'Set machine variables or append directories to PATH.',keys:['variables','appendPath']},
-  filesystem:{title:'Files & folders',icon:'filesystem',catalogId:'FileSystem',description:'Copy or write files. Create or remove folders.',keys:['files','directories']},
-  services:{title:'Services',icon:'services',catalogId:'Services',description:'Choose service startup types and running states.',keys:['services']},
-  desktop:{title:'Start & taskbar',icon:'desktop',catalogId:'DesktopSettings',description:'Set your Start menu and taskbar pins.',keys:['startEnabled','startMode','startJson','startPins','taskbarEnabled','taskbarPins']},
-  associations:{title:'Default associations',icon:'associations',catalogId:'DefaultAssociations',description:'Associate file types and protocols with your apps.',keys:['associations','associationXml']},
-  features:{title:'Windows features',icon:'windowsfeatures',catalogId:'WindowsFeatures',description:'Enable or disable optional Windows features.',keys:['featuresEnable','featuresDisable']},
-  capabilities:{title:'Windows capabilities',icon:'capabilities',catalogId:'WindowsCapabilities',description:'Add or remove Features on Demand by capability name.',keys:['capabilitiesAdd','capabilitiesRemove']},
-  inbox:{title:'Windows Inbox App Cleanup',icon:'inboxcleanup',catalogId:'WindowsInboxCleanup',description:'Remove selected inbox apps before OOBE.',keys:['inboxEnabled','inboxMode','inboxRemove','inboxDiagnose']},
-  updates:{title:'Windows Update',icon:'windowsupdate',catalogId:'WindowsUpdate',description:'Install updates, include drivers or run a scan only.',keys:['updates','drivers','driverClasses','scanOnly','updateTimeout']},
-  fonts:{title:'Fonts',icon:'fonts',repositoryType:'Font',description:'Stage font packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
-  drivers:{title:'Driver packages',icon:'drivers',repositoryType:'Driver',description:'Stage driver packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
-  scripts:{title:'Scripts',icon:'script',repositoryType:'Script',description:'Stage script packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']}
+  wifi:{documentation:'wifi-staging.md',title:'Wi-Fi',icon:'wifi',catalogId:'WiFiProfiles',description:'Use your XML profile or enter network settings.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName']},
+  registry:{documentation:'registry-staging.md',title:'Registry',icon:'registry',catalogId:'RegistrySettings',description:'Machine keys and typed values, always under HKLM.',keys:['registry']},
+  certificates:{documentation:'certificate-staging.md',title:'Certificates',icon:'certificates',catalogId:'Certificates',repositoryType:'Certificate',description:'Stage certificate packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
+  variables:{documentation:'environment-variables.md',title:'Environment variables',icon:'variables',catalogId:'EnvironmentVariables',description:'Set machine variables or append directories to PATH.',keys:['variables','appendPath']},
+  filesystem:{documentation:'file-system.md',title:'Files & folders',icon:'filesystem',catalogId:'FileSystem',description:'Copy or write files. Create or remove folders.',keys:['files','directories']},
+  services:{documentation:'services.md',title:'Services',icon:'services',catalogId:'Services',description:'Choose service startup types and running states.',keys:['services']},
+  desktop:{documentation:'desktop-settings.md',title:'Start & taskbar',icon:'desktop',catalogId:'DesktopSettings',description:'Set your Start menu and taskbar pins.',keys:['startEnabled','startMode','startJson','startPins','taskbarEnabled','taskbarPins']},
+  associations:{documentation:'default-associations.md',title:'Default associations',icon:'associations',catalogId:'DefaultAssociations',description:'Associate file types and protocols with your apps.',keys:['associations','associationXml']},
+  features:{documentation:'windows-features.md',title:'Windows features',icon:'windowsfeatures',catalogId:'WindowsFeatures',description:'Enable or disable optional Windows features.',keys:['featuresEnable','featuresDisable']},
+  capabilities:{documentation:'windows-capabilities.md',title:'Windows capabilities',icon:'capabilities',catalogId:'WindowsCapabilities',description:'Add or remove Features on Demand by capability name.',keys:['capabilitiesAdd','capabilitiesRemove']},
+  inbox:{documentation:'windows-inbox-cleanup.md',title:'Windows Inbox App Cleanup',icon:'inboxcleanup',catalogId:'WindowsInboxCleanup',description:'Remove selected inbox apps before OOBE.',keys:['inboxEnabled','inboxMode','inboxRemove','inboxDiagnose']},
+  updates:{documentation:'windows-update.md',title:'Windows Update',icon:'windowsupdate',catalogId:'WindowsUpdate',description:'Install updates, include drivers or run a scan only.',keys:['updates','drivers','driverClasses','scanOnly','updateTimeout']},
+  fonts:{documentation:'repository.md',title:'Fonts',icon:'fonts',repositoryType:'Font',description:'Stage font packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
+  drivers:{documentation:'driver-packages.md',title:'Driver packages',icon:'drivers',repositoryType:'Driver',description:'Stage driver packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
+  scripts:{documentation:'repository.md',title:'Scripts',icon:'script',repositoryType:'Script',description:'Stage script packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']}
  };
  function state(type,input){
   if(!Object.hasOwn(definitions,type))throw Error('Unknown configuration builder.');
@@ -40,6 +40,7 @@ const BuilderComponents=(()=>{
   if(isRepository(type,s)){s.baseOnly=true;s.certificates=[];}
   return s;
  }
+ function documentationUrl(type){return Object.hasOwn(definitions,type)?'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+definitions[type].documentation:'';}
  function isRepository(type,s){return !!definitions[type]?.repositoryType;}
  function validate(type,input){
   const s=state(type,input),e=C.validate(s,[]).map(x=>x.message==='Select at least one app, update or setting.'?{step:3,message:'Add at least one configuration item.'}:x);
@@ -74,5 +75,5 @@ const BuilderComponents=(()=>{
   if(type==='wifi'&&s.wifiMode==='settings'&&s.wifiSecurity!=='Open')a.push("$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
   a.push(...commands(type,input).map(c=>C.line(c,windowsPath,compact)));return a.join('\r\n')+'\r\n';
  }
- return {definitions,state,validate,generate,commands,isRepository,parseInboxPackages,validInboxPackage,inboxPackages};
+ return {definitions,state,validate,generate,commands,isRepository,documentationUrl,parseInboxPackages,validInboxPackage,inboxPackages};
 })();if(typeof module!=='undefined'&&module.exports)module.exports=BuilderComponents;
