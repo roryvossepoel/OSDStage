@@ -1215,6 +1215,52 @@ const server=http.createServer(async(req,res)=>{
     await removeDialog.waitFor({state:'hidden'});
     assert.equal(await teamsRow.count(),0);
     await page.locator('[data-workspace-category="apps"]').click();
+    await page.locator('#workspace-search').fill('Adobe Acrobat');
+    const adobeCard=items.locator('[data-component-key="Built-in:AdobeAcrobatUnified"]');
+    await adobeCard.locator('[data-action="add"]').click();
+    const adobeDialog=page.locator('#app-dialog[open]');
+    await adobeDialog.waitFor();
+    assert.equal(await adobeDialog.locator('[data-field="appOptions.AdobeAcrobatUnified.architecture"]').inputValue(),'x64');
+    assert.equal(await adobeDialog.locator('#appsettings [data-field]').count(),1);
+    assert.equal(await adobeDialog.locator('[data-field$=".timeout"],[data-field$=".packageUri"]').count(),0);
+    assert.match((await adobeDialog.locator('#app-save').textContent()).trim(),/^Add to deployment$/i);
+    await adobeDialog.locator('#app-cancel').click();
+    await adobeDialog.waitFor({state:'hidden'});
+    for(const browser of [
+      {id:'GoogleChromeEnterprise',search:'Google Chrome',architectures:['x64','x86','arm64'],fields:1},
+      {id:'MozillaFirefoxEnterprise',search:'Mozilla Firefox',architectures:['x64','x86'],fields:3}
+    ]){
+      await page.locator('#workspace-search').fill(browser.search);
+      const card=items.locator('[data-component-key="Built-in:'+browser.id+'"]');
+      await card.locator('[data-action="add"]').click();
+      const dialog=page.locator('#app-dialog[open]');
+      await dialog.waitFor();
+      const architecture=dialog.locator('[data-field="appOptions.'+browser.id+'.architecture"]');
+      assert.equal(await architecture.inputValue(),'x64');
+      assert.deepEqual(await architecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),browser.architectures);
+      assert.equal(await dialog.locator('#appsettings [data-field]').count(),browser.fields);
+      if(browser.id==='MozillaFirefoxEnterprise'){
+        const help=dialog.locator('.field-help-toggle');
+        assert.equal(await help.count(),2);
+        for(const toggle of await help.all())assert.deepEqual(await toggle.evaluate(iconStyle),standardHelpStyle);
+        const channel=dialog.getByRole('button',{name:'Help: Firefox channel'});
+        await channel.click();
+        await opened('#help-firefoxChannel');
+        assert.match(await dialog.locator('#help-body-firefoxChannel').textContent(),/ESR:.*Longer support cycle/);
+        await page.keyboard.press('Escape');
+        await dialog.locator('#help-firefoxChannel').waitFor({state:'hidden'});
+        const language=dialog.getByRole('button',{name:'Help: Firefox language'});
+        await language.click();
+        await opened('#help-firefoxLanguage');
+        assert.match(await dialog.locator('#help-body-firefoxLanguage').textContent(),/en-US.*nl.*de/);
+        await page.keyboard.press('Escape');
+        await dialog.locator('#help-firefoxLanguage').waitFor({state:'hidden'});
+      }
+      assert.equal(await dialog.locator('.appdetail,[data-field$=".timeout"],[data-field$=".packageUri"]').count(),0);
+      assert.match((await dialog.locator('#app-save').textContent()).trim(),/^Add to deployment$/i);
+      await dialog.locator('#app-cancel').click();
+      await dialog.waitFor({state:'hidden'});
+    }
     await page.locator('#workspace-search').fill('7-Zip');
     assert.equal(await items.locator('article').count(),1);
     const beforeSelect=(await layout())[0];
@@ -1222,6 +1268,7 @@ const server=http.createServer(async(req,res)=>{
     await cards.first().locator('[data-action="add"]').click({position:{x:24,y:24}});
     await page.locator('#app-dialog[open]').waitFor();
     await checkModalActions(page.locator('#app-cancel'),page.locator('#app-save'));
+    assert.equal(await page.locator('#app-dialog[open] [data-field$=".timeout"]').count(),0);
     await page.locator('#app-cancel').click();
     assert.equal(await cards.first().locator('[data-action="add"]').count(),1);
     await cards.first().locator('[data-action="add"]').click();

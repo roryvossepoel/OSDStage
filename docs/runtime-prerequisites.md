@@ -21,10 +21,11 @@ Add-OSDStageDotNetRuntime -RuntimeType Desktop -Channel 10.0 -Architecture x64
 Normally choose Runtime **or** Desktop for the same channel and architecture;
 Desktop already includes the ordinary runtime. Different .NET channels and
 architectures may coexist. `-Channel` defaults to `10.0`; `-RuntimeType` defaults
-to `Desktop`. All four runtime Add/Sync cmdlets require `-Architecture x86`
-or `-Architecture x64`. There is no default or combined architecture selection.
-Separate explicit calls remain separate deployment items. Native ARM64 runtimes are not included
-in this addition. Legacy .NET Framework, ASP.NET Core, SDKs, Java and older
+to `Desktop`. All four runtime Add/Sync cmdlets require an explicit `-Architecture`
+value: `x86`, `x64` or `arm64`. There is no default or combined architecture selection.
+Separate explicit calls remain separate deployment items. Native ARM64 runtimes use
+Microsoft's official installers and still require physical deployment validation.
+Legacy .NET Framework, ASP.NET Core, SDKs, Java and older
 Visual C++ runtime families such as 2013 are separate products and are not installed.
 
 Runtime staging puts these prerequisites before app entries while

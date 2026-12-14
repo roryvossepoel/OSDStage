@@ -78,20 +78,21 @@ Describe 'Built-in cache staging aligns with DeviceManifest runtime paths' {
     It 'stages Chrome and Firefox MSI files at their manifest paths' {
         InModuleScope OSDStage {
             foreach ($case in @(
-                @{ Id='GoogleChromeEnterprise'; Command='Add-OSDStageGoogleChromeEnterpriseInternal'; Relative='BuiltIn\GoogleChromeEnterprise\x64' },
-                @{ Id='MozillaFirefoxEnterprise'; Command='Add-OSDStageMozillaFirefoxEnterpriseInternal'; Relative='BuiltIn\MozillaFirefoxEnterprise\Rapid\x64\en-US' }
+                @{ Id='GoogleChromeEnterprise'; Command='Add-OSDStageGoogleChromeEnterpriseInternal'; Relative='BuiltIn\GoogleChromeEnterprise\x64'; Architecture='x64' },
+                @{ Id='GoogleChromeEnterprise'; Command='Add-OSDStageGoogleChromeEnterpriseInternal'; Relative='BuiltIn\GoogleChromeEnterprise\arm64'; Architecture='arm64' },
+                @{ Id='MozillaFirefoxEnterprise'; Command='Add-OSDStageMozillaFirefoxEnterpriseInternal'; Relative='BuiltIn\MozillaFirefoxEnterprise\Rapid\x64\en-US'; Architecture='x64' }
             )) {
-                $usb = Join-Path $TestDrive "$($case.Id)Usb"
-                $windows = Join-Path $TestDrive "$($case.Id)Windows"
+                $usb = Join-Path $TestDrive "$($case.Id)$($case.Architecture)Usb"
+                $windows = Join-Path $TestDrive "$($case.Id)$($case.Architecture)Windows"
                 $source = Join-Path $usb (Join-Path $case.Relative 'vendor-installer.msi')
                 New-Item -ItemType Directory -Path (Split-Path $source -Parent),$windows -Force | Out-Null
                 Set-Content -LiteralPath $source -Value $case.Id -Encoding Ascii
-                Set-OSDStageTestPayloadInfo -Path $source -Id $case.Id
+                Set-OSDStageTestPayloadInfo -Path $source -Id $case.Id -Architecture $case.Architecture
                 $params = @{
                     CachePath = $usb
                     WindowsPath = $windows
                     PackageUri = 'https://example.invalid/vendor-installer.msi'
-                    Architecture = 'x64'
+                    Architecture = $case.Architecture
                     Confirm = $false
                 }
                 & $case.Command @params | Out-Null

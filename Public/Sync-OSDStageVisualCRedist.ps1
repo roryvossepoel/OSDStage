@@ -1,7 +1,7 @@
 function Sync-OSDStageVisualCRedist {
     [CmdletBinding(SupportsShouldProcess)]
     param(
-        [Parameter(Mandatory)][ValidateSet('x86','x64')][string]$Architecture,
+        [Parameter(Mandatory)][ValidateSet('x86','x64','arm64')][string]$Architecture,
         [ValidateRange(0, [double]::MaxValue)][double]$MinimumFreeSpaceGB = 1
     )
     if (Test-OSDStageWinPE) { throw 'Use Add-OSDStageVisualCRedist in WinPE; synchronization requires full Windows.' }

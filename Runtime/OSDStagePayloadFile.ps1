@@ -161,7 +161,7 @@ function Get-OSDStageBuiltInPayloadSpec {
             if ($id -eq 'CMTraceOpen') { return }
             switch ($id) {
                 'GoogleChromeEnterprise' {
-                    if ($architecture -notin @('x86','x64')) { throw 'Invalid Chrome architecture.' }
+                    if ($architecture -notin @('x86','x64','arm64')) { throw 'Invalid Chrome architecture.' }
                 }
                 'MozillaFirefoxEnterprise' {
                     if ($architecture -notin @('x86','x64') -or [string]$App.Channel -notin @('Rapid','ESR') -or

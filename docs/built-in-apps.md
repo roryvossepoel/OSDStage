@@ -29,14 +29,14 @@ App installers default to x64. Visual C++ and .NET require an explicit architect
 | [Microsoft Company Portal](microsoft-company-portal.md) | x64, arm64 | Preinstall Kit and provisioning |
 | [CMTrace Open](cmtrace-open.md) | x64, arm64 | Update-check setting and timeout |
 | [Adobe Acrobat Unified](adobe-acrobat.md) | x64, x86 | Architecture and timeout |
-| [Google Chrome Enterprise](google-chrome.md) | x64, x86 | Architecture |
+| [Google Chrome Enterprise](google-chrome.md) | x64, x86, arm64 | Architecture |
 | [Mozilla Firefox Enterprise](mozilla-firefox.md) | x64, x86 | Rapid/ESR channel and language |
 | [Cisco Webex](cisco-webex.md) | x64, arm64 | MSI options and sign-in hints |
 | [Zoom Workplace](zoom-workplace.md) | x64, arm64 | SSO host, shortcut and settings |
 | [7-Zip](7zip.md) | x64, x86, arm64 | Architecture and timeout |
 | [Visual Studio Code](visual-studio-code.md) | x64, arm64 | Stable system installer |
-| [Visual C++ v14](runtime-prerequisites.md) | x64, x86 | Explicit architecture |
-| [.NET Runtime / Desktop Runtime](runtime-prerequisites.md) | x64, x86 | Runtime type, channel and explicit architecture |
+| [Visual C++ v14](runtime-prerequisites.md) | x64, x86, arm64 | Explicit architecture |
+| [.NET Runtime / Desktop Runtime](runtime-prerequisites.md) | x64, x86, arm64 | Runtime type, channel and explicit architecture |
 
 ## Optional cache preparation
 

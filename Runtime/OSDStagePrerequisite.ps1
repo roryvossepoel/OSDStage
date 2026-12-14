@@ -3,7 +3,7 @@
 function Get-OSDStagePrerequisiteSpec {
     param(
         [Parameter(Mandatory)][ValidateSet('VisualCRedist','DotNetRuntime')][string]$Family,
-        [Parameter(Mandatory)][ValidateSet('x86','x64')][string]$Architecture,
+        [Parameter(Mandatory)][ValidateSet('x86','x64','arm64')][string]$Architecture,
         [ValidateSet('Runtime','Desktop')][string]$RuntimeType = 'Desktop',
         [string]$Channel = '10.0'
     )

@@ -81,7 +81,8 @@
       "SyncCommand": "Sync-OSDStageGoogleChromeEnterprise",
       "Architectures": [
         "x64",
-        "x86"
+        "x86",
+        "arm64"
       ],
       "DefaultArchitecture": "x64",
       "CachePath": "BuiltIn/GoogleChromeEnterprise/<architecture>",
@@ -196,7 +197,8 @@
       "SyncCommand": "Sync-OSDStageVisualCRedist",
       "Architectures": [
         "x86",
-        "x64"
+        "x64",
+        "arm64"
       ],
       "DefaultArchitecture": null,
       "CachePath": "BuiltIn/VisualCRedist/<architecture>",
@@ -215,7 +217,8 @@
       "SyncCommand": "Sync-OSDStageDotNetRuntime",
       "Architectures": [
         "x86",
-        "x64"
+        "x64",
+        "arm64"
       ],
       "DefaultArchitecture": null,
       "CachePath": "BuiltIn/DotNetRuntime/<runtime-type>/<channel>/<architecture>",

@@ -40,6 +40,29 @@ Describe 'Runtime selection and staging' {
             Should -Invoke Get-OSDStagePrerequisiteRelease -Times 0 -Exactly
         }
     }
+    It 'stages separate ARM64 runtime variants without acquiring installers in WinPE' {
+        InModuleScope OSDStage {
+            Mock Resolve-OSDStageWindowsPath { $WindowsPath }
+            Mock Get-OSDStageCachePath { throw 'No cache' }
+            Mock Get-OSDStagePrerequisiteRelease { throw 'Must not download in WinPE' }
+            $windows = Join-Path $TestDrive 'Arm64Windows'
+            New-Item -ItemType Directory $windows -Force | Out-Null
+            Add-OSDStageVisualCRedist -WindowsPath $windows -Architecture arm64
+            Add-OSDStageDotNetRuntime -WindowsPath $windows -Channel 10.0 -RuntimeType Desktop -Architecture arm64
+            Add-OSDStageDotNetRuntime -WindowsPath $windows -Channel 10.0 -RuntimeType Runtime -Architecture arm64
+            $manifest = Get-Content (Join-Path $windows 'Windows/Temp/OSDStage/DeviceManifest.json') -Raw | ConvertFrom-Json
+            @($manifest.Packages).Count | Should -Be 3
+            $manifest.Packages.Id | Should -Contain 'VisualCRedist-arm64'
+            $manifest.Packages.Id | Should -Contain 'DotNetRuntime-Desktop-10.0-arm64'
+            $manifest.Packages.Id | Should -Contain 'DotNetRuntime-Runtime-10.0-arm64'
+            foreach ($entry in $manifest.Packages) {
+                $entry.Architecture | Should -Be 'arm64'
+                $entry.PayloadExtension | Should -Be '.exe'
+                $entry.PayloadRoot.Replace('\','/') | Should -Match '/arm64$'
+            }
+            Should -Invoke Get-OSDStagePrerequisiteRelease -Times 0 -Exactly
+        }
+    }
     It 'does not stage with WhatIf' {
         InModuleScope OSDStage {
             Mock Resolve-OSDStageWindowsPath { $WindowsPath }
@@ -79,6 +102,21 @@ Describe 'Runtime release selection and transaction integrity' {
             $script:metadata.releases[0].runtime = [pscustomobject]@{version='10.0.1';files=@([pscustomobject]@{name='dotnet-runtime-win-x86.exe';rid='win-x86';url='https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.1/dotnet-runtime-10.0.1-win-x86.exe';hash=$script:hash})}
             $runtime = Get-OSDStagePrerequisiteSpec -Family DotNetRuntime -Architecture x86 -RuntimeType Runtime -Channel 10.0
             (Get-OSDStagePrerequisiteRelease -Spec $runtime).PackageUri | Should -Match '/Runtime/10.0.1/dotnet-runtime-10.0.1-win-x86.exe$'
+        }
+    }
+    It 'selects ARM64 desktop and standalone runtime EXEs using official metadata' {
+        InModuleScope OSDStage {
+            foreach ($type in @('Runtime','Desktop')) {
+                $spec = Get-OSDStagePrerequisiteSpec -Family DotNetRuntime -Architecture arm64 -RuntimeType $type -Channel 10.0
+                $segment = if ($type -eq 'Desktop') { 'WindowsDesktop' } else { 'Runtime' }
+                $prefix = if ($type -eq 'Desktop') { 'windowsdesktop-runtime' } else { 'dotnet-runtime' }
+                $kind = if ($type -eq 'Desktop') { 'windowsdesktop' } else { 'runtime' }
+                $url = "https://builds.dotnet.microsoft.com/dotnet/$segment/10.0.1/$prefix-10.0.1-win-arm64.exe"
+                $script:metadata.releases[0].$kind = [pscustomobject]@{version='10.0.1';files=@([pscustomobject]@{name="$prefix-win-arm64.exe";rid='win-arm64';url=$url;hash=$script:hash})}
+                $release = Get-OSDStagePrerequisiteRelease -Spec $spec
+                $release.PackageUri | Should -BeExactly $url
+                $release.Sha512 | Should -Be $script:hash
+            }
         }
     }
     It 'rejects preview, foreign URL, missing digest and duplicate installers' {

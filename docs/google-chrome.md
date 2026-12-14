@@ -4,14 +4,15 @@
 
 **Stage in WinPE after OSDCloud; install during SetupComplete.** Sync examples are optional cache preparation on full Windows.
 
-Google Chrome Enterprise uses Google's official Enterprise MSI directly from Google's download infrastructure. x64 is the default and x86 is optional. Google documents Windows Enterprise deployment with both 64-bit and 32-bit MSI packages.
+Google Chrome Enterprise uses Google's official Enterprise MSI directly from Google's download infrastructure. x64 is the default. x86 and native ARM64 are also supported using the matching vendor-hosted Enterprise MSI. ARM64 deployment still requires field validation.
 
 ```powershell
 # x64 default
 Add-OSDStageGoogleChromeEnterprise
 
-# optional x86
+# optional x86 or ARM64
 Add-OSDStageGoogleChromeEnterprise -Architecture x86
+Add-OSDStageGoogleChromeEnterprise -Architecture arm64
 ```
 
 Cache layout:
@@ -21,8 +22,11 @@ BuiltIn\GoogleChromeEnterprise\
 ├── x64\
 │   ├── googlechromestandaloneenterprise64.msi
 │   └── CacheInfo.json
-└── x86\
-    ├── googlechromestandaloneenterprise.msi
+├── x86\
+│   ├── googlechromestandaloneenterprise.msi
+│   └── CacheInfo.json
+└── arm64\
+    ├── googlechromestandaloneenterprise_arm64.msi
     └── CacheInfo.json
 ```
 
@@ -39,6 +43,7 @@ Run the matching Sync command on full Windows; choose the variant used by your d
 ```powershell
 Sync-OSDStageGoogleChromeEnterprise
 Sync-OSDStageGoogleChromeEnterprise -Architecture x86
+Sync-OSDStageGoogleChromeEnterprise -Architecture arm64
 ```
 
 [Cache and validation details](built-in-acquisition.md) · [Troubleshooting](faq.md)

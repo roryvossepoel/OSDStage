@@ -217,8 +217,11 @@ try {
         @{ Id='VisualStudioCode-x64'; Kind='VSCode'; Extension='.exe'; Uri='' }
         @{ Id='VisualCRedist-x86'; Kind='VC'; Architecture='x86'; Extension='.exe'; Uri='' }
         @{ Id='VisualCRedist-x64'; Kind='VC'; Architecture='x64'; Extension='.exe'; Uri='' }
+        @{ Id='VisualCRedist-arm64'; Kind='VC'; Architecture='arm64'; Extension='.exe'; Uri='' }
         @{ Id='DotNet-Runtime-10.0-x86'; Kind='DotNet'; Architecture='x86'; RuntimeType='Runtime'; Extension='.exe'; Uri='' }
         @{ Id='DotNet-Desktop-10.0-x64'; Kind='DotNet'; Architecture='x64'; RuntimeType='Desktop'; Extension='.exe'; Uri='' }
+        @{ Id='DotNet-Runtime-10.0-arm64'; Kind='DotNet'; Architecture='arm64'; RuntimeType='Runtime'; Extension='.exe'; Uri='' }
+        @{ Id='DotNet-Desktop-10.0-arm64'; Kind='DotNet'; Architecture='arm64'; RuntimeType='Desktop'; Extension='.exe'; Uri='' }
     )
     Write-Host '2. Checking vendor metadata and payload response headers...' -ForegroundColor Cyan
     $results = [Collections.Generic.List[object]]::new()
