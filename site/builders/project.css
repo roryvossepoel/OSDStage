@@ -375,7 +375,11 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .component-list-feedback{color:#aa473c;font-weight:400;font-size:.875rem;line-height:1.5;margin:6px 0 0;overflow-wrap:anywhere}
 .builder-dialog .component-list-feedback:empty{display:none}
 
-/* Compact Wi-Fi choices: native radios, masked password, no extra panels. */
+/* Compact Wi-Fi choices: native radios, masked password and credential warning. */
+.builder-dialog .wifi-credential-warning{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:0 0 16px;border:1px solid #b68b49;border-radius:8px;background:color-mix(in srgb,var(--paper) 94%,#d99b37);color:var(--ink);font-size:.875rem;line-height:1.5}
+.builder-dialog .wifi-credential-warning svg{width:20px;height:20px;flex:none;margin-top:1px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#b08038}
+.builder-dialog .wifi-credential-warning strong{font-weight:650}
+.builder-dialog .dialog-body .wifi-credential-warning p{margin:2px 0 0}
 .builder-dialog .component-help-field{font-weight:600}
 .builder-dialog .wifi-password-options{border:0;padding:0;margin:18px 0 8px;min-width:0}
 .builder-dialog .wifi-password-options legend{font-weight:600;padding:0;margin-bottom:6px}
