@@ -67,7 +67,7 @@ const WorkspaceCode=(()=>{
           section(code,'Repository applications',repository.map(format));
         }else{
           const cfg=B.state(key,state),lines=[];
-          if(key==='wifi'&&cfg.wifiMode==='settings'&&cfg.wifiSecurity!=='Open')lines.push(indent+"$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
+          if(key==='wifi'&&C.wifiPasswordPrompt(cfg))lines.push(indent+"$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
           lines.push(...B.commands(key,state).filter(c=>c.name!=='Test-OSDStageRepositoryAvailability').map(format));
           section(code,D.title(key),lines);
         }
