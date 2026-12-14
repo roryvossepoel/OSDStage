@@ -24,14 +24,17 @@ function check(label,path){return `<label class="inlinecheck"><input data-field=
 function notice(text){return `<div class="notice">${text}</div>`}
 const newRows={registry:()=>({path:'',name:'',type:'DWord',value:'',view:'Registry64'}),variables:()=>({name:'',value:'',action:'Set',expand:false}),fileOperations:()=>({action:'Copy',path:'',source:'',content:'',encoding:'UTF8',force:false,recurse:false}),services:()=>({name:'',startup:'',state:'',timeout:30}),files:()=>({action:'Copy',path:'',source:'',content:'',encoding:'UTF8',force:false}),directories:()=>({action:'Create',path:'',recurse:false,force:false}),associations:()=>({identifiers:'',progId:'',appName:''}),startPins:()=>({kind:'desktopAppId',value:''}),taskbarPins:()=>({kind:'desktopAppId',value:''})};
 if(type==='registry'&&!state.registry.length)state.registry.push(newRows.registry());
-if(type==='variables'&&!state.variables.length&&!state.appendPath)state.variables.push(newRows.variables());
+if(type==='variables'&&!state.variables.length)state.variables.push(newRows.variables());
 if(type==='services'&&!state.services.length)state.services.push(newRows.services());
 if(type==='associations'&&associationMode==='rules'&&!state.associations.length)state.associations.push(newRows.associations());
-if(type==='filesystem'){
+if(type==='folders')newRows.fileOperations=()=>({action:'CreateFolder',path:'',source:'',content:'',encoding:'UTF8',force:false,recurse:false});
+if(['filesystem','files','folders'].includes(type)){
  state.fileOperations=BuilderCore.orderedFileOperations(state).map(r=>({...newRows.fileOperations(),...r}));
  state.files=[];state.directories=[];
  if(!state.fileOperations.length)state.fileOperations.push(newRows.fileOperations());
 }
+if(type==='startmenu'&&!state.startEnabled){state.startEnabled=true;state.startMode='pins';state.startPins=[newRows.startPins()];}
+if(type==='taskbar'&&!state.taskbarEnabled){state.taskbarEnabled=true;state.taskbarPins=[newRows.taskbarPins()];}
 const desktopModes={
  start:!state.startEnabled?'none':state.startMode==='pins'&&!state.startPins.length?'empty':state.startMode,
  taskbar:!state.taskbarEnabled?'none':state.taskbarPins.length?'pins':'empty'
@@ -145,7 +148,7 @@ function registryForm(){
   const p='registry.'+i,id='registry-'+i;
   const header='<div class="registry-entry-heading"><strong>Entry '+(i+1)+'</strong>'+(state.registry.length>1?'<button type="button" class="registry-remove" data-remove="'+p+'" aria-label="Remove entry '+(i+1)+'">Remove</button>':'')+'</div>';
   const path=helpField('Registry key',id+'-path',registryText(id+'-path',p+'.path','HKEY_LOCAL_MACHINE\\SOFTWARE\\Example'),pathHelp);
-  const typeField='<label class="field" for="'+id+'-type">Type'+registrySelect(id+'-type',p+'.type',types)+'</label>';
+  const typeField=plainField('Type',id+'-type',registrySelect(id+'-type',p+'.type',types));
   const view=helpField('Registry view',id+'-view',registrySelect(id+'-view',p+'.view',views),viewHelp);
   let data='';
   if(r.type!=='Key'){
@@ -174,17 +177,20 @@ function syncRegistryPath(input,normalize=false){
  }
 }
 // Shared flat editor layout for the remaining Windows settings.
+function plainField(label,id,control){
+ return '<div class="field component-help-field"><div class="component-list-label"><label for="'+id+'">'+escapeHTML(label)+'</label></div>'+control+'</div>';
+}
 function simpleSelect(label,id,path,choices,hint=''){
  const control=registrySelect(id,path,choices);
- return hint?helpField(label,id,control,hint):'<label class="field" for="'+id+'">'+escapeHTML(label)+control+'</label>';
+ return hint?helpField(label,id,control,hint):plainField(label,id,control);
 }
 function simpleText(label,id,path,placeholder='',hint=''){
  const control=registryText(id,path,placeholder);
- return hint?helpField(label,id,control,hint):'<label class="field" for="'+id+'">'+escapeHTML(label)+control+'</label>';
+ return hint?helpField(label,id,control,hint):plainField(label,id,control);
 }
 function simpleTextarea(label,id,path,placeholder='',hint='',lines=3){
  const control='<textarea id="'+id+'" data-field="'+path+'" rows="'+lines+'" spellcheck="false" autocapitalize="off" placeholder="'+escapeHTML(placeholder)+'">'+escapeHTML(get(path))+'</textarea>';
- return hint?helpField(label,id,control,hint):'<label class="field" for="'+id+'">'+escapeHTML(label)+control+'</label>';
+ return hint?helpField(label,id,control,hint):plainField(label,id,control);
 }
 function simpleNumber(label,id,path,min,max,hint){
  return helpField(label,id,'<input type="number" id="'+id+'" data-field="'+path+'" min="'+min+'" max="'+max+'" step="1" value="'+escapeHTML(get(path))+'">',hint);
@@ -204,14 +210,16 @@ const sourcePathHelp='Supply the source file separately. It must be accessible i
 const destinationPathHelp='Use an absolute local path or a path starting with %SystemDrive%, %SystemRoot%, %windir%, %ProgramData%, %ProgramFiles% or %ProgramFiles(x86)%. These variables are resolved in installed Windows during SetupComplete, not WinPE. UNC paths, wildcards, protected system/deployment locations and reparse points are not supported.';
 function variablesForm(){
  return flatRows('variables','Variable','Add variable',(r,p,id)=>
-  '<div class="fields component-name-action">'+simpleText('Variable name',id+'-name',p+'.name','ToolsRoot','Machine-wide environment variable name. PATH additions use the separate Append to PATH field.')+
+  '<div class="fields component-name-action">'+simpleText('Variable name',id+'-name',p+'.name','ToolsRoot','Machine-wide environment variable name. Use the separate Extend PATH component for PATH additions.')+
   simpleSelect('Action',id+'-action',p+'.action',[['Set','Set'],['Remove','Remove']])+'</div>'+
   (r.action==='Remove'?'':simpleText('Value',id+'-value',p+'.value','%ProgramData%\\Tools')+
-  helpCheck('Expand variable references',p+'.expand',id+'-expand','Allow Windows to expand references such as %ProgramData% or %SystemRoot% when constructing a process environment. The reference itself is stored as REG_EXPAND_SZ; disabled stores literal text.')),{allowEmpty:true})+
-  '<div class="component-section">'+simpleTextarea('Append to PATH','appendPath','appendPath','C:\\Tools\n%ProgramData%\\Tools\\bin','Enter one absolute drive/UNC directory or percent-variable reference per line. Existing machine PATH entries and registry type are preserved; duplicate directories are skipped. Existing processes are not refreshed.',3)+'</div>';
+  helpCheck('Expand variable references',p+'.expand',id+'-expand','Allow Windows to expand references such as %ProgramData% or %SystemRoot% when constructing a process environment. The reference itself is stored as REG_EXPAND_SZ; disabled stores literal text.')));
+}
+function pathForm(){
+ return simpleTextarea('Directories to append','appendPath','appendPath','C:\\Tools\n%ProgramData%\\Tools\\bin','Enter one absolute drive/UNC directory or percent-variable reference per line. Existing machine PATH entries and registry type are preserved; duplicate directories are skipped. Existing processes are not refreshed.',4);
 }
 function filesystemForm(){
- const choices=[['Copy','Copy file'],['Content','Create file'],['RemoveFile','Remove file'],['CreateFolder','Create folder'],['RemoveFolder','Remove folder']];
+ const choices=[...(type!=='folders'?[['Copy','Copy file'],['Content','Create file'],['RemoveFile','Remove file']]:[]),...(type!=='files'?[['CreateFolder','Create folder'],['RemoveFolder','Remove folder']]:[])];
  return flatRows('fileOperations','Operation','Add operation',(r,p,id)=>{
   const folder=r.action.endsWith('Folder'),remove=r.action.startsWith('Remove');
   let body=simpleSelect('Action',id+'-action',p+'.action',choices);
@@ -233,11 +241,11 @@ function servicesForm(){
 }
 function desktopForm(){
  const help='Use an exact Windows application ID, not an OSDStage package ID or display name, or an existing absolute .lnk shortcut path. The referenced application must be installed before sign-in. Pins do not install applications.';
- return ['start','taskbar'].map(area=>{
+ return (type==='startmenu'?['start']:type==='taskbar'?['taskbar']:['start','taskbar']).map(area=>{
   const start=area==='start',mode=desktopModes[area],key=start?'startPins':'taskbarPins';
-  const label=start?'Start menu':'Taskbar';
+  const label=type==='desktop'?(start?'Start menu':'Taskbar'):start?'Configuration source':'Pin list';
   const info=start?'Applied once per user. Users can personalize the Start menu afterwards. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Requests replacement of default taskbar app pins through native Windows policy and PinGeneration. Windows may add other pins. This is not applyOnce. Requires Windows 11 business editions, build 26100.4770 or later.';
-  const modes=[['none','Not configured'],['pins','Configure pins'],...(start?[['json','Use JSON file'],['inline','Enter JSON']]:[]),['empty','Empty pin list']];
+  const modes=[...(type==='desktop'?[['none','Not configured']]:[]),['pins','Configure pins'],...(start?[['json','Use JSON file'],['inline','Enter JSON']]:[]),['empty','Empty pin list']];
   let body=helpField(label,area+'-mode','<select id="'+area+'-mode" data-desktop-area="'+area+'">'+modes.map(([v,t])=>'<option value="'+v+'"'+(mode===v?' selected':'')+'>'+t+'</option>').join('')+'</select>',info);
   if(start&&mode!=='none')body+='<p class="component-caption">Applied once per user.</p>';
   if(mode==='pins')body+=flatRows(key,'Pin','Add pin',(r,p,id)=>
@@ -275,9 +283,10 @@ function form(){switch(type){
  case 'wifi':return wifiForm();
  case 'registry':return registryForm();
  case 'variables':return variablesForm();
- case 'filesystem':return filesystemForm();
+ case 'path':return pathForm();
+ case 'filesystem':case 'files':case 'folders':return filesystemForm();
  case 'services':return servicesForm();
- case 'desktop':return desktopForm();
+ case 'desktop':case 'startmenu':case 'taskbar':return desktopForm();
  case 'associations':return associationsForm();
  case 'features':return featuresForm();
  case 'capabilities':return capabilitiesForm();
@@ -293,7 +302,7 @@ function render(){
  const documentation=$('component-documentation');
  if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
  FoundationHelp.close();
- $('component-form').innerHTML=form()+(['variables','filesystem','services','desktop','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
+ $('component-form').innerHTML=form()+(['variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
  if(type==='wifi'){
   if($('wifiPassword'))$('wifiPassword').value=state.wifiPassword||'';
   $('component-form').querySelectorAll('input[name="wifiPasswordMode"]').forEach(input=>input.onchange=()=>{
@@ -305,11 +314,11 @@ function render(){
   });
   FoundationHelp.mount($('component-form'));
  }
- if(['registry','variables','filesystem','services','desktop','associations','updates'].includes(type))FoundationHelp.mount($('component-form'));
+ if(['registry','variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type))FoundationHelp.mount($('component-form'));
  $('component-form').querySelectorAll('[data-field]').forEach(el=>{const change=el.tagName==='SELECT'||el.type==='checkbox';el[change?'onchange':'oninput']=()=>{
   const p=el.dataset.field;set(p,el.type==='checkbox'?el.checked:(p.endsWith('.timeout')||p==='updateTimeout')?Number(el.value):el.value);
   if(type==='registry'&&p.endsWith('.path'))syncRegistryPath(el);
-  if(type==='filesystem'&&p.endsWith('.action')){
+  if(['filesystem','files','folders'].includes(type)&&p.endsWith('.action')){
    const row=state.fileOperations[Number(p.split('.')[1])];row.force=false;row.recurse=false;
   }
   if(type==='services'&&p.endsWith('.startup')){
@@ -403,11 +412,14 @@ function updateOutput(){
   $('capabilities-add').setAttribute('aria-invalid',String(conflict||add.some(name=>!B.validCapabilityName(name))));
   $('capabilities-remove').setAttribute('aria-invalid',String(conflict||remove.some(name=>!B.validCapabilityName(name))));
   $('component-errors').textContent='';
- }else if(['variables','filesystem','services','desktop','associations','updates'].includes(type)){
+ }else if(['variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type)){
   const untouched=(type==='variables'&&!state.appendPath&&state.variables.every(r=>!r.name&&!r.value&&r.action==='Set'&&!r.expand))||
-   (type==='filesystem'&&state.fileOperations.every(r=>!r.path&&!r.source&&!r.content))||
+   (type==='path'&&!state.appendPath)||
+   (['filesystem','files','folders'].includes(type)&&state.fileOperations.every(r=>!r.path&&!r.source&&!r.content))||
    (type==='services'&&state.services.every(r=>!r.name&&!r.startup&&!r.state&&r.timeout===30))||
    (type==='desktop'&&!state.startEnabled&&!state.taskbarEnabled)||
+   (type==='startmenu'&&desktopModes.start==='pins'&&state.startPins.every(r=>!r.value))||
+   (type==='taskbar'&&desktopModes.taskbar==='pins'&&state.taskbarPins.every(r=>!r.value))||
    (type==='associations'&&!state.associationXml&&!state.associationInlineXml&&state.associations.every(r=>!r.identifiers&&!r.progId&&!r.appName));
   const visibleErrors=untouched?[]:errors.filter(e=>e.message!=='Add at least one configuration item.');
   $('settings-input-message').textContent=[...new Set(visibleErrors.map(e=>e.message))].join(' ');
