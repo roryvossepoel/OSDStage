@@ -293,7 +293,7 @@ function render(){
  const documentation=$('component-documentation');
  if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
  FoundationHelp.close();
- $('component-form').innerHTML=form();
+ $('component-form').innerHTML=form()+(['variables','filesystem','services','desktop','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
  if(type==='wifi'){
   if($('wifiPassword'))$('wifiPassword').value=state.wifiPassword||'';
   $('component-form').querySelectorAll('input[name="wifiPasswordMode"]').forEach(input=>input.onchange=()=>{
@@ -402,6 +402,15 @@ function updateOutput(){
   $('capabilities-input-message').textContent=[...new Set(visibleErrors)].join(' ');
   $('capabilities-add').setAttribute('aria-invalid',String(conflict||add.some(name=>!B.validCapabilityName(name))));
   $('capabilities-remove').setAttribute('aria-invalid',String(conflict||remove.some(name=>!B.validCapabilityName(name))));
+  $('component-errors').textContent='';
+ }else if(['variables','filesystem','services','desktop','associations','updates'].includes(type)){
+  const untouched=(type==='variables'&&!state.appendPath&&state.variables.every(r=>!r.name&&!r.value&&r.action==='Set'&&!r.expand))||
+   (type==='filesystem'&&state.fileOperations.every(r=>!r.path&&!r.source&&!r.content))||
+   (type==='services'&&state.services.every(r=>!r.name&&!r.startup&&!r.state&&r.timeout===30))||
+   (type==='desktop'&&!state.startEnabled&&!state.taskbarEnabled)||
+   (type==='associations'&&!state.associationXml&&!state.associationInlineXml&&state.associations.every(r=>!r.identifiers&&!r.progId&&!r.appName));
+  const visibleErrors=untouched?[]:errors.filter(e=>e.message!=='Add at least one configuration item.');
+  $('settings-input-message').textContent=[...new Set(visibleErrors.map(e=>e.message))].join(' ');
   $('component-errors').textContent='';
  }else $('component-errors').innerHTML=errors.length?'<div class="validation">'+errors.map(e=>'<p>'+escapeHTML(e.message)+'</p>').join('')+'</div>':'';
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';
