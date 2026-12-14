@@ -475,3 +475,6 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .app-stacked-fields [aria-invalid=true]{border-color:#a52a2a}
 /* Application documentation shares the Windows component footer. */
 #app-dialog .dialog-actions .remove-app{margin-right:0}
+/* Prerequisite architectures are independent, unboxed choices. */
+.builder-dialog .app-architecture-choices{border:0;padding:0;margin:0;min-width:0;width:100%;display:grid;gap:8px}
+.builder-dialog .app-architecture-choices legend{padding:0;margin:0 0 6px;font-size:1rem;font-weight:600;line-height:1.5}
