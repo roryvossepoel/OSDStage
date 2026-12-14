@@ -8,7 +8,7 @@ const BuilderCore = (() => {
  const okid=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(v)&&!v.includes('..');
  const reserved=['Microsoft365Apps','MicrosoftTeams','Teams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','VisualCRedist','DotNetRuntime','VisualStudioCode','7Zip','ZoomWorkplace','WindowsInboxCleanup'].map(x=>x.toLowerCase());
  const enums={mode:['online','offline'],officeMode:['manual','matchos','xml'],officeArchitecture:['x64','x86'],officeFileFormat:['default','officeOpenXml','openDocument'],source:['builtin','both','repository'],moduleSource:['gallery','local'],final:['None','Reboot','Shutdown'],cleanup:['OnSuccess','Never'],officeChannel:['Current','MonthlyEnterprise','SemiAnnual','CurrentPreview','SemiAnnualPreview','BetaChannel'],officeProduct:['O365ProPlusRetail','O365BusinessRetail'],firefoxChannel:['Rapid','ESR'],dotnetType:['Runtime','Desktop'],wifiMode:['xml','settings'],wifiSecurity:['WPA2Personal','WPA3Personal','Open'],wifiConnection:['Auto','Manual'],wifiPasswordMode:['prompt','inline']};
- const defaults=()=>({schemaVersion:2,baseOnly:false,enableBuiltIns:true,appOptions:Object.fromEntries(Object.entries(APP_OPTIONS).map(([id,defs])=>[id,Object.fromEntries(defs.map(d=>[d.key,d.default]))])),mode:'online',officeMode:'manual',officeFallback:'en-us',officeXmlPath:'',officeVersion:'',officeRemoveMsi:false,officeAcceptEula:true,officeFileFormat:'default',officeExtraLanguages:[],officeDevice:false,officeUpdates:true,officeArchitecture:'x64',officeAddonLanguage:'en-us',dotnetRuntime:false,dotnetDesktop:true,driverClasses:'',wifiProfileName:'',files:[],directories:[],associations:[],associationXml:'',startEnabled:false,startMode:'pins',startJson:'',startPins:[],taskbarEnabled:false,taskbarPins:[],inboxEnabled:false,inboxMode:'preset',inboxRemove:'',inboxDiagnose:false,appendPath:'',logPath:'',resultPath:'',source:'builtin',selected:[],moduleSource:'gallery',moduleVersion:'1.0.0',modulePath:'',cache:'OSDCloud',windowsPath:'',catalog:'',repoSelected:[],repoItems:[],skipRefresh:false,officeChannel:'MonthlyEnterprise',officeProduct:'O365ProPlusRetail',officeLanguages:['nl-nl','en-us'],officeShared:false,officeVisio:false,officeProject:false,officeExclude:[],firefoxChannel:'ESR',firefoxLanguage:'en-US',dotnetType:'Desktop',dotnetChannel:'10.0',updates:false,drivers:false,scanOnly:false,updateTimeout:30,final:'None',cleanup:'OnSuccess',preventSleep:true,wifi:false,wifiMode:'xml',wifiPath:'',wifiSSID:'',wifiSecurity:'WPA2Personal',wifiConnection:'Auto',wifiHidden:false,wifiPasswordMode:'prompt',registry:[],certificates:[],variables:[],services:[],featuresEnable:'',featuresDisable:'',capabilitiesAdd:'',capabilitiesRemove:''});
+ const defaults=()=>({schemaVersion:2,baseOnly:false,enableBuiltIns:true,appOptions:Object.fromEntries(Object.entries(APP_OPTIONS).map(([id,defs])=>[id,Object.fromEntries(defs.map(d=>[d.key,d.default]))])),mode:'online',officeMode:'manual',officeFallback:'en-us',officeXmlPath:'',officeVersion:'',officeRemoveMsi:false,officeAcceptEula:true,officeFileFormat:'default',officeExtraLanguages:[],officeDevice:false,officeUpdates:true,officeArchitecture:'x64',officeAddonLanguage:'en-us',dotnetRuntime:false,dotnetDesktop:true,driverClasses:'',driverClassMode:'',wifiProfileName:'',files:[],directories:[],fileOperations:[],associations:[],associationXml:'',associationInlineXml:'',startEnabled:false,startMode:'pins',startJson:'',startInlineJson:'',startPins:[],taskbarEnabled:false,taskbarPins:[],inboxEnabled:false,inboxMode:'preset',inboxRemove:'',inboxDiagnose:false,appendPath:'',logPath:'',resultPath:'',source:'builtin',selected:[],moduleSource:'gallery',moduleVersion:'1.0.0',modulePath:'',cache:'OSDCloud',windowsPath:'',catalog:'',repoSelected:[],repoItems:[],skipRefresh:false,officeChannel:'MonthlyEnterprise',officeProduct:'O365ProPlusRetail',officeLanguages:['nl-nl','en-us'],officeShared:false,officeVisio:false,officeProject:false,officeExclude:[],firefoxChannel:'ESR',firefoxLanguage:'en-US',dotnetType:'Desktop',dotnetChannel:'10.0',updates:false,drivers:false,scanOnly:false,updateTimeout:30,final:'None',cleanup:'OnSuccess',preventSleep:true,wifi:false,wifiMode:'xml',wifiPath:'',wifiSSID:'',wifiSecurity:'WPA2Personal',wifiConnection:'Auto',wifiHidden:false,wifiPasswordMode:'prompt',registry:[],certificates:[],variables:[],services:[],featuresEnable:'',featuresDisable:'',capabilitiesAdd:'',capabilitiesRemove:''});
  function url(v,base){let u;try{u=new URL(v,base)}catch{throw Error('Enter a valid HTTP(S) catalog or manifest URL.')}if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('Only HTTP(S) URLs without embedded usernames or passwords are supported.');return u.href}
  function parseCatalog(data){if(!data||String(data.SchemaVersion)!=='2'||!Array.isArray(data.Packages))throw Error('Expected an OSDStage schema 2 catalog with a Packages array.');const seen=new Set(),aliases=new Set();let result=data.Packages.map(p=>{if(!p||!okid(p.Id))throw Error('The catalog contains an invalid package ID.');const k=p.Id.toLowerCase();if(seen.has(k))throw Error('Duplicate package ID: '+p.Id);seen.add(k);if(!Array.isArray(p.Architectures)||!p.Architectures.length)throw Error('Missing architecture variants for '+p.Id);let arches=new Set();const variants=p.Architectures.map(v=>{if(!v||!['x64','x86','arm64','any'].includes(v.Architecture)||arches.has(v.Architecture)||typeof v.Manifest!=='string'||!v.Manifest.trim())throw Error('Invalid or duplicate architecture variant for '+p.Id);arches.add(v.Architecture);return {Architecture:v.Architecture,Manifest:v.Manifest}});const variant=variants.find(v=>v.Architecture==='x64')||variants.find(v=>v.Architecture==='any');if(p.Aliases!==undefined&&(!Array.isArray(p.Aliases)||!p.Aliases.every(okid)))throw Error('Invalid aliases for '+p.Id);return {id:p.Id,name:p.Id,aliases:p.Aliases||[],architecture:variant?.Architecture||'',manifest:variant?.Manifest||'',version:'',type:'Package',status:variant?'index':'incompatible',error:variant?'':'No x64 or any variant',blocked:reserved.includes(k),verified:false}});for(const p of result)for(const a of p.aliases){let k=a.toLowerCase();if(seen.has(k)||aliases.has(k))throw Error('Conflicting alias: '+a);aliases.add(k)}return result}
  function manifest(item,m){if(!m||String(m.SchemaVersion)!=='2'||typeof m.Id!=='string'||m.Id.toLowerCase()!==item.id.toLowerCase())throw Error('Manifest ID or schema does not match the catalog.');if(m.Architecture!==item.architecture)throw Error('Manifest architecture does not match the catalog.');if(typeof m.Version!=='string'||!m.Version.trim())throw Error('Manifest version is missing.');const types=['App','Script','Font','Certificate','Driver'];const type=m.PackageType||'App';if(!types.includes(type))throw Error('Unsupported package type.');if(!m.Payload||(m.Payload.FileName||'Package.zip')!=='Package.zip'||!/^[a-f\d]{64}$/i.test(m.Payload.Sha256||''))throw Error('Manifest must reference Package.zip with a SHA-256.');if(type==='Certificate'&&!['Root','CA'].includes(m.CertificateStore))throw Error('CertificateStore must be Root or CA.');return {...item,name:typeof m.DisplayName==='string'&&m.DisplayName.trim()?m.DisplayName:item.id,version:m.Version,type,status:'ready',verified:true,error:''}}
@@ -73,7 +73,84 @@ const BuilderCore = (() => {
   if(identity.length>32772)throw Error('Registry key path is too long.');
   return {path:converted?root+':\\'+logical:text,view,identity,converted};
  }
- function configCount(s){return s.files.length+s.directories.length+s.associations.length+Number(!!s.associationXml)+Number(s.startEnabled)+Number(s.taskbarEnabled)+Number(s.inboxEnabled)+Number(!!s.appendPath)+Number(s.wifi)+s.registry.length+s.certificates.length+s.variables.length+s.services.length+['featuresEnable','featuresDisable','capabilitiesAdd','capabilitiesRemove'].reduce((n,k)=>n+list(s[k]).length,0)}
+ // Ordered file operations preserve the module's append order. Old projects
+ // keep their original files-first / directories-second behavior.
+ function orderedFileOperations(s){
+  if(s.fileOperations?.length)return s.fileOperations;
+  return [...(s.files||[]).map(r=>({...r,action:['Copy','Content','Remove'].includes(r.action)?(r.action==='Remove'?'RemoveFile':r.action):'Invalid'})),
+   ...(s.directories||[]).map(r=>({...r,action:r.action==='Create'?'CreateFolder':r.action==='Remove'?'RemoveFolder':'Invalid'}))];
+ }
+ const validEnvironmentPath=p=>typeof p==='string'&&p.length<=32766&&p===p.trim()&&!/[;"\x00-\x1f]/.test(p)&&/^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+|%[^%=\\/]+%(?:[\\/]|$))/.test(p);
+ const validDriverClass=p=>typeof p==='string'&&!!p.trim()&&p.length<=256&&p===p.trim()&&!/[\x00-\x1f*?\[\],;]/.test(p);
+ function driverClassList(value){
+  const seen=new Set(),result=[];
+  for(const name of list(value)){const key=name.toLowerCase();if(!seen.has(key)){seen.add(key);result.push(name);}}
+  return result;
+ }
+ const driverClassMode=s=>s.driverClassMode||(driverClassList(s.driverClasses||'').length?'include':'all');
+ const knownDriverClasses=Object.freeze(['Extension','Firmware','Networking','OtherHardware','Printers','Sound','Storage','System','Video']);
+ const malformedUnicode=/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+ function validatePins(rows){
+  if(!Array.isArray(rows))throw Error('Pins must be an array.');
+  const seen=new Set();
+  for(const r of rows){
+   if(!r||!['desktopAppId','packagedAppId','desktopAppLink'].includes(r.kind)||typeof r.value!=='string'||!r.value.trim()||r.value!==r.value.trim()||r.value.length>2048||/[\x00-\x1f]/.test(r.value)||malformedUnicode.test(r.value))throw Error('Pins require a supported type and a nonempty literal ID or shortcut path (maximum 2048 characters).');
+   if(r.kind==='desktopAppLink'?(!targetPath(r.value,true)||!r.value.toLowerCase().endsWith('.lnk')):/[\\/"<>|*?\s]/.test(r.value))throw Error('Use an exact application ID or an absolute .lnk shortcut path.');
+   const key=r.kind+':'+r.value.toLowerCase();if(seen.has(key))throw Error('Duplicate desktop pin.');seen.add(key);
+  }
+  return rows;
+ }
+ function parseStartJson(text){
+  if(typeof text!=='string'||!text.trim())throw Error('Enter a Start layout JSON.');
+  let json;
+  try{json=JSON.parse(text.replace(/^\uFEFF/,''));}catch{throw Error('Invalid Start layout JSON.');}
+  if(!json||typeof json!=='object'||Array.isArray(json)||!Array.isArray(json.pinnedList)||Object.keys(json).some(k=>!['pinnedList','applyOnce'].includes(k)))throw Error('Start JSON must contain a pinnedList array and may contain applyOnce: true.');
+  if(own(json,'applyOnce')&&json.applyOnce!==true)throw Error('applyOnce must be omitted or set to true.');
+  const rows=json.pinnedList.map(pin=>{
+   if(!pin||typeof pin!=='object'||Array.isArray(pin)||Object.keys(pin).length!==1)throw Error('Each pin must have exactly one desktopAppId, packagedAppId or desktopAppLink.');
+   const [kind,value]=Object.entries(pin)[0];return {kind,value};
+  });
+  return validatePins(rows);
+ }
+ const startPinRows=s=>s.startMode==='inline'?parseStartJson(s.startInlineJson):s.startPins;
+ const associationIdentifier=/^(?:\.[\p{L}\p{N}][\p{L}\p{N}._+-]{0,253}|[A-Za-z][A-Za-z0-9+.-]{0,254})$/u;
+ const validXmlText=s=>typeof s==='string'&&!/[\x00-\x1f\uFFFE\uFFFF]/.test(s)&&!malformedUnicode.test(s);
+ function validateAssociationRows(rows){
+  if(!Array.isArray(rows))throw Error('Invalid association list.');
+  const seen=new Set();
+  for(const r of rows){
+   if(!r||typeof r.identifiers!=='string')throw Error('Enter valid extensions or protocols.');
+   const ids=list(r.identifiers);
+   if(!ids.length||ids.some(id=>!associationIdentifier.test(id)))throw Error('Use a file extension with its leading dot or a protocol without a colon.');
+   if(!validXmlText(r.progId)||!r.progId.trim()||r.progId!==r.progId.trim()||r.progId.length>512||/["<>|:/*?]/.test(r.progId)||r.progId.split('\\').some(x=>!x||x==='.'||x==='..'))throw Error('Enter an exact registered ProgId, not a path or command.');
+   if(!validXmlText(r.appName)||!r.appName.trim()||r.appName!==r.appName.trim()||r.appName.length>512)throw Error('Enter an application name of 1–512 characters without control characters.');
+   for(const id of ids){const key=id.toLowerCase();if(seen.has(key))throw Error('Duplicate association identifier: '+id);seen.add(key);}
+  }
+  if(!seen.size||seen.size>2048)throw Error('Specify 1 to 2048 default associations.');
+  return rows;
+ }
+ // Only the browser's inert XML parser is used. DTDs/entities, namespaces,
+ // unexpected nodes/attributes and policy XML are deliberately refused.
+ function parseAssociationXml(text){
+  if(typeof text!=='string'||!text.trim())throw Error('Enter a DefaultAssociations XML.');
+  if(new TextEncoder().encode(text).length>1024*1024)throw Error('Default associations XML must not exceed 1 MiB.');
+  if(/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(text))throw Error('DTDs and custom XML entities are not supported.');
+  if(typeof DOMParser==='undefined')throw Error('XML validation requires the browser Builder.');
+  const doc=new DOMParser().parseFromString(text,'application/xml'),root=doc.documentElement;
+  if(!root||doc.getElementsByTagName('parsererror').length)throw Error('Invalid DefaultAssociations XML.');
+  if(root.nodeName!=='DefaultAssociations'||root.namespaceURI||root.attributes.length)throw Error('Expected DefaultAssociations without namespaces or policy attributes.');
+  const rows=[];
+  for(const node of root.childNodes){
+   if(node.nodeType===8||(node.nodeType===3&&!node.nodeValue.trim()))continue;
+   if(node.nodeType!==1||node.nodeName!=='Association'||node.namespaceURI||node.childNodes.length||node.attributes.length!==3||!['Identifier','ProgId','ApplicationName'].every(k=>node.hasAttribute(k)))throw Error('Only empty Association elements with Identifier, ProgId and ApplicationName are supported.');
+   rows.push({identifiers:node.getAttribute('Identifier'),progId:node.getAttribute('ProgId'),appName:node.getAttribute('ApplicationName')});
+   // XML has exactly one identifier per element; do not treat commas as lists.
+   if(!associationIdentifier.test(rows[rows.length-1].identifiers))throw Error('Invalid XML association identifier.');
+  }
+  return validateAssociationRows(rows);
+ }
+ const associationRows=s=>s.associationInlineXml?parseAssociationXml(s.associationInlineXml):s.associations;
+ function configCount(s){return orderedFileOperations(s).length+s.associations.length+Number(!!s.associationXml)+Number(!!s.associationInlineXml)+Number(s.startEnabled)+Number(s.taskbarEnabled)+Number(s.inboxEnabled)+Number(!!s.appendPath)+Number(s.wifi)+s.registry.length+s.certificates.length+s.variables.length+s.services.length+['featuresEnable','featuresDisable','capabilitiesAdd','capabilitiesRemove'].reduce((n,k)=>n+list(s[k]).length,0)}
  function validate(s,apps){let e=[];const add=(step,msg)=>e.push({step,message:msg});for(const [k,values]of Object.entries(enums))if(!values.includes(s[k]))add(k==='final'||k==='cleanup'?4:0,'Invalid setting: '+k);if(!s.cache.trim()||/[\x00-\x1f]/.test(s.cache))add(0,'Enter a USB cache volume label.');if(s.moduleSource==='gallery'&&s.moduleVersion!=='current'&&!/^\d+\.\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$/.test(s.moduleVersion))add(0,'Enter an exact Gallery version, for example 1.0.0.');if(s.moduleSource==='local'&&(!inputPath(s.modulePath)||!s.modulePath.toLowerCase().endsWith('.psd1')))add(0,'Enter the full local path to OSDStage.psd1.');if(s.windowsPath&&!/^[A-Za-z]:\\(?:Windows\\?)?$/i.test(s.windowsPath))add(0,'Windows path must be a drive root or its Windows folder.');if(s.source!=='builtin'){try{url(s.catalog)}catch{add(0,'Enter the catalog URL used by OSDStage at deployment time.')}for(const id of s.repoSelected){const p=s.repoItems.find(x=>x.id===id);if(!p||!['ready','index'].includes(p.status)||p.blocked)add(1,'Repository package unavailable or reserved: '+id)}if(!s.repoItems.length)add(0,'Load a catalog URL or import a catalog JSON file.');if(!s.repoSelected.length)add(1,'Select at least one repository package, or choose Built-in collection.');}
  const chosen=selected(s,apps);if(chosen.some(a=>!a.Architectures.includes('x64')))add(1,'One selected app does not support x64.');if(s.selected.some(id=>!apps.some(a=>a.Id===id)))add(1,'Unknown built-in app in selection.');if(chosen.some(a=>a.Id==='MozillaFirefoxEnterprise')&&!/^[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?$/.test(s.firefoxLanguage))add(1,'Enter a Firefox locale such as en-US.');if(s.drivers&&!s.updates)add(2,'Drivers require Windows Update.');if(!Number.isInteger(s.updateTimeout)||s.updateTimeout<5||s.updateTimeout>180)add(2,'Update timeout must be between 5 and 180 minutes.');
  if(s.wifi){if(s.wifiMode==='xml'){if(!inputPath(s.wifiPath)||!s.wifiPath.toLowerCase().endsWith('.xml'))add(3,'Enter a Wi-Fi XML path, for example Files\\WiFi.xml.')}else if(!s.wifiSSID||new TextEncoder().encode(s.wifiSSID).length>32||/[\x00-\x1f]/.test(s.wifiSSID))add(3,'Wi-Fi SSID must contain 1–32 UTF-8 bytes.');if(hasInlineWifiPassword(s)&&!validWifiPassword(s.wifiPassword))add(3,'Enter a Wi-Fi password with 8–63 printable ASCII characters.');}
@@ -98,8 +175,14 @@ const BuilderCore = (() => {
   if(r.type==='Binary'&&r.value!==''&&!/^[a-f\d]{2}(?:[ ,\t\r\n]+[a-f\d]{2})*$/i.test(r.value.trim()))add(3,prefix+'Enter hexadecimal byte pairs, for example 01 FF 2A.');
  });
  s.certificates.forEach((r,i)=>{if(!inputPath(r.path)||!/\.(cer|crt|der)$/i.test(r.path)||!['Root','CA'].includes(r.store))add(3,`Certificate ${i+1}: select Root or CA and a public certificate path.`)});
- s.variables.forEach((r,i)=>{if(!r.name.trim()||/[=\x00-\x1f]/.test(r.name)||r.name.toLowerCase()==='path')add(3,`Environment variable ${i+1}: enter a name other than PATH, without '='.`)});
- s.services.forEach((r,i)=>{if(!r.name.trim()||/[\x00-\x1f]/.test(r.name)||!['','Automatic','AutomaticDelayedStart','Manual','Disabled'].includes(r.startup))add(3,`Service ${i+1}: enter a service name and startup mode.`)});
+ s.variables.forEach((r,i)=>{
+  const prefix='Environment variable '+(i+1)+': ';
+  if(typeof r.name!=='string'||!r.name.trim()||r.name!==r.name.trim()||r.name.length>255||/[=\x00-\x1f]/.test(r.name)||r.name.toLowerCase()==='path')add(3,prefix+'Enter a name other than PATH, without equals signs or control characters (maximum 255 characters).');
+  if(!['Set','Remove'].includes(r.action??'Set'))add(3,prefix+'Choose Set or Remove.');
+  if(r.action!=='Remove'&&(typeof r.value!=='string'||r.value.length>32766||r.value.includes('\0')))add(3,prefix+'Enter literal value text of at most 32766 characters without NUL.');
+  if(r.action!=='Remove'&&r.expand!==undefined&&typeof r.expand!=='boolean')add(3,prefix+'Invalid expand option.');
+ });
+ s.services.forEach((r,i)=>{if(typeof r.name!=='string'||!r.name.trim()||r.name!==r.name.trim()||r.name.length>256||/["/\\*?\[\]\x00-\x1f]/.test(r.name)||!['','Automatic','AutomaticDelayedStart','Manual','Disabled'].includes(r.startup??''))add(3,'Service '+(i+1)+': use an exact service name and valid startup type.');});
  const duplicate=(rows,key,label)=>{let seen=new Set;for(const r of rows){let k=key(r).toLowerCase();if(seen.has(k))add(3,'Duplicate '+label+'; keep one definition.');seen.add(k)}};
  duplicate(s.variables,r=>r.name,'environment variable');duplicate(s.services,r=>r.name,'service');
  for(const k of ['featuresEnable','featuresDisable','capabilitiesAdd','capabilitiesRemove'])if(list(s[k]).some(x=>!/^[A-Za-z0-9_.~:-]+$/.test(x)))add(3,'Use valid feature/capability names (one per line).');
@@ -117,7 +200,7 @@ const BuilderCore = (() => {
  for(const r of s.certificates)push('Add-OSDStageCertificate',{Path:inputRef(r.path),Store:r.store});for(const r of s.variables)push('Add-OSDStageEnvironmentVariable',r.action==='Remove'?{Name:r.name,Remove:true}:{Name:r.name,Value:r.value,ExpandString:r.expand});for(const r of s.services)push('Add-OSDStageService',{Name:r.name,...(r.startup?{StartupType:r.startup}:{}),...(r.state?{State:r.state}:{}),TimeoutSeconds:r.timeout||30});
  if(list(s.featuresEnable).length||list(s.featuresDisable).length)push('Add-OSDStageWindowsFeature',{...(list(s.featuresEnable).length?{Enable:list(s.featuresEnable)}:{}),...(list(s.featuresDisable).length?{Disable:list(s.featuresDisable)}:{})});
  for(const [k,action]of [['capabilitiesAdd','Add'],['capabilitiesRemove','Remove']])if(list(s[k]).length)push('Add-OSDStageWindowsCapability',{Name:list(s[k]),Action:action});
- extraCommands(s,push);if(s.updates)push('Add-OSDStageWindowsUpdate',{IncludeDrivers:s.drivers,...(s.drivers&&list(s.driverClasses).length?{DriverClass:list(s.driverClasses)}:{}),ScanOnly:s.scanOnly,TimeoutMinutes:s.updateTimeout});return q;}
+ extraCommands(s,push);if(s.updates)push('Add-OSDStageWindowsUpdate',{IncludeDrivers:s.drivers,...(s.drivers&&driverClassMode(s)==='include'?{DriverClass:driverClassList(s.driverClasses)}:{}),ScanOnly:s.scanOnly,TimeoutMinutes:s.updateTimeout});return q;}
  const value=v=>Array.isArray(v)?arr(v):v&&typeof v==='object'&&own(v,'raw')?v.raw:typeof v==='number'?String(v):ps(v);
  // Only switch parameters use the short -Name syntax; Boolean parameters keep their value.
  const switches=new Set(['Registry32','Registry64','SkipCacheRefresh','IncludeDrivers','ScanOnly','Hidden','Remove','Force','Recurse','ExpandString','DiagnoseOnly','NoDesktopShortcut','IncludeVisio','IncludeProject','ThrowOnFailure','RequireOfflineReady']);
@@ -267,7 +350,7 @@ const BuilderCore = (() => {
   try { return generate(); } finally { filesRoot = prior; }
  }
  function inputRef(p){return /^[a-z]:\\/i.test(p)?p:{raw:`(Join-Path ${filesRoot} ${ps(p)})`}}
- function requiredFiles(s,apps){let a=[];const add=(path,purpose)=>a.push({path,purpose});if(s.moduleSource==='local')add(s.modulePath,'Local module');if(selected(s,apps).some(x=>x.Id==='Microsoft365Apps')&&s.officeMode==='xml')add(s.officeXmlPath,'Office configuration');if(s.wifi&&s.wifiMode==='xml')add(s.wifiPath,'Wi-Fi profile');s.certificates.forEach(x=>add(x.path,'Public certificate'));s.files.filter(x=>x.action==='Copy').forEach(x=>add(x.source,'File to copy'));if(s.associationXml)add(s.associationXml,'Default associations XML');if(s.startEnabled&&s.startMode==='json')add(s.startJson,'Start pins JSON');return a;}
+ function requiredFiles(s,apps){let a=[];const add=(path,purpose)=>a.push({path,purpose});if(s.moduleSource==='local')add(s.modulePath,'Local module');if(selected(s,apps).some(x=>x.Id==='Microsoft365Apps')&&s.officeMode==='xml')add(s.officeXmlPath,'Office configuration');if(s.wifi&&s.wifiMode==='xml')add(s.wifiPath,'Wi-Fi profile');s.certificates.forEach(x=>add(x.path,'Public certificate'));orderedFileOperations(s).filter(x=>x.action==='Copy').forEach(x=>add(x.source,'File to copy'));if(s.associationXml)add(s.associationXml,'Default associations XML');if(s.startEnabled&&s.startMode==='json')add(s.startJson,'Start pins JSON');return a;}
  function pinValue(rows){return {raw:'@('+rows.map(r=>'@{ '+r.kind+' = '+ps(r.value)+' }').join(', ')+')'}}
  function validateExtra(s,apps){const e=[],add=(step,message)=>e.push({step,message}),chosen=selected(s,apps),office=chosen.some(app=>app.Id==='Microsoft365Apps');
   const dotnet = chosen.find(app => app.Id === 'DotNetRuntime');
@@ -296,36 +379,58 @@ const BuilderCore = (() => {
   }
   for(const f of requiredFiles(s,apps))if(!inputPath(f.path))add(3,f.purpose+': use Files\\filename or an absolute local drive path, without traversal.');
   s.services.forEach((r,i)=>{if(!r.startup&&!r.state)add(3,`Service ${i+1}: choose startup type or state.`);if(r.state&&!['Running','Stopped'].includes(r.state))add(3,'Invalid service state.');if(r.timeout!==undefined&&(!Number.isInteger(r.timeout)||r.timeout<1||r.timeout>300))add(3,'Service timeout must be 1–300 seconds.');if(r.startup==='Disabled'&&r.state==='Running')add(3,'A disabled service cannot be requested to run.');});
-  s.files.forEach(r=>{if(!['Copy','Content','Remove'].includes(r.action)||!targetPath(r.path))add(3,'File operation: choose an action and an absolute target path.');if(r.action==='Content'&&!['UTF8','UTF8BOM','Unicode','ASCII'].includes(r.encoding))add(3,'Choose a supported file encoding.');if(r.action==='Content'&&new TextEncoder().encode(r.content).length>16*1024*1024)add(3,'File content exceeds 16 MiB.');});
-  s.directories.forEach(r=>{if(!['Create','Remove'].includes(r.action)||!targetPath(r.path))add(3,'Directory operation: choose an action and an absolute target path.');});
-  s.associations.forEach(r=>{if(!list(r.identifiers).length||list(r.identifiers).some(x=>!/^\.[a-z\d._-]+$|^[a-z][a-z\d+.-]*$/i.test(x))||!r.progId.trim()||!r.appName.trim())add(3,'Default association: supply extensions/protocols, ProgId and app name.');});
-  if(s.associationXml&&s.associations.length)add(3,'Use either a default-associations XML or individual association rules.');
-  for(const [enabled,rows]of [[s.startEnabled&&s.startMode==='pins',s.startPins],[s.taskbarEnabled,s.taskbarPins]])if(enabled){const seen=new Set;for(const r of rows){if(!['desktopAppId','packagedAppId','desktopAppLink'].includes(r.kind)||!r.value.trim()||/[\x00-\x1f]/.test(r.value))add(3,'Pins require a valid type and nonempty app ID or shortcut path.');else if(r.kind==='desktopAppLink'?(!targetPath(r.value,true)||!r.value.toLowerCase().endsWith('.lnk')):/[\\/"<>|*?\s]/.test(r.value))add(3,'Pins: use an app ID or an absolute .lnk path for desktopAppLink.');let k=r.kind+':'+r.value.toLowerCase();if(seen.has(k))add(3,'Duplicate desktop pin.');seen.add(k);}}
+  if(s.fileOperations.length&&(s.files.length||s.directories.length))add(3,'Use either ordered file operations or legacy files/folders, not both.');
+  for(const [i,r] of orderedFileOperations(s).entries()){
+   const prefix='File operation '+(i+1)+': ',folder=r.action.endsWith('Folder');
+   if(!['Copy','Content','RemoveFile','CreateFolder','RemoveFolder'].includes(r.action)||!targetPath(r.path)||(!folder&&typeof r.path==='string'&&/[\\/]$/.test(r.path)))add(3,prefix+'Choose an action and a valid absolute destination path.');
+   if(r.action==='Copy'&&!inputPath(r.source))add(3,prefix+'Supply a valid source file path.');
+   if(r.force!==undefined&&typeof r.force!=='boolean'||r.recurse!==undefined&&typeof r.recurse!=='boolean')add(3,prefix+'Invalid file operation options.');
+   if(r.action==='Content'){
+    if(!['UTF8','UTF8BOM','Unicode','ASCII'].includes(r.encoding)||typeof r.content!=='string'||malformedUnicode.test(r.content))add(3,prefix+'Choose a supported encoding and valid text content.');
+    else if(r.encoding==='ASCII'&&/[^\x00-\x7F]/.test(r.content))add(3,prefix+'ASCII content must contain only ASCII characters.');
+    else {const bytes=r.encoding==='Unicode'?2*r.content.length+2:r.encoding==='ASCII'?r.content.length:new TextEncoder().encode(r.content).length+(r.encoding==='UTF8BOM'?3:0);if(bytes>16*1024*1024)add(3,prefix+'File content exceeds 16 MiB.');}
+   }
+  }
+  if(Number(!!s.associationXml)+Number(!!s.associationInlineXml)+Number(!!s.associations.length)>1)add(3,'Choose only one default associations source.');
+  if(s.associationXml&&!/\.xml$/i.test(s.associationXml))add(3,'Supply a default-associations .xml file.');
+  if(s.associationInlineXml||s.associations.length)try{validateAssociationRows(associationRows(s));}catch(error){add(3,error.message);}
+  if(s.startEnabled){
+   if(!['pins','json','inline'].includes(s.startMode))add(3,'Choose a supported Start layout source.');
+   else if(s.startMode==='json'){if(!/\.json$/i.test(s.startJson))add(3,'Supply a Start layout .json file.');}
+   else try{validatePins(startPinRows(s));}catch(error){add(3,'Start menu: '+error.message);}
+  }
+  if(s.taskbarEnabled)try{validatePins(s.taskbarPins);}catch(error){add(3,'Taskbar: '+error.message);}
   if(s.inboxEnabled&&s.inboxMode==='custom'&&!list(s.inboxRemove).length)add(2,'Enter at least one inbox app package name to remove.');
-  if(list(s.driverClasses).some(x=>!/^[a-z][a-z0-9]*$/i.test(x)))add(2,'Driver classes must be class names, separated by commas or new lines.');
+  if(!['','all','include'].includes(s.driverClassMode))add(2,'Choose a supported driver selection.');
+  if(driverClassList(s.driverClasses).some(x=>!validDriverClass(x)))add(2,'Enter exact WUA driver class names, one per line, without wildcards.');
+  if(s.drivers&&driverClassMode(s)==='include'&&!driverClassList(s.driverClasses).length)add(2,'Select at least one driver class.');
+  if(s.driverClassMode==='all'&&driverClassList(s.driverClasses).length)add(2,'All driver classes must not have a class filter.');
+  if(!s.drivers&&s.driverClassMode==='include')add(2,'Driver class filtering requires Include drivers.');
   if(s.drivers===false&&s.driverClasses.trim())add(2,'Driver class filtering requires Include drivers.');
   for(const k of ['logPath','resultPath'])if(s[k]&&!targetPath(s[k]))add(4,'Use an absolute local target path for '+k+'.');
-  if(list(s.appendPath).some(x=>!targetPath(x)))add(3,'PATH entries must be absolute machine directories.');
+  if(list(s.appendPath).some(x=>!validEnvironmentPath(x)))add(3,'PATH entries must be absolute drive/UNC paths or percent-variable references, without quotes or semicolons.');
   return e;
  }
  function targetPath(p,pin=false){if(typeof p!=='string'||p!==p.trim()||/[\x00-\x1f<>"|*?]/.test(p))return false;const match=p.match(pin?/^(?:[a-z]:\\|%(?:ProgramData|ProgramFiles|ProgramFiles\(x86\)|SystemRoot|windir|ALLUSERSPROFILE|APPDATA|LOCALAPPDATA)%\\)(.+)$/i:/^(?:[a-z]:\\|%(?:SystemDrive|ProgramData|ProgramFiles|ProgramFiles\(x86\)|SystemRoot|windir)%\\)(.+)$/i);if(!match)return false;return !/[:%]/.test(match[1])&&match[1].replace(/\\$/,'').split('\\').every(x=>x&&!/[. ]$/.test(x)&&!/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(x));}
  function extraCommands(s,push){
   if(list(s.appendPath).length)push('Add-OSDStageEnvironmentVariable',{AppendPath:list(s.appendPath)});
-  s.files.forEach(r=>push('Add-OSDStageFile',{...(r.action==='Copy'?{SourcePath:inputRef(r.source),DestinationPath:r.path}:r.action==='Remove'?{Path:r.path,Remove:true}:{Path:r.path,Content:r.content,Encoding:r.encoding}),Force:r.force}));
-  s.directories.forEach(r=>push('Add-OSDStageDirectory',{Path:[r.path],...(r.action==='Remove'?{Remove:true,Recurse:r.recurse}:{}),Force:r.force}));
-  if(s.associationXml)push('Add-OSDStageDefaultAssociation',{XmlPath:inputRef(s.associationXml)});else s.associations.forEach(r=>push('Add-OSDStageDefaultAssociation',{Identifier:list(r.identifiers),ProgId:r.progId,AppName:r.appName}));
-  if(s.startEnabled)push('Add-OSDStageStartPins',s.startMode==='json'?{JsonPath:inputRef(s.startJson)}:{Pins:pinValue(s.startPins)});
+  for(const r of orderedFileOperations(s)){
+   if(r.action==='CreateFolder'||r.action==='RemoveFolder')push('Add-OSDStageDirectory',{Path:[r.path],...(r.action==='RemoveFolder'?{Remove:true,Recurse:!!r.recurse}:{}),Force:!!r.force});
+   else push('Add-OSDStageFile',{...(r.action==='Copy'?{SourcePath:inputRef(r.source),DestinationPath:r.path}:r.action==='RemoveFile'?{Path:r.path,Remove:true}:{Path:r.path,Content:r.content,Encoding:r.encoding}),Force:!!r.force});
+  }
+  if(s.associationXml)push('Add-OSDStageDefaultAssociation',{XmlPath:inputRef(s.associationXml)});else associationRows(s).forEach(r=>push('Add-OSDStageDefaultAssociation',{Identifier:list(r.identifiers),ProgId:r.progId,AppName:r.appName}));
+  if(s.startEnabled)push('Add-OSDStageStartPins',s.startMode==='json'?{JsonPath:inputRef(s.startJson)}:{Pins:pinValue(startPinRows(s))});
   if(s.taskbarEnabled)push('Add-OSDStageTaskbarPins',{Pins:pinValue(s.taskbarPins)});
   if(s.inboxEnabled)push('Add-OSDStageWindowsInboxCleanup',{...(s.inboxMode==='custom'?{Remove:list(s.inboxRemove)}:{Preset:'Tested13'}),DiagnoseOnly:s.inboxDiagnose});
  }
  function validateImportExtra(d,raw){
   if(raw.schemaVersion===1){d.dotnetRuntime=d.dotnetType==='Runtime';d.dotnetDesktop=d.dotnetType==='Desktop';}
-  const shapes={files:{action:'string',path:'string',source:'string',content:'string',encoding:'string',force:'boolean'},directories:{action:'string',path:'string',recurse:'boolean',force:'boolean'},associations:{identifiers:'string',progId:'string',appName:'string'},startPins:{kind:'string',value:'string'},taskbarPins:{kind:'string',value:'string'}};
+  const shapes={files:{action:'string',path:'string',source:'string',content:'string',encoding:'string',force:'boolean'},directories:{action:'string',path:'string',recurse:'boolean',force:'boolean'},fileOperations:{action:'string',path:'string',source:'string',content:'string',encoding:'string',force:'boolean',recurse:'boolean'},associations:{identifiers:'string',progId:'string',appName:'string'},startPins:{kind:'string',value:'string'},taskbarPins:{kind:'string',value:'string'}};
   for(const [k,shape]of Object.entries(shapes))for(const row of d[k])if(!row||Object.entries(shape).some(([f,t])=>typeof row[f]!==t)||Object.keys(row).some(f=>!own(shape,f)))throw Error('Malformed '+k+' entry.');
   for(const r of d.variables){if(r.action===undefined)r.action='Set';if(!['Set','Remove'].includes(r.action))throw Error('Invalid variable action.');}
   for(const r of d.services){if(r.state===undefined)r.state='';if(r.timeout===undefined)r.timeout=30;if(typeof r.state!=='string'||typeof r.timeout!=='number')throw Error('Invalid service options.');}
   for(const k of ['officeLanguages','officeExtraLanguages'])d[k]=d[k].map(x=>x.toLowerCase());
-  if(!['preset','custom'].includes(d.inboxMode)||!['pins','json'].includes(d.startMode))throw Error('Unsupported settings mode.');
+  if(!['preset','custom'].includes(d.inboxMode)||!['pins','json','inline'].includes(d.startMode))throw Error('Unsupported settings mode.');
  }
  function review(s,apps){try{return commands(s,apps,'stage').map(c=>({title:c.name.replace(/^Add-OSDStage/,'')||'Repository packages',details:Object.entries(c.params).map(([k,v])=>`${k}: ${k==='Password'?'Not displayed':v&&typeof v==='object'&&!Array.isArray(v)?(k==='ConfigurationXml'?officeDescription(s):value(v)):Array.isArray(v)?v.join(', '):v}`).join(' · ')}));}catch{return [{title:'Incomplete selections',details:'Resolve the validation messages before generating code.'}]}}
  function officeDescription(s){if(s.officeMode==='xml')return s.officeXmlPath;return [s.officeMode==='matchos'?'Target Windows language; fallback '+s.officeFallback:'Primary '+s.officeLanguages[0]+'; languages '+s.officeLanguages.join(', '),s.officeChannel,s.officeProduct,'shared licensing='+s.officeShared,'device licensing='+s.officeDevice,'updates='+s.officeUpdates,'Visio='+s.officeVisio,'Project='+s.officeProject,...(s.officeVisio||s.officeProject?['add-on language='+s.officeAddonLanguage]:[]),'excluded apps='+(s.officeExclude.join(', ')||'none')].join('; ');}
@@ -338,6 +443,6 @@ const BuilderCore = (() => {
 
  function optionParams(s,id,phase){const out={};for(const d of APP_OPTIONS[id]||[]){const name=d[phase];let v=s.appOptions[id][d.key];if(!name||v==='')continue;if(d.key==='outlook')v=v==='Enabled';if(d.kind==='lines')v=v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(d.kind==='json'){const obj=JSON.parse(v);v={raw:'@{ '+Object.entries(obj).map(([k,v])=>ps(k)+' = '+(typeof v==='boolean'?'$'+v:typeof v==='number'?v:ps(v))).join('; ')+' }'};}out[name]=v;}return out;}
  function validateOptions(s,apps){const errors=[];for(const a of selected(s,apps))for(const d of APP_OPTIONS[a.Id]||[]){const v=s.appOptions[a.Id]?.[d.key];let bad=typeof v!==typeof d.default;if(d.values&&!d.values.includes(v))bad=true;if(d.kind==='number'&&(!Number.isInteger(v)||v<1||v>120))bad=true;if(d.kind==='url'&&v){try{url(v)}catch{bad=true}}if(d.kind==='json'&&v){try{const obj=JSON.parse(v);if(!obj||Array.isArray(obj)||typeof obj!=='object'||Object.entries(obj).some(([k,v])=>!k.trim()||!['string','number','boolean'].includes(typeof v)||typeof v==='number'&&!Number.isFinite(v)))bad=true}catch{bad=true}}if(bad)errors.push({step:1,message:a.DisplayName+': invalid '+d.label+'.'});}return errors;}
- return {resolveRegistryTarget,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,OFFICE_ADDON_LANGUAGES,officeXml,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
+ return {orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,OFFICE_ADDON_LANGUAGES,officeXml,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=BuilderCore;
