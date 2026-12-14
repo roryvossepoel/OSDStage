@@ -397,8 +397,13 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .registry-add{margin-top:10px}
 .builder-dialog .registry-entry .fields{margin-top:0;gap:14px}
 .builder-dialog .registry-entry .fields>.field{margin:0 0 10px}
-.builder-dialog .registry-entry .fields>label.field{padding-top:2px}
-.builder-dialog .registry-entry .fields>label.field select{margin-top:10px}
+.builder-dialog #component-form .fields>.field .component-list-label{min-height:28px}
+.builder-dialog #component-form .fields>.field :is(input[type=text],input[type=number],select){display:block;box-sizing:border-box;height:44px;min-height:44px;margin-top:6px;line-height:1.5;font-weight:400}
+.builder-dialog #component-form .fields>.field>label{line-height:1.5}
+.builder-card[aria-disabled=true]{cursor:default}
+.builder-card[aria-disabled=true]:hover{transform:none;box-shadow:none;border-color:var(--edge)}
+.builder-card .repository-required-label{display:block;color:var(--soft);font-size:.875rem;margin-top:4px}
+.builder-card .repository-required-label[hidden]{display:none}
 
 /* Remaining Windows settings use the same flat entry and help patterns. */
 .builder-dialog .component-row-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
