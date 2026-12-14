@@ -400,6 +400,25 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .registry-entry .fields>label.field{padding-top:2px}
 .builder-dialog .registry-entry .fields>label.field select{margin-top:10px}
 
+/* Remaining Windows settings use the same flat entry and help patterns. */
+.builder-dialog .component-row-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.builder-dialog .component-move{display:grid;place-items:center;width:30px;height:30px;background:var(--paper);border:1px solid var(--edge);border-radius:6px;color:var(--ink);font-size:1.05rem;cursor:pointer}
+.builder-dialog .component-move:disabled{opacity:.35;cursor:default}
+.builder-dialog .component-move:not(:disabled):hover{background:var(--builder-selection)}
+.builder-dialog .component-check-help{display:flex;align-items:center;gap:6px;margin:10px 0}
+.builder-dialog .component-check-help .inlinecheck{margin:0}
+.builder-dialog .component-section,.builder-dialog .component-desktop-section+.component-desktop-section{border-top:1px solid var(--edge);margin-top:20px;padding-top:14px}
+.builder-dialog .component-caption{font-size:.875rem;line-height:1.5;color:var(--soft);margin:-4px 0 12px}
+.builder-dialog .component-short-number{max-width:210px}
+.builder-dialog .component-driver-classes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:8px 0 12px}
+.builder-dialog .component-driver-classes .inlinecheck{margin:0}
+.builder-dialog .dialog-body .component-name-action{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.builder-dialog .dialog-body .component-pin-fields{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.builder-dialog .dialog-body :is(.component-name-action,.component-pin-fields)>.field{margin:0 0 10px}
+@media(max-width:600px){
+ .builder-dialog .dialog-body :is(.component-name-action,.component-pin-fields){grid-template-columns:minmax(0,1fr)}
+ .builder-dialog .component-driver-classes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 /* Shared help controls for Foundation, catalog cards, repository and component editors. */
 :is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:28px;padding:3px;border:0;border-radius:50%;background:transparent;color:var(--soft);cursor:pointer}
 :is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

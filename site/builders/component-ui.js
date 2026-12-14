@@ -2,7 +2,7 @@ function mountComponent(type,draft){
 'use strict';
 const $=id=>document.getElementById(id),escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const definition=Object.hasOwn(BuilderComponents.definitions,type)?BuilderComponents.definitions[type]:null;
-let state={...BuilderCore.defaults(),repositoryIds:'',repositorySkipRefresh:false,...clone(project.parts[type] || {}),...clone(draft||{})},associationMode=state.associationXml?'xml':'rules';
+let state={...BuilderCore.defaults(),repositoryIds:'',repositorySkipRefresh:false,...clone(project.parts[type] || {}),...clone(draft||{})},associationMode=state.associationInlineXml?'inline':state.associationXml?'xml':'rules';
 if(type==='wifi'){
  state.wifi=true;
  if(!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
@@ -22,8 +22,35 @@ function field(label,path,hint='',placeholder='',multiline=false){const attrs=`d
 function select(label,path,choices){return `<label class="field">${label}<select data-field="${path}" aria-label="${label}">${choices.map(x=>{const [v,t]=Array.isArray(x)?x:[x,x];return `<option value="${v}" ${get(path)===v?'selected':''}>${t}</option>`}).join('')}</select></label>`}
 function check(label,path){return `<label class="inlinecheck"><input data-field="${path}" type="checkbox" ${get(path)?'checked':''}>${label}</label>`}
 function notice(text){return `<div class="notice">${text}</div>`}
-const newRows={registry:()=>({path:'',name:'',type:'DWord',value:'',view:'Registry64'}),variables:()=>({name:'',value:'',action:'Set',expand:false}),services:()=>({name:'',startup:'',state:'',timeout:30}),files:()=>({action:'Copy',path:'',source:'',content:'',encoding:'UTF8',force:false}),directories:()=>({action:'Create',path:'',recurse:false,force:false}),associations:()=>({identifiers:'',progId:'',appName:''}),startPins:()=>({kind:'desktopAppId',value:''}),taskbarPins:()=>({kind:'desktopAppId',value:''})};
+const newRows={registry:()=>({path:'',name:'',type:'DWord',value:'',view:'Registry64'}),variables:()=>({name:'',value:'',action:'Set',expand:false}),fileOperations:()=>({action:'Copy',path:'',source:'',content:'',encoding:'UTF8',force:false,recurse:false}),services:()=>({name:'',startup:'',state:'',timeout:30}),files:()=>({action:'Copy',path:'',source:'',content:'',encoding:'UTF8',force:false}),directories:()=>({action:'Create',path:'',recurse:false,force:false}),associations:()=>({identifiers:'',progId:'',appName:''}),startPins:()=>({kind:'desktopAppId',value:''}),taskbarPins:()=>({kind:'desktopAppId',value:''})};
 if(type==='registry'&&!state.registry.length)state.registry.push(newRows.registry());
+if(type==='variables'&&!state.variables.length&&!state.appendPath)state.variables.push(newRows.variables());
+if(type==='services'&&!state.services.length)state.services.push(newRows.services());
+if(type==='associations'&&associationMode==='rules'&&!state.associations.length)state.associations.push(newRows.associations());
+if(type==='filesystem'){
+ state.fileOperations=BuilderCore.orderedFileOperations(state).map(r=>({...newRows.fileOperations(),...r}));
+ state.files=[];state.directories=[];
+ if(!state.fileOperations.length)state.fileOperations.push(newRows.fileOperations());
+}
+const desktopModes={
+ start:!state.startEnabled?'none':state.startMode==='pins'&&!state.startPins.length?'empty':state.startMode,
+ taskbar:!state.taskbarEnabled?'none':state.taskbarPins.length?'pins':'empty'
+};
+const knownClasses=BuilderCore.knownDriverClasses;
+const savedClasses=BuilderCore.driverClassList(state.driverClasses);
+let selectedClasses=knownClasses.filter(c=>savedClasses.some(x=>x.toLowerCase()===c.toLowerCase()));
+let customClasses=savedClasses.filter(c=>!knownClasses.some(x=>x.toLowerCase()===c.toLowerCase())).join('\n');
+if(type==='updates')state.driverClassMode=BuilderCore.driverClassMode(state);
+function syncDriverClasses(){state.driverClasses=BuilderCore.driverClassList([...selectedClasses,customClasses].join('\n')).join('\n');}
+function clearDriverClasses(){selectedClasses=[];customClasses='';state.driverClasses='';}
+function draftForCommit(){
+ // PATH-only configurations do not require a dummy variable.
+ if(type==='variables'&&state.variables.length===1){
+  const r=state.variables[0];
+  if(!r.name&&!r.value&&r.action==='Set'&&!r.expand)return {...state,variables:[]};
+ }
+ return state;
+}
 function rows(key,title,singular,body){return `<div class="rowhead"><h2>${title}</h2><button class="btn" data-add="${key}">+ Add ${singular}</button></div>`+(state[key].length?state[key].map((r,i)=>`<div class="editrow"><div class="rowhead"><strong>${singular} ${i+1}</strong><button class="remove" data-remove="${key}.${i}" aria-label="Remove ${singular} ${i+1}">Remove</button></div>${body(r,`${key}.${i}`,i)}</div>`).join(''):`<p class="empty-hint">No ${title.toLowerCase()} added.</p>`);}
 function repositoryForm(){const packageType=definition.repositoryType;return notice(`Enable <strong>Repository</strong> in Deployment settings and enter your catalog URL. These IDs must refer to <strong>${packageType}</strong> packages already published in that catalog. The generated availability check runs before staging.`)+field('Package IDs','repositoryIds','One package ID per line. Use IDs, not display names or local file paths.','',true);}
 function pinRows(key,title){return rows(key,title,'pin',(r,p)=>select('Pin type',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+field(r.kind==='desktopAppLink'?'Shortcut path':'App ID',p+'.value',r.kind==='desktopAppLink'?'The shortcut must exist on the deployed Windows installation.':'Use the application ID, not its display name.'));}
@@ -146,18 +173,116 @@ function syncRegistryPath(input,normalize=false){
   $('registry-'+index+'-view').disabled=false;
  }
 }
+// Shared flat editor layout for the remaining Windows settings.
+function simpleSelect(label,id,path,choices,hint=''){
+ const control=registrySelect(id,path,choices);
+ return hint?helpField(label,id,control,hint):'<label class="field" for="'+id+'">'+escapeHTML(label)+control+'</label>';
+}
+function simpleText(label,id,path,placeholder='',hint=''){
+ const control=registryText(id,path,placeholder);
+ return hint?helpField(label,id,control,hint):'<label class="field" for="'+id+'">'+escapeHTML(label)+control+'</label>';
+}
+function simpleTextarea(label,id,path,placeholder='',hint='',lines=3){
+ const control='<textarea id="'+id+'" data-field="'+path+'" rows="'+lines+'" spellcheck="false" autocapitalize="off" placeholder="'+escapeHTML(placeholder)+'">'+escapeHTML(get(path))+'</textarea>';
+ return hint?helpField(label,id,control,hint):'<label class="field" for="'+id+'">'+escapeHTML(label)+control+'</label>';
+}
+function simpleNumber(label,id,path,min,max,hint){
+ return helpField(label,id,'<input type="number" id="'+id+'" data-field="'+path+'" min="'+min+'" max="'+max+'" step="1" value="'+escapeHTML(get(path))+'">',hint);
+}
+function helpCheck(label,path,id,hint){
+ return '<div class="component-help-field component-check-help">'+check(label,path)+FoundationHelp.control(label,id,hint)+'</div>';
+}
+function flatRows(key,heading,addLabel,body,{allowEmpty=false,reorder=false}={}){
+ return state[key].map((r,i)=>{
+  const p=key+'.'+i,id=key+'-'+i;
+  const move=reorder?'<button type="button" class="component-move" data-move="'+p+':-1" aria-label="Move '+heading.toLowerCase()+' '+(i+1)+' up" '+(i===0?'disabled':'')+'>↑</button><button type="button" class="component-move" data-move="'+p+':1" aria-label="Move '+heading.toLowerCase()+' '+(i+1)+' down" '+(i===state[key].length-1?'disabled':'')+'>↓</button>':'';
+  return '<section class="registry-entry"><div class="registry-entry-heading"><strong>'+heading+' '+(i+1)+'</strong><div class="component-row-actions">'+move+
+   (allowEmpty||state[key].length>1?'<button type="button" class="registry-remove" data-remove="'+p+'" aria-label="Remove '+heading.toLowerCase()+' '+(i+1)+'">Remove</button>':'')+'</div></div>'+body(r,p,id,i)+'</section>';
+ }).join('')+'<button type="button" class="project-action registry-add" data-add="'+key+'">+ '+addLabel+'</button>';
+}
+const sourcePathHelp='Supply the source file separately. It must be accessible in WinPE. Use a relative path such as Files\\settings.json (relative to the generated script) or an absolute path such as E:\\Files\\settings.json.';
+const destinationPathHelp='Use an absolute local path or a path starting with %SystemDrive%, %SystemRoot%, %windir%, %ProgramData%, %ProgramFiles% or %ProgramFiles(x86)%. These variables are resolved in installed Windows during SetupComplete, not WinPE. UNC paths, wildcards, protected system/deployment locations and reparse points are not supported.';
+function variablesForm(){
+ return flatRows('variables','Variable','Add variable',(r,p,id)=>
+  '<div class="fields component-name-action">'+simpleText('Variable name',id+'-name',p+'.name','ToolsRoot','Machine-wide environment variable name. PATH additions use the separate Append to PATH field.')+
+  simpleSelect('Action',id+'-action',p+'.action',[['Set','Set'],['Remove','Remove']])+'</div>'+
+  (r.action==='Remove'?'':simpleText('Value',id+'-value',p+'.value','%ProgramData%\\Tools')+
+  helpCheck('Expand variable references',p+'.expand',id+'-expand','Allow Windows to expand references such as %ProgramData% or %SystemRoot% when constructing a process environment. The reference itself is stored as REG_EXPAND_SZ; disabled stores literal text.')),{allowEmpty:true})+
+  '<div class="component-section">'+simpleTextarea('Append to PATH','appendPath','appendPath','C:\\Tools\n%ProgramData%\\Tools\\bin','Enter one absolute drive/UNC directory or percent-variable reference per line. Existing machine PATH entries and registry type are preserved; duplicate directories are skipped. Existing processes are not refreshed.',3)+'</div>';
+}
+function filesystemForm(){
+ const choices=[['Copy','Copy file'],['Content','Create file'],['RemoveFile','Remove file'],['CreateFolder','Create folder'],['RemoveFolder','Remove folder']];
+ return flatRows('fileOperations','Operation','Add operation',(r,p,id)=>{
+  const folder=r.action.endsWith('Folder'),remove=r.action.startsWith('Remove');
+  let body=simpleSelect('Action',id+'-action',p+'.action',choices);
+  if(r.action==='Copy')body+=simpleText('Source file',id+'-source',p+'.source','Files\\settings.json',sourcePathHelp);
+  body+=simpleText(folder?'Folder path':remove?'File path':'Destination file path',id+'-path',p+'.path',folder?'%ProgramData%\\Example':'%SystemDrive%\\Tools\\settings.json',destinationPathHelp);
+  if(r.action==='Content')body+=simpleTextarea('File content',id+'-content',p+'.content','Enter file content...','Leave empty to create an empty UTF-8 (no BOM) file. Do not include passwords or secrets. Content is limited to 16 MiB per operation.',5)+
+   simpleSelect('Encoding',id+'-encoding',p+'.encoding',[['UTF8','UTF-8 (no BOM)'],['UTF8BOM','UTF-8 with BOM'],['Unicode','UTF-16 LE (with BOM)'],['ASCII','ASCII']]);
+  if(r.action==='RemoveFolder')body+=helpCheck('Remove folder contents recursively',p+'.recurse',id+'-recurse','Also removes files and subfolders. Without this option, nonempty folders cannot be removed.');
+  const forceLabel=remove?'Force removal of read-only items':folder?'Force':'Overwrite existing file';
+  return body+helpCheck(forceLabel,p+'.force',id+'-force','Uses the Force parameter to permit replacement of differing file content or handling of read-only items where supported. Does not bypass permissions. Existing matching content is unchanged.');
+ },{reorder:true});
+}
+function servicesForm(){
+ return flatRows('services','Service','Add service configuration',(r,p,id)=>
+  simpleText('Service name',id+'-name',p+'.name','Spooler','Enter the exact Windows service name, not its display name. The service must exist when SetupComplete executes this operation.')+
+  '<div class="fields">'+simpleSelect('Startup type',id+'-startup',p+'.startup',[['','Keep existing'],['Automatic','Automatic'],['AutomaticDelayedStart','Automatic (delayed start)'],['Manual','Manual'],['Disabled','Disabled']],'Changes the startup mode. Disabled does not stop a running service by itself.')+
+  simpleSelect('Service state',id+'-state',p+'.state',[['','Keep existing'],...(r.startup!=='Disabled'||r.state==='Running'?[['Running','Running']]:[]),['Stopped','Stopped']],'Requests Running or Stopped independently of startup mode. A disabled service cannot be started.')+'</div>'+
+  '<div class="component-short-number">'+simpleNumber('Timeout (seconds)',id+'-timeout',p+'.timeout',1,300,'Maximum wait per service control command and requested state transition. Range: 1–300 seconds. Default: 30 seconds.')+'</div>');
+}
+function desktopForm(){
+ const help='Use an exact Windows application ID, not an OSDStage package ID or display name, or an existing absolute .lnk shortcut path. The referenced application must be installed before sign-in. Pins do not install applications.';
+ return ['start','taskbar'].map(area=>{
+  const start=area==='start',mode=desktopModes[area],key=start?'startPins':'taskbarPins';
+  const label=start?'Start menu':'Taskbar';
+  const info=start?'Applied once per user. Users can personalize the Start menu afterwards. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Requests replacement of default taskbar app pins through native Windows policy and PinGeneration. Windows may add other pins. This is not applyOnce. Requires Windows 11 business editions, build 26100.4770 or later.';
+  const modes=[['none','Not configured'],['pins','Configure pins'],...(start?[['json','Use JSON file'],['inline','Enter JSON']]:[]),['empty','Empty pin list']];
+  let body=helpField(label,area+'-mode','<select id="'+area+'-mode" data-desktop-area="'+area+'">'+modes.map(([v,t])=>'<option value="'+v+'"'+(mode===v?' selected':'')+'>'+t+'</option>').join('')+'</select>',info);
+  if(start&&mode!=='none')body+='<p class="component-caption">Applied once per user.</p>';
+  if(mode==='pins')body+=flatRows(key,'Pin','Add pin',(r,p,id)=>
+   '<div class="fields component-pin-fields">'+simpleSelect('Pin type',id+'-kind',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+
+   simpleText(r.kind==='desktopAppLink'?'Shortcut path':'Application ID',id+'-value',p+'.value',r.kind==='desktopAppLink'?'%ProgramData%\\...\\App.lnk':r.kind==='packagedAppId'?'PackageFamilyName!App':'MSEdge',help)+'</div>',{reorder:true});
+  if(start&&mode==='json')body+=simpleText('JSON file path','startJson','startJson','Files\\Start.json',sourcePathHelp+' The JSON must contain pinnedList and may omit applyOnce or set it to true.');
+  if(start&&mode==='inline')body+=simpleTextarea('Start layout JSON','startInlineJson','startInlineJson','{\n  "pinnedList": [\n    { "desktopAppId": "MSEdge" }\n  ],\n  "applyOnce": true\n}','Paste the Windows Start layout JSON. The Builder validates supported pin types, duplicates and applyOnce (omitted or true only), then converts the list to the existing module Pins parameter.',9);
+  return '<section class="component-desktop-section">'+body+'</section>';
+ }).join('');
+}
+function associationsForm(){
+ const choices=[['rules','Individual associations'],['xml','Use XML file'],['inline','Enter XML']];
+ let body=helpField('Configuration source','association-mode','<select id="association-mode">'+choices.map(([v,t])=>'<option value="'+v+'"'+(associationMode===v?' selected':'')+'>'+t+'</option>').join('')+'</select>','Initial default applications for new users. Other associations are retained. Users can change their defaults later.');
+ if(associationMode==='xml')return body+simpleText('XML file path','associationXml','associationXml','Files\\DefaultAssociations.xml',sourcePathHelp+' Supply a valid DISM DefaultAssociations export.');
+ if(associationMode==='inline')return body+simpleTextarea('Default associations XML','associationInlineXml','associationInlineXml','<DefaultAssociations>\n  <Association Identifier=".pdf"\n    ProgId="Acrobat.Document.DC"\n    ApplicationName="Adobe Acrobat" />\n</DefaultAssociations>','Paste a valid DISM DefaultAssociations XML. Policy attributes, DTDs, duplicate identifiers and unsupported elements are rejected. The Builder converts the XML to module commands; no separate file is required.',9);
+ return body+flatRows('associations','Association','Add association',(r,p,id)=>
+  simpleTextarea('Extensions or protocols',id+'-identifiers',p+'.identifiers','.htm, .html, http, https','Enter file extensions including the leading dot, or protocol names without a colon. Separate identifiers by commas or new lines.',2)+
+  simpleText('ProgId',id+'-progid',p+'.progId','ChromeHTML','Enter the exact registered Windows handler ID. Verify it against the installed application version. Apps must be installed before this configuration runs.')+
+  simpleText('Application name',id+'-appname',p+'.appName','Google Chrome'));
+}
+function updatesForm(){
+ const mode=state.driverClassMode;
+ let body=helpField('Action','updates-action','<select id="updates-action"><option value="install"'+(!state.scanOnly?' selected':'')+'>Install updates</option><option value="scan"'+(state.scanOnly?' selected':'')+'>Scan only</option></select>','Install eligible quality, security and definition updates, or scan without downloading/installing updates. Feature upgrades and previews are excluded by the selection policy. Windows Update runs last during SetupComplete and requires network access. No restart is requested.');
+ body+=helpCheck('Include drivers and firmware','drivers','updates-drivers','Include eligible driver and firmware offers from the configured Windows Update source. Driver opt-in can include optional drivers; class filtering cannot guarantee that other drivers contain no embedded firmware logic.');
+ if(state.drivers){
+  body+=simpleSelect('Driver selection','driverClassMode','driverClassMode',[['all','All driver classes'],['include','Include selected classes']],'All permits every otherwise eligible WUA class. Include is an exact class-name allowlist; it must contain at least one class.');
+  if(mode==='include'){
+   body+='<div class="component-driver-classes">'+knownClasses.map(c=>'<label class="inlinecheck"><input type="checkbox" data-driver-class="'+c+'"'+(selectedClasses.includes(c)?' checked':'')+'>'+c+'</label>').join('')+'</div>'+
+    helpField('Additional driver classes (optional)','driver-custom','<textarea id="driver-custom" rows="2" spellcheck="false" placeholder="Enter additional class names">'+escapeHTML(customClasses)+'</textarea>','Enter additional exact WUA driver class names, one per line. Windows Update metadata may differ from Device Manager setup classes; the listed classes are not exhaustive.');
+  }
+ }
+ return body+'<div class="component-short-number">'+simpleNumber('Timeout (minutes)','updateTimeout','updateTimeout',5,180,'Timeout per scan, download batch or individual update installation. Range: 5–180 minutes. Servicing may need longer to cancel safely. Default: 30 minutes.')+'</div>';
+}
 function form(){switch(type){
  case 'wifi':return wifiForm();
  case 'registry':return registryForm();
- case 'variables':return rows('variables','Machine variables','variable',(r,p)=>select('Action',p+'.action',['Set','Remove'])+field('Variable name',p+'.name')+(r.action==='Remove'?'':field('Value',p+'.value')+check('Expand environment references (REG_EXPAND_SZ)',p+'.expand')))+field('Append to machine PATH','appendPath','One absolute directory per line. Existing PATH entries are kept.','C:\\Tools',true);
- case 'filesystem':return rows('files','Files','file',(r,p)=>select('Action',p+'.action',[['Copy','Copy a file'],['Content','Write text content'],['Remove','Remove a file']])+(r.action==='Copy'?field('Source file',p+'.source','You supply this file.','Files\\settings.json'):'')+field('Target file path',p+'.path','Path on the deployed Windows installation.','C:\\ProgramData\\Example\\settings.json')+(r.action==='Content'?field('Text content',p+'.content','','',true)+select('Encoding',p+'.encoding',['UTF8','UTF8BOM','Unicode','ASCII']):'')+check('Force',p+'.force'))+rows('directories','Folders','folder',(r,p)=>select('Action',p+'.action',['Create','Remove'])+field('Target folder path',p+'.path','','C:\\Tools')+(r.action==='Remove'?check('Remove contents recursively',p+'.recurse'):'')+check('Force',p+'.force'));
- case 'services':return rows('services','Services','service',(r,p)=>field('Service name',p+'.name','Use the service name, not the display name.','Spooler')+select('Startup type',p+'.startup',[['','Keep existing'],['Automatic','Automatic'],['AutomaticDelayedStart','Automatic (delayed start)'],['Manual','Manual'],['Disabled','Disabled']])+select('Requested state',p+'.state',[['','Keep existing'],['Running','Running'],['Stopped','Stopped']])+field('Timeout (seconds)',p+'.timeout','1–300 seconds.'));
- case 'desktop':return notice('Choose the areas to configure. An enabled area with no pins explicitly clears its pins. Install the referenced apps before users sign in.')+check('Configure Start menu','startEnabled')+(state.startEnabled?select('Start layout source','startMode',[['pins','Individual pins'],['json','My JSON layout']])+(state.startMode==='json'?field('Start JSON path','startJson','You supply a valid Start layout JSON.','Files\\Start.json'):pinRows('startPins','Start pins')):'')+check('Configure taskbar','taskbarEnabled')+(state.taskbarEnabled?pinRows('taskbarPins','Taskbar pins'):'');
- case 'associations':return `<label class="field">Association source<select id="association-mode"><option value="rules" ${associationMode==='rules'?'selected':''}>Individual rules</option><option value="xml" ${associationMode==='xml'?'selected':''}>My XML file</option></select></label>`+(associationMode==='xml'?field('Associations XML path','associationXml','You supply an exported DefaultAssociations XML.','Files\\Associations.xml'):rows('associations','Association rules','rule',(r,p)=>field('Extensions or protocols',p+'.identifiers','Separate by commas or new lines.','.pdf, http, https',true)+field('ProgId',p+'.progId','Use the ProgId registered by the installed app.','AcroExch.Document.DC')+field('Application name',p+'.appName','','Adobe Acrobat')));
+ case 'variables':return variablesForm();
+ case 'filesystem':return filesystemForm();
+ case 'services':return servicesForm();
+ case 'desktop':return desktopForm();
+ case 'associations':return associationsForm();
  case 'features':return featuresForm();
  case 'capabilities':return capabilitiesForm();
  case 'inbox':return inboxForm();
- case 'updates':return check('Include drivers and firmware offered by Windows Update','drivers')+(state.drivers?field('Driver classes (optional)','driverClasses','Leave empty to allow all classes. Separate classes by commas or new lines.','Firmware, Extension',true):'')+check('Scan only — do not install updates','scanOnly')+field('Timeout (minutes)','updateTimeout','5–180 minutes.')+notice('Updates run in full Windows after staging. Choose the final action in Deployment settings.');
+ case 'updates':return updatesForm();
  case 'certificates':case 'fonts':case 'drivers':case 'scripts':return repositoryForm();
  default:return '';
 }}
@@ -168,7 +293,7 @@ function render(){
  const documentation=$('component-documentation');
  if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
  FoundationHelp.close();
- $('component-form').innerHTML=form();
+ $('component-form').innerHTML=form()+(['variables','filesystem','services','desktop','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
  if(type==='wifi'){
   if($('wifiPassword'))$('wifiPassword').value=state.wifiPassword||'';
   $('component-form').querySelectorAll('input[name="wifiPasswordMode"]').forEach(input=>input.onchange=()=>{
@@ -180,11 +305,18 @@ function render(){
   });
   FoundationHelp.mount($('component-form'));
  }
- if(type==='registry')FoundationHelp.mount($('component-form'));
+ if(['registry','variables','filesystem','services','desktop','associations','updates'].includes(type))FoundationHelp.mount($('component-form'));
  $('component-form').querySelectorAll('[data-field]').forEach(el=>{const change=el.tagName==='SELECT'||el.type==='checkbox';el[change?'onchange':'oninput']=()=>{
   const p=el.dataset.field;set(p,el.type==='checkbox'?el.checked:(p.endsWith('.timeout')||p==='updateTimeout')?Number(el.value):el.value);
   if(type==='registry'&&p.endsWith('.path'))syncRegistryPath(el);
-  if(p==='drivers'&&!state.drivers)state.driverClasses='';
+  if(type==='filesystem'&&p.endsWith('.action')){
+   const row=state.fileOperations[Number(p.split('.')[1])];row.force=false;row.recurse=false;
+  }
+  if(type==='services'&&p.endsWith('.startup')){
+   const row=state.services[Number(p.split('.')[1])];if(row.startup==='Disabled'&&row.state==='Running')row.state='';
+  }
+  if(p==='drivers'&&!state.drivers){state.driverClassMode='all';clearDriverClasses();}
+  if(p==='driverClassMode'&&state.driverClassMode==='all')clearDriverClasses();
   if(type==='wifi'&&!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
   if(change&&p!=='inboxDiagnose')render();else updateOutput();
  }});
@@ -194,12 +326,40 @@ function render(){
  });
  $('component-form').querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{const key=el.dataset.add;state[key].push(newRows[key]());render()});
  $('component-form').querySelectorAll('[data-remove]').forEach(el=>el.onclick=()=>{const [key,i]=el.dataset.remove.split('.');state[key].splice(+i,1);render()});
- if($('association-mode'))$('association-mode').onchange=e=>{associationMode=e.target.value;state.associationXml='';state.associations=[];render()};
+ if($('association-mode'))$('association-mode').onchange=e=>{
+  associationMode=e.target.value;state.associationXml='';state.associationInlineXml='';state.associations=associationMode==='rules'?[newRows.associations()]:[];render();
+ };
+ $('component-form').querySelectorAll('[data-move]').forEach(el=>el.onclick=()=>{
+  const [p,d]=el.dataset.move.split(':'),[key,i]=p.split('.'),from=Number(i),to=from+Number(d),arr=state[key];
+  if(to<0||to>=arr.length)return;[arr[from],arr[to]]=[arr[to],arr[from]];render();
+ });
+ $('component-form').querySelectorAll('[data-desktop-area]').forEach(el=>el.onchange=()=>{
+  const area=el.dataset.desktopArea,mode=el.value;
+  desktopModes[area]=mode;
+  if(area==='start'){
+   state.startEnabled=mode!=='none';state.startMode=['json','inline'].includes(mode)?mode:'pins';
+   if(mode==='pins'){if(!state.startPins.length)state.startPins.push(newRows.startPins());}
+   else state.startPins=[];
+   if(mode!=='json')state.startJson='';
+   if(mode!=='inline')state.startInlineJson='';
+  }else{
+   state.taskbarEnabled=mode!=='none';
+   if(mode==='pins'){if(!state.taskbarPins.length)state.taskbarPins.push(newRows.taskbarPins());}
+   else state.taskbarPins=[];
+  }
+  render();
+ });
+ if($('updates-action'))$('updates-action').onchange=e=>{state.scanOnly=e.target.value==='scan';updateOutput();};
+ $('component-form').querySelectorAll('[data-driver-class]').forEach(el=>el.onchange=()=>{
+  const c=el.dataset.driverClass;selectedClasses=el.checked?[...selectedClasses,c]:selectedClasses.filter(x=>x!==c);
+  syncDriverClasses();updateOutput();
+ });
+ if($('driver-custom'))$('driver-custom').oninput=e=>{customClasses=e.target.value;syncDriverClasses();updateOutput();};
  if(['inbox','features','capabilities'].includes(type))mountNameLists();else updateOutput();
 }
 
 function updateOutput(){
- const errors=BuilderComponents.validate(type,state);
+ const errors=BuilderComponents.validate(type,draftForCommit());
  if(type==='inbox'){
   const message=$('inbox-input-message'),visibleErrors=errors.filter(e=>e.message!=='Enter at least one inbox app package name to remove.');
   message.textContent=visibleErrors.map(e=>e.message).join(' ');
@@ -243,11 +403,20 @@ function updateOutput(){
   $('capabilities-add').setAttribute('aria-invalid',String(conflict||add.some(name=>!B.validCapabilityName(name))));
   $('capabilities-remove').setAttribute('aria-invalid',String(conflict||remove.some(name=>!B.validCapabilityName(name))));
   $('component-errors').textContent='';
+ }else if(['variables','filesystem','services','desktop','associations','updates'].includes(type)){
+  const untouched=(type==='variables'&&!state.appendPath&&state.variables.every(r=>!r.name&&!r.value&&r.action==='Set'&&!r.expand))||
+   (type==='filesystem'&&state.fileOperations.every(r=>!r.path&&!r.source&&!r.content))||
+   (type==='services'&&state.services.every(r=>!r.name&&!r.startup&&!r.state&&r.timeout===30))||
+   (type==='desktop'&&!state.startEnabled&&!state.taskbarEnabled)||
+   (type==='associations'&&!state.associationXml&&!state.associationInlineXml&&state.associations.every(r=>!r.identifiers&&!r.progId&&!r.appName));
+  const visibleErrors=untouched?[]:errors.filter(e=>e.message!=='Add at least one configuration item.');
+  $('settings-input-message').textContent=[...new Set(visibleErrors.map(e=>e.message))].join(' ');
+  $('component-errors').textContent='';
  }else $('component-errors').innerHTML=errors.length?'<div class="validation">'+errors.map(e=>'<p>'+escapeHTML(e.message)+'</p>').join('')+'</div>':'';
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';
  $('commit').disabled=!!errors.length;
  $('commit').onclick=()=>{
-  if(BuilderComponents.validate(type,state).length)return;
+  if(BuilderComponents.validate(type,draftForCommit()).length)return;
   if(type==='registry')state.registry=state.registry.map(row=>{
    const target=BuilderCore.resolveRegistryTarget(row.path,row.view);
    return {...row,path:target.path,view:target.view,...(row.type==='Key'?{name:'',value:''}:{})};
@@ -255,7 +424,8 @@ function updateOutput(){
   if(['inbox','features','capabilities'].includes(type)){
    for(const input of $('component-form').querySelectorAll('.component-list-input'))state[input.dataset.field]=BuilderComponents.parseNameList(state[input.dataset.field]).join('\n');
   }
-  commit(type,Object.fromEntries(definition.keys.map(k=>[k,state[k]])));
+  const output=draftForCommit();
+  commit(type,Object.fromEntries(definition.keys.map(k=>[k,output[k]])));
  };
 }
 render();
