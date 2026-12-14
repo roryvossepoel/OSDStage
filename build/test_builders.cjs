@@ -494,6 +494,7 @@ test('Teams defaults to the meeting add-in and retains the native architecture c
  const state=S.appState({selected:['MicrosoftTeams']});
  assert.deepEqual(state.appOptions.MicrosoftTeams,{architecture:'x64',addin:true});
  assert.deepEqual(C.APP_OPTIONS.MicrosoftTeams.map(d=>d.key),['architecture','addin']);
+ assert.deepEqual(C.APP_OPTIONS.MicrosoftTeams.find(d=>d.key==='architecture').values,['x64','x86','arm64']);
  const command=C.commands(state,apps,'stage')[0];
  assert.equal(command.name,'Add-OSDStageMicrosoftTeams');
  assert.deepEqual(command.params,{Architecture:'x64',InstallMeetingAddin:true});
@@ -510,147 +511,15 @@ test('Teams defaults to the meeting add-in and retains the native architecture c
   for(const code of [C.generate(legacy,apps,phase),S.appCode(imported,apps,phase)])assert.doesNotMatch(code,/BootstrapperUri|legacy\.exe/);
   const name=(phase==='stage'?'Add':'Sync')+'-OSDStageMicrosoftTeams';
   const moduleSource=fs.readFileSync(path.join(__dirname,'../Public',name+'.ps1'),'utf8');
-  for(const key of Object.keys(C.commands(state,apps,phase)[0].params))assert(moduleSource.includes('
- const input={source:'repository',catalog:'https://example.org/catalog.json',repoSelected:['App'],repoItems:[{id:'App',name:'App',architecture:'x64',status:'index',blocked:false}]};
- const code=S.appCode(input,apps);assert.ok(code.indexOf('Test-OSDStageRepositoryAvailability')<code.indexOf('\r\nAdd-OSDStage -Name'));
- assert.doesNotMatch(code,/CatalogUri|Set-OSDStageConfiguration/);assert.match(S.appCode(input,apps,'prepare'),/^Sync-OSDStageRepository/);
-});
-test('application export has component filenames and instructions, not duplicate base scripts',()=>{
- const files=S.appPackage({selected:['7Zip']},apps);assert.deepEqual(Object.keys(files),['Apps-Stage.ps1','Apps-Prepare.ps1','README.txt']);assert.match(files['README.txt'],/not standalone scripts/);
-});
-test('one deployment combines the chosen apps and components before a single final check',()=>{
- const model=deploymentModel();
- const wifi={wifiMode:'xml',wifiPath:'Files\\OfficeWiFi.xml'};
- const result=model.build({base:{final:'Reboot'},parts:{updates:{scanOnly:true},apps:S.appState({selected:['7Zip']}),wifi}});
- assert.equal(result.issues.length,0);
- assert.equal((result.code.match(/^Set-OSDStageConfiguration/gm)||[]).length,1);
- assert.equal((result.code.match(/^Test-OSDStageDeployment/gm)||[]).length,1);
- const actions=result.code.match(/^(?:Add|Test)-OSDStage\w+/gm);
- assert.deepEqual(actions,['Add-OSDStage7Zip','Add-OSDStageWiFiProfile','Add-OSDStageWindowsUpdate','Test-OSDStageDeployment']);
- assert.match(result.code,/Join-Path \$stageFilesRoot/);
- assert.match(B.generate('wifi',wifi),/Join-Path \$PSScriptRoot/);
- assert.equal(model.build({base:{},parts:{certificates:{repositoryIds:'ExampleCA'}}}).code,'');
-});
-test('default online deployment keeps normal WinPE setup and concise staging commands',()=>{
- const model=deploymentModel();
- const result=model.build({base:{},parts:{apps:S.appState({selected:['7Zip']}),updates:{scanOnly:true}}});
- assert.equal(result.issues.length,0);
- assert.match(result.code,/Install-PackageProvider -Name NuGet/);
- assert.match(result.code,/Install-Module OSDStage -Repository PSGallery/);
- assert.match(result.code,/^Set-OSDStageConfiguration -EnableRepository:\$false$/m);
- assert.match(result.code,/^Add-OSDStage7Zip$/m);
- assert.match(result.code,/^Add-OSDStageWindowsUpdate -ScanOnly$/m);
- assert.doesNotMatch(result.code,/Write-Host|Get-Module|stageFilesRoot/);
-});
-test('a configured deployment retains custom settings, file text and the Windows target',()=>{
- const base={source:'both',catalog:'https://example.org/catalog.json',final:'Shutdown',cache:'DeploymentUSB',windowsPath:'D:\\'};
- const appState=S.appState({selected:['7Zip']});
- appState.appOptions['7Zip'].timeout=25;
- const result=deploymentModel().build({base,parts:{apps:appState,fonts:{repositoryIds:'ExampleFont'},filesystem:{files:[{
-  action:'Content',path:'C:\\Example\\Notes.txt',content:'Line 1\r\n#requires is literal file content',encoding:'UTF8',force:false
- }]}}});
- assert.equal(result.issues.length,0);
- assert.match(result.code,/-CacheVolumeLabel 'DeploymentUSB'.*-FinalAction 'Shutdown'/);
- assert.match(result.code,/^Add-OSDStage7Zip -InstallTimeoutMinutes 25 -WindowsPath 'D:\\'$/m);
- assert.match(result.code,/^Add-OSDStageFont -Id 'ExampleFont' -WindowsPath 'D:\\'$/m);
- assert.match(result.code,/^Test-OSDStageRepositoryAvailability .* -WindowsPath 'D:\\'$/m);
- assert.match(result.code,/^Test-OSDStageDeployment -ThrowOnFailure -WindowsPath 'D:\\'$/m);
- assert.match(result.code,/-Content 'Line 1\r\n#requires is literal file content'/);
-});
-test('duplicate repository categories and disabled configuration are blocked before download',()=>{
- const base={source:'both',catalog:'https://example.org/catalog.json',enableBuiltIns:false};
- const parts={fonts:{repositoryIds:'ExampleFont'},scripts:{repositoryIds:'examplefont'},updates:{scanOnly:true}};
- const {code,issues}=deploymentModel().build({base,parts});
- assert.equal(code,'');
- assert.match(issues.join('\n'),/Scripts · examplefont is also selected under Fonts/);
- assert.match(issues.join('\n'),/Enable built-in apps in Deployment settings to stage Windows configuration/);
-});
-test('known repository types are checked while manual IDs work without their manifests',()=>{
- const model=deploymentModel(), base={source:'both',catalog:'https://example.org/catalog.json'};
- const project={base,parts:{scripts:{repositoryIds:'FontAlias'}}};
- const row={id:'ExampleFont',aliases:['fontalias'],status:'ready',type:'Font'};
- const rejected=model.build(project,[row]);
- assert.equal(rejected.code,'');
- assert.match(rejected.issues.join('\n'),/Scripts · FontAlias has package type Font. Choose a package of type Script./);
- assert.match(model.build(project,[{...row,status:'index'}]).code,/Add-OSDStage -Name @\('FontAlias'\)/);
- assert.match(model.build({base,parts:{fonts:{repositoryIds:row.id}}},[row]).code,/Add-OSDStageFont -Id 'ExampleFont'/);
-});
-test('.NET channels follow the UTC deadline in the bundled metadata',()=>{
- const runtime=apps.find(app=>app.Id==='DotNetRuntime');
- assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-10T23:59:59Z')),['8.0','9.0','10.0']);
- assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-11T00:00:00Z')),['10.0']);
- const unsupported={...runtime,ChannelSupportEndDates:{...runtime.ChannelSupportEndDates,'8.0':'2000-01-01'}};
- const state=S.appState({selected:['DotNetRuntime'],dotnetChannel:'8.0'});
- assert.throws(()=>S.appCode(state,[unsupported]),/\.NET 8\.0 is unavailable/);
-});
-test('changing app sources keeps only selections from enabled matching sources',()=>{
- const model=deploymentModel();
- const base=S.baseState({source:'both',catalog:'https://example.org/catalog.json'});
- const saved={catalog:base.catalog,selected:['7Zip'],repoSelected:['Editor'],repoItems:[{id:'Editor',name:'Editor',status:'ready',type:'App',architecture:'x64'}]};
- const onlyRepo=model.appsForBase(saved,{...base,enableBuiltIns:false});
- assert.equal(onlyRepo.selected.length,0);
- assert.equal(onlyRepo.source,'repository');
- assert.ok(model.build({base:{...base,enableBuiltIns:false},parts:{apps:onlyRepo}}).code.includes("Add-OSDStage -Name @('Editor')"));
- for (const changed of [{...base,source:'builtin'},{...base,catalog:'https://other.example/catalog.json'}]) {
-  const builtIn=model.appsForBase(saved,changed);
-  assert.equal(builtIn.repoSelected.length,0);
-  assert.equal(builtIn.repoItems.length,0);
-  const result=model.build({base:changed,parts:{apps:builtIn}});
-  assert.equal(result.issues.length,0); assert.match(result.code,/Add-OSDStage7Zip/); assert.doesNotMatch(result.code,/Editor/);
+  for(const key of Object.keys(C.commands(state,apps,phase)[0].params))assert(moduleSource.includes('$'+key),name+' -'+key);
  }
-});
-
-test('online builder preserves old selections and removes packages independently',()=>{
- const model=deploymentModel();
- const base=S.baseState({source:'both',catalog:'https://example.org/catalog.json',mode:'offline',final:'Reboot'});
- const saved=S.appState({mode:'offline',skipRefresh:true,source:'both',catalog:base.catalog,selected:['7Zip','MicrosoftTeams'],repoSelected:['Editor'],repoItems:[{id:'Editor',name:'Example editor',status:'ready',architecture:'x64',type:'App'}]});
- const old={base,parts:{apps:saved,fonts:{repositoryIds:'OfficeFont, SignageFont',repositorySkipRefresh:true},updates:{scanOnly:true}}};
- const current=model.onlineProject(old);
- assert.equal(current.base.final,'Reboot');
- assert.equal(current.base.mode,'online');
- assert.equal(model.appsForBase(saved,base).mode,'online');
- assert.equal(current.parts.apps.skipRefresh,false);
- assert.equal(old.parts.apps.mode,'offline');
- const items=model.selections(current);
- assert.deepEqual(Array.from(items,i=>i.key),['builtin:7Zip','builtin:MicrosoftTeams','repo:Editor','fonts:OfficeFont','fonts:SignageFont','updates']);
- model.removeComponent(current.parts,items[3]);
- const output=model.build(current);
- assert.equal(output.issues.length,0);
- assert.match(output.code,/Add-OSDStageFont -Id 'SignageFont'/);
- assert.match(output.code,/Add-OSDStage7Zip/);
- assert.match(output.code,/Add-OSDStageWindowsUpdate/);
- assert.doesNotMatch(output.code,/OfficeFont|-SkipCacheRefresh|-RequireOfflineReady/);
- model.removeComponent(current.parts,items[4]);
- model.removeComponent(current.parts,items[5]);
- assert.equal(model.selections(current).length,3);
- assert.equal(Object.hasOwn(current.parts,'fonts'),false);
-});
-
-async function testCatalogLoading() {
- const api=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../site/builders/app-catalog.js'),'utf8')+';AppCatalog',{BuilderCore:C});
- const catalog='https://example.org/packages/catalog.json', ids=['Editor','Fonts','BadApp','SevenOther','ReservedArm'];
- const index={SchemaVersion:2,Packages:ids.map(id=>({Id:id,Architectures:[{Architecture:id==='ReservedArm'?'arm64':'x64',Manifest:id+'/package.json'}]}))};
- const read=async url=>{
-  if(url===catalog)return index;
-  const id=new URL(url).pathname.split('/')[2];
-  assert.ok(ids.includes(id)); assert.equal(url,'https://example.org/packages/'+id+'/package.json');
-  if(id==='BadApp')throw Error('Missing manifest');
-  return {SchemaVersion:2,Id:id,Architecture:'x64',PackageType:id==='Fonts'?'Font':'App',DisplayName:id+' display name',Version:'1.0',Payload:{Sha256:'f'.repeat(64)}};
- };
- const signal=new AbortController().signal;
- const rows=await api.load(catalog,signal,read);
- assert.deepEqual(Array.from(rows.filter(api.selectable),p=>p.name),['Editor display name','SevenOther display name']);
- assert.equal(rows.find(p=>p.id==='BadApp').status,'error');
- const controller=new AbortController();
- controller.abort();
- await assert.rejects(api.load(catalog,controller.signal,read));
- console.log('PASS repository loads relative manifests and exposes compatible apps');
- tests++;
-}
-
-if(process.env.BUILDER_FIXTURE_DIR){const dir=process.env.BUILDER_FIXTURE_DIR;fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'base-only.ps1'),S.baseCode({source:'both',catalog:'https://example.org/catalog.json'}));fs.writeFileSync(path.join(dir,'updates-only.ps1'),S.baseCode({}).replace('# === BEGIN CONFIGURATION COMPONENTS ===',B.generate('updates',{})));for(const phase of ['stage','prepare'])fs.writeFileSync(path.join(dir,'apps-'+phase+'.ps1'),S.appCode({selected:['Microsoft365Apps','7Zip','DotNetRuntime'],dotnetRuntime:true,dotnetDesktop:true},apps,phase));for(const [type,input]of Object.entries(componentExamples))fs.writeFileSync(path.join(dir,'component-'+type+'.ps1'),B.generate(type,input));fs.writeFileSync(path.join(dir,'commands.json'),JSON.stringify(Object.entries(componentExamples).flatMap(([type,input])=>B.commands(type,input))));let code=C.generate(base(),apps,'stage');const blocks=[B.generate('wifi',{wifiMode:'xml',wifiPath:'Files\\WiFi.xml'}),B.generate('registry',{registry:[{path:'HKLM:\\SOFTWARE\\X',name:'A',type:'DWord',value:'1',view:'Registry64'}]}),B.generate('certificates',{repositoryIds:'RootCA'})];code=code.replace('# === BEGIN CONFIGURATION COMPONENTS ===',blocks.join('\r\n'));fs.writeFileSync(path.join(dir,'combined-stage.ps1'),code);fs.writeFileSync(path.join(dir,'prepare.ps1'),C.generate(base(),apps,'prepare'));}
-testCatalogLoading().then(()=>console.log(tests+' builder checks passed.')).catch(error=>{console.error(error);process.exitCode=1;});
-+key),name+' -'+key);
+ for(const architecture of ['x64','x86','arm64']){
+  const configured=S.appState({...state,appOptions:{...state.appOptions,MicrosoftTeams:{architecture,addin:true}}});
+  const restored=S.appState(C.importSettings(JSON.parse(JSON.stringify(configured)),apps));
+  assert.deepEqual(S.validateApps(restored,apps),[]);
+  assert.deepEqual(C.commands(restored,apps,'stage')[0].params,{Architecture:architecture,InstallMeetingAddin:true});
+  assert.deepEqual(C.commands(restored,apps,'prepare')[0].params,{Architecture:architecture});
+  for(const phase of ['stage','prepare'])assert(S.appCode(restored,apps,phase).includes("-Architecture '"+architecture+"'"));
  }
 });
 test('repository app components retain availability checks before staging',()=>{
