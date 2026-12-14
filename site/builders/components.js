@@ -22,10 +22,15 @@ const BuilderComponents=(()=>{
   wifi:{documentation:'wifi-staging.md',title:'Wi-Fi profiles',icon:'wifi',catalogId:'WiFiProfiles',description:'Configure Wi-Fi profiles before OOBE.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName','wifiPasswordMode','wifiPassword']},
   registry:{documentation:'registry-staging.md',title:'Registry',icon:'registry',catalogId:'RegistrySettings',description:'Create registry keys and configure registry values.',keys:['registry']},
   certificates:{documentation:'certificate-staging.md',title:'Certificates',icon:'certificates',catalogId:'Certificates',repositoryType:'Certificate',description:'Stage certificate packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
-  variables:{documentation:'environment-variables.md',title:'Environment variables',icon:'variables',catalogId:'EnvironmentVariables',description:'Set machine variables or append directories to PATH.',keys:['variables','appendPath']},
-  filesystem:{documentation:'file-system.md',title:'Files & folders',icon:'filesystem',catalogId:'FileSystem',description:'Copy or write files. Create or remove folders.',keys:['files','directories','fileOperations']},
+  variables:{documentation:'environment-variables.md',title:'Environment variables',icon:'variables',catalogId:'EnvironmentVariables',description:'Set or remove machine environment variables.',keys:['variables','appendPath'],splitInto:['variables','path']},
+  path:{documentation:'environment-variables.md',title:'Extend PATH',icon:'path',builderId:'ExtendPath',description:'Append directories to the machine PATH variable.',keys:['appendPath']},
+  filesystem:{documentation:'file-system.md',title:'Files & folders',icon:'filesystem',catalogId:'FileSystem',legacy:true,splitInto:['files','folders'],description:'Copy or write files. Create or remove folders.',keys:['files','directories','fileOperations']},
+  files:{documentation:'file-system.md',title:'Files',icon:'files',builderId:'Files',description:'Copy, create or remove files.',keys:['fileOperations']},
+  folders:{documentation:'file-system.md',title:'Folders',icon:'folders',builderId:'Folders',description:'Create or remove folders.',keys:['fileOperations']},
   services:{documentation:'services.md',title:'Services',icon:'services',catalogId:'Services',description:'Configure startup types and running states of existing Windows services.',keys:['services']},
-  desktop:{documentation:'desktop-settings.md',title:'Start & taskbar',icon:'desktop',catalogId:'DesktopSettings',description:'Configure the initial Start menu and taskbar app pins.',keys:['startEnabled','startMode','startJson','startInlineJson','startPins','taskbarEnabled','taskbarPins']},
+  desktop:{documentation:'desktop-settings.md',title:'Start & taskbar',icon:'desktop',catalogId:'DesktopSettings',legacy:true,splitInto:['startmenu','taskbar'],description:'Configure the initial Start menu and taskbar app pins.',keys:['startEnabled','startMode','startJson','startInlineJson','startPins','taskbarEnabled','taskbarPins']},
+  startmenu:{documentation:'desktop-settings.md',title:'Start menu',icon:'startmenu',builderId:'StartMenu',description:'Configure the initial Start menu pins.',keys:['startEnabled','startMode','startJson','startInlineJson','startPins']},
+  taskbar:{documentation:'desktop-settings.md',title:'Taskbar',icon:'taskbar',builderId:'Taskbar',description:'Configure the initial taskbar app pins.',keys:['taskbarEnabled','taskbarPins']},
   associations:{documentation:'default-associations.md',title:'Default associations',icon:'associations',catalogId:'DefaultAssociations',description:'Configure initial default applications for file types and protocols.',keys:['associations','associationXml','associationInlineXml']},
   features:{documentation:'windows-features.md',title:'Windows Optional Features',icon:'windowsfeatures',catalogId:'WindowsFeatures',description:'Enable or disable optional Windows features.',keys:['featuresEnable','featuresDisable']},
   capabilities:{documentation:'windows-capabilities.md',title:'Windows Capabilities',icon:'capabilities',catalogId:'WindowsCapabilities',description:'Add or remove Windows capabilities (Features on Demand).',keys:['capabilitiesAdd','capabilitiesRemove']},
@@ -40,6 +45,8 @@ const BuilderComponents=(()=>{
   const s={...C.defaults(),repositoryIds:'',repositorySkipRefresh:false};
   for(const k of definitions[type].keys)if(Object.hasOwn(input,k))s[k]=input[k];
   if(type==='wifi'){s.wifi=true;if(!C.hasInlineWifiPassword(s))delete s.wifiPassword;}if(type==='updates')s.updates=true;if(type==='inbox'){s.inboxEnabled=true;if(s.inboxMode==='custom')s.inboxRemove=parseInboxPackages(s.inboxRemove).join('\n');}
+  if(type==='startmenu')s.startEnabled=true;
+  if(type==='taskbar')s.taskbarEnabled=true;
   if(type==='features'||type==='capabilities')for(const key of definitions[type].keys)s[key]=parseNameList(s[key]).join('\n');
   if(isRepository(type,s)){s.baseOnly=true;s.certificates=[];}
   return s;
@@ -55,6 +62,8 @@ const BuilderComponents=(()=>{
    if(new Set(ids.map(id=>id.toLowerCase())).size!==ids.length)add('Each repository package ID must be unique.');
   }
   if(s.variables.some(r=>!['Set','Remove'].includes(r.action)))add('Choose Set or Remove for each variable.');
+  if(type==='files'&&s.fileOperations.some(r=>!['Copy','Content','RemoveFile'].includes(r.action)))add('Files accepts file operations only.');
+  if(type==='folders'&&s.fileOperations.some(r=>!['CreateFolder','RemoveFolder'].includes(r.action)))add('Folders accepts folder operations only.');
   if(type==='features'){
    const names=[...parseNameList(s.featuresEnable),...parseNameList(s.featuresDisable)];
    if(names.some(name=>name.length>256))add('Windows feature names must not exceed 256 characters.');
