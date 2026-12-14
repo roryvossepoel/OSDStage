@@ -425,6 +425,14 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#inline-editor[open]').waitFor();
     assert.equal(await inboxEditor.locator('#component-title').textContent(),'Windows Inbox App Cleanup');
     await checkModalActions(inboxEditor.locator('[data-cancel]'),inboxEditor.locator('#commit'));
+    const docsLink=inboxEditor.getByRole('link',{name:'Documentation',exact:true});
+    assert.equal(await docsLink.isVisible(),true);
+    assert.equal(await docsLink.getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-inbox-cleanup.md');
+    assert.equal(await docsLink.getAttribute('target'),'_blank');
+    assert.equal(await docsLink.getAttribute('rel'),'noopener noreferrer');
+    const docsBox=await docsLink.boundingBox(),cancelBox=await inboxEditor.locator('[data-cancel]').boundingBox();
+    assert(docsBox.x+docsBox.width<=cancelBox.x&&Math.abs(docsBox.y-cancelBox.y)<1,'Documentation link must sit to the left of the modal actions');
+    assert.equal(await inboxCard.locator('.field-help-popover a').getAttribute('href'),await docsLink.getAttribute('href'));
     assert.equal(await inboxInput.inputValue(),'');
     assert.equal(await inboxInput.getAttribute('placeholder'),'Microsoft.BingNews\nMicrosoft.BingWeather\nMicrosoft.GamingApp');
     assert.equal(await inboxEditor.locator('#commit').isDisabled(),true);
