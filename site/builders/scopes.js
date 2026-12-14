@@ -13,8 +13,6 @@ const BuilderScopes=(()=>{
  function appCode(input,apps,phase='stage',{compact=false,windowsPath=''}={}){
   const s=appState(input);checked(validateApps(s,apps));const prep=phase==='prepare',a=[];
   if(!prep&&C.repos(s).length)a.push(C.line({name:'Test-OSDStageRepositoryAvailability',params:{Name:C.repos(s).map(p=>p.id),SkipCacheRefresh:s.skipRefresh||s.mode==='offline',ThrowOnFailure:true},dest:true},windowsPath));
-  if(C.selected(s,apps).some(a=>a.Id==='Microsoft365Apps')&&s.officeMode!=='xml'&&(!prep||s.officeMode!=='matchos'))a.push("$officeXmlPath = Join-Path $env:TEMP ('OSDStage-Office-' + [guid]::NewGuid().ToString('N') + '.xml')",`[IO.File]::WriteAllText($officeXmlPath, ${C.ps(C.officeXml(s))}, [Text.UTF8Encoding]::new($false))`);
-  if(prep&&C.selected(s,apps).some(a=>a.Id==='Microsoft365Apps')&&s.officeMode==='matchos')a.push('# Office MatchOS downloads on the target; it cannot be prepared using this PC\'s language.');
   a.push(...C.commands(s,apps,phase).map(c=>C.line(c,windowsPath,compact)));
   return a.join('\r\n')+'\r\n';
  }
