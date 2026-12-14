@@ -237,6 +237,11 @@ test('Windows Update supports all and explicit inclusion without accidentally wi
 });
 
 const componentExamples={
+ path:{appendPath:'C:\\Tools\n%ProgramData%\\Tools\\bin'},
+ files:{fileOperations:[{action:'Copy',source:'Files\\config.ini',path:'C:\\Tools\\config.ini',force:true}]},
+ folders:{fileOperations:[{action:'CreateFolder',path:'C:\\Tools',force:false,recurse:false}]},
+ startmenu:{startMode:'inline',startInlineJson:'{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":true}'},
+ taskbar:{taskbarPins:[]},
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},
  certificates:{repositoryIds:'RootCA'},
@@ -269,11 +274,20 @@ test('every catalog configuration item has a builder with the exact catalog icon
  const metadata=JSON.parse(fs.readFileSync(path.join(__dirname,'../metadata/builtins.json'),'utf8'));
  const config=metadata.Packages.filter(p=>!apps.some(a=>a.Id===p.Id));
  const hub=fs.readFileSync(path.join(__dirname,'../site/builders/index.html'),'utf8');
- for(const item of config){const entry=Object.entries(B.definitions).find(([,d])=>d.catalogId===item.Id);assert.ok(entry,item.Id);const [type,d]=entry;assert.ok(item.IconUrl.endsWith('/'+d.icon+'.svg'),item.Id);assert.ok(hub.includes('component.html?type='+type));assert.ok(hub.includes('../metadata/icons/'+d.icon+'.svg'));}
+ for(const item of config){
+  const entry=Object.entries(B.definitions).find(([,d])=>d.catalogId===item.Id);assert.ok(entry,item.Id);
+  const [type,d]=entry;
+  assert.ok(item.IconUrl.endsWith('/'+d.icon+'.svg'),item.Id);
+  for(const key of d.splitInto||[type]){
+   const editor=B.definitions[key];
+   assert.ok(hub.includes('component.html?type='+key),key);
+   assert.ok(hub.includes('../metadata/icons/'+editor.icon+'.svg'),key);
+  }
+ }
  for(const d of Object.values(B.definitions))assert.ok(fs.existsSync(path.join(__dirname,'../metadata/icons',d.icon+'.svg')));
  assert.equal(Object.keys(componentExamples).length,Object.keys(B.definitions).length);
 });
-test('all fifteen builders emit only supported cmdlets and parameters',()=>{
+test('all current and legacy builders emit only supported cmdlets and parameters',()=>{
  for(const [type,input]of Object.entries(componentExamples)){
   assert.deepEqual(B.validate(type,input),[],type);const code=B.generate(type,input);
   assert.doesNotMatch(code,/@destination|Out-Host|Get-Command|Install-Module|Set-OSDStageConfiguration/);
@@ -323,6 +337,47 @@ const deploymentModel=()=>vm.runInNewContext(
  fs.readFileSync(path.join(__dirname,'../site/builders/project-model.js'),'utf8')+';Deployment',
  {BuilderCore:C,BuilderComponents:B,BuilderScopes:S,APPS:apps}
 );
+test('split editors emit their own existing module command only',()=>{
+ assert.deepEqual(B.commands('path',{appendPath:'C:\\Tools'}).map(c=>c.params),[{AppendPath:['C:\\Tools']}]);
+ assert.equal(B.commands('startmenu',{startPins:[],taskbarEnabled:true,taskbarPins:[]}).length,1);
+ assert.equal(B.commands('startmenu',{startPins:[]})[0].name,'Add-OSDStageStartPins');
+ assert.equal(B.commands('taskbar',{taskbarPins:[],startEnabled:true,startPins:[]})[0].name,'Add-OSDStageTaskbarPins');
+ assert.throws(()=>B.generate('files',{fileOperations:[{action:'CreateFolder',path:'C:\\Tools'}]}),/Files accepts file operations only/);
+ assert.throws(()=>B.generate('folders',{fileOperations:[{action:'RemoveFile',path:'C:\\Tools\\a.txt'}]}),/Folders accepts folder operations only/);
+});
+test('legacy combined settings migrate without losing intent or interleaved file order',()=>{
+ const model=deploymentModel(),legacy={
+  variables:{variables:[{name:'Example',value:'text',expand:false,action:'Set'}],appendPath:'C:\\Tools'},
+  filesystem:{fileOperations:[
+   {action:'RemoveFolder',path:'C:\\Tools',recurse:true,force:true},
+   {action:'Content',path:'C:\\Tools\\Example.txt',content:'hello',encoding:'UTF8',force:false},
+   {action:'CreateFolder',path:'C:\\Other',force:false},
+   {action:'Copy',source:'Files\\Example.txt',path:'C:\\Other\\Example.txt',force:true}
+  ]},
+  desktop:{startEnabled:true,startMode:'inline',startInlineJson:'{"pinnedList":[{"desktopAppId":"MSEdge"}]}',taskbarEnabled:true,taskbarPins:[]}
+ };
+ const project=model.onlineProject({base:{},parts:legacy});
+ assert.deepEqual(Object.keys(project.parts),['variables','path','folders','files','startmenu','taskbar']);
+ assert.equal(project.parts.variables.appendPath,'');
+ assert.equal(project.parts.path.appendPath,'C:\\Tools');
+ assert.equal(project.parts.startmenu.startInlineJson,legacy.desktop.startInlineJson);
+ assert.equal(project.parts.taskbar.taskbarEnabled,true);
+ assert.equal(project.parts.taskbar.taskbarPins.length,0);
+ const commands=model.executionRows(project).find(([key])=>key==='filesystem')[1].fileOperations;
+ assert.equal(JSON.stringify(commands.map(r=>r.action)),JSON.stringify(legacy.filesystem.fileOperations.map(r=>r.action)));
+ const reordered=model.savePart(project.parts,'files',{fileOperations:[...project.parts.files.fileOperations].reverse()});
+ const reorderedOps=model.executionRows({parts:reordered}).find(([key])=>key==='filesystem')[1].fileOperations;
+ assert.equal(JSON.stringify(reorderedOps.map(r=>r.action)),JSON.stringify(['RemoveFolder','Copy','CreateFolder','Content']));
+ const added=model.savePart(reordered,'folders',{fileOperations:[...reordered.folders.fileOperations,{action:'RemoveFolder',path:'C:\\Other',recurse:true,force:false}]});
+ assert.equal(model.executionRows({parts:added}).find(([key])=>key==='filesystem')[1].fileOperations.at(-1).action,'RemoveFolder');
+ const result=model.build(project,[]);
+ assert.equal(result.issues.length,0,JSON.stringify(result.issues));
+ assert.match(result.code,/Add-OSDStageEnvironmentVariable[^\r\n]*-AppendPath/);
+ assert.match(result.code,/Add-OSDStageTaskbarPins -Pins @\(\)/);
+ assert.equal(result.files.some(f=>f.path==='Files\\Example.txt'),true);
+ assert(result.code.indexOf("Add-OSDStageDirectory")<result.code.indexOf("Add-OSDStageFile"));
+ assert(Object.hasOwn(legacy,'filesystem'),'Migration must not mutate the source project');
+});
 test('foundation configures module and repository without requiring or emitting workloads',()=>{
  const input={...C.defaults(),source:'both',catalog:'https://example.org/catalog.json',selected:['Microsoft365Apps'],updates:true,final:'Reboot'};
  assert.deepEqual(S.validateBase(input),[]);assert.match(S.baseCode({}),/-FinalAction 'None'/);
