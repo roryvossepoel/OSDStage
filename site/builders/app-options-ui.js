@@ -202,8 +202,11 @@ function renderAppSettings(){let h='';
  }
  if (app.Id === 'DotNetRuntime') {
    const channels = C.supportedDotNetChannels(app).reverse();
-   const options = channels.includes(s.dotnetChannel) ? channels : [[s.dotnetChannel, s.dotnetChannel+' (unavailable)'], ...channels];
-   h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${select('.NET channel','dotnetChannel',options)}${plainCheck('dotnetRuntime','.NET Runtime','Standalone runtime for console applications and services.')}${plainCheck('dotnetDesktop','.NET Desktop Runtime','Supports Windows desktop apps and includes the ordinary .NET Runtime.')}</section>`;
+   const labels={'10.0':'10.0 (LTS)','11.0':'11.0 (STS)','10.0+11.0':'10.0 + 11.0'};
+   const choices=[...channels,...(channels.includes('10.0')&&channels.includes('11.0')?['10.0+11.0']:[])];
+   const options=choices.map(v=>[v,labels[v]||v]);
+   if(!choices.includes(s.dotnetChannel))options.unshift([s.dotnetChannel,s.dotnetChannel+' (unavailable)']);
+   h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${select('.NET version','dotnetChannel',options)}${plainCheck('dotnetRuntime','.NET Runtime','Standalone runtime for console applications and services.')}${plainCheck('dotnetDesktop','.NET Desktop Runtime','Supports Windows desktop apps and includes the ordinary .NET Runtime.')}</section>`;
  }
  if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
  root.innerHTML=h;
