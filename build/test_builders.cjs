@@ -624,8 +624,20 @@ test('Combined architecture and version choices generate individual native prere
  assert.equal(C.importSettings(dotnet,apps).dotnetChannel,'10.0+11.0');
  assert.equal(C.defaults().dotnetDesktop,true);
  assert.equal(C.defaults().appOptions.CMTraceOpen.updates,true);
- assert.equal(C.defaults().appOptions.CiscoWebex.eula,true);
+ assert.equal(C.defaults().appOptions.CiscoWebex.eula,false);
  assert.equal(C.defaults().appOptions.MicrosoftTeams.addin,true);
+});
+test('Conferencing checkboxes require an explicit choice and Webex does not silently accept the EULA',()=>{
+ const state=S.appState({selected:['CiscoWebex']});
+ for(const key of ['autoStart','eula','preventUpdates'])assert.equal(state.appOptions.CiscoWebex[key],false,key);
+ assert.equal(C.defaults().appOptions.ZoomWorkplace.shortcut,false);
+ assert.equal(C.commands(state,apps,'stage')[0].params.AcceptEula,false);
+ assert.deepEqual(C.commands(state,apps,'prepare')[0].params,{Architecture:'x64'});
+ for(const compact of [false,true])assert(S.appCode(state,apps,'stage',{compact}).includes('-AcceptEula:$false'));
+ state.appOptions.CiscoWebex.eula=true;
+ assert.equal(C.importSettings(state,apps).appOptions.CiscoWebex.eula,true);
+ assert.equal(C.commands(state,apps,'stage')[0].params.AcceptEula,true);
+ assert(S.appCode(state,apps,'stage').includes('-AcceptEula:$true'));
 });
 test('Zoom validates JSON and Webex validates additional MSI properties before generating code',()=>{
  const zoom=S.appState({selected:['ZoomWorkplace']});
