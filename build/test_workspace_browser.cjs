@@ -1174,7 +1174,7 @@ const server=http.createServer(async(req,res)=>{
     await teamsDialog.waitFor();
     const teamsArchitecture=teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.architecture"]'),teamsAddin=teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.addin"]');
     assert.equal(await teamsArchitecture.inputValue(),'x64');
-    assert.deepEqual(await teamsArchitecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['x64','x86']);
+    assert.deepEqual(await teamsArchitecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['x64','x86','arm64']);
     assert.equal(await teamsAddin.isChecked(),true);
     assert.equal(await teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.bootstrapper"],.appdetail,.option').count(),0);
     const teamsLayout=await teamsDialog.locator('.teams-fields').evaluate(el=>{
@@ -1196,6 +1196,18 @@ const server=http.createServer(async(req,res)=>{
     await teamsDialog.locator('#app-save').click();
     await teamsDialog.waitFor({state:'hidden'});
     assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'stage').find(c=>c.name==='Add-OSDStageMicrosoftTeams').params),{Architecture:'x86',InstallMeetingAddin:false});
+    await teamsCard.locator('[data-action="edit"]').click();
+    await teamsDialog.waitFor();
+    await teamsArchitecture.selectOption('arm64');
+    await teamsAddin.check();
+    await teamsDialog.locator('#app-save').click();
+    await teamsDialog.waitFor({state:'hidden'});
+    assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'stage').find(c=>c.name==='Add-OSDStageMicrosoftTeams').params),{Architecture:'arm64',InstallMeetingAddin:true});
+    assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'prepare').find(c=>c.name==='Sync-OSDStageMicrosoftTeams').params),{Architecture:'arm64'});
+    await page.locator('#review-step').click();
+    await page.locator('#review-output').waitFor({state:'visible'});
+    assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageMicrosoftTeams -Architecture 'arm64' -InstallMeetingAddin:\$true/);
+    await page.locator('#choose-step').click();
     const teamsRow=cart.locator('li[data-selection-key="builtin:MicrosoftTeams"]');
     await teamsRow.locator('[data-remove-item]').click();
     await removeDialog.waitFor({state:'visible'});
