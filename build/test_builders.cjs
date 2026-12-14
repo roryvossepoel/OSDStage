@@ -529,7 +529,7 @@ test('Built-in apps always use module installer timeouts and legacy values are i
   const state=S.appState({selected:[id]});
   const legacy=JSON.parse(JSON.stringify(state));
   legacy.appOptions[id].timeout=25;
-  if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise'].includes(id))legacy.appOptions[id].packageUri='https://example.org/legacy.zip';
+  if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace'].includes(id))legacy.appOptions[id].packageUri='https://example.org/legacy.zip';
   const restored=C.importSettings(legacy,apps);
   assert.deepEqual(restored.appOptions[id],state.appOptions[id]);
   assert.deepEqual(S.appState(legacy).appOptions[id],state.appOptions[id]);
@@ -575,7 +575,7 @@ test('Builder exposes every module-supported built-in app architecture',()=>{
   const definition=C.APP_OPTIONS[app.Id]?.find(d=>d.key==='architecture');
   if(!definition)continue;
   const catalog=metadata.find(p=>p.Id===app.Id);
-  assert.deepEqual([...definition.values].sort(),[...catalog.Architectures].sort(),app.Id);
+  assert.deepEqual(definition.values.filter(v=>v!=='x86+x64').sort(),[...catalog.Architectures].sort(),app.Id);
  }
  for(const id of ids){
   const state=S.appState({selected:[id]});
@@ -591,6 +591,61 @@ test('Builder exposes every module-supported built-in app architecture',()=>{
     assert.match(source,/ValidateSet[(][^)]*['"]arm64['"]/i,id);
   }
  }
+});
+test('Combined architecture and version choices generate individual native prerequisite commands',()=>{
+ const vc=S.appState({selected:['VisualCRedist']});
+ vc.appOptions.VisualCRedist.architecture='x86+x64';
+ for(const phase of ['stage','prepare']){
+  assert.deepEqual(C.commands(vc,apps,phase).map(c=>c.params.Architecture),['x86','x64']);
+  assert.deepEqual(S.validateApps(vc,apps),[]);
+ }
+ const dotnet=S.appState({selected:['DotNetRuntime'],dotnetChannel:'10.0+11.0',dotnetRuntime:true,dotnetDesktop:true});
+ dotnet.appOptions.DotNetRuntime.architecture='x86+x64';
+ for(const phase of ['stage','prepare']){
+  const commands=C.commands(dotnet,apps,phase);
+  assert.equal(commands.length,8);
+  assert.equal(new Set(commands.map(c=>[c.params.Channel,c.params.RuntimeType,c.params.Architecture].join('/'))).size,8);
+  assert.deepEqual(S.validateApps(dotnet,apps),[]);
+  assert(!S.appCode(dotnet,apps,phase).includes('x86+x64'));
+  assert(!S.appCode(dotnet,apps,phase).includes('10.0+11.0'));
+ }
+ assert.equal(C.importSettings(dotnet,apps).dotnetChannel,'10.0+11.0');
+ assert.equal(C.defaults().dotnetDesktop,true);
+ assert.equal(C.defaults().appOptions.CMTraceOpen.updates,true);
+ assert.equal(C.defaults().appOptions.CiscoWebex.eula,true);
+ assert.equal(C.defaults().appOptions.MicrosoftTeams.addin,true);
+});
+test('Zoom validates JSON and Webex validates additional MSI properties before generating code',()=>{
+ const zoom=S.appState({selected:['ZoomWorkplace']});
+ assert.deepEqual(C.APP_OPTIONS.ZoomWorkplace.map(d=>d.key),['architecture','shortcut','sso','config','recommend']);
+ assert.equal(S.appCode(zoom,apps,'stage',{compact:true}).trim(),'Add-OSDStageZoomWorkplace');
+ for(const key of ['config','recommend']){
+  for(const invalid of ['{','[]','null','"value"','{"Bad":null}','{"Bad":[]}','{"Bad":{}}','{"bad key":true}','{"Setting":1.5}','{"Setting":"a;b"}','{"Setting":""}','{"ZoomAutoUpdate":1}','{"Setting":true,"setting":false}','{"Setting":1,"Setting":2}']){
+   const state=S.appState(zoom);state.appOptions.ZoomWorkplace[key]=invalid;
+   assert(C.zoomOptionError(key,invalid),invalid);
+   assert(S.validateApps(state,apps).length,invalid);
+   assert.throws(()=>S.appCode(state,apps,'stage'));
+  }
+  for(const valid of ['', '  ', '{}','{"DisableZoomOnboarding":true,"AudioAutoAdjust":1,"Setting":"example"}'])assert.equal(C.zoomOptionError(key,valid),'',valid);
+ }
+ const draft=S.appState(zoom);
+ draft.appOptions.ZoomWorkplace={architecture:'arm64',shortcut:true,sso:'example.zoom.us',config:'{"DisableZoomOnboarding":true}',recommend:'{"AudioAutoAdjust":false}'};
+ assert.deepEqual(S.validateApps(draft,apps),[]);
+ const command=S.appCode(draft,apps,'stage',{compact:true});
+ assert(command.includes("-Architecture 'arm64'"));
+ assert(command.includes('-NoDesktopShortcut'));
+ assert(command.includes("-SsoHost 'example.zoom.us'"));
+ assert(command.includes("-ZConfig @{ 'DisableZoomOnboarding' = $true }"));
+ assert(command.includes("-ZRecommend @{ 'AudioAutoAdjust' = $false }"));
+ assert.deepEqual(C.commands(draft,apps,'prepare')[0].params,{Architecture:'arm64'});
+ draft.appOptions.ZoomWorkplace.config='{}';draft.appOptions.ZoomWorkplace.recommend=' ';
+ assert(!S.appCode(draft,apps,'stage').includes('-ZConfig'));
+ assert(!S.appCode(draft,apps,'stage').includes('-ZRecommend'));
+ assert(C.zoomOptionError('sso','https://example.zoom.us'));
+ assert(C.webexOptionError('email','user@example.org'));
+ assert.equal(C.webexOptionError('email','$userPrincipalName'),'');
+ for(const invalid of ['ALLUSERS=2','BAD','INSTALLWV2=1\ninstallwv2=2','SETTING="test"'])assert(C.webexOptionError('msi',invalid),invalid);
+ assert.equal(C.webexOptionError('msi','INSTALLWV2=1'),'');
 });
 test('repository app components retain availability checks before staging',()=>{
  const input={source:'repository',catalog:'https://example.org/catalog.json',repoSelected:['App'],repoItems:[{id:'App',name:'App',architecture:'x64',status:'index',blocked:false}]};
@@ -659,8 +714,8 @@ test('known repository types are checked while manual IDs work without their man
 });
 test('.NET channels follow the UTC deadline in the bundled metadata',()=>{
  const runtime=apps.find(app=>app.Id==='DotNetRuntime');
- assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-10T23:59:59Z')),['8.0','9.0','10.0']);
- assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-11T00:00:00Z')),['10.0']);
+ assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-10T23:59:59Z')),['8.0','9.0','10.0','11.0']);
+ assert.deepEqual(C.supportedDotNetChannels(runtime,new Date('2026-11-11T00:00:00Z')),['10.0','11.0']);
  const unsupported={...runtime,ChannelSupportEndDates:{...runtime.ChannelSupportEndDates,'8.0':'2000-01-01'}};
  const state=S.appState({selected:['DotNetRuntime'],dotnetChannel:'8.0'});
  assert.throws(()=>S.appCode(state,[unsupported]),/\.NET 8\.0 is unavailable/);
