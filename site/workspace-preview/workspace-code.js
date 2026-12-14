@@ -57,12 +57,6 @@ const WorkspaceCode=(()=>{
           const lines=[];
           for(const command of builtin){
             if(lines.length)lines.push('');
-            if(command.name==='Add-OSDStageMicrosoft365Apps'&&apps.officeMode!=='xml'){
-              lines.push(indent+"$officeXmlPath = Join-Path $env:TEMP ('OSDStage-Office-' + [guid]::NewGuid().ToString('N') + '.xml')");
-              // The closing delimiter must begin in column one for Windows PowerShell 5.1.
-              lines.push(indent+"$officeXml = @'"+NL+C.officeXml(apps)+NL+"'@");
-              lines.push(indent+'[IO.File]::WriteAllText($officeXmlPath, $officeXml, [Text.UTF8Encoding]::new($false))');
-            }
             lines.push(format(command));
           }
           section(code,'Built-in applications',lines);
