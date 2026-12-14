@@ -1226,6 +1226,24 @@ const server=http.createServer(async(req,res)=>{
     assert.match((await adobeDialog.locator('#app-save').textContent()).trim(),/^Add to deployment$/i);
     await adobeDialog.locator('#app-cancel').click();
     await adobeDialog.waitFor({state:'hidden'});
+    for(const browser of [
+      {id:'GoogleChromeEnterprise',search:'Google Chrome',architectures:['x64','x86','arm64'],fields:1},
+      {id:'MozillaFirefoxEnterprise',search:'Mozilla Firefox',architectures:['x64','x86'],fields:3}
+    ]){
+      await page.locator('#workspace-search').fill(browser.search);
+      const card=items.locator('[data-component-key="Built-in:'+browser.id+'"]');
+      await card.locator('[data-action="add"]').click();
+      const dialog=page.locator('#app-dialog[open]');
+      await dialog.waitFor();
+      const architecture=dialog.locator('[data-field="appOptions.'+browser.id+'.architecture"]');
+      assert.equal(await architecture.inputValue(),'x64');
+      assert.deepEqual(await architecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),browser.architectures);
+      assert.equal(await dialog.locator('#appsettings [data-field]').count(),browser.fields);
+      assert.equal(await dialog.locator('.appdetail,[data-field$=".timeout"],[data-field$=".packageUri"]').count(),0);
+      assert.match((await dialog.locator('#app-save').textContent()).trim(),/^Add to deployment$/i);
+      await dialog.locator('#app-cancel').click();
+      await dialog.waitFor({state:'hidden'});
+    }
     await page.locator('#workspace-search').fill('7-Zip');
     assert.equal(await items.locator('article').count(),1);
     const beforeSelect=(await layout())[0];
