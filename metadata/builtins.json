@@ -81,7 +81,8 @@
       "SyncCommand": "Sync-OSDStageGoogleChromeEnterprise",
       "Architectures": [
         "x64",
-        "x86"
+        "x86",
+        "arm64"
       ],
       "DefaultArchitecture": "x64",
       "CachePath": "BuiltIn/GoogleChromeEnterprise/<architecture>",
