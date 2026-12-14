@@ -22,7 +22,8 @@ function field(label,path,hint='',placeholder='',multiline=false){const attrs=`d
 function select(label,path,choices){return `<label class="field">${label}<select data-field="${path}" aria-label="${label}">${choices.map(x=>{const [v,t]=Array.isArray(x)?x:[x,x];return `<option value="${v}" ${get(path)===v?'selected':''}>${t}</option>`}).join('')}</select></label>`}
 function check(label,path){return `<label class="inlinecheck"><input data-field="${path}" type="checkbox" ${get(path)?'checked':''}>${label}</label>`}
 function notice(text){return `<div class="notice">${text}</div>`}
-const newRows={registry:()=>({path:'HKEY_LOCAL_MACHINE\\SOFTWARE\\',name:'',type:'String',value:'',view:'Registry64'}),variables:()=>({name:'',value:'',action:'Set',expand:false}),services:()=>({name:'',startup:'',state:'',timeout:30}),files:()=>({action:'Copy',path:'',source:'',content:'',encoding:'UTF8',force:false}),directories:()=>({action:'Create',path:'',recurse:false,force:false}),associations:()=>({identifiers:'',progId:'',appName:''}),startPins:()=>({kind:'desktopAppId',value:''}),taskbarPins:()=>({kind:'desktopAppId',value:''})};
+const newRows={registry:()=>({path:'',name:'',type:'DWord',value:'',view:'Registry64'}),variables:()=>({name:'',value:'',action:'Set',expand:false}),services:()=>({name:'',startup:'',state:'',timeout:30}),files:()=>({action:'Copy',path:'',source:'',content:'',encoding:'UTF8',force:false}),directories:()=>({action:'Create',path:'',recurse:false,force:false}),associations:()=>({identifiers:'',progId:'',appName:''}),startPins:()=>({kind:'desktopAppId',value:''}),taskbarPins:()=>({kind:'desktopAppId',value:''})};
+if(type==='registry'&&!state.registry.length)state.registry.push(newRows.registry());
 function rows(key,title,singular,body){return `<div class="rowhead"><h2>${title}</h2><button class="btn" data-add="${key}">+ Add ${singular}</button></div>`+(state[key].length?state[key].map((r,i)=>`<div class="editrow"><div class="rowhead"><strong>${singular} ${i+1}</strong><button class="remove" data-remove="${key}.${i}" aria-label="Remove ${singular} ${i+1}">Remove</button></div>${body(r,`${key}.${i}`,i)}</div>`).join(''):`<p class="empty-hint">No ${title.toLowerCase()} added.</p>`);}
 function repositoryForm(){const packageType=definition.repositoryType;return notice(`Enable <strong>Repository</strong> in Deployment settings and enter your catalog URL. These IDs must refer to <strong>${packageType}</strong> packages already published in that catalog. The generated availability check runs before staging.`)+field('Package IDs','repositoryIds','One package ID per line. Use IDs, not display names or local file paths.','',true);}
 function pinRows(key,title){return rows(key,title,'pin',(r,p)=>select('Pin type',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+field(r.kind==='desktopAppLink'?'Shortcut path':'App ID',p+'.value',r.kind==='desktopAppLink'?'The shortcut must exist on the deployed Windows installation.':'Use the application ID, not its display name.'));}
@@ -102,9 +103,52 @@ function wifiForm(){
   '<div class="fields">'+select('Security','wifiSecurity',[['WPA2Personal','WPA2-Personal'],['WPA3Personal','WPA3-Personal'],['Open','Open']])+select('Connection mode','wifiConnection',[['Auto','Automatic'],['Manual','Manual']])+'</div>'+
   check('Hidden network','wifiHidden')+password+listFeedback('wifi-input-message');
 }
+function registrySelect(id,path,choices){
+ return '<select id="'+id+'" data-field="'+path+'">'+choices.map(([value,label])=>'<option value="'+value+'"'+(get(path)===value?' selected':'')+'>'+label+'</option>').join('')+'</select>';
+}
+function registryText(id,path,placeholder=''){
+ return '<input type="text" id="'+id+'" data-field="'+path+'" value="'+escapeHTML(get(path))+'" placeholder="'+escapeHTML(placeholder)+'" spellcheck="false" autocapitalize="off" autocomplete="off">';
+}
+function registryForm(){
+ const pathHelp='Enter a full path using HKLM (HKEY_LOCAL_MACHINE), HKCR (HKEY_CLASSES_ROOT) or HKU (HKEY_USERS). HKCR targets machine-wide Classes. Changes run as SYSTEM during SetupComplete; HKU requires an explicit, already loaded hive. No user profiles are loaded. Recognized WOW6432Node paths are translated to the logical key and automatically select the 32-bit view.';
+ const viewHelp='64-bit targets the native registry view. 32-bit (WOW64) targets the redirected view for keys such as HKLM\\SOFTWARE\\WOW6432Node. Windows default uses the executing host view. Some keys are shared by both views.';
+ const types=[['Key','Key only'],['String','REG_SZ (String)'],['ExpandString','REG_EXPAND_SZ'],['MultiString','REG_MULTI_SZ'],['Binary','REG_BINARY'],['DWord','REG_DWORD'],['QWord','REG_QWORD']];
+ const views=[['Registry64','64-bit'],['Registry32','32-bit (WOW64)'],['Default','Windows default']];
+ return state.registry.map((r,i)=>{
+  const p='registry.'+i,id='registry-'+i;
+  const header='<div class="registry-entry-heading"><strong>Entry '+(i+1)+'</strong>'+(state.registry.length>1?'<button type="button" class="registry-remove" data-remove="'+p+'" aria-label="Remove entry '+(i+1)+'">Remove</button>':'')+'</div>';
+  const path=helpField('Registry key',id+'-path',registryText(id+'-path',p+'.path','HKEY_LOCAL_MACHINE\\SOFTWARE\\Example'),pathHelp);
+  const typeField='<label class="field" for="'+id+'-type">Type'+registrySelect(id+'-type',p+'.type',types)+'</label>';
+  const view=helpField('Registry view',id+'-view',registrySelect(id+'-view',p+'.view',views),viewHelp);
+  let data='';
+  if(r.type!=='Key'){
+   const name=helpField('Value name',id+'-name',registryText(id+'-name',p+'.name','Enabled'),'Leave empty to configure the unnamed (Default) value.');
+   const hint=r.type==='MultiString'?'Enter one string per line. Empty lines are not allowed.':r.type==='Binary'?'Enter hexadecimal byte pairs, for example 01 FF 2A.':r.type==='DWord'||r.type==='QWord'?'Enter a non-negative integer in decimal or hexadecimal (for example 0x1).':'';
+   const sample=r.type==='MultiString'?'First value\nSecond value':r.type==='Binary'?'01 FF 2A':r.type==='DWord'||r.type==='QWord'?'1':r.type==='ExpandString'?'%ProgramData%\\Example':'Example';
+   const value=r.type==='MultiString'?'<textarea id="'+id+'-value" data-field="'+p+'.value" rows="3" placeholder="'+escapeHTML(sample)+'">'+escapeHTML(r.value)+'</textarea>':registryText(id+'-value',p+'.value',sample);
+   data=name+helpField('Value data',id+'-value',value,hint);
+  }
+  return '<section class="registry-entry">'+header+path+'<div class="fields">'+typeField+view+'</div>'+data+'</section>';
+ }).join('')+'<button type="button" class="project-action registry-add" data-add="registry">+ Add entry</button>'+listFeedback('registry-input-message');
+}
+function syncRegistryPath(input,normalize=false){
+ const index=Number(input.dataset.field.split('.')[1]),row=state.registry[index];
+ try{
+  const target=BuilderCore.resolveRegistryTarget(row.path,row.view);
+  if(target.converted){
+   row.view=target.view;
+   const view=$('registry-'+index+'-view');
+   view.value=target.view;
+   view.disabled=!normalize;
+   if(normalize){row.path=target.path;input.value=target.path;}
+  }else $('registry-'+index+'-view').disabled=false;
+ }catch{
+  $('registry-'+index+'-view').disabled=false;
+ }
+}
 function form(){switch(type){
  case 'wifi':return wifiForm();
- case 'registry':return rows('registry','Registry entries','entry',(r,p,i)=>`<label class="field">Registry key<div class="fixed-prefix">HKEY_LOCAL_MACHINE</div><input type="text" aria-label="Registry subkey ${i+1}" data-subkey="${i}" value="${escapeHTML(r.path.replace(/^(HKLM:|HKEY_LOCAL_MACHINE)\\/i,''))}" placeholder="SOFTWARE\\Example"><small>Enter only the subkey. User hives are not supported.</small></label>`+select('Entry type',p+'.type',['String','ExpandString','DWord','QWord','MultiString','Binary','Key'])+(r.type==='Key'?'':field('Value name',p+'.name','Leave empty for the default value.')+field(r.type==='MultiString'?'Values · one per line':'Value',p+'.value',r.type==='Binary'?'Hexadecimal byte pairs, for example 01 FF 2A.':'','',r.type==='MultiString'))+select('Registry view',p+'.view',[['Registry64','64-bit'],['Registry32','32-bit'],['Default','Host default']]));
+ case 'registry':return registryForm();
  case 'variables':return rows('variables','Machine variables','variable',(r,p)=>select('Action',p+'.action',['Set','Remove'])+field('Variable name',p+'.name')+(r.action==='Remove'?'':field('Value',p+'.value')+check('Expand environment references (REG_EXPAND_SZ)',p+'.expand')))+field('Append to machine PATH','appendPath','One absolute directory per line. Existing PATH entries are kept.','C:\\Tools',true);
  case 'filesystem':return rows('files','Files','file',(r,p)=>select('Action',p+'.action',[['Copy','Copy a file'],['Content','Write text content'],['Remove','Remove a file']])+(r.action==='Copy'?field('Source file',p+'.source','You supply this file.','Files\\settings.json'):'')+field('Target file path',p+'.path','Path on the deployed Windows installation.','C:\\ProgramData\\Example\\settings.json')+(r.action==='Content'?field('Text content',p+'.content','','',true)+select('Encoding',p+'.encoding',['UTF8','UTF8BOM','Unicode','ASCII']):'')+check('Force',p+'.force'))+rows('directories','Folders','folder',(r,p)=>select('Action',p+'.action',['Create','Remove'])+field('Target folder path',p+'.path','','C:\\Tools')+(r.action==='Remove'?check('Remove contents recursively',p+'.recurse'):'')+check('Force',p+'.force'));
  case 'services':return rows('services','Services','service',(r,p)=>field('Service name',p+'.name','Use the service name, not the display name.','Spooler')+select('Startup type',p+'.startup',[['','Keep existing'],['Automatic','Automatic'],['AutomaticDelayedStart','Automatic (delayed start)'],['Manual','Manual'],['Disabled','Disabled']])+select('Requested state',p+'.state',[['','Keep existing'],['Running','Running'],['Stopped','Stopped']])+field('Timeout (seconds)',p+'.timeout','1–300 seconds.'));
@@ -136,13 +180,18 @@ function render(){
   });
   FoundationHelp.mount($('component-form'));
  }
+ if(type==='registry')FoundationHelp.mount($('component-form'));
  $('component-form').querySelectorAll('[data-field]').forEach(el=>{const change=el.tagName==='SELECT'||el.type==='checkbox';el[change?'onchange':'oninput']=()=>{
   const p=el.dataset.field;set(p,el.type==='checkbox'?el.checked:(p.endsWith('.timeout')||p==='updateTimeout')?Number(el.value):el.value);
+  if(type==='registry'&&p.endsWith('.path'))syncRegistryPath(el);
   if(p==='drivers'&&!state.drivers)state.driverClasses='';
   if(type==='wifi'&&!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
   if(change&&p!=='inboxDiagnose')render();else updateOutput();
  }});
- $('component-form').querySelectorAll('[data-subkey]').forEach(el=>el.oninput=()=>{state.registry[+el.dataset.subkey].path='HKEY_LOCAL_MACHINE\\'+el.value;updateOutput()});
+ if(type==='registry')$('component-form').querySelectorAll('[data-field$=".path"]').forEach(input=>{
+  syncRegistryPath(input,true);
+  input.onblur=()=>{syncRegistryPath(input,true);updateOutput();};
+ });
  $('component-form').querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{const key=el.dataset.add;state[key].push(newRows[key]());render()});
  $('component-form').querySelectorAll('[data-remove]').forEach(el=>el.onclick=()=>{const [key,i]=el.dataset.remove.split('.');state[key].splice(+i,1);render()});
  if($('association-mode'))$('association-mode').onchange=e=>{associationMode=e.target.value;state.associationXml='';state.associations=[];render()};
@@ -155,6 +204,20 @@ function updateOutput(){
   const message=$('inbox-input-message'),visibleErrors=errors.filter(e=>e.message!=='Enter at least one inbox app package name to remove.');
   message.textContent=visibleErrors.map(e=>e.message).join(' ');
   $('inbox-input').setAttribute('aria-invalid',String(!!visibleErrors.length));
+  $('component-errors').textContent='';
+ }else if(type==='registry'){
+  const visibleErrors=errors.filter(e=>{
+   const match=/^Registry entry (\d+): (.*)$/.exec(e.message);
+   if(!match)return e.message!=='Add at least one configuration item.';
+   const row=state.registry[Number(match[1])-1];
+   return !(match[2].startsWith('Enter a full HKLM')&&!row.path)&&!(match[2].startsWith('Enter a non-negative')&&!row.value);
+  });
+  $('registry-input-message').textContent=visibleErrors.map(e=>e.message).join(' ');
+  for(let i=0;i<state.registry.length;i++){
+   const row=state.registry[i],input=$('registry-'+i+'-path');
+   let invalid=false;try{BuilderCore.resolveRegistryTarget(row.path,row.view);}catch{invalid=!!row.path;}
+   input.setAttribute('aria-invalid',String(invalid));
+  }
   $('component-errors').textContent='';
  }else if(type==='wifi'){
   const visibleErrors=errors.filter(e=>!(e.message.startsWith('Enter a Wi-Fi XML path')&&!state.wifiPath)&&!(e.message.startsWith('Wi-Fi SSID must')&&!state.wifiSSID)&&!(e.message.startsWith('Enter a Wi-Fi password')&&!state.wifiPassword));
@@ -185,6 +248,10 @@ function updateOutput(){
  $('commit').disabled=!!errors.length;
  $('commit').onclick=()=>{
   if(BuilderComponents.validate(type,state).length)return;
+  if(type==='registry')state.registry=state.registry.map(row=>{
+   const target=BuilderCore.resolveRegistryTarget(row.path,row.view);
+   return {...row,path:target.path,view:target.view,...(row.type==='Key'?{name:'',value:''}:{})};
+  });
   if(['inbox','features','capabilities'].includes(type)){
    for(const input of $('component-form').querySelectorAll('.component-list-input'))state[input.dataset.field]=BuilderComponents.parseNameList(state[input.dataset.field]).join('\n');
   }

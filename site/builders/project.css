@@ -389,6 +389,17 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .dialog-body .wifi-password-note{color:var(--soft);font-size:.875rem;line-height:1.5;margin:6px 0}
 .wifi-script-warning{color:var(--ink);font-size:.9rem;line-height:1.5;margin:10px 0}
 
+/* Registry entries use the standard field and help styles, without nested cards. */
+.builder-dialog .registry-entry+.registry-entry{border-top:1px solid var(--edge);margin-top:20px;padding-top:16px}
+.builder-dialog .registry-entry-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 4px}
+.builder-dialog .registry-entry-heading strong{font-weight:650}
+.builder-dialog .registry-remove{border:0;background:transparent;color:var(--soft);font-size:.875rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.builder-dialog .registry-add{margin-top:10px}
+.builder-dialog .registry-entry .fields{margin-top:0;gap:14px}
+.builder-dialog .registry-entry .fields>.field{margin:0 0 10px}
+.builder-dialog .registry-entry .fields>label.field{padding-top:2px}
+.builder-dialog .registry-entry .fields>label.field select{margin-top:10px}
+
 /* Shared help controls for Foundation, catalog cards, repository and component editors. */
 :is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:28px;padding:3px;border:0;border-radius:50%;background:transparent;color:var(--soft);cursor:pointer}
 :is(.workspace-base-form,.workspace-repo-dialog,.workspace-card,.component-list-field,.component-help-field,.inbox-diagnose) .field-help-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

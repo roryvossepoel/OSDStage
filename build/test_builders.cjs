@@ -99,6 +99,68 @@ test('Wi-Fi inline password is validated and escaped, never exported as settings
  assert.doesNotMatch(B.generate('wifi',{...input,wifiMode:'xml',wifiPath:'Files\\WiFi.xml'}),/-Password|Read-Host|Example/);
 });
 
+test('registry targets accept module-supported roots, full paths and explicit views',()=>{
+ const examples=[
+  ['HKLM\\SOFTWARE\\Example','Registry64','HKLM\\SOFTWARE\\Example'],
+  ['hkey_local_machine\\SOFTWARE\\Example','Registry32','HKLM\\SOFTWARE\\Example'],
+  ['Registry::HKLM:\\SOFTWARE\\Example','Default','HKLM\\SOFTWARE\\Example'],
+  ['Microsoft.PowerShell.Core\\Registry::HKEY_CLASSES_ROOT\\Example','Registry64','HKLM\\SOFTWARE\\Classes\\Example'],
+  ['HKCR:\\CLSID\\{Example}','Registry32','HKLM\\SOFTWARE\\Classes\\CLSID\\{Example}'],
+  ['HKEY_USERS\\.DEFAULT\\Software\\Example','Registry64','HKU\\.DEFAULT\\Software\\Example'],
+  ['HKU:\\S-1-5-18\\Software\\Example','Default','HKU\\S-1-5-18\\Software\\Example']
+ ];
+ for(const [path,view,identity] of examples){
+  const target=C.resolveRegistryTarget(path,view);
+  assert.equal(target.view,view);
+  assert.equal(target.identity,identity);
+  assert.equal(target.converted,false);
+  const registry=[{path,view,type:'Key',name:'',value:''}];
+  const command=B.commands('registry',{registry})[0];
+  assert.equal(command.name,'Add-OSDStageRegistryKey');
+  assert.equal(command.params.Path,target.path);
+  assert.equal(Object.hasOwn(command.params,'Registry32'),view==='Registry32');
+  assert.equal(Object.hasOwn(command.params,'Registry64'),view==='Registry64');
+  assert.deepEqual(B.validate('registry',{registry}),[]);
+  assert.equal(C.importSettings({...C.defaults(),registry},apps).registry[0].view,view);
+ }
+});
+test('recognized WOW6432Node paths are translated before commands reach the module',()=>{
+ const examples=[
+  ['HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Example','HKLM:\\SOFTWARE\\Example'],
+  ['HKLM:\\Software\\wow6432node\\Example','HKLM:\\Software\\Example'],
+  ['HKLM:\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\Example','HKLM:\\SOFTWARE\\Classes\\CLSID\\Example'],
+  ['HKLM:\\SOFTWARE\\WOW6432Node\\Classes\\Interface\\Example','HKLM:\\SOFTWARE\\Classes\\Interface\\Example'],
+  ['HKCR:\\WOW6432Node\\CLSID\\Example','HKCR:\\CLSID\\Example'],
+  ['HKU:\\S-1-5-21-1-2-3-1001_Classes\\WOW6432Node\\CLSID\\Example','HKU:\\S-1-5-21-1-2-3-1001_Classes\\CLSID\\Example']
+ ];
+ for(const [path,logical] of examples){
+  const target=C.resolveRegistryTarget(path,'Registry64');
+  assert.equal(target.path,logical);
+  assert.equal(target.view,'Registry32');
+  assert.equal(target.converted,true);
+  const registry=[{path,view:'Registry64',name:'Enabled',type:'DWord',value:'1'}];
+  assert.deepEqual(B.validate('registry',{registry}),[]);
+  assert.deepEqual(B.commands('registry',{registry})[0].params,{Path:logical,Name:'Enabled',Type:'DWord',Value:{raw:'([uint32]1)'},Registry32:true});
+  assert.doesNotMatch(B.generate('registry',{registry}),/WOW6432Node|-Registry64/i);
+ }
+});
+test('registry validation rejects unsupported, malformed and ambiguous locations',()=>{
+ for(const path of ['HKCU:\\Software\\Example','HKEY_CURRENT_CONFIG\\Software\\Example','HKLM','HKLM:\\','HKLM:\\SOFTWARE\\\\Example','HKLM:\\SOFTWARE\\..\\Example','HKLM:\\SOFTWARE\\*','HKLM:\\SOFTWARE\\Key?','HKLM:\\SOFTWARE\\ Example','HKLM:\\SOFTWARE\\HKLM:\\Example','HKLM:\\SYSTEM\\WOW6432Node\\Example','HKLM:\\SOFTWARE\\Example\\WOW6432Node\\Child','HKLM:\\SOFTWARE\\WOW6432Node\\Policies\\Example','HKCR:\\WOW6432Node\\Unknown','HKLM:\\SOFTWARE\\WOW6432Node\\Classes\\Unknown','HKLM:\\SOFTWARE\\WOW6432Node\\Example\\WOW6432Node','HKU:\\MadeUpHive\\Software\\Example','HKU:\\S-1-5-18','HKU:\\S-1-5-18\\WOW6432Node\\Example','HKLM:\\SOFTWARE\\'+ 'X'.repeat(256)]){
+  assert.throws(()=>C.resolveRegistryTarget(path,'Registry64'),undefined,path);
+  assert.throws(()=>B.generate('registry',{registry:[{path,view:'Registry64',name:'',type:'Key',value:''}]}),undefined,path);
+ }
+ const row={path:'HKLM:\\SOFTWARE\\Example',view:'Registry64',name:'Enabled',type:'DWord',value:'1'};
+ assert.throws(()=>B.generate('registry',{registry:[{...row,view:'Unknown'}]}),/registry view/);
+ assert.throws(()=>B.generate('registry',{registry:[row,{...row,path:'HKEY_LOCAL_MACHINE\\software\\example',name:'enabled'}]}),/Duplicate registry operation/);
+ assert.throws(()=>B.generate('registry',{registry:[{...row,path:'HKLM:\\SOFTWARE\\Classes\\Example'},{...row,path:'HKCR:\\Example'}]}),/Duplicate registry operation/);
+ assert.throws(()=>B.generate('registry',{registry:[{...row,view:'Registry32'},{...row,path:'HKLM:\\SOFTWARE\\WOW6432Node\\Example'}]}),/Duplicate registry operation/);
+ assert.equal(B.commands('registry',{registry:[row,{...row,view:'Registry32'},{...row,type:'Key'}]}).length,3);
+ assert.throws(()=>B.generate('registry',{registry:[{...row,type:'MultiString',value:'first\n\nsecond'}]}),/empty lines/);
+ assert.throws(()=>B.generate('registry',{registry:[{...row,type:'Binary',value:'01 XX'}]}),/hexadecimal byte pairs/);
+ assert.throws(()=>B.generate('registry',{registry:[{...row,value:'0x100000000'}]}),/within range/);
+ assert.equal(B.commands('registry',{registry:[{...row,value:'0xFF'}]})[0].params.Value.raw,'([uint32]255)');
+});
+
 const componentExamples={
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},

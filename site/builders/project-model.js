@@ -41,6 +41,7 @@ const Deployment = (() => {
       const count = B.inboxPackages(item).length;
       return `${count} ${count === 1 ? 'package' : 'packages'} · ${item.inboxDiagnose ? 'Inspect' : 'Remove'}`;
     }
+    if(key==='registry')return item.registry.length===1?'1 staging command':item.registry.length+' staging commands';
     const commands = B.commands(key, item);
     return commands.length === 1 ? '1 staging command' : commands.length + ' staging commands';
   }
