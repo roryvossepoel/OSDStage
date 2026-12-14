@@ -9,7 +9,8 @@ const Workspace = (() => {
   const repoTypes={Script:'scripts',Font:'fonts',Certificate:'certificates',Driver:'drivers'};
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
   const pageSize=36;
-  let catalogCategory='all', limit=pageSize, displayed=[];
+  let catalogCategory='all', catalogSource='all', limit=pageSize, displayed=[];
+  const categoryTypes={apps:'App',settings:'Configuration',drivers:'Driver',fonts:'Font',certificates:'Certificate',scripts:'Script'};
   let scanState={catalog:'pending',manifests:'pending',connection:'pending'};
   const descriptions={
     "Microsoft365Apps": "Microsoft 365 productivity apps",
@@ -48,6 +49,7 @@ const Workspace = (() => {
     const next=value?R.url(value):'';
     if(next===source)return;
     source=next;
+    catalogSource='all';limit=pageSize;
     rows=candidate?.url===next&&candidate.ready?candidate.rows:[];
     render();
   }
@@ -269,21 +271,23 @@ const Workspace = (() => {
     $('workspace-catalog-description').textContent=browsing?'Find components and their PowerShell commands.':'Select and configure the components for your deployment.';
     $('browse-create').hidden=!browsing;
     $('catalog-repo-line').hidden=!browsing;
-    const repoTab=document.querySelector('[data-workspace-category="repository"]');
-    repoTab.hidden=false;
+    const sourceFilter=$('workspace-source-filter');
+    sourceFilter.hidden=!source;
+    sourceFilter.value=catalogSource;
     $('workspace-arch-note').hidden=browsing;
     $('browse-repo-guide').hidden=!!source||!browsing;
     const matches=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()].filter(item=>{
-      const inCategory=catalogCategory==='all'||catalogCategory==='apps'&&item.source==='Built-in'&&item.type==='App'||catalogCategory==='settings'&&item.source==='Built-in'&&item.type==='Configuration'||catalogCategory==='repository'&&item.source==='Repository';
+      const inCategory=catalogCategory==='all'||item.type===categoryTypes[catalogCategory];
+      const inSource=catalogSource==='all'||catalogSource==='builtin'&&item.source==='Built-in'||catalogSource==='repository'&&item.source==='Repository';
       // A component's editor title is a searchable alias for its public catalog name.
       const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
-      return inCategory&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
+      return inCategory&&inSource&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
     });
     displayed=matches.slice(0,limit);
     $('workspace-catalog-count').textContent=matches.length+' components';
     const root=$('workspace-items');
     if(root.querySelector(':popover-open'))FoundationHelp.close();
-    root.innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+(!source&&catalogCategory==='repository'?'Connect your catalog to browse your own packages.':'No components match your search.')+'</p>';
+    root.innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+'No components match the selected filters.'+'</p>';
     FoundationHelp.mount(root);
     $('workspace-more').hidden=matches.length<=limit;
     $('workspace-more').textContent='Show '+Math.min(pageSize,Math.max(0,matches.length-limit))+' more';
@@ -348,6 +352,7 @@ const Workspace = (() => {
       location.hash=link('home');
     };
     $('workspace-search').oninput=()=>{limit=pageSize;drawCatalog();};
+    $('workspace-source-filter').onchange=e=>{catalogSource=e.target.value;limit=pageSize;drawCatalog();};
     document.querySelectorAll('[data-workspace-category]').forEach(b=>b.onclick=()=>{
       catalogCategory=b.dataset.workspaceCategory;limit=pageSize;
       document.querySelectorAll('[data-workspace-category]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
