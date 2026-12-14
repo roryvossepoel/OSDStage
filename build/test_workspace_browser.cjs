@@ -861,7 +861,13 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#workspace-search').fill('');
     const settingsEditor=page.locator('#inline-editor[open]');
     const openSettings=async(id,title,doc)=>{
-      await items.locator('article[data-component-key="Built-in:'+id+'"] [data-action="add"]').click();
+      // Reset the category and search explicitly so the card cannot be hidden
+      // by the previous component's search or a catalog redraw.
+      await page.locator('[data-workspace-category="settings"]').click();
+      await page.locator('#workspace-search').fill(title);
+      const target=items.locator('article[data-component-key="Built-in:'+id+'"]');
+      await target.waitFor({state:'visible'});
+      await target.locator('[data-action="add"]').click();
       await settingsEditor.waitFor();
       assert.equal(await settingsEditor.locator('#component-title').textContent(),title);
       assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+doc);
@@ -885,6 +891,18 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await field('appendPath').count(),0);
     assert((await field('variables-0-name').boundingBox()).width>(await field('variables-0-action').boundingBox()).width*1.5);
     await aligned('variables-0-name','variables-0-action');
+    const checkEntryFocus=async(locator)=>{
+      await locator.focus();
+      const style=await locator.evaluate(el=>{const s=getComputedStyle(el);return {width:s.outlineWidth,offset:s.outlineOffset,color:s.outlineColor,style:s.outlineStyle,focused:document.activeElement===el,expected:s.getPropertyValue('--soft').trim()};});
+      assert.equal(style.focused,true);
+      assert.equal(style.width,'1px',JSON.stringify(style));
+      assert.equal(style.offset,'-1px',JSON.stringify(style));
+      assert.equal(style.style,'solid');
+      const neutral=await locator.evaluate(el=>{const s=getComputedStyle(el);return s.outlineColor===s.borderTopColor;});
+      assert.equal(neutral,true,'Entry focus should use the existing border, not a detached ring');
+    };
+    await checkEntryFocus(field('variables-0-name'));
+    await checkEntryFocus(field('variables-0-action'));
     await field('variables-0-name').fill('ToolsRoot');
     await field('variables-0-action').selectOption('Remove');
     assert.equal(await field('variables-0-value').count(),0);
@@ -896,6 +914,7 @@ const server=http.createServer(async(req,res)=>{
     await openSettings('ExtendPath','Extend PATH','environment-variables.md');
     assert.equal(await field('appendPath').inputValue(),'');
     assert.equal(await field('commit').isDisabled(),true);
+    await checkEntryFocus(field('appendPath'));
     await field('appendPath').fill('%ProgramData%\\Tools\\bin\nC:\\Tools');
     await saveSettings();
     assert.deepEqual((await commandsFor('path'))[0].params,{AppendPath:['%ProgramData%\\Tools\\bin','C:\\Tools']});
@@ -945,6 +964,8 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await field('start-mode').locator('option[value="none"]').count(),0);
     assert.equal(await field('commit').isDisabled(),true);
     await aligned('startPins-0-kind','startPins-0-value');
+    await checkEntryFocus(field('start-mode'));
+    await checkEntryFocus(field('startPins-0-value'));
     await field('startPins-0-value').fill('MSEdge');
     await settingsEditor.getByRole('button',{name:'+ Add pin',exact:true}).click();
     await field('startPins-1-value').fill('Microsoft.Windows.Explorer');
