@@ -457,3 +457,10 @@ body:has(.builder-dialog[open]){overflow:hidden}
 
 /* Hide example text while editing; empty, unfocused fields retain their hints. */
 .builder-dialog :is(input,textarea):focus::placeholder { opacity: 0; color: transparent; }
+
+/* Teams: one compact, aligned row without a boxed checkbox. */
+.builder-dialog .dialog-body .teams-fields{align-items:end;margin:0;gap:14px}
+.builder-dialog .dialog-body .teams-fields>.field{margin:0;line-height:1.5}
+.builder-dialog .teams-fields select{display:block;width:100%;box-sizing:border-box;height:44px;min-height:44px;margin-top:6px;font-weight:400;line-height:1.5}
+.builder-dialog .teams-addin{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;font-size:1rem;font-weight:400;line-height:1.5;cursor:pointer}
+.builder-dialog .teams-addin input{accent-color:var(--green);width:16px;height:16px;flex:none;margin:0}
