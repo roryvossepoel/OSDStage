@@ -205,7 +205,6 @@ function renderReview() {
       await navigator.clipboard.writeText(out.code);
       say('WinPE script copied.');
     } catch {
-      byId('script-preview').open = true;
       const code = byId('review-code'), range = document.createRange(), selection = getSelection();
       code.focus();
       range.selectNodeContents(code);
