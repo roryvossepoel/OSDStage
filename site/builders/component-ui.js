@@ -23,40 +23,52 @@ function rows(key,title,singular,body){return `<div class="rowhead"><h2>${title}
 function repositoryForm(){const packageType=definition.repositoryType;return notice(`Enable <strong>Repository</strong> in Deployment settings and enter your catalog URL. These IDs must refer to <strong>${packageType}</strong> packages already published in that catalog. The generated availability check runs before staging.`)+field('Package IDs','repositoryIds','One package ID per line. Use IDs, not display names or local file paths.','',true);}
 function pinRows(key,title){return rows(key,title,'pin',(r,p)=>select('Pin type',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+field(r.kind==='desktopAppLink'?'Shortcut path':'App ID',p+'.value',r.kind==='desktopAppLink'?'The shortcut must exist on the deployed Windows installation.':'Use the application ID, not its display name.'));}
 
+function nameListField(label,path,id,helpKey,hint,sample,rows,feedbackId){
+ return '<div class="field component-list-field"><div class="component-list-label"><label for="'+id+'">'+escapeHTML(label)+'</label>'+
+  FoundationHelp.control(label,helpKey,hint)+'</div>'+
+  '<textarea class="component-list-input" id="'+id+'" data-field="'+path+'" rows="'+rows+'" aria-describedby="help-body-'+helpKey+' '+feedbackId+'" placeholder="'+escapeHTML(sample)+'" spellcheck="false" autocapitalize="off" autocomplete="off">'+escapeHTML(state[path])+'</textarea></div>';
+}
+function listFeedback(id){return '<div class="component-list-feedback" id="'+id+'" aria-live="polite"></div>';}
 function inboxForm(){
- const sample='Microsoft.BingNews\nMicrosoft.BingWeather\nMicrosoft.GamingApp';
- return '<div class="field inbox-field"><div class="inbox-label-row"><label for="inbox-input">Packages to remove</label>'+
-  FoundationHelp.control('Packages to remove','inbox-packages','Enter exact Windows inbox package names, one per line. The displayed names are samples only.')+'</div>'+
-  '<textarea id="inbox-input" data-field="inboxRemove" rows="5" aria-describedby="help-body-inbox-packages inbox-input-message" placeholder="'+escapeHTML(sample)+'" spellcheck="false" autocapitalize="off" autocomplete="off">'+escapeHTML(state.inboxRemove)+'</textarea>'+
-  '<div class="inbox-feedback" id="inbox-input-message" aria-live="polite"></div></div>'+
+ return nameListField('Packages to remove','inboxRemove','inbox-input','inbox-packages','Enter exact Windows inbox package names, one per line. The displayed names are samples only.','Microsoft.BingNews\nMicrosoft.BingWeather\nMicrosoft.GamingApp',5,'inbox-input-message')+
+  listFeedback('inbox-input-message')+
   '<div class="inbox-diagnose">'+check('Diagnose only','inboxDiagnose')+
   FoundationHelp.control('Diagnose only','inbox-diagnose','Checks and logs which selected apps would be removed during SetupComplete. No apps are removed.')+'</div>';
 }
-function mountInbox(){
- const B=BuilderComponents,input=$('inbox-input');
- FoundationHelp.mount($('component-form'));
- // Keep typing, selecting, copying and editing native to the textarea.
- // Normalize pasted or completed lists without discarding invalid tokens.
+function featuresForm(){
+ return nameListField('Features to enable','featuresEnable','features-enable','features-enable','Enter exact Windows feature names, one per line. Enabling features may require Windows servicing content. The displayed names are samples only.','TelnetClient\nNetFx3',4,'features-input-message')+
+  nameListField('Features to disable','featuresDisable','features-disable','features-disable','Enter exact Windows feature names, one per line. The displayed names are samples only.','WorkFolders-Client\nSMB1Protocol',4,'features-input-message')+
+  listFeedback('features-input-message');
+}
+function mountNameLists(){
+ const B=BuilderComponents,form=$('component-form'),valid=type==='inbox'?B.validInboxPackage:B.validFeatureName;
+ FoundationHelp.mount(form);
+ // Keep native text editing. Normalize pasted or completed lists without
+ // discarding invalid tokens or modifying the user's chosen feature state.
  function normalize(value){
-  const names=B.parseInboxPackages(value);
-  return names.every(B.validInboxPackage)?names.join('\n'):value;
+  const names=B.parseNameList(value);
+  return names.every(valid)?names.join('\n'):value;
  }
- input.onpaste=event=>{
-  const value=event.clipboardData?.getData('text/plain');
-  if(!value)return;
-  event.preventDefault();
-  const next=input.value.slice(0,input.selectionStart)+value+input.value.slice(input.selectionEnd);
-  input.value=normalize(next);
-  input.setSelectionRange(input.value.length,input.value.length);
-  state.inboxRemove=input.value;
-  updateOutput();
- };
- input.onblur=()=>{
-  const normalized=normalize(input.value);
-  if(normalized!==input.value)input.value=normalized;
-  state.inboxRemove=input.value;
-  updateOutput();
- };
+ form.querySelectorAll('.component-list-input').forEach(input=>{
+  const path=input.dataset.field;
+  const sync=()=>{state[path]=input.value;updateOutput();};
+  input.value=normalize(input.value);
+  state[path]=input.value;
+  input.onpaste=event=>{
+   const value=event.clipboardData?.getData('text/plain');
+   if(!value)return;
+   event.preventDefault();
+   const next=input.value.slice(0,input.selectionStart)+value+input.value.slice(input.selectionEnd);
+   input.value=normalize(next);
+   input.setSelectionRange(input.value.length,input.value.length);
+   sync();
+  };
+  input.onblur=()=>{
+   const normalized=normalize(input.value);
+   if(normalized!==input.value)input.value=normalized;
+   sync();
+  };
+ });
  updateOutput();
 }
 function form(){switch(type){
@@ -67,7 +79,7 @@ function form(){switch(type){
  case 'services':return rows('services','Services','service',(r,p)=>field('Service name',p+'.name','Use the service name, not the display name.','Spooler')+select('Startup type',p+'.startup',[['','Keep existing'],['Automatic','Automatic'],['AutomaticDelayedStart','Automatic (delayed start)'],['Manual','Manual'],['Disabled','Disabled']])+select('Requested state',p+'.state',[['','Keep existing'],['Running','Running'],['Stopped','Stopped']])+field('Timeout (seconds)',p+'.timeout','1–300 seconds.'));
  case 'desktop':return notice('Choose the areas to configure. An enabled area with no pins explicitly clears its pins. Install the referenced apps before users sign in.')+check('Configure Start menu','startEnabled')+(state.startEnabled?select('Start layout source','startMode',[['pins','Individual pins'],['json','My JSON layout']])+(state.startMode==='json'?field('Start JSON path','startJson','You supply a valid Start layout JSON.','Files\\Start.json'):pinRows('startPins','Start pins')):'')+check('Configure taskbar','taskbarEnabled')+(state.taskbarEnabled?pinRows('taskbarPins','Taskbar pins'):'');
  case 'associations':return `<label class="field">Association source<select id="association-mode"><option value="rules" ${associationMode==='rules'?'selected':''}>Individual rules</option><option value="xml" ${associationMode==='xml'?'selected':''}>My XML file</option></select></label>`+(associationMode==='xml'?field('Associations XML path','associationXml','You supply an exported DefaultAssociations XML.','Files\\Associations.xml'):rows('associations','Association rules','rule',(r,p)=>field('Extensions or protocols',p+'.identifiers','Separate by commas or new lines.','.pdf, http, https',true)+field('ProgId',p+'.progId','Use the ProgId registered by the installed app.','AcroExch.Document.DC')+field('Application name',p+'.appName','','Adobe Acrobat')));
- case 'features':return field('Features to enable','featuresEnable','Use exact Windows feature names, one per line.','NetFx3',true)+field('Features to disable','featuresDisable','One feature name per line.','',true)+notice('Features with missing payloads may need a download source. The component configures the requested features; it does not include Windows payload files.');
+ case 'features':return featuresForm();
  case 'capabilities':return field('Capabilities to add','capabilitiesAdd','Use full capability names, one per line.','OpenSSH.Client~~~~0.0.1.0',true)+field('Capabilities to remove','capabilitiesRemove','One full capability name per line.','',true)+notice('Adding capabilities requires access to Windows servicing download sources.');
  case 'inbox':return inboxForm();
  case 'updates':return check('Include drivers and firmware offered by Windows Update','drivers')+(state.drivers?field('Driver classes (optional)','driverClasses','Leave empty to allow all classes. Separate classes by commas or new lines.','Firmware, Extension',true):'')+check('Scan only — do not install updates','scanOnly')+field('Timeout (minutes)','updateTimeout','5–180 minutes.')+notice('Updates run in full Windows after staging. Choose the final action in Deployment settings.');
@@ -90,7 +102,7 @@ function render(){
  $('component-form').querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{const key=el.dataset.add;state[key].push(newRows[key]());render()});
  $('component-form').querySelectorAll('[data-remove]').forEach(el=>el.onclick=()=>{const [key,i]=el.dataset.remove.split('.');state[key].splice(+i,1);render()});
  if($('association-mode'))$('association-mode').onchange=e=>{associationMode=e.target.value;state.associationXml='';state.associations=[];render()};
- if(type==='inbox')mountInbox();else updateOutput();
+ if(type==='inbox'||type==='features')mountNameLists();else updateOutput();
 }
 
 function updateOutput(){
@@ -100,12 +112,22 @@ function updateOutput(){
   message.textContent=visibleErrors.map(e=>e.message).join(' ');
   $('inbox-input').setAttribute('aria-invalid',String(!!visibleErrors.length));
   $('component-errors').textContent='';
+ }else if(type==='features'){
+  const B=BuilderComponents,enable=B.parseNameList(state.featuresEnable),disable=B.parseNameList(state.featuresDisable);
+  const conflict=enable.some(name=>disable.some(other=>other.toLowerCase()===name.toLowerCase()));
+  const visibleErrors=errors.filter(e=>e.message!=='Add at least one configuration item.').map(e=>e.message==='The same feature/capability cannot be enabled and disabled.'?'The same feature cannot be enabled and disabled.':e.message==='Use valid feature/capability names (one per line).'?'Use exact Windows feature names, one per line.':e.message);
+  $('features-input-message').textContent=[...new Set(visibleErrors)].join(' ');
+  $('features-enable').setAttribute('aria-invalid',String(conflict||enable.some(name=>!B.validFeatureName(name))));
+  $('features-disable').setAttribute('aria-invalid',String(conflict||disable.some(name=>!B.validFeatureName(name))));
+  $('component-errors').textContent='';
  }else $('component-errors').innerHTML=errors.length?'<div class="validation">'+errors.map(e=>'<p>'+escapeHTML(e.message)+'</p>').join('')+'</div>':'';
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';
  $('commit').disabled=!!errors.length;
  $('commit').onclick=()=>{
   if(BuilderComponents.validate(type,state).length)return;
-  if(type==='inbox')state.inboxRemove=BuilderComponents.parseInboxPackages(state.inboxRemove).join('\n');
+  if(type==='inbox'||type==='features'){
+   for(const input of $('component-form').querySelectorAll('.component-list-input'))state[input.dataset.field]=BuilderComponents.parseNameList(state[input.dataset.field]).join('\n');
+  }
   commit(type,Object.fromEntries(definition.keys.map(k=>[k,state[k]])));
  };
 }
