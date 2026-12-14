@@ -10,7 +10,7 @@ const BuilderScopes=(()=>{
   for(const id of Object.keys(defaults)){
    const values={...defaults[id],...options[id]};
    delete values.timeout;
-   if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise'].includes(id))delete values.packageUri;
+   if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace'].includes(id))delete values.packageUri;
    if(id==='MicrosoftTeams')delete values.bootstrapper;
    options[id]=id==='Microsoft365Apps'?{}:values;
   }
