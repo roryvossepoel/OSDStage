@@ -355,6 +355,31 @@ const server=http.createServer(async(req,res)=>{
       assert.deepEqual(await save.evaluate(actionStyle),primaryActionStyle);
       for(const button of [cancel,save])assert(Math.abs((await button.boundingBox()).height-44)<1,'Expected a 44px modal action');
     };
+    const checkAppDocumentation=async(dialog,file)=>{
+      const link=dialog.locator('#app-documentation');
+      assert.equal(await link.isVisible(),true);
+      assert.equal(await link.textContent(),'Documentation');
+      assert.equal(await link.getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+file);
+      assert.equal(await link.getAttribute('target'),'_blank');
+      assert((await link.getAttribute('rel')).includes('noopener'));
+      const position=await link.evaluate(el=>{const footer=el.parentElement;const r=footer.getBoundingClientRect(),a=el.getBoundingClientRect(),b=footer.querySelector('#app-save').getBoundingClientRect();return {left:Math.abs(a.left-r.left-parseFloat(getComputedStyle(footer).paddingLeft))<2,beforeSave:a.right<=b.left};});
+      assert.deepEqual(position,{left:true,beforeSave:true});
+    };
+    const checkFullWidthAppFields=async(dialog)=>{
+      const fields=await dialog.locator('#appsettings').evaluate(root=>{
+        const area=root.getBoundingClientRect();
+        const primary=root.querySelector('.app-preferences.app-stacked-fields');
+        const p=primary?.getBoundingClientRect();
+        return {primary:p?{left:p.left-area.left,right:p.right-area.right}:null,controls:Array.from(root.querySelectorAll('.app-stacked-fields select,.app-stacked-fields input:not([type=checkbox]),.app-stacked-fields textarea')).filter(el=>el.getBoundingClientRect().width>0).map(el=>{
+          const rect=el.getBoundingClientRect(),stack=el.closest('.app-stacked-fields').getBoundingClientRect();
+          return {key:el.dataset.field,left:rect.left-stack.left,right:rect.right-stack.right};
+        })};
+      });
+      assert(fields.primary&&Math.abs(fields.primary.left)<2&&Math.abs(fields.primary.right)<2,JSON.stringify(fields));
+      assert(fields.controls.length>0,JSON.stringify(fields));
+      for(const field of fields.controls)assert(Math.abs(field.left)<2&&Math.abs(field.right)<2,JSON.stringify(field));
+      assert(!(await dialog.locator('#appsettings').textContent()).includes('Blank custom URLs'));
+    };
     // One responsive card layout; help and selection do not resize a card.
     await page.locator('#repository-continue').click();
     const items=page.locator('#workspace-items'),cards=items.locator('.workspace-card');
@@ -1114,6 +1139,7 @@ const server=http.createServer(async(req,res)=>{
     await officeCard.locator('[data-action="add"]').click();
     await officeDialog.waitFor();
     assert.equal(await officeDialog.locator('#office-format').inputValue(),'designer');
+    await checkAppDocumentation(officeDialog,'microsoft-365-apps.md');
     assert.equal(await officeDialog.locator('.appdetail').count(),0);
     assert.equal(await officeField('appOptions.Microsoft365Apps.odtUri').count(),0);
     for(const key of ['officeVersion','officeRemoveMsi','officeFileFormat','officeAddonLanguage','officeMode','officeFallback'])assert.equal(await officeField(key).count(),0,key);
@@ -1177,11 +1203,13 @@ const server=http.createServer(async(req,res)=>{
     assert.deepEqual(await teamsArchitecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['x64','x86','arm64']);
     assert.equal(await teamsAddin.isChecked(),true);
     assert.equal(await teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.bootstrapper"],.appdetail,.option').count(),0);
+    await checkAppDocumentation(teamsDialog,'microsoft-teams.md');
+    await checkFullWidthAppFields(teamsDialog);
     const teamsLayout=await teamsDialog.locator('.teams-fields').evaluate(el=>{
       const a=el.querySelector('select').getBoundingClientRect(),b=el.querySelector('.teams-addin').getBoundingClientRect(),input=el.querySelector('input').getBoundingClientRect();
-      return {height:a.height,checkboxHeight:b.height,aligned:Math.abs(a.top-b.top)<1&&Math.abs(a.bottom-b.bottom)<1,centered:Math.abs((a.top+a.bottom)/2-(input.top+input.bottom)/2)<1};
+      return {height:a.height,stacked:b.top>a.bottom,centered:Math.abs((b.top+b.bottom)/2-(input.top+input.bottom)/2)<1,regular:getComputedStyle(el.querySelector('.teams-addin span')).fontWeight==='400'};
     });
-    assert(Math.abs(teamsLayout.height-44)<1&&Math.abs(teamsLayout.checkboxHeight-44)<1&&teamsLayout.aligned&&teamsLayout.centered,JSON.stringify(teamsLayout));
+    assert(Math.abs(teamsLayout.height-44)<1&&teamsLayout.stacked&&teamsLayout.centered&&teamsLayout.regular,JSON.stringify(teamsLayout));
     await teamsDialog.locator('#app-save').click();
     await teamsDialog.waitFor({state:'hidden'});
     await page.locator('#review-step').click();
@@ -1222,6 +1250,8 @@ const server=http.createServer(async(req,res)=>{
     await adobeDialog.waitFor();
     assert.equal(await adobeDialog.locator('[data-field="appOptions.AdobeAcrobatUnified.architecture"]').inputValue(),'x64');
     assert.equal(await adobeDialog.locator('#appsettings [data-field]').count(),1);
+    await checkAppDocumentation(adobeDialog,'adobe-acrobat.md');
+    await checkFullWidthAppFields(adobeDialog);
     assert.equal(await adobeDialog.locator('[data-field$=".timeout"],[data-field$=".packageUri"]').count(),0);
     assert.match((await adobeDialog.locator('#app-save').textContent()).trim(),/^Add to deployment$/i);
     await adobeDialog.locator('#app-cancel').click();
@@ -1239,6 +1269,8 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await architecture.inputValue(),'x64');
       assert.deepEqual(await architecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),browser.architectures);
       assert.equal(await dialog.locator('#appsettings [data-field]').count(),browser.fields);
+      await checkAppDocumentation(dialog,browser.id==='GoogleChromeEnterprise'?'google-chrome.md':'mozilla-firefox.md');
+      await checkFullWidthAppFields(dialog);
       if(browser.id==='MozillaFirefoxEnterprise'){
         const help=dialog.locator('.field-help-toggle');
         assert.equal(await help.count(),2);
@@ -1271,7 +1303,9 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await dialog.locator('[data-field$=".packageUri"],[data-field$=".timeout"]').count(),0);
       assert.equal(await dialog.locator('.app-plain-check span').first().evaluate(el=>getComputedStyle(el).fontWeight),'400');
       assert.equal(await save.isEnabled(),true);
+      await checkAppDocumentation(dialog,app.id==='ZoomWorkplace'?'zoom-workplace.md':'cisco-webex.md');
       await dialog.locator('.conferencing-advanced summary').click();
+      await checkFullWidthAppFields(dialog);
       if(app.id==='ZoomWorkplace'){
         const config=dialog.locator('#app-config'),recommend=dialog.locator('#app-recommend'),sso=dialog.locator('#app-sso');
         assert.equal(await dialog.locator('.field-help-toggle').count(),3);
@@ -1298,6 +1332,23 @@ const server=http.createServer(async(req,res)=>{
       await dialog.locator('#app-cancel').click();
       await dialog.waitFor({state:'hidden'});
     }
+    for(const app of [
+      {id:'VisualStudioCode',name:'Visual Studio Code',doc:'visual-studio-code.md'},
+      {id:'VisualCRedist',name:'Visual C++',doc:'runtime-prerequisites.md'},
+      {id:'DotNetRuntime',name:'.NET Runtime',doc:'runtime-prerequisites.md'},
+      {id:'MicrosoftCompanyPortal',name:'Microsoft Company Portal',doc:'microsoft-company-portal.md'},
+      {id:'CMTraceOpen',name:'CMTrace Open',doc:'cmtrace-open.md'}
+    ]){
+      await page.locator('#workspace-search').fill(app.name);
+      const card=items.locator('[data-component-key="Built-in:'+app.id+'"]');
+      await card.locator('[data-action="add"],[data-action="edit"]').click();
+      const dialog=page.locator('#app-dialog[open]');
+      await dialog.waitFor();
+      await checkAppDocumentation(dialog,app.doc);
+      await checkFullWidthAppFields(dialog);
+      await dialog.locator('#app-cancel').click();
+      await dialog.waitFor({state:'hidden'});
+    }
     await page.locator('#workspace-search').fill('7-Zip');
     assert.equal(await items.locator('article').count(),1);
     const beforeSelect=(await layout())[0];
@@ -1305,6 +1356,8 @@ const server=http.createServer(async(req,res)=>{
     await cards.first().locator('[data-action="add"]').click({position:{x:24,y:24}});
     await page.locator('#app-dialog[open]').waitFor();
     await checkModalActions(page.locator('#app-cancel'),page.locator('#app-save'));
+    await checkAppDocumentation(page.locator('#app-dialog[open]'),'7zip.md');
+    await checkFullWidthAppFields(page.locator('#app-dialog[open]'));
     assert.equal(await page.locator('#app-dialog[open] [data-field$=".timeout"]').count(),0);
     await page.locator('#app-cancel').click();
     assert.equal(await cards.first().locator('[data-action="add"]').count(),1);
@@ -1470,6 +1523,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#workspace-search').inputValue(),'FixtureApp');
     await page.locator('#workspace-items button[data-component]').click();
     await page.locator('#app-dialog[open]').waitFor();
+    await checkAppDocumentation(page.locator('#app-dialog[open]'),'repository.md');
     await page.locator('#app-save').click();
     await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).waitFor();
     await cart.getByRole('button',{name:'Edit FixtureFont',exact:true}).click();
