@@ -121,7 +121,7 @@ function Get-OSDStage {
         @{ Id='CMTraceOpen'; Path=(Join-Path $cachePath 'BuiltIn\CMTraceOpen\x64\CacheInfo.json') },
             @{ Id='MicrosoftTeams'; Path=(Join-Path $cachePath 'BuiltIn\MicrosoftTeams\CacheInfo.json') },
             @{ Id='AdobeAcrobatUnified'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\AdobeAcrobatUnified' (Join-Path $(if ($hostArchitecture -eq 'x86') { 'x86' } else { 'x64' }) 'CacheInfo.json'))) },
-            @{ Id='GoogleChromeEnterprise'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\GoogleChromeEnterprise' (Join-Path $(if ($hostArchitecture -eq 'x86') { 'x86' } else { 'x64' }) 'CacheInfo.json'))) },
+            @{ Id='GoogleChromeEnterprise'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\GoogleChromeEnterprise' (Join-Path $hostArchitecture 'CacheInfo.json'))) },
             @{ Id='CiscoWebex'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\CiscoWebex' (Join-Path $(if ($hostArchitecture -eq 'arm64') { 'arm64' } else { 'x64' }) 'CacheInfo.json'))) },
             @{ Id='VisualCRedist'; Path=(Join-Path $cachePath 'BuiltIn\VisualCRedist\x64\CacheInfo.json') },
             @{ Id='DotNetRuntime'; Path=(Join-Path $cachePath 'BuiltIn\DotNetRuntime\Desktop\10.0\x64\CacheInfo.json') },
