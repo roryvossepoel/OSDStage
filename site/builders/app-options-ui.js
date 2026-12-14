@@ -147,15 +147,22 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
      list.innerHTML=languageChoices(languageSearch);
    };
  }
+function teamsSettings(){
+   const path='appOptions.MicrosoftTeams.';
+   return `<section class="app-preferences"><div class="fields teams-fields">${select('Architecture',path+'architecture',C.APP_OPTIONS.MicrosoftTeams.find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[value]]))}
+     <label class="teams-addin"><input type="checkbox" data-field="${path}addin" ${get(path+'addin')?'checked':''}><span>Outlook meeting add-in</span></label>
+   </div></section>`;
+ }
 function renderAppSettings(){let h='';
  if(app.Id==='Microsoft365Apps')h+=officeSettings();
+ if(app.Id==='MicrosoftTeams')h+=teamsSettings();
  if(app.Id==='MozillaFirefoxEnterprise')h+=`<section class="app-preferences"><div class="fields">${select('Firefox channel','firefoxChannel',[['ESR','Extended Support Release'],['Rapid','Rapid release']])}${field('Firefox language','firefoxLanguage')}</div></section>`;
  if (app.Id === 'DotNetRuntime') {
    const channels = C.supportedDotNetChannels(app).reverse();
    const options = channels.includes(s.dotnetChannel) ? channels : [[s.dotnetChannel, s.dotnetChannel+' (unavailable)'], ...channels];
    h+=`<section class="app-preferences"><p class="small muted">Select either runtime or both. Each variant uses its own module cache and package ID.</p><div class="twocol">${toggle('dotnetRuntime','.NET Runtime')}${toggle('dotnetDesktop','.NET Desktop Runtime')}</div>${select('.NET channel','dotnetChannel',options)}</section>`;
  }
- h+=appAdvanced(app, Boolean(h));
+ if(app.Id!=='MicrosoftTeams')h+=appAdvanced(app, Boolean(h));
  root.innerHTML=h;
  bind(root);
  bindOffice();
@@ -174,6 +181,7 @@ function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];i
        for (const key of Object.keys(s)) if (key.startsWith(group)) target[key]=s[key];
      }
      target.appOptions[app.Id]=app.Id==='Microsoft365Apps'?{}:s.appOptions[app.Id];
+     if(app.Id==='MicrosoftTeams')delete target.appOptions[app.Id].bootstrapper;
    }
  };
 }

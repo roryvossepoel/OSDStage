@@ -490,6 +490,38 @@ test('Supplied Office XML takes precedence without generating or rewriting confi
  }
  assert.throws(()=>S.appCode({...custom,officeXmlPath:''},apps),/Office configuration/);
 });
+test('Teams defaults to the meeting add-in and retains the native architecture contract',()=>{
+ const state=S.appState({selected:['MicrosoftTeams']});
+ assert.deepEqual(state.appOptions.MicrosoftTeams,{architecture:'x64',addin:true});
+ assert.deepEqual(C.APP_OPTIONS.MicrosoftTeams.map(d=>d.key),['architecture','addin']);
+ assert.deepEqual(C.APP_OPTIONS.MicrosoftTeams.find(d=>d.key==='architecture').values,['x64','x86','arm64']);
+ const command=C.commands(state,apps,'stage')[0];
+ assert.equal(command.name,'Add-OSDStageMicrosoftTeams');
+ assert.deepEqual(command.params,{Architecture:'x64',InstallMeetingAddin:true});
+ assert.equal(C.line(command,'',true),'Add-OSDStageMicrosoftTeams -InstallMeetingAddin:$true');
+ assert.deepEqual(C.commands(state,apps,'prepare')[0].params,{Architecture:'x64'});
+ assert.match(S.appCode(state,apps,'stage'),/-InstallMeetingAddin:\$true/);
+ const legacy={...state,appOptions:{...state.appOptions,MicrosoftTeams:{architecture:'x86',addin:false,bootstrapper:'https://example.org/legacy.exe'}}};
+ const imported=C.importSettings(JSON.parse(JSON.stringify(legacy)),apps);
+ assert.deepEqual(imported.appOptions.MicrosoftTeams,{architecture:'x86',addin:false});
+ assert.deepEqual(S.appState(legacy).appOptions.MicrosoftTeams,{architecture:'x86',addin:false});
+ assert.deepEqual(C.commands(imported,apps,'stage')[0].params,{Architecture:'x86',InstallMeetingAddin:false});
+ assert.deepEqual(C.commands(imported,apps,'prepare')[0].params,{Architecture:'x86'});
+ for(const phase of ['stage','prepare']){
+  for(const code of [C.generate(legacy,apps,phase),S.appCode(imported,apps,phase)])assert.doesNotMatch(code,/BootstrapperUri|legacy\.exe/);
+  const name=(phase==='stage'?'Add':'Sync')+'-OSDStageMicrosoftTeams';
+  const moduleSource=fs.readFileSync(path.join(__dirname,'../Public',name+'.ps1'),'utf8');
+  for(const key of Object.keys(C.commands(state,apps,phase)[0].params))assert(moduleSource.includes('$'+key),name+' -'+key);
+ }
+ for(const architecture of ['x64','x86','arm64']){
+  const configured=S.appState({...state,appOptions:{...state.appOptions,MicrosoftTeams:{architecture,addin:true}}});
+  const restored=S.appState(C.importSettings(JSON.parse(JSON.stringify(configured)),apps));
+  assert.deepEqual(S.validateApps(restored,apps),[]);
+  assert.deepEqual(C.commands(restored,apps,'stage')[0].params,{Architecture:architecture,InstallMeetingAddin:true});
+  assert.deepEqual(C.commands(restored,apps,'prepare')[0].params,{Architecture:architecture});
+  for(const phase of ['stage','prepare'])assert(S.appCode(restored,apps,phase).includes("-Architecture '"+architecture+"'"));
+ }
+});
 test('repository app components retain availability checks before staging',()=>{
  const input={source:'repository',catalog:'https://example.org/catalog.json',repoSelected:['App'],repoItems:[{id:'App',name:'App',architecture:'x64',status:'index',blocked:false}]};
  const code=S.appCode(input,apps);assert.ok(code.indexOf('Test-OSDStageRepositoryAvailability')<code.indexOf('\r\nAdd-OSDStage -Name'));
