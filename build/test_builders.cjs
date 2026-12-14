@@ -16,7 +16,7 @@ test('HKCU and data injection are rejected or quoted',()=>{const s={registry:[{p
 test('empty components cannot be downloaded',()=>{assert.throws(()=>B.generate('registry',{}));assert.throws(()=>B.generate('certificates',{}));assert.throws(()=>B.generate('wifi',{}));});
 test('certificate builder accepts repository IDs only, including when old file settings remain',()=>{const old={certificateSource:'files',certificates:[{path:'Files\\root.cer',store:'Root'}]};assert.throws(()=>B.generate('certificates',old),/Enter package IDs/);const input={...old,repositoryIds:'RootCA\nIntermediateCA',repositorySkipRefresh:true};const code=B.generate('certificates',input);assert.match(code,/Add-OSDStageCertificate -Id 'RootCA' -SkipCacheRefresh/);assert.match(code,/Add-OSDStageCertificate -Id 'IntermediateCA' -SkipCacheRefresh/);assert.doesNotMatch(code,/-Path|-Store/);assert.deepEqual(C.requiredFiles(B.state('certificates',input),[]),[]);for(const id of ['C:\\root.cer','Files/root.cer','https://example.org/root.cer'])assert.throws(()=>B.generate('certificates',{repositoryIds:id}));});
 test('both .NET runtime variants remain distinct',()=>{const s={...base(),selected:['DotNetRuntime'],dotnetRuntime:true,dotnetDesktop:true};assert.deepEqual(C.commands(s,apps,'stage').map(c=>c.params.RuntimeType),['Runtime','Desktop']);});
-test('MatchOS Office never downloads using the preparation host language',()=>{const s={...base(),selected:['Microsoft365Apps'],officeMode:'matchos'};assert.match(C.generate(s,apps,'stage'),/Language ID="MatchOS"/);assert.ok(!C.generate(s,apps,'prepare').includes('Sync-OSDStageMicrosoft365Apps'));});
+test('Legacy MatchOS Office must explicitly use XML or reset the unsupported setting',()=>{const s={...base(),selected:['Microsoft365Apps'],officeMode:'matchos'};for(const phase of ['stage','prepare'])assert.throws(()=>C.generate(s,apps,phase),/require a supplied Office XML file/);});
 test('unknown imported selections remain visible and block generation',()=>{const s={...base(),selected:['FutureApp']};const restored=C.importSettings(JSON.parse(JSON.stringify(s)),apps);assert.ok(restored.selected.includes('FutureApp'));assert.throws(()=>C.generate(restored,apps,'stage'));});
 test('deployment export retains the two-script layout',()=>{const files=C.packageFiles(base(),apps);assert.ok(files['Stage-OSDStage.ps1'].includes('BEGIN CONFIGURATION COMPONENTS'));assert.ok(files['Prepare-OSDStage.ps1']);assert.ok(files['Files/README.txt']);assert.ok(Z.create(files).length>100);});
 test('component command and parameter contracts exist in module',()=>{const examples=[['wifi',{wifiMode:'settings',wifiSSID:'Example'}],['registry',{registry:[{path:'HKLM:\\SOFTWARE\\X',name:'A',type:'DWord',value:'1',view:'Registry64'}]}],['certificates',{repositoryIds:'IntermediateCA'}]];for(const [type,input]of examples)for(const c of B.commands(type,input)){const src=fs.readFileSync(path.join(__dirname,'../Public',c.name+'.ps1'),'utf8');for(const k of Object.keys(c.params))assert.ok(src.includes('$'+k),c.name+' -'+k);}});
@@ -413,50 +413,65 @@ test('apps output is a component with independent preparation and no module sett
  for(const phase of ['stage','prepare'])assert.doesNotMatch(S.appCode(input,apps,phase),/Import-Module|Install-Module|Set-OSDStageConfiguration|FinalAction|WindowsUpdate|Test-OSDStageDeployment/);
  assert.match(S.appCode(input,apps,'prepare'),/^Sync-OSDStage7Zip/);assert.throws(()=>S.appCode({},apps));
 });
-test('Office component preserves generated XML, languages and target-language behavior',()=>{
- const input={selected:['Microsoft365Apps'],officeLanguages:['de-de','nl-nl']};
- for(const phase of ['stage','prepare']){const code=S.appCode(input,apps,phase);assert.match(code,/WriteAllText/);assert.match(code,/Language ID="de-de"/);assert.match(code,/Language ID="nl-nl"/);assert.match(code,/-ConfigurationXml \$officeXmlPath/);}
- const match={...input,officeMode:'matchos'};assert.match(S.appCode(match,apps),/Language ID="MatchOS"/);assert.doesNotMatch(S.appCode(match,apps,'prepare'),/Sync-OSDStageMicrosoft365Apps|WriteAllText/);assert.throws(()=>S.appCode({...match,mode:'offline'},apps));
- const custom={...input,officeMode:'xml',officeXmlPath:'Files\\Office.xml'};assert.deepEqual(S.appFiles(custom,apps).map(f=>f.path),['Files\\Office.xml']);
-});
-test('Office designer selections map to deployment XML and survive app settings import',()=>{
- const state=S.appState({selected:['Microsoft365Apps'],officeMode:'matchos',officeExtraLanguages:['nl-nl','de-de'],
-  officeArchitecture:'x86',officeVersion:'16.0.19127.20082',officeRemoveMsi:true,officeAcceptEula:false,
-  officeFileFormat:'openDocument',officeShared:true,officeProject:true,officeVisio:true,officeAddonLanguage:'nl-nl',officeExclude:['Teams']});
- const result=S.appCode(C.importSettings(JSON.parse(JSON.stringify(state)),apps),apps);
- assert.match(result,/<Add OfficeClientEdition="32" Channel="MonthlyEnterprise" Version="16\.0\.19127\.20082"/);
- assert.match(result,/<Language ID="MatchOS" Fallback="en-us" \/>\s+<Language ID="nl-nl" \/>\s+<Language ID="de-de" \/>\s+<Language ID="MatchPreviousMSI" \/>/);
- assert.match(result,/<ExcludeApp ID="Teams" \/>/);
- assert.match(result,/<Product ID="VisioProRetail">\s+<Language ID="nl-nl" \/>/);
- assert.match(result,/<Product ID="ProjectProRetail">\s+<Language ID="nl-nl" \/>/);
- assert.match(result,/<Property Name="SharedComputerLicensing" Value="1" \/>/);
- assert.match(result,/<Updates Enabled="TRUE" TargetVersion="16\.0\.19127\.20082" \/>/);
- assert.match(result,/<RemoveMSI \/>/);
- for(const [app,type,value] of [['excel16','REG_DWORD','60'],['ppt16','REG_DWORD','52'],['word16','REG_SZ','ODT']]) {
-  assert.ok(result.includes(`Name="defaultformat" Value="${value}" Type="${type}" App="${app}"`));
+test('Office designer maps all supported options to native Add and Sync parameters',()=>{
+ const state=S.appState({selected:['Microsoft365Apps'],officeArchitecture:'x86',officeProduct:'O365BusinessRetail',
+  officeChannel:'CurrentPreview',officeLanguages:['de-de','nl-nl'],officeShared:true,officeDevice:false,
+  officeAcceptEula:false,officeUpdates:false,officeVisio:true,officeProject:true,officeExclude:['Teams','Access','Groove']});
+ state.appOptions.Microsoft365Apps.odtUri='https://example.org/setup.exe';
+ const restored=S.appState(C.importSettings(JSON.parse(JSON.stringify(state)),apps));
+ const expected={ProductId:'O365BusinessRetail',Architecture:'x86',Channel:'CurrentPreview',Language:['de-de','nl-nl'],
+  ExcludeApp:['Teams','Access','Groove'],IncludeVisio:true,IncludeProject:true,SharedComputerLicensing:true,
+  DeviceBasedLicensing:false,UpdatesEnabled:false,AcceptEula:false,OfficeDeploymentToolUri:'https://example.org/setup.exe'};
+ for(const phase of ['stage','prepare']){
+  const name=(phase==='stage'?'Add':'Sync')+'-OSDStageMicrosoft365Apps';
+  const command=C.commands(restored,apps,phase)[0];
+  assert.equal(command.name,name);
+  assert.deepEqual(command.params,expected);
+  const moduleSource=fs.readFileSync(path.join(__dirname,'../Public',name+'.ps1'),'utf8').split('Assert-OSDStageSourceEnabled')[0].split('if (Test-OSDStageWinPE)')[0];
+  for(const key of Object.keys(expected))assert.ok(moduleSource.includes('$'+key),name+' -'+key);
+  for(const code of [S.appCode(restored,apps,phase),C.generate(restored,apps,phase)]){
+   assert(code.includes(C.line(command)));
+   assert.doesNotMatch(code,/ConfigurationXml|\$officeXmlPath|WriteAllText|<Configuration>/);
+   assert.match(code,/-Language @\('de-de', 'nl-nl'\)|-Language @\('de-de','nl-nl'\)/);
+   assert.match(code,/-IncludeVisio -IncludeProject/);
+   assert.match(code,/-UpdatesEnabled:\$false -AcceptEula:\$false/);
+  }
  }
- assert.match(result,/<Display Level="None" AcceptEULA="FALSE" \/>/);
+ assert.deepEqual(S.appFiles(restored,apps),[]);
+ assert.throws(()=>S.appCode({...restored,officeDevice:true},apps),/cannot be combined/);
+ assert.throws(()=>S.appCode({...restored,officeLanguages:[]},apps),/Choose at least one valid Office language/);
+ assert.throws(()=>S.appCode({...restored,officeExclude:['Invalid']},apps),/Choose supported Office apps/);
 });
-test('Office designer defaults preserve old projects and custom XML takes precedence',()=>{
+test('Office designer retains current Builder defaults and rejects unsupported legacy selections',()=>{
  const old={schemaVersion:2,selected:['Microsoft365Apps'],officeLanguages:['nl-nl','en-us']};
  const restored=S.appState(C.importSettings(old,apps));
  const code=S.appCode(restored,apps);
- assert.doesNotMatch(code,/Version="|<RemoveMSI|<AppSettings/);
- assert.match(code,/<Display Level="None" AcceptEULA="TRUE" \/>/);
- const openXml=S.appCode({...restored,officeFileFormat:'officeOpenXml'},apps);
- assert.match(openXml,/Value="51" Type="REG_DWORD" App="excel16"/);
- assert.match(openXml,/Value="27" Type="REG_DWORD" App="ppt16"/);
- assert.match(openXml,/Value="" Type="REG_SZ" App="word16"/);
- const pin={...restored,officeVersion:'16.0.19127.20082',officeUpdates:false};
- const noUpdates=S.appCode(pin,apps);
- assert.match(noUpdates,/Version="16\.0\.19127\.20082"/);
- assert.match(noUpdates,/<Updates Enabled="FALSE" \/>/);
- assert.doesNotMatch(noUpdates,/TargetVersion/);
- assert.throws(()=>S.appCode({...pin,officeVersion:'not-a-build'},apps),/Enter a Microsoft 365 Apps build/);
- assert.throws(()=>S.appCode({...pin,officeVisio:true,officeAddonLanguage:'af-za'},apps),/supported separate language/);
- const custom=S.appCode({...pin,officeMode:'xml',officeVersion:'not-a-build',officeXmlPath:'Files\\MyOffice.xml',officeRemoveMsi:true},apps);
- assert.match(custom,/-ConfigurationXml \(Join-Path \$PSScriptRoot 'Files\\MyOffice.xml'\)/);
- assert.doesNotMatch(custom,/WriteAllText|RemoveMSI/);
+ assert.match(code,/-ProductId 'O365ProPlusRetail' -Architecture 'x64' -Channel 'MonthlyEnterprise'/);
+ assert.match(code,/-UpdatesEnabled:\$true -AcceptEula:\$true/);
+ assert.doesNotMatch(code,/ConfigurationXml|WriteAllText|-IncludeVisio|-IncludeProject|-ExcludeApp/);
+ for(const unsupported of [{officeMode:'matchos'},{officeVersion:'16.0.19127.20082'},{officeRemoveMsi:true},
+  {officeFileFormat:'openDocument'},{officeVisio:true,officeAddonLanguage:'en-us'}]){
+  const legacy={...restored,...unsupported};
+  assert.throws(()=>S.appCode(legacy,apps),/require a supplied Office XML file/);
+  const imported=S.appState(C.importSettings(JSON.parse(JSON.stringify(legacy)),apps));
+  assert.deepEqual(C.officeLegacyOptions(imported),C.officeLegacyOptions(legacy));
+ }
+ const withDevice={...restored,officeDevice:true};
+ assert.match(S.appCode(withDevice,apps),/-DeviceBasedLicensing:\$true/);
+});
+test('Supplied Office XML takes precedence without generating or rewriting configuration',()=>{
+ const custom=S.appState({selected:['Microsoft365Apps'],officeMode:'xml',officeXmlPath:'Files\\MyOffice.xml',
+  officeVersion:'16.0.19127.20082',officeRemoveMsi:true,officeFileFormat:'openDocument',officeVisio:true,
+  officeShared:true,officeDevice:true,officeLanguages:[],officeArchitecture:'x86'});
+ assert.deepEqual(S.appFiles(custom,apps).map(f=>f.path),['Files\\MyOffice.xml']);
+ for(const phase of ['stage','prepare']){
+  const command=C.commands(custom,apps,phase)[0];
+  assert.deepEqual(command.params,{ConfigurationXml:{raw:"(Join-Path $PSScriptRoot 'Files\\MyOffice.xml')"}});
+  const code=S.appCode(custom,apps,phase);
+  assert.match(code,/-ConfigurationXml \(Join-Path \$PSScriptRoot 'Files\\MyOffice.xml'\)/);
+  assert.doesNotMatch(code,/WriteAllText|\$officeXmlPath|-Channel|-Architecture|-Language|-IncludeVisio|-SharedComputerLicensing/);
+ }
+ assert.throws(()=>S.appCode({...custom,officeXmlPath:''},apps),/Office configuration/);
 });
 test('repository app components retain availability checks before staging',()=>{
  const input={source:'repository',catalog:'https://example.org/catalog.json',repoSelected:['App'],repoItems:[{id:'App',name:'App',architecture:'x64',status:'index',blocked:false}]};

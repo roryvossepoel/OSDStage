@@ -4,8 +4,8 @@ function editAppOptions(app, saved, validate) {
  const s=clone(saved);
  const root=$('appsettings');
  let officeLanguageMode=s.officeMode==='matchos'?'matchos':'manual';
- let specificOfficeVersion=s.officeVersion||'';
- let officeVersionMode=specificOfficeVersion?'specific':'latest';
+ // Clear an inactive legacy add-on language, not an actual saved configuration.
+ if(app.Id==='Microsoft365Apps'&&s.officeMode!=='xml'&&!C.officeLegacyOptions(s).includes('Separate Visio / Project language'))s.officeAddonLanguage='';
  let languageSearch='';
 function get(path){return path.split('.').reduce((o,k)=>o[k],s)}function set(path,value){let p=path.split('.'),k=p.pop(),o=p.reduce((o,k)=>o[k],s);o[k]=value}
 function field(label,path,type='text',hint='',placeholder=''){const id='f-'+path.replaceAll('.','-');return `<label class="field" for="${id}">${label}<input id="${id}" data-field="${path}" type="${type}" value="${esc(get(path))}" placeholder="${esc(placeholder)}" ${type==='number'?'min="1" max="120"':''}>${hint?`<small>${hint}</small>`:''}</label>`}
@@ -19,11 +19,7 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
      el[change ? 'onchange' : 'oninput'] = () => {
        const key = el.dataset.field;
        set(key, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value);
-       if(key==='officeMode'){
-         officeLanguageMode=s.officeMode;
-         languageSearch='';
-       }
-       if(['officeMode','officeVisio','officeProject'].includes(key))renderOfficeField('[data-field="'+key+'"]');
+       if(app.Id==='Microsoft365Apps'&&['officeVisio','officeProject'].includes(key)&&s.officeAddonLanguage)renderOfficeField('[data-field="'+key+'"]');
        validate();
      };
    }
@@ -48,10 +44,10 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
    return `<div class="office-choice-grid">${choices.join('')}</div>`;
  }
  function officeAppIds(id){
-   return id==='OneDrive'?['OneDrive','Groove']:[id];
+   return [id];
  }
  function selectedOfficeLanguages(){
-   return s.officeMode==='matchos'?s.officeExtraLanguages:s.officeLanguages;
+   return s.officeLanguages;
  }
  function languageChoices(query){
    const selected=selectedOfficeLanguages();
@@ -62,44 +58,38 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
    return s.officeLanguages.map(id=>[id,C.LANGUAGES.find(([code])=>code===id)?.[1]||id]);
  }
  function officeLanguages(){
-   const matchOS=s.officeMode==='matchos';
-   return `${select('Language source','officeMode',[['manual','Choose Office languages'],['matchos','Match the target Windows language']])}
-     ${matchOS?`<p class="small muted">Office uses the supported Windows language on the target device. This requires internet access during SetupComplete.</p>${select('Fallback language','officeFallback',C.LANGUAGES)}`:''}
-     <div class="office-language-picker">
-       <div class="office-language-heading"><strong>${matchOS?'Additional Office languages':'Office languages'}</strong><span class="small muted" id="office-language-count" aria-live="polite">${selectedOfficeLanguages().length} selected</span></div>
+   return `<div class="office-language-picker">
+       <div class="office-language-heading"><strong>Office languages</strong><span class="small muted" id="office-language-count" aria-live="polite">${selectedOfficeLanguages().length} selected</span></div>
        <input type="search" id="office-language-search" aria-label="Search Office languages" placeholder="Search by language or code" value="${esc(languageSearch)}">
        <div class="office-language-list" id="office-language-list">${languageChoices(languageSearch)}</div>
      </div>
-     ${matchOS?'':officeSelect('Primary language','office-primary-language',s.officeLanguages[0],primaryLanguageOptions())}`;
+     ${officeSelect('Primary language','office-primary-language',s.officeLanguages[0],primaryLanguageOptions())}
+     <p class="small muted">These languages also apply to any included Visio or Project products.</p>`;
  }
  function officeSettings(){
    const customXml=s.officeMode==='xml';
    const format=officeSelect('Configuration settings format','office-format',customXml?'xml':'designer',[['designer','Configuration designer'],['xml','Use an Office XML file']]);
    const architecture=select('Architecture','officeArchitecture',[['x64','64-bit'],['x86','32-bit']]);
-   if(customXml)return `<div class="office-configuration">${format}${officeGroup('Office XML',`${field('Office configuration XML path','officeXmlPath','text','Use a file relative to the generated WinPE script or specify its full path.','Files\\Office.xml')}${architecture}<p class="small muted">Select the architecture used in your XML.</p>`)}</div>`;
+   if(customXml)return `<div class="office-configuration">${format}${officeGroup('Office XML',`${field('Office configuration XML path','officeXmlPath','text','Use a file relative to the generated WinPE script or specify its full path.','Files\\Office.xml')}<p class="small muted">Your XML defines the architecture, products, languages and other Office settings. OSDStage uses it without modification.</p>`)}</div>`;
 
    const standardApps=[['Word','Word'],['Excel','Excel'],['PowerPoint','PowerPoint'],['Outlook','Classic Outlook'],['OneNote','OneNote'],['Access','Access'],['Teams','Microsoft Teams']];
-   const otherApps=[['OutlookForWindows','New Outlook'],['OneDrive','OneDrive'],['Lync','Skype for Business']];
-   if(s.officeExclude.includes('Publisher'))otherApps.push(['Publisher','Publisher (legacy selection)']);
+   const otherApps=[['OutlookForWindows','New Outlook'],['OneDrive','OneDrive'],['Groove','OneDrive for Business (legacy)'],['Lync','Skype for Business'],['Publisher','Publisher (legacy)']];
    const channels=[['Current','Current Channel'],['MonthlyEnterprise','Monthly Enterprise Channel'],['CurrentPreview','Current Channel (Preview)'],['BetaChannel','Beta Channel (testing)']];
-   if(s.officeChannel==='SemiAnnual')channels.push(['SemiAnnual','Semi-Annual Enterprise Channel (legacy)']);
-   if(s.officeChannel==='SemiAnnualPreview')channels.push(['SemiAnnualPreview','Semi-Annual Enterprise Channel (retired preview)']);
-   const formats=[['default','Office default'],['officeOpenXml','Office Open XML (.docx, .xlsx, .pptx)'],['openDocument','OpenDocument (.odt, .ods, .odp)']];
-   const addonLanguages=C.OFFICE_ADDON_LANGUAGES.some(([id])=>id===s.officeAddonLanguage)?C.OFFICE_ADDON_LANGUAGES:
-     [[s.officeAddonLanguage,s.officeAddonLanguage+' (unavailable)'],...C.OFFICE_ADDON_LANGUAGES];
+   channels.push(['SemiAnnual','Semi-Annual Enterprise Channel (legacy)']);
+   channels.push(['SemiAnnualPreview','Semi-Annual Enterprise Channel (retired preview)']);
+   const legacy=C.officeLegacyOptions(s);
+   const legacyNotice=legacy.length?`<div class="office-legacy-notice"><p>Saved settings require an Office XML file: ${esc(legacy.join(', '))}. Supply your own XML or reset these unsupported settings before using the designer.</p><button type="button" class="project-action" id="office-reset-legacy">Reset unsupported settings</button></div>`:'';
    return `<div class="office-configuration">${format}
+     ${legacyNotice}
+     <p class="small muted">The designer uses the parameters of Add-OSDStageMicrosoft365Apps. Use an Office XML file for additional settings.</p>
      ${officeGroup('Office apps',`${select('Microsoft 365 Apps edition','officeProduct',[['O365ProPlusRetail','Microsoft 365 Apps for enterprise'],['O365BusinessRetail','Microsoft 365 Apps for business']])}
        ${officeAppChoices(standardApps)}
        <details class="office-advanced"><summary>Additional suite components</summary>${officeAppChoices(otherApps)}</details>`)}
      ${officeGroup('Licensed add-ons',`<div class="office-choice-grid">
        ${officeToggle('officeVisio','Visio desktop app')}${officeToggle('officeProject','Project desktop app')}</div>
-       ${s.officeVisio||s.officeProject?select('Visio and Project language','officeAddonLanguage',addonLanguages):''}`)}
-     ${officeGroup('Installation and updates',`<div class="fields">${architecture}${select('Default file format','officeFileFormat',formats)}
-       ${select('Update channel','officeChannel',channels)}
-       ${officeSelect('Version to install','office-version-mode',officeVersionMode,[['latest','Latest'],['specific','Specific build']])}</div>
-       ${officeVersionMode==='specific'?`${field('Specific Office build','officeVersion','text','Use a build available in the selected channel. Office updates stay on this build when enabled.','16.0.xxxxx.xxxxx')}<p class="small"><a href="https://learn.microsoft.com/en-us/officeupdates/update-history-microsoft365-apps-by-date" target="_blank" rel="noopener">Office release history</a></p>`:''}
-       <div class="office-switches">${officeToggle('officeRemoveMsi','Remove other versions (MSI)','Removes existing MSI-based releases of Office, Visio and Project.')}
-       ${officeToggle('officeUpdates','Enable Office updates')}</div>`)}
+       `)}
+     ${officeGroup('Installation and updates',`<div class="fields">${architecture}${select('Update channel','officeChannel',channels)}</div>
+       <div class="office-switches">${officeToggle('officeUpdates','Enable Office updates')}</div>`)}
      ${officeGroup('Languages',officeLanguages())}
      ${officeGroup('Activation and licence',`<div class="office-switches">
        ${officeToggle('officeShared','Use shared computer activation')}
@@ -120,11 +110,12 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
    };
    if(s.officeMode==='xml')return;
 
-   $('office-version-mode').onchange=event=>{
-     if(officeVersionMode==='specific')specificOfficeVersion=s.officeVersion;
-     officeVersionMode=event.target.value;
-     s.officeVersion=officeVersionMode==='specific'?specificOfficeVersion:'';
-     renderOfficeField('#office-version-mode');
+   const reset=$('office-reset-legacy');
+   if(reset)reset.onclick=()=>{
+     s.officeMode='manual';officeLanguageMode='manual';
+     s.officeVersion='';s.officeRemoveMsi=false;s.officeFileFormat='default';
+     s.officeFallback='en-us';s.officeExtraLanguages=[];s.officeAddonLanguage='';
+     renderOfficeField('#office-format');
      validate();
    };
    for(const input of root.querySelectorAll('[data-office-app]')){
@@ -144,7 +135,7 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
    list.onchange=event=>{
      const input=event.target.closest('[data-lang]');
      if(!input)return;
-     const key=s.officeMode==='matchos'?'officeExtraLanguages':'officeLanguages';
+     const key='officeLanguages';
      const id=input.dataset.lang;
      s[key]=input.checked?[...s[key],id]:s[key].filter(value=>value!==id);
      $('office-language-count').textContent=s[key].length+' selected';
@@ -175,11 +166,7 @@ function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];i
  renderAppSettings();
  return {
    errors() {
-     const errors=BuilderScopes.validateApps({...s, source:'builtin', selected:[app.Id], repoSelected:[], repoItems:[]}, APPS);
-     if(app.Id==='Microsoft365Apps'&&s.officeMode!=='xml'&&officeVersionMode==='specific'&&!s.officeVersion.trim()){
-       errors.push({step:1,message:'Enter the specific Office build to install.'});
-     }
-     return errors;
+     return BuilderScopes.validateApps({...s, source:'builtin', selected:[app.Id], repoSelected:[], repoItems:[]}, APPS);
    },
    apply(target) {
      const group={Microsoft365Apps:'office', MozillaFirefoxEnterprise:'firefox', DotNetRuntime:'dotnet'}[app.Id];
