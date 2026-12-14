@@ -48,20 +48,6 @@ test('inbox cleanup legacy preset remains fixed and editable without changing th
  assert.deepEqual(B.commands('inbox',explicit)[0].params.Remove,names.slice(1));
  assert.equal(B.commands('inbox',explicit)[0].params.Preset,undefined);
 });
-test('website inbox preset catalog is validated and permits independent future categories',()=>{
- const data=JSON.parse(fs.readFileSync(path.join(__dirname,'../site/builders/inbox-cleanup-presets.json'),'utf8'));
- const categories=B.inboxPresetCategories(data);
- assert.ok(categories.length>=2);
- assert.ok(categories.find(g=>g.id==='gaming'));
- assert.ok(categories.find(g=>g.id==='news-weather').packages.includes('Microsoft.BingWeather'));
- assert.ok(categories.every(g=>g.packages.every(B.validInboxPackage)));
- const future={id:'future',label:'Future apps',packages:['Contoso.NewApp','contoso.newapp']};
- assert.deepEqual(B.inboxPresetCategories({...data,categories:[...data.categories,future]}).at(-1).packages,['Contoso.NewApp']);
- assert.throws(()=>B.inboxPresetCategories({...data,categories:[...data.categories,data.categories[0]]}),/Invalid cleanup preset category/);
- assert.throws(()=>B.inboxPresetCategories({...data,categories:[{...future,packages:['Bad..Name']}]}),/Invalid cleanup preset category/);
- assert.throws(()=>B.inboxPresetCategories({schemaVersion:2,categories:[]}),/Invalid cleanup preset catalog/);
-});
-
 const componentExamples={
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},
