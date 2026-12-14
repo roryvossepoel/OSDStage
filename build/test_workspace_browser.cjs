@@ -350,10 +350,24 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(primaryActionStyle.fontWeight,'650');
     assert.equal(primaryActionStyle.minHeight,'44px');
     assert.equal(primaryActionStyle.borderRadius,'8px');
+    const checkDocumentationAlignment=async(link)=>{
+      const result=await link.evaluate(el=>{
+        const footer=el.parentElement,button=footer.querySelector('.project-action.primary');
+        const a=el.getBoundingClientRect(),b=button.getBoundingClientRect();
+        const textCenter=node=>{const range=document.createRange();range.selectNodeContents(node);const r=range.getBoundingClientRect();return (r.top+r.bottom)/2;};
+        const sameRow=a.top<b.bottom&&b.top<a.bottom;
+        return {sameRow,boxDelta:Math.abs((a.top+a.bottom-b.top-b.bottom)/2),textDelta:Math.abs(textCenter(el)-textCenter(button)),fontMatch:getComputedStyle(el).fontSize===getComputedStyle(button).fontSize,centered:getComputedStyle(el).alignItems==='center',selfCentered:getComputedStyle(el).alignSelf==='center'};
+      });
+      assert(result.fontMatch&&result.centered&&result.selfCentered,JSON.stringify(result));
+      if(result.sameRow)assert(result.boxDelta<1&&result.textDelta<2,JSON.stringify(result));
+      else assert((await page.viewportSize()).width<=480,'Unexpected wrapped documentation footer');
+    };
     const checkModalActions=async(cancel,save)=>{
       assert.deepEqual(await cancel.evaluate(actionStyle),secondaryActionStyle);
       assert.deepEqual(await save.evaluate(actionStyle),primaryActionStyle);
       for(const button of [cancel,save])assert(Math.abs((await button.boundingBox()).height-44)<1,'Expected a 44px modal action');
+      const documentation=cancel.locator('..').locator('.dialog-documentation');
+      if(await documentation.isVisible())await checkDocumentationAlignment(documentation);
     };
     const checkAppDocumentation=async(dialog,file)=>{
       const link=dialog.locator('#app-documentation');
@@ -364,6 +378,7 @@ const server=http.createServer(async(req,res)=>{
       assert((await link.getAttribute('rel')).includes('noopener'));
       const position=await link.evaluate(el=>{const footer=el.parentElement;const r=footer.getBoundingClientRect(),a=el.getBoundingClientRect(),b=footer.querySelector('#app-save').getBoundingClientRect();return {left:Math.abs(a.left-r.left-parseFloat(getComputedStyle(footer).paddingLeft))<2,beforeSave:a.right<=b.left};});
       assert.deepEqual(position,{left:true,beforeSave:true});
+      await checkDocumentationAlignment(link);
     };
     const checkFullWidthAppFields=async(dialog)=>{
       const fields=await dialog.locator('#appsettings').evaluate(root=>{
