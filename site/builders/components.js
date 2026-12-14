@@ -15,17 +15,6 @@ const BuilderComponents=(()=>{
  function inboxPackages(input){
   return input.inboxMode==='preset'||input.inboxMode===undefined?[...tested13]:parseInboxPackages(input.inboxRemove);
  }
- function inboxPresetCategories(data){
-  if(data?.schemaVersion!==1||!Array.isArray(data.categories))throw Error('Invalid cleanup preset catalog.');
-  const seen=new Set();
-  return data.categories.map(group=>{
-   if(!group||typeof group.id!=='string'||!/^[a-z0-9][a-z0-9-]*$/.test(group.id)||seen.has(group.id)||
-      typeof group.label!=='string'||!group.label.trim()||!Array.isArray(group.packages)||!group.packages.length||
-      !group.packages.every(validInboxPackage))throw Error('Invalid cleanup preset category.');
-   seen.add(group.id);
-   return {id:group.id,label:group.label.trim(),packages:parseInboxPackages(group.packages.join('\n'))};
-  });
- }
  const definitions={
   wifi:{title:'Wi-Fi',icon:'wifi',catalogId:'WiFiProfiles',description:'Use your XML profile or enter network settings.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName']},
   registry:{title:'Registry',icon:'registry',catalogId:'RegistrySettings',description:'Machine keys and typed values, always under HKLM.',keys:['registry']},
@@ -85,5 +74,5 @@ const BuilderComponents=(()=>{
   if(type==='wifi'&&s.wifiMode==='settings'&&s.wifiSecurity!=='Open')a.push("$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
   a.push(...commands(type,input).map(c=>C.line(c,windowsPath,compact)));return a.join('\r\n')+'\r\n';
  }
- return {definitions,state,validate,generate,commands,isRepository,parseInboxPackages,validInboxPackage,inboxPackages,inboxPresetCategories};
+ return {definitions,state,validate,generate,commands,isRepository,parseInboxPackages,validInboxPackage,inboxPackages};
 })();if(typeof module!=='undefined'&&module.exports)module.exports=BuilderComponents;
