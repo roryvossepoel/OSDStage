@@ -2,7 +2,7 @@ function Add-OSDStageDotNetRuntime {
     [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory)][ValidateSet('x86','x64','arm64')][string]$Architecture,
-        [ValidateSet('8.0','9.0','10.0')][string]$Channel = '10.0',
+        [ValidateSet('8.0','9.0','10.0','11.0')][string]$Channel = '10.0',
         [ValidateSet('Runtime','Desktop')][string]$RuntimeType = 'Desktop',
         [ValidateRange(1,120)][int]$InstallTimeoutMinutes = 10,
         [string]$WindowsPath
