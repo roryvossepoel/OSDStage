@@ -1239,6 +1239,23 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await architecture.inputValue(),'x64');
       assert.deepEqual(await architecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),browser.architectures);
       assert.equal(await dialog.locator('#appsettings [data-field]').count(),browser.fields);
+      if(browser.id==='MozillaFirefoxEnterprise'){
+        const help=dialog.locator('.field-help-toggle');
+        assert.equal(await help.count(),2);
+        for(const toggle of await help.all())assert.deepEqual(await toggle.evaluate(iconStyle),standardHelpStyle);
+        const channel=dialog.getByRole('button',{name:'Help: Firefox channel'});
+        await channel.click();
+        await opened('#help-firefoxChannel');
+        assert.match(await dialog.locator('#help-body-firefoxChannel').textContent(),/ESR:.*Longer support cycle/);
+        await page.keyboard.press('Escape');
+        await dialog.locator('#help-firefoxChannel').waitFor({state:'hidden'});
+        const language=dialog.getByRole('button',{name:'Help: Firefox language'});
+        await language.click();
+        await opened('#help-firefoxLanguage');
+        assert.match(await dialog.locator('#help-body-firefoxLanguage').textContent(),/en-US.*nl.*de/);
+        await page.keyboard.press('Escape');
+        await dialog.locator('#help-firefoxLanguage').waitFor({state:'hidden'});
+      }
       assert.equal(await dialog.locator('.appdetail,[data-field$=".timeout"],[data-field$=".packageUri"]').count(),0);
       assert.match((await dialog.locator('#app-save').textContent()).trim(),/^Add to deployment$/i);
       await dialog.locator('#app-cancel').click();
