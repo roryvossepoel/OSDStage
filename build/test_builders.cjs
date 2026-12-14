@@ -63,6 +63,19 @@ test('optional features normalize pasted lists without changing the command cont
  assert.throws(()=>B.generate('features',{featuresEnable:'x'.repeat(257)}),/256 characters/);
 });
 
+test('capabilities accept literal identities and normalize separate action lists',()=>{
+ const input={capabilitiesAdd:'XPS.Viewer~~~~0.0.1.0,Language.Basic~~~nl-NL~0.0.1.0;\r\nxps.viewer~~~~0.0.1.0',capabilitiesRemove:'OpenSSH.Client~~~~0.0.1.0 VBSCRIPT~~~~\tVBSCRIPT~~~~'};
+ assert.deepEqual(B.validate('capabilities',input),[]);
+ assert.deepEqual(B.commands('capabilities',input).map(c=>[c.name,c.params]),[
+  ['Add-OSDStageWindowsCapability',{Name:['XPS.Viewer~~~~0.0.1.0','Language.Basic~~~nl-NL~0.0.1.0'],Action:'Add'}],
+  ['Add-OSDStageWindowsCapability',{Name:['OpenSSH.Client~~~~0.0.1.0','VBSCRIPT~~~~'],Action:'Remove'}]
+ ]);
+ assert.throws(()=>B.generate('capabilities',{}));
+ assert.throws(()=>B.generate('capabilities',{capabilitiesAdd:'XPS.Viewer~~~~0.0.1.0',capabilitiesRemove:'xps.viewer~~~~0.0.1.0'}),/enabled and disabled/);
+ for(const name of ['XPS.Viewer','Bad*Name~~~~','Bad:Name~~~~','~MissingName','a'.repeat(256)+'~'])assert.throws(()=>B.generate('capabilities',{capabilitiesAdd:name}),/exact Windows capability names/);
+ assert.equal(B.commands('capabilities',{capabilitiesAdd:'',capabilitiesRemove:'VBSCRIPT~~~~'}).length,1);
+});
+
 const componentExamples={
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},

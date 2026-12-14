@@ -40,8 +40,13 @@ function featuresForm(){
   nameListField('Features to disable','featuresDisable','features-disable','features-disable','Enter exact Windows feature names, one per line. The displayed names are samples only.','WorkFolders-Client\nSMB1Protocol',4,'features-input-message')+
   listFeedback('features-input-message');
 }
+function capabilitiesForm(){
+ return nameListField('Capabilities to add','capabilitiesAdd','capabilities-add','capabilities-add','Enter full Windows capability names, one per line. Adding capabilities may require access to Windows servicing content. The displayed names are samples only.','XPS.Viewer~~~~0.0.1.0\nOpenSSH.Server~~~~0.0.1.0',3,'capabilities-input-message')+
+  nameListField('Capabilities to remove','capabilitiesRemove','capabilities-remove','capabilities-remove','Enter full Windows capability names, one per line. The displayed name is a sample only.','OpenSSH.Client~~~~0.0.1.0',3,'capabilities-input-message')+
+  listFeedback('capabilities-input-message');
+}
 function mountNameLists(){
- const B=BuilderComponents,form=$('component-form'),valid=type==='inbox'?B.validInboxPackage:B.validFeatureName;
+ const B=BuilderComponents,form=$('component-form'),valid=type==='inbox'?B.validInboxPackage:type==='capabilities'?B.validCapabilityName:B.validFeatureName;
  FoundationHelp.mount(form);
  // Keep native text editing. Normalize pasted or completed lists without
  // discarding invalid tokens or modifying the user's chosen feature state.
@@ -80,7 +85,7 @@ function form(){switch(type){
  case 'desktop':return notice('Choose the areas to configure. An enabled area with no pins explicitly clears its pins. Install the referenced apps before users sign in.')+check('Configure Start menu','startEnabled')+(state.startEnabled?select('Start layout source','startMode',[['pins','Individual pins'],['json','My JSON layout']])+(state.startMode==='json'?field('Start JSON path','startJson','You supply a valid Start layout JSON.','Files\\Start.json'):pinRows('startPins','Start pins')):'')+check('Configure taskbar','taskbarEnabled')+(state.taskbarEnabled?pinRows('taskbarPins','Taskbar pins'):'');
  case 'associations':return `<label class="field">Association source<select id="association-mode"><option value="rules" ${associationMode==='rules'?'selected':''}>Individual rules</option><option value="xml" ${associationMode==='xml'?'selected':''}>My XML file</option></select></label>`+(associationMode==='xml'?field('Associations XML path','associationXml','You supply an exported DefaultAssociations XML.','Files\\Associations.xml'):rows('associations','Association rules','rule',(r,p)=>field('Extensions or protocols',p+'.identifiers','Separate by commas or new lines.','.pdf, http, https',true)+field('ProgId',p+'.progId','Use the ProgId registered by the installed app.','AcroExch.Document.DC')+field('Application name',p+'.appName','','Adobe Acrobat')));
  case 'features':return featuresForm();
- case 'capabilities':return field('Capabilities to add','capabilitiesAdd','Use full capability names, one per line.','OpenSSH.Client~~~~0.0.1.0',true)+field('Capabilities to remove','capabilitiesRemove','One full capability name per line.','',true)+notice('Adding capabilities requires access to Windows servicing download sources.');
+ case 'capabilities':return capabilitiesForm();
  case 'inbox':return inboxForm();
  case 'updates':return check('Include drivers and firmware offered by Windows Update','drivers')+(state.drivers?field('Driver classes (optional)','driverClasses','Leave empty to allow all classes. Separate classes by commas or new lines.','Firmware, Extension',true):'')+check('Scan only — do not install updates','scanOnly')+field('Timeout (minutes)','updateTimeout','5–180 minutes.')+notice('Updates run in full Windows after staging. Choose the final action in Deployment settings.');
  case 'certificates':case 'fonts':case 'drivers':case 'scripts':return repositoryForm();
@@ -102,7 +107,7 @@ function render(){
  $('component-form').querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{const key=el.dataset.add;state[key].push(newRows[key]());render()});
  $('component-form').querySelectorAll('[data-remove]').forEach(el=>el.onclick=()=>{const [key,i]=el.dataset.remove.split('.');state[key].splice(+i,1);render()});
  if($('association-mode'))$('association-mode').onchange=e=>{associationMode=e.target.value;state.associationXml='';state.associations=[];render()};
- if(type==='inbox'||type==='features')mountNameLists();else updateOutput();
+ if(['inbox','features','capabilities'].includes(type))mountNameLists();else updateOutput();
 }
 
 function updateOutput(){
@@ -120,12 +125,20 @@ function updateOutput(){
   $('features-enable').setAttribute('aria-invalid',String(conflict||enable.some(name=>!B.validFeatureName(name))));
   $('features-disable').setAttribute('aria-invalid',String(conflict||disable.some(name=>!B.validFeatureName(name))));
   $('component-errors').textContent='';
+ }else if(type==='capabilities'){
+  const B=BuilderComponents,add=B.parseNameList(state.capabilitiesAdd),remove=B.parseNameList(state.capabilitiesRemove);
+  const conflict=add.some(name=>remove.some(other=>other.toLowerCase()===name.toLowerCase()));
+  const visibleErrors=errors.filter(e=>!['Add at least one configuration item.','Use valid feature/capability names (one per line).'].includes(e.message)).map(e=>e.message==='The same feature/capability cannot be enabled and disabled.'?'The same capability cannot be added and removed.':e.message);
+  $('capabilities-input-message').textContent=[...new Set(visibleErrors)].join(' ');
+  $('capabilities-add').setAttribute('aria-invalid',String(conflict||add.some(name=>!B.validCapabilityName(name))));
+  $('capabilities-remove').setAttribute('aria-invalid',String(conflict||remove.some(name=>!B.validCapabilityName(name))));
+  $('component-errors').textContent='';
  }else $('component-errors').innerHTML=errors.length?'<div class="validation">'+errors.map(e=>'<p>'+escapeHTML(e.message)+'</p>').join('')+'</div>':'';
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';
  $('commit').disabled=!!errors.length;
  $('commit').onclick=()=>{
   if(BuilderComponents.validate(type,state).length)return;
-  if(type==='inbox'||type==='features'){
+  if(['inbox','features','capabilities'].includes(type)){
    for(const input of $('component-form').querySelectorAll('.component-list-input'))state[input.dataset.field]=BuilderComponents.parseNameList(state[input.dataset.field]).join('\n');
   }
   commit(type,Object.fromEntries(definition.keys.map(k=>[k,state[k]])));
