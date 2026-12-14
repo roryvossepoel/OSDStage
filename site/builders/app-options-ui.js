@@ -147,7 +147,18 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
      list.innerHTML=languageChoices(languageSearch);
    };
  }
-function teamsSettings(){
+function firefoxHelpField(label,path,control,hint){
+   const id='firefox-help-'+path;
+   return `<div class="field component-help-field"><div class="component-list-label"><label for="${id}">${esc(label)}</label>${FoundationHelp.control(label,path,hint)}</div>${control}</div>`;
+ }
+ function firefoxSettings(){
+   const options=[['ESR','Extended Support Release'],['Rapid','Rapid release']];
+   const channel=`<select id="firefox-help-firefoxChannel" data-field="firefoxChannel" aria-label="Firefox channel">${options.map(([value,label])=>`<option value="${value}" ${s.firefoxChannel===value?'selected':''}>${esc(label)}</option>`).join('')}</select>`;
+   const language=`<input id="firefox-help-firefoxLanguage" data-field="firefoxLanguage" type="text" value="${esc(s.firefoxLanguage)}" aria-label="Firefox language">`;
+   return firefoxHelpField('Firefox channel','firefoxChannel',channel,'<strong>ESR:</strong> Longer support cycle with security and stability updates. Recommended when feature changes need more testing.<br><br><strong>Rapid:</strong> Regular release channel with new features and security updates.')+
+     firefoxHelpField('Firefox language','firefoxLanguage',language,'Enter a Mozilla installer locale. Examples: <code>en-US</code> (English, US), <code>en-GB</code> (English, UK), <code>nl</code> (Dutch), <code>de</code> (German), <code>fr</code> (French). The locale determines the language of the downloaded installer.');
+ }
+ function teamsSettings(){
    const path='appOptions.MicrosoftTeams.';
    return `<section class="app-preferences"><div class="fields teams-fields">${select('Architecture',path+'architecture',C.APP_OPTIONS.MicrosoftTeams.find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[value]]))}
      <label class="teams-addin"><input type="checkbox" data-field="${path}addin" ${get(path+'addin')?'checked':''}><span>Outlook meeting add-in</span></label>
@@ -158,7 +169,7 @@ function renderAppSettings(){let h='';
  if(app.Id==='MicrosoftTeams')h+=teamsSettings();
  if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise'].includes(app.Id)){
    const architecture=select('Architecture','appOptions.'+app.Id+'.architecture',C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[value]]));
-   const preferences=app.Id==='MozillaFirefoxEnterprise'?select('Firefox channel','firefoxChannel',[['ESR','Extended Support Release'],['Rapid','Rapid release']])+field('Firefox language','firefoxLanguage'):'';
+   const preferences=app.Id==='MozillaFirefoxEnterprise'?firefoxSettings():'';
    h+=`<section class="app-preferences"><div class="fields browser-fields">${architecture}${preferences}</div></section>`;
  }
  if (app.Id === 'DotNetRuntime') {
@@ -169,9 +180,10 @@ function renderAppSettings(){let h='';
  if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
  root.innerHTML=h;
  bind(root);
+ FoundationHelp.mount(root);
  bindOffice();
 }
-function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];if(!defs.length)return '';return `${hasPreferences ? '<details class="appdetail"><summary>Advanced settings</summary>' : '<section>'}<p class="small muted">Optional installation settings. Blank custom URLs use the module source. Target: x64 Windows.</p><div class="fields">${defs.map(d=>{const path='appOptions.'+app.Id+'.'+d.key;return d.kind==='boolean'?toggle(path,d.label):d.values?select(d.label,path,d.values.map(v=>[v,v||'Module default'])):['json','lines'].includes(d.kind)?area(d.label,path):field(d.label,path,d.kind==='number'?'number':d.kind==='url'?'url':'text')}).join('')}</div>${hasPreferences ? '</details>' : '</section>'}`}
+function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];if(!defs.length)return '';return `${hasPreferences ? '<details class="appdetail"><summary>Advanced settings</summary>' : '<section>'}<p class="small muted">Optional installation settings. Blank custom URLs use the module source. Target: x64 Windows.</p><div class="fields">${defs.map(d=>{const path='appOptions.'+app.Id+'.'+d.key;return d.kind==='boolean'?toggle(path,d.label):d.values?select(d.label,path,d.values.map(v=>[v,d.key==='architecture'?({x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[v]||v):v||'Module default'])):['json','lines'].includes(d.kind)?area(d.label,path):field(d.label,path,d.kind==='number'?'number':d.kind==='url'?'url':'text')}).join('')}</div>${hasPreferences ? '</details>' : '</section>'}`}
 
 
  renderAppSettings();
