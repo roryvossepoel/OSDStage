@@ -1,8 +1,8 @@
 function Sync-OSDStageZoomWorkplace {
     [CmdletBinding(SupportsShouldProcess)]
-    param([ValidateSet('x64','arm64')][string]$Architecture='x64',[ValidateRange(0, [double]::MaxValue)][double]$MinimumFreeSpaceGB=1,[string]$PackageUri)
+    param([ValidateSet('x64','x86','arm64')][string]$Architecture='x64',[ValidateRange(0, [double]::MaxValue)][double]$MinimumFreeSpaceGB=1,[string]$PackageUri)
     if(Test-OSDStageWinPE){throw 'Sync-OSDStageZoomWorkplace is intended for full Windows. Built-in refresh occurs during PreInstall.'}
-    if(-not $PackageUri){$PackageUri=if($Architecture -eq 'x64'){'https://zoom.us/client/latest/ZoomInstallerFull.msi?archType=x64'}else{'https://zoom.us/client/latest/ZoomInstallerFull.msi?archType=winarm64'}}
+    if(-not $PackageUri){$PackageUri=switch($Architecture){'x64'{'https://zoom.us/client/latest/ZoomInstallerFull.msi?archType=x64'} 'x86'{'https://zoom.us/client/latest/ZoomInstallerFull.msi'} 'arm64'{'https://zoom.us/client/latest/ZoomInstallerFull.msi?archType=winarm64'}}}
     $cachePath=Get-OSDStageCachePath;$log=Join-Path $cachePath 'Logs\Client.log';$root=Join-Path $cachePath (Join-Path 'BuiltIn\ZoomWorkplace' $Architecture)
     if(-not $PSCmdlet.ShouldProcess($root,"Transactionally synchronize Zoom Workplace built-in cache ($Architecture)")){return}
 

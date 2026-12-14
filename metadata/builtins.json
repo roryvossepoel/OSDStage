@@ -142,6 +142,7 @@
       "SyncCommand": "Sync-OSDStageZoomWorkplace",
       "Architectures": [
         "x64",
+        "x86",
         "arm64"
       ],
       "DefaultArchitecture": "x64",
@@ -228,12 +229,14 @@
       "Channels": [
         "8.0",
         "9.0",
-        "10.0"
+        "10.0",
+        "11.0"
       ],
       "ChannelSupportEndDates": {
         "8.0": "2026-11-10",
         "9.0": "2026-11-10",
-        "10.0": "2028-11-14"
+        "10.0": "2028-11-14",
+        "11.0": "2028-11-14"
       }
     },
     {

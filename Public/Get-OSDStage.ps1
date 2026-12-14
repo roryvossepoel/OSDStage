@@ -127,7 +127,7 @@ function Get-OSDStage {
             @{ Id='DotNetRuntime'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\DotNetRuntime\Desktop\10.0' (Join-Path $hostArchitecture 'CacheInfo.json'))) },
             @{ Id='VisualStudioCode'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\VisualStudioCode' (Join-Path $hostArchitecture 'CacheInfo.json'))) },
             @{ Id='7Zip'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\7Zip' (Join-Path $hostArchitecture 'CacheInfo.json'))) },
-            @{ Id='ZoomWorkplace'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\ZoomWorkplace' (Join-Path $(if ($hostArchitecture -eq 'arm64') { 'arm64' } else { 'x64' }) 'CacheInfo.json'))) }
+            @{ Id='ZoomWorkplace'; Path=(Join-Path $cachePath (Join-Path 'BuiltIn\ZoomWorkplace' (Join-Path $hostArchitecture 'CacheInfo.json'))) }
         )) {
             if (Test-Path -LiteralPath $definition.Path -PathType Leaf) {
                 try {

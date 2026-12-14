@@ -458,18 +458,22 @@ body:has(.builder-dialog[open]){overflow:hidden}
 /* Hide example text while editing; empty, unfocused fields retain their hints. */
 .builder-dialog :is(input,textarea):focus::placeholder { opacity: 0; color: transparent; }
 
-/* Teams: one compact, aligned row without a boxed checkbox. */
-.builder-dialog .dialog-body .teams-fields{align-items:end;margin:0;gap:14px}
-.builder-dialog .dialog-body .teams-fields>.field{margin:0;line-height:1.5}
-.builder-dialog .teams-fields select{display:block;width:100%;box-sizing:border-box;height:44px;min-height:44px;margin-top:6px;font-weight:400;line-height:1.5}
+/* Shared plain app checkbox style. */
 .builder-dialog .teams-addin{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;font-size:1rem;font-weight:400;line-height:1.5;cursor:pointer}
 .builder-dialog .teams-addin input{accent-color:var(--green);width:16px;height:16px;flex:none;margin:0}
 
-/* Simple app and browser settings use the same control sizing as Teams. */
-.builder-dialog .dialog-body .browser-fields{margin:0;gap:14px;align-items:start}
-.builder-dialog .browser-fields>.field{margin:0;line-height:1.5}
-.builder-dialog .browser-fields :is(select,input){display:block;width:100%;box-sizing:border-box;height:44px;min-height:44px;margin-top:6px;line-height:1.5;font-weight:400}
-/* Keep labels and inputs aligned when a browser field includes a help control. */
-.builder-dialog .browser-fields:has(.component-help-field)>.field{line-height:28px}
-.builder-dialog .browser-fields .component-list-label{min-height:28px}
-.builder-dialog .browser-fields .field-help-popover{line-height:1.6}
+/* Unified app fields, plain checkboxes and inline installer validation. */
+.builder-dialog .app-stacked-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:0;width:100%;min-width:0;align-items:start}
+.builder-dialog .app-stacked-fields>.field{margin:0;line-height:1.5}
+.builder-dialog .app-stacked-fields :is(select,input:not([type=checkbox]),textarea){display:block;width:100%;box-sizing:border-box;margin-top:6px;line-height:1.5;font-weight:400}
+.builder-dialog .app-stacked-fields :is(select,input:not([type=checkbox])){height:44px;min-height:44px}
+.builder-dialog .app-stacked-fields textarea{min-height:96px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:.95rem}
+.builder-dialog .app-check-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-weight:400}
+.builder-dialog .app-plain-check,.builder-dialog .app-plain-check span{font-weight:400;min-height:28px}
+.builder-dialog .conferencing-advanced{margin-top:16px}
+.builder-dialog .conferencing-advanced[open]>.app-stacked-fields{margin-top:12px}
+.builder-dialog .app-field-error{display:block;color:#a52a2a;font-weight:400;line-height:1.4;margin-top:5px}
+.builder-dialog .app-field-error:empty{display:none}
+.builder-dialog .app-stacked-fields [aria-invalid=true]{border-color:#a52a2a}
+/* Application documentation shares the Windows component footer. */
+#app-dialog .dialog-actions .remove-app{margin-right:0}

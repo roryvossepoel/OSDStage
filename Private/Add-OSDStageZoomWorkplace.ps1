@@ -3,7 +3,7 @@ function Add-OSDStageZoomWorkplaceInternal {
     param(
         [string]$CachePath,
         [Parameter(Mandatory)][string]$WindowsPath,
-        [ValidateSet('x64','arm64')][string]$Architecture = 'x64',
+        [ValidateSet('x64','x86','arm64')][string]$Architecture = 'x64',
         [Parameter(Mandatory)][string]$PackageUri,
         [switch]$NoDesktopShortcut,
         [string]$SsoHost,

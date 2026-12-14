@@ -26,9 +26,9 @@ function Assert-OSDStageDotNetChannelSupport {
     param([Parameter(Mandatory)][string]$Channel)
     # Offline lifecycle guard, checked at staging, acquisition and execution.
     # Source: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
-    $endDates = @{ '8.0'='2026-11-10'; '9.0'='2026-11-10'; '10.0'='2028-11-14' }
+    $endDates = @{ '8.0'='2026-11-10'; '9.0'='2026-11-10'; '10.0'='2028-11-14'; '11.0'='2028-11-14' }
     if (-not $endDates.ContainsKey($Channel)) {
-        throw [NotSupportedException]::new(".NET channel '$Channel' is not offered. Choose a supported stable channel: 8.0, 9.0 or 10.0.")
+        throw [NotSupportedException]::new(".NET channel '$Channel' is not offered. Choose a supported stable channel: 8.0, 9.0, 10.0 or 11.0.")
     }
     $endDate = [datetime]::ParseExact($endDates[$Channel], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
     if ((Get-Date).ToUniversalTime().Date -gt $endDate) {

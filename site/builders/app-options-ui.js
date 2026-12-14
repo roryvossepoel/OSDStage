@@ -20,6 +20,7 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
        const key = el.dataset.field;
        set(key, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value);
        if(app.Id==='Microsoft365Apps'&&['officeVisio','officeProject'].includes(key)&&s.officeAddonLanguage)renderOfficeField('[data-field="'+key+'"]');
+       validateConferenceFields();
        validate();
      };
    }
@@ -159,31 +160,59 @@ function firefoxHelpField(label,path,control,hint){
      firefoxHelpField('Firefox language','firefoxLanguage',language,'Enter a Mozilla installer locale. Examples: <code>en-US</code> (English, US), <code>en-GB</code> (English, UK), <code>nl</code> (Dutch), <code>de</code> (German), <code>fr</code> (French). The locale determines the language of the downloaded installer.');
  }
  function teamsSettings(){
-   const path='appOptions.MicrosoftTeams.';
-   return `<section class="app-preferences"><div class="fields teams-fields">${select('Architecture',path+'architecture',C.APP_OPTIONS.MicrosoftTeams.find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[value]]))}
-     <label class="teams-addin"><input type="checkbox" data-field="${path}addin" ${get(path+'addin')?'checked':''}><span>Outlook meeting add-in</span></label>
-   </div></section>`;
+   return `<section class="app-preferences app-stacked-fields teams-fields">${appArchitecture()}${plainCheck('appOptions.MicrosoftTeams.addin','Outlook meeting add-in')}</section>`;
  }
+ const archLabels={x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64','x86+x64':'x86 + x64'};
+ function appArchitecture(){return select('Architecture','appOptions.'+app.Id+'.architecture',C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(v=>[v,archLabels[v]||v]));}
+ function plainCheck(path,label,hint=''){return `<div class="component-help-field app-check-row"><label class="teams-addin app-plain-check"><input type="checkbox" data-field="${path}" ${get(path)?'checked':''}><span>${esc(label)}</span></label>${FoundationHelp.control(label,path.replaceAll('.','-'),hint)}</div>`;}
+ function appHelpField(key,label,hint,{options=null,editor=false,example='',error=false}={}){
+   const path='appOptions.'+app.Id+'.'+key,id='app-'+key,attr=`id="${id}" data-field="${path}" ${error?`aria-describedby="${id}-error"`:''}`;
+   const value=esc(get(path));
+   const control=options?`<select ${attr}>${options.map(([v,t])=>`<option value="${esc(v)}" ${String(get(path))===v?'selected':''}>${esc(t)}</option>`).join('')}</select>`:editor?`<textarea ${attr} rows="4" spellcheck="false" placeholder="${esc(example)}">${value}</textarea>`:`<input ${attr} type="text" spellcheck="false" placeholder="${esc(example)}" value="${value}">`;
+   return `<div class="field component-help-field"><div class="component-list-label"><label for="${id}">${esc(label)}</label>${FoundationHelp.control(label,id,hint)}</div>${control}${error?`<small class="app-field-error" id="${id}-error" aria-live="polite"></small>`:''}</div>`;
+ }
+ function zoomSettings(){const path='appOptions.ZoomWorkplace.';
+   const sso=appHelpField('sso','SSO host (optional)','Enter your Zoom vanity host without a scheme or path, for example <code>example.zoom.us</code>. Leave blank for vendor defaults.',{example:'example.zoom.us',error:true});
+   const config=appHelpField('config','ZConfig (JSON object)','Enforced settings users cannot change. Use a JSON object with string, Boolean or integer values. Leave blank for vendor defaults. Do not enter credentials or tokens.',{example:'{"DisableZoomOnboarding": true}',editor:true,error:true});
+   const recommend=appHelpField('recommend','ZRecommend (JSON object)','Recommended initial settings users can change. If the same setting is in ZConfig, the enforced value takes precedence. Do not enter credentials or tokens.',{example:'{"AudioAutoAdjust": true}',editor:true,error:true});
+   return `<section class="app-preferences app-stacked-fields">${appArchitecture()}${plainCheck(path+'shortcut','No desktop shortcut')}${sso}</section><details class="appdetail conferencing-advanced" ${get(path+'config').trim()||get(path+'recommend').trim()?'open':''}><summary>Advanced settings</summary><div class="app-stacked-fields">${config}${recommend}</div></details>`;
+ }
+ function webexSettings(){const path='appOptions.CiscoWebex.';
+   const outlook=appHelpField('outlook','Outlook integration','Choose vendor defaults or explicitly enable or disable integration. Disabling also disables the related Webex preference.',{options:[['','Vendor default'],['Enabled','Enabled'],['Disabled','Disabled']]});
+   const theme=appHelpField('theme','Default theme','Choose the initial Webex appearance or leave the vendor default.',{options:[['','Vendor default'],['Light','Light'],['Dark','Dark']]});
+   const email=appHelpField('email','Email hint (optional)','Use a Cisco sign-in placeholder instead of a fixed user address. The selected identity cannot be changed by the user in Webex.',{options:[['','Vendor default'],['$userPrincipalName','User principal name'],['$mail','Email address'],['$SAMAccountName','SAM account name']],error:true});
+   const msi=appHelpField('msi','Additional MSI properties','Enter one NAME=VALUE pair per line, for example <code>INSTALLWV2=1</code>. Use the dedicated settings for managed properties.',{example:'INSTALLWV2=1',editor:true,error:true});
+   const advanced=get(path+'eula')!==true||get(path+'preventUpdates')||get(path+'theme')||get(path+'email')||get(path+'msi').trim();
+   return `<section class="app-preferences app-stacked-fields">${appArchitecture()}${plainCheck(path+'autoStart','Start with Windows')}${outlook}</section><details class="appdetail conferencing-advanced" ${advanced?'open':''}><summary>Advanced settings</summary><div class="app-stacked-fields">${plainCheck(path+'eula','Accept licence terms','The organization must have approved Cisco’s licence terms before accepting on behalf of users.')}${plainCheck(path+'preventUpdates','Prevent pre-login updates','Suppress updates before sign-in. Updates after sign-in remain managed by Webex or Control Hub.')}${theme}${email}${msi}</div></details>`;
+ }
+ function validateConferenceFields(){const zoom=app.Id==='ZoomWorkplace';if(!zoom&&app.Id!=='CiscoWebex')return;for(const key of (zoom?['sso','config','recommend']:['email','msi'])){const control=root.querySelector('#app-'+key),message=root.querySelector('#app-'+key+'-error');if(!control||!message)continue;const error=(zoom?C.zoomOptionError:C.webexOptionError)(key,get('appOptions.'+app.Id+'.'+key));control.setAttribute('aria-invalid',error?'true':'false');message.textContent=error;}}
 function renderAppSettings(){let h='';
  if(app.Id==='Microsoft365Apps')h+=officeSettings();
  if(app.Id==='MicrosoftTeams')h+=teamsSettings();
+ if(app.Id==='CiscoWebex')h+=webexSettings();
+ if(app.Id==='ZoomWorkplace')h+=zoomSettings();
+ if(['7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen'].includes(app.Id))h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${app.Id==='CMTraceOpen'?plainCheck('appOptions.CMTraceOpen.updates','Disable application update checks','Prevent built-in application update checks when deployment updates are managed centrally.'):''}</section>`;
  if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise'].includes(app.Id)){
-   const architecture=select('Architecture','appOptions.'+app.Id+'.architecture',C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(value=>[value,{x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[value]]));
+   const architecture=appArchitecture();
    const preferences=app.Id==='MozillaFirefoxEnterprise'?firefoxSettings():'';
-   h+=`<section class="app-preferences"><div class="fields browser-fields">${architecture}${preferences}</div></section>`;
+   h+=`<section class="app-preferences app-stacked-fields browser-fields">${architecture}${preferences}</section>`;
  }
  if (app.Id === 'DotNetRuntime') {
    const channels = C.supportedDotNetChannels(app).reverse();
-   const options = channels.includes(s.dotnetChannel) ? channels : [[s.dotnetChannel, s.dotnetChannel+' (unavailable)'], ...channels];
-   h+=`<section class="app-preferences"><p class="small muted">Select either runtime or both. Each variant uses its own module cache and package ID.</p><div class="twocol">${toggle('dotnetRuntime','.NET Runtime')}${toggle('dotnetDesktop','.NET Desktop Runtime')}</div>${select('.NET channel','dotnetChannel',options)}</section>`;
+   const labels={'10.0':'10.0 (LTS)','11.0':'11.0 (STS)','10.0+11.0':'10.0 + 11.0'};
+   const choices=[...channels,...(channels.includes('10.0')&&channels.includes('11.0')?['10.0+11.0']:[])];
+   const options=choices.map(v=>[v,labels[v]||v]);
+   if(!choices.includes(s.dotnetChannel))options.unshift([s.dotnetChannel,s.dotnetChannel+' (unavailable)']);
+   h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${select('.NET version','dotnetChannel',options)}${plainCheck('dotnetRuntime','.NET Runtime','Standalone runtime for console applications and services.')}${plainCheck('dotnetDesktop','.NET Desktop Runtime','Supports Windows desktop apps and includes the ordinary .NET Runtime.')}</section>`;
  }
- if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
+ if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
  root.innerHTML=h;
  bind(root);
  FoundationHelp.mount(root);
+ validateConferenceFields();
  bindOffice();
 }
-function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];if(!defs.length)return '';return `${hasPreferences ? '<details class="appdetail"><summary>Advanced settings</summary>' : '<section>'}<p class="small muted">Optional installation settings. Blank custom URLs use the module source. Target: x64 Windows.</p><div class="fields">${defs.map(d=>{const path='appOptions.'+app.Id+'.'+d.key;return d.kind==='boolean'?toggle(path,d.label):d.values?select(d.label,path,d.values.map(v=>[v,d.key==='architecture'?({x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[v]||v):v||'Module default'])):['json','lines'].includes(d.kind)?area(d.label,path):field(d.label,path,d.kind==='number'?'number':d.kind==='url'?'url':'text')}).join('')}</div>${hasPreferences ? '</details>' : '</section>'}`}
+function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];if(!defs.length)return '';return `${hasPreferences ? '<details class="appdetail"><summary>Advanced settings</summary>' : '<section>'}<div class="app-stacked-fields">${defs.map(d=>{const path='appOptions.'+app.Id+'.'+d.key;return d.kind==='boolean'?plainCheck(path,d.label):d.values?select(d.label,path,d.values.map(v=>[v,d.key==='architecture'?({x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[v]||v):v||'Module default'])):['json','lines'].includes(d.kind)?area(d.label,path):field(d.label,path,d.kind==='number'?'number':d.kind==='url'?'url':'text')}).join('')}</div>${hasPreferences ? '</details>' : '</section>'}`}
 
 
  renderAppSettings();

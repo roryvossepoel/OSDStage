@@ -992,7 +992,7 @@ try {
             }
             'ZoomWorkplace' {
                 $architecture = if ($app.Architecture) { [string]$app.Architecture } else { 'x64' }
-                if ($architecture -notin @('x64','arm64')) { throw "Zoom Workplace supports only x64 and arm64; received '$architecture'." }
+                if ($architecture -notin @('x64','x86','arm64')) { throw "Invalid Zoom Workplace architecture '$architecture'." }
                 $packageUri = if ($app.PackageUri) {
                     [string]$app.PackageUri
                 }
@@ -1000,6 +1000,7 @@ try {
                     switch ($architecture) {
                         'x64' { 'https://zoom.us/client/latest/ZoomInstallerFull.msi?archType=x64' }
                         'arm64' { 'https://zoom.us/client/latest/ZoomInstallerFull.msi?archType=winarm64' }
+                        'x86' { 'https://zoom.us/client/latest/ZoomInstallerFull.msi' }
                     }
                 }
                 $relativeRoot = Join-Path 'BuiltIn\ZoomWorkplace' $architecture

@@ -96,6 +96,7 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
    const selected=s[fields[source]].includes(id);
    activeApp={source,id,trigger,options:null};
    $('app-dialog-title').textContent=builtin ? item.DisplayName : item.name;
+   $('app-documentation').href=C.appDocumentationUrl(id,!builtin);
    const icon=$('dialog-app-icon'); icon.hidden=!builtin;
    if (builtin) {
      icon.src=item.IconData;

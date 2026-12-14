@@ -6,13 +6,13 @@ Describe 'Zoom Workplace built-in MSI integration' {
         $script:metadata = Get-Content -LiteralPath (Join-Path $script:moduleRoot 'metadata\builtins.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     }
 
-    It 'exports the Add and Sync cmdlets with x64 default and only x64/arm64 values' {
+    It 'exports the Add and Sync cmdlets with x64 default and x64/x86/arm64 values' {
         foreach ($name in @('Add-OSDStageZoomWorkplace','Sync-OSDStageZoomWorkplace')) {
             $cmd = Get-Command -Module OSDStage -Name $name
             $cmd | Should -Not -BeNullOrEmpty
             $cmd.Definition | Should -Match ([regex]::Escape('$Architecture') + "\s*=\s*'x64'")
             $validate = @($cmd.Parameters['Architecture'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
-            @($validate[0].ValidValues | Sort-Object) | Should -Be @('arm64','x64')
+            @($validate[0].ValidValues | Sort-Object) | Should -Be @('arm64','x64','x86')
         }
     }
 
@@ -65,9 +65,9 @@ Describe 'Zoom Workplace built-in MSI integration' {
         }
     }
 
-    It 'copies real cached MSI bytes to exactly the x64 and arm64 manifest paths' {
+    It 'copies real cached MSI bytes to exactly the x64, x86 and arm64 manifest paths' {
         InModuleScope OSDStage {
-            foreach ($arch in @('x64','arm64')) {
+            foreach ($arch in @('x64','x86','arm64')) {
                 $usb = Join-Path $TestDrive "$arch-Usb"
                 $windows = Join-Path $TestDrive "$arch-Windows"
                 $source = Join-Path $usb "BuiltIn\ZoomWorkplace\$arch\ZoomInstallerFull.msi"
