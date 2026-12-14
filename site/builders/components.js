@@ -5,6 +5,7 @@ const BuilderComponents=(()=>{
  const tested13=Object.freeze(["Microsoft.MicrosoftSolitaireCollection","Microsoft.BingWeather","Microsoft.BingNews","Microsoft.BingSearch","Microsoft.Xbox.TCUI","Microsoft.XboxGamingOverlay","Microsoft.XboxIdentityProvider","Microsoft.XboxSpeechToTextOverlay","Microsoft.MicrosoftOfficeHub","Microsoft.OutlookForWindows","Microsoft.WindowsAlarms","Microsoft.WindowsTerminal","Microsoft.GamingApp"]);
  const validInboxPackage=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)&&!value.includes('..');
  const validFeatureName=value=>typeof value==='string'&&value.length<=256&&/^[A-Za-z0-9_.~:-]+$/.test(value);
+ const validCapabilityName=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$/.test(value)&&value.includes('~');
  function parseNameList(value){
   const seen=new Set(),result=[];
   for(const name of String(value??'').split(/[\s,;]+/).filter(Boolean)){
@@ -27,7 +28,7 @@ const BuilderComponents=(()=>{
   desktop:{documentation:'desktop-settings.md',title:'Start & taskbar',icon:'desktop',catalogId:'DesktopSettings',description:'Set your Start menu and taskbar pins.',keys:['startEnabled','startMode','startJson','startPins','taskbarEnabled','taskbarPins']},
   associations:{documentation:'default-associations.md',title:'Default associations',icon:'associations',catalogId:'DefaultAssociations',description:'Associate file types and protocols with your apps.',keys:['associations','associationXml']},
   features:{documentation:'windows-features.md',title:'Windows Optional Features',icon:'windowsfeatures',catalogId:'WindowsFeatures',description:'Enable or disable optional Windows features.',keys:['featuresEnable','featuresDisable']},
-  capabilities:{documentation:'windows-capabilities.md',title:'Windows capabilities',icon:'capabilities',catalogId:'WindowsCapabilities',description:'Add or remove Features on Demand by capability name.',keys:['capabilitiesAdd','capabilitiesRemove']},
+  capabilities:{documentation:'windows-capabilities.md',title:'Windows Capabilities',icon:'capabilities',catalogId:'WindowsCapabilities',description:'Add or remove Windows capabilities (Features on Demand).',keys:['capabilitiesAdd','capabilitiesRemove']},
   inbox:{documentation:'windows-inbox-cleanup.md',title:'Windows Inbox App Cleanup',icon:'inboxcleanup',catalogId:'WindowsInboxCleanup',description:'Remove selected inbox apps before OOBE.',keys:['inboxEnabled','inboxMode','inboxRemove','inboxDiagnose']},
   updates:{documentation:'windows-update.md',title:'Windows Update',icon:'windowsupdate',catalogId:'WindowsUpdate',description:'Install updates, include drivers or run a scan only.',keys:['updates','drivers','driverClasses','scanOnly','updateTimeout']},
   fonts:{documentation:'repository.md',title:'Fonts',icon:'fonts',repositoryType:'Font',description:'Stage font packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
@@ -39,7 +40,7 @@ const BuilderComponents=(()=>{
   const s={...C.defaults(),repositoryIds:'',repositorySkipRefresh:false};
   for(const k of definitions[type].keys)if(Object.hasOwn(input,k))s[k]=input[k];
   if(type==='wifi')s.wifi=true;if(type==='updates')s.updates=true;if(type==='inbox'){s.inboxEnabled=true;if(s.inboxMode==='custom')s.inboxRemove=parseInboxPackages(s.inboxRemove).join('\n');}
-  if(type==='features')for(const key of definitions.features.keys)s[key]=parseNameList(s[key]).join('\n');
+  if(type==='features'||type==='capabilities')for(const key of definitions[type].keys)s[key]=parseNameList(s[key]).join('\n');
   if(isRepository(type,s)){s.baseOnly=true;s.certificates=[];}
   return s;
  }
@@ -60,6 +61,11 @@ const BuilderComponents=(()=>{
   if(type==='features'){
    const names=[...parseNameList(s.featuresEnable),...parseNameList(s.featuresDisable)];
    if(names.some(name=>name.length>256))add('Windows feature names must not exceed 256 characters.');
+  }
+  if(type==='capabilities'){
+   const names=[...parseNameList(s.capabilitiesAdd),...parseNameList(s.capabilitiesRemove)];
+   if(names.some(name=>!validCapabilityName(name)))add('Use exact Windows capability names from Get-WindowsCapability, one per line.');
+   if(names.length>2048)add('Specify at most 2048 Windows capability operations.');
   }
   if(s.inboxEnabled){
    if(!['preset','custom'].includes(s.inboxMode))add('Invalid cleanup selection.');
@@ -82,5 +88,5 @@ const BuilderComponents=(()=>{
   if(type==='wifi'&&s.wifiMode==='settings'&&s.wifiSecurity!=='Open')a.push("$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
   a.push(...commands(type,input).map(c=>C.line(c,windowsPath,compact)));return a.join('\r\n')+'\r\n';
  }
- return {definitions,state,validate,generate,commands,isRepository,documentationUrl,parseNameList,validFeatureName,parseInboxPackages,validInboxPackage,inboxPackages};
+ return {definitions,state,validate,generate,commands,isRepository,documentationUrl,parseNameList,validFeatureName,validCapabilityName,parseInboxPackages,validInboxPackage,inboxPackages};
 })();if(typeof module!=='undefined'&&module.exports)module.exports=BuilderComponents;
