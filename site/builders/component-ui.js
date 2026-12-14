@@ -6,7 +6,7 @@ let state={...BuilderCore.defaults(),repositoryIds:'',repositorySkipRefresh:fals
 if(type==='inbox'){
  const previous={...(project.parts[type]||{}),...(draft||{})};
  // A new component never selects removal targets implicitly. Existing Tested13
- // deployments open as their original, fixed selection, not today's categories.
+ // deployments open as their original, fixed selection.
  if(!Object.hasOwn(previous,'inboxMode')&&Object.hasOwn(previous,'inboxRemove'))state.inboxMode='custom';
  state.inboxRemove=(project.parts[type]||Object.hasOwn(previous,'inboxMode')||Object.hasOwn(previous,'inboxRemove'))?BuilderComponents.inboxPackages(state).join('\n'):'';
  state.inboxMode='custom';
@@ -24,104 +24,43 @@ function repositoryForm(){const packageType=definition.repositoryType;return not
 function pinRows(key,title){return rows(key,title,'pin',(r,p)=>select('Pin type',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+field(r.kind==='desktopAppLink'?'Shortcut path':'App ID',p+'.value',r.kind==='desktopAppLink'?'The shortcut must exist on the deployed Windows installation.':'Use the application ID, not its display name.'));}
 
 function inboxForm(){
- return '<div class="inbox-presets"><label for="inbox-preset">Add from preset</label>'+
-  '<div class="inbox-preset-row"><select id="inbox-preset" disabled><option value="">Loading categories...</option></select><button type="button" class="btn" id="inbox-add-preset" disabled>Add</button></div></div>'+
-  '<div class="inbox-heading"><label for="inbox-input" id="inbox-selection-label">Selected packages (<span id="inbox-count">0</span>)</label><div class="inbox-actions"><button type="button" id="inbox-copy" disabled>Copy</button><button type="button" id="inbox-clear" aria-label="Clear all selected packages" disabled>Clear all</button></div></div>'+
-  '<div class="inbox-package-editor"><div class="inbox-pills" id="inbox-pills" role="list" aria-labelledby="inbox-selection-label"></div>'+
-  '<div class="inbox-input-row"><textarea id="inbox-input" rows="2" aria-label="Package names to add" aria-describedby="inbox-hint inbox-input-message" placeholder="Type or paste package names..." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><button type="button" class="inbox-add" id="inbox-add-packages" disabled>Add packages</button></div></div>'+
-  '<small class="inbox-hint" id="inbox-hint">Use exact package names. Paste a list or press Enter to add.</small>'+
-  '<div class="inbox-feedback" id="inbox-input-message" aria-live="polite"></div><div class="inbox-feedback" id="inbox-status" role="status"></div>'+
-  '<textarea id="inbox-copy-fallback" aria-label="Package names to copy" rows="4" readonly hidden></textarea>'+
+ const sample='Microsoft.BingNews\nMicrosoft.BingWeather\nMicrosoft.GamingApp';
+ return '<div class="field inbox-field"><div class="inbox-label-row"><label for="inbox-input">Packages to remove</label>'+
+  '<button type="button" class="inbox-help-toggle" id="inbox-help-toggle" aria-label="Help: Packages to remove" aria-expanded="false" aria-controls="inbox-help"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button></div>'+
+  '<div id="inbox-help" class="inbox-help" hidden>Enter exact Windows inbox package names. Use new lines, commas, semicolons, spaces or tabs. The names shown are samples only.</div>'+
+  '<textarea id="inbox-input" data-field="inboxRemove" rows="5" aria-describedby="inbox-help inbox-input-message" placeholder="'+escapeHTML(sample)+'" spellcheck="false" autocapitalize="off" autocomplete="off">'+escapeHTML(state.inboxRemove)+'</textarea>'+
+  '<div class="inbox-feedback" id="inbox-input-message" aria-live="polite"></div></div>'+
   check('Diagnose only (no apps removed)','inboxDiagnose');
 }
 function mountInbox(){
- const B=BuilderComponents,host=$('component-form'),preset=$('inbox-preset'),addPreset=$('inbox-add-preset'),
-  input=$('inbox-input'),pills=$('inbox-pills'),status=$('inbox-status'),fallback=$('inbox-copy-fallback'),
-  add=$('inbox-add-packages'),copy=$('inbox-copy'),clear=$('inbox-clear');
- let categories=[];
- const selected=()=>B.inboxPackages(state);
- const active=()=>host.isConnected&&$('component-form')===host;
- function refresh(){
-  const packages=selected();
-  $('inbox-count').textContent=String(packages.length);
-  pills.innerHTML=packages.map((name,i)=>'<div class="inbox-pill'+(B.validInboxPackage(name)?'':' inbox-pill-invalid')+'" role="listitem"><span class="inbox-pill-label">'+escapeHTML(name)+'</span><button type="button" data-inbox-remove="'+i+'" aria-label="Remove '+escapeHTML(name)+'"><span aria-hidden="true">×</span></button></div>').join('');
-  pills.hidden=!packages.length;
-  copy.disabled=clear.disabled=!packages.length;
-  fallback.hidden=true;
-  pills.querySelectorAll('[data-inbox-remove]').forEach(button=>button.onclick=()=>{
-   const next=selected();next.splice(Number(button.dataset.inboxRemove),1);
-   state.inboxRemove=next.join('\n');status.textContent='';refresh();input.focus();
-  });
-  updateOutput();
- }
- function addNames(names){
-  const before=selected(),next=B.parseInboxPackages([...before,...names].join('\n'));
-  state.inboxRemove=next.join('\n');
-  const count=next.length-before.length;
-  status.textContent=count?count+' '+(count===1?'package added.':'packages added.'):'No new packages to add.';
-  refresh();
- }
- function addDraft(){
-  const names=B.parseInboxPackages(input.value);
-  if(names.some(name=>!B.validInboxPackage(name))){
-   // Keep the entire pasted/typed list available for correction; never silently
-   // discard an invalid token or partially apply a list.
-   status.textContent='';updateOutput();input.focus();return;
-  }
-  input.value='';
-  if(names.length)addNames(names);else updateOutput();
-  input.focus();
- }
- add.onclick=addDraft;
- input.oninput=()=>{status.textContent='';fallback.hidden=true;updateOutput();};
- input.onkeydown=event=>{
-  if(event.isComposing)return;
-  if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();addDraft();}
-  if(event.key==='Backspace'&&!input.value&&selected().length){
-   event.preventDefault();const next=selected();next.pop();state.inboxRemove=next.join('\n');status.textContent='';refresh();
-  }
+ const B=BuilderComponents,input=$('inbox-input'),help=$('inbox-help'),toggle=$('inbox-help-toggle');
+ toggle.onclick=()=>{
+  help.hidden=!help.hidden;
+  toggle.setAttribute('aria-expanded',String(!help.hidden));
  };
+ // Keep typing, selecting, copying and editing native to the textarea.
+ // Normalize pasted or completed lists without discarding invalid tokens.
+ function normalize(value){
+  const names=B.parseInboxPackages(value);
+  return names.every(B.validInboxPackage)?names.join('\n'):value;
+ }
  input.onpaste=event=>{
   const value=event.clipboardData?.getData('text/plain');
   if(!value)return;
   event.preventDefault();
-  input.value=input.value.slice(0,input.selectionStart)+value+input.value.slice(input.selectionEnd);
-  addDraft();
+  const next=input.value.slice(0,input.selectionStart)+value+input.value.slice(input.selectionEnd);
+  input.value=normalize(next);
+  input.setSelectionRange(input.value.length,input.value.length);
+  state.inboxRemove=input.value;
+  updateOutput();
  };
- clear.onclick=()=>{state.inboxRemove='';status.textContent='';refresh();input.focus();};
- preset.onchange=()=>{addPreset.disabled=!preset.value;};
- addPreset.onclick=()=>{
-  const group=categories.find(item=>item.id===preset.value);
-  if(!group)return;
-  addNames(group.packages);preset.value='';addPreset.disabled=true;preset.focus();
+ input.onblur=()=>{
+  const normalized=normalize(input.value);
+  if(normalized!==input.value)input.value=normalized;
+  state.inboxRemove=input.value;
+  updateOutput();
  };
- copy.onclick=async()=>{
-  const value=selected().join('\n');if(!value)return;
-  try{
-   if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');
-   await navigator.clipboard.writeText(value);
-   if(active()){fallback.hidden=true;status.textContent='Package names copied.';}
-  }catch{
-   if(!active())return;
-   fallback.value=value;fallback.hidden=false;fallback.focus();fallback.select();
-   status.textContent='Press Ctrl+C or Command+C to copy the selected package names.';
-  }
- };
- refresh();
- // Presets are presentation data only. Custom input remains available if
- // fetching the local preset catalog fails.
- fetch(new URL('../builders/inbox-cleanup-presets.json',document.baseURI),{cache:'no-cache'})
-  .then(response=>{if(!response.ok)throw Error('Preset catalog unavailable');return response.json();})
-  .then(data=>{
-   if(!active())return;
-   categories=B.inboxPresetCategories(data);
-   preset.replaceChildren(new Option('Select a category',''),...categories.map(group=>new Option(group.label+' ('+group.packages.length+')',group.id)));
-   preset.disabled=!categories.length;addPreset.disabled=true;
-  }).catch(()=>{
-   if(!active())return;
-   preset.replaceChildren(new Option('Presets unavailable',''));preset.disabled=true;addPreset.disabled=true;
-   status.textContent='Presets unavailable. Enter or paste package names instead.';
-  });
+ updateOutput();
 }
 function form(){switch(type){
  case 'wifi':return select('Profile source','wifiMode',[['xml','My XML file'],['settings','Network settings']])+(state.wifiMode==='xml'?field('Wi-Fi XML path','wifiPath','You supply this file. Place the Files folder beside the saved WinPE script.','Files\\WiFi.xml'):`${field('Network name (SSID)','wifiSSID')}${field('Profile name (optional)','wifiProfileName')}<div class="fields">${select('Security','wifiSecurity',[['WPA2Personal','WPA2-Personal'],['WPA3Personal','WPA3-Personal'],['Open','Open network']])}${select('Connection mode','wifiConnection',[['Auto','Automatic'],['Manual','Manual']])}</div>${check('Hidden network','wifiHidden')}${state.wifiSecurity!=='Open'?notice('The script asks for the password locally in WinPE. No password is entered or saved on this website. Choose XML for unattended staging.'):''}`);
@@ -157,20 +96,19 @@ function render(){
 
 function updateOutput(){
  const errors=BuilderComponents.validate(type,state);
- const pending=type==='inbox'?BuilderComponents.parseInboxPackages($('inbox-input').value):[];
  if(type==='inbox'){
-  const invalid=pending.filter(name=>!BuilderComponents.validInboxPackage(name));
-  const otherErrors=errors.filter(e=>e.message!=='Enter at least one inbox app package name to remove.');
-  const message=$('inbox-input-message');
-  message.textContent=invalid.length?'Invalid package names: '+invalid.join(', '):pending.length?'Press Enter or Add packages to include these names.':otherErrors.map(e=>e.message).join(' ');
-  message.classList.toggle('inbox-error',!!invalid.length||!!otherErrors.length);
-  $('inbox-input').setAttribute('aria-invalid',String(!!invalid.length));
-  $('inbox-add-packages').disabled=!pending.length;
+  const message=$('inbox-input-message'),visibleErrors=errors.filter(e=>e.message!=='Enter at least one inbox app package name to remove.');
+  message.textContent=visibleErrors.map(e=>e.message).join(' ');
+  $('inbox-input').setAttribute('aria-invalid',String(!!visibleErrors.length));
   $('component-errors').textContent='';
  }else $('component-errors').innerHTML=errors.length?'<div class="validation">'+errors.map(e=>'<p>'+escapeHTML(e.message)+'</p>').join('')+'</div>':'';
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';
- $('commit').disabled=!!errors.length||!!pending.length;
- $('commit').onclick=()=>{if(!BuilderComponents.validate(type,state).length&&(type!=='inbox'||!BuilderComponents.parseInboxPackages($('inbox-input').value).length))commit(type,Object.fromEntries(definition.keys.map(k=>[k,state[k]])))};
+ $('commit').disabled=!!errors.length;
+ $('commit').onclick=()=>{
+  if(BuilderComponents.validate(type,state).length)return;
+  if(type==='inbox')state.inboxRemove=BuilderComponents.parseInboxPackages(state.inboxRemove).join('\n');
+  commit(type,Object.fromEntries(definition.keys.map(k=>[k,state[k]])));
+ };
 }
 render();
 
