@@ -884,7 +884,7 @@ html[data-theme="dark"] .home-start::before{
 /* Two layered windows: the six illustrative choices and a concise script excerpt. */
 .product-hero .button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .product-hero-preview{grid-area:visual;display:flex;flex-direction:column;position:relative;margin:0;min-width:0;width:100%;max-width:100%;isolation:isolate}
-.product-preview-window{min-width:0;margin-right:clamp(20px,3vw,48px);background:var(--paper);border:1px solid var(--edge);border-radius:20px;box-shadow:0 18px 48px #173f3510;overflow:hidden}
+.product-preview-window{min-width:0;margin-right:clamp(20px,3vw,48px);background:var(--paper);background:linear-gradient(155deg,var(--paper) 0%,color-mix(in srgb,var(--paper) 97%,var(--accent)) 52%,color-mix(in srgb,var(--paper) 93%,var(--accent)) 100%);border:1px solid color-mix(in srgb,var(--edge) 80%,var(--accent));border-radius:20px;box-shadow:0 20px 48px #173f351c,0 3px 12px #173f350a;overflow:hidden}
 .product-preview-heading{display:flex;align-items:center;gap:12px;padding:20px 24px;border-bottom:1px solid var(--edge);font-size:clamp(1rem,1.25vw,1.18rem);line-height:1.35;font-weight:750;color:var(--ink)}
 .product-preview-heading .brand-mark{width:32px;height:32px;background-size:32px;flex:none}
 .product-preview-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;padding:20px 22px 74px}

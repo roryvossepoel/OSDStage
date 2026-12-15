@@ -226,6 +226,22 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await hero.locator('.product-preview-code').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 49, 47)');
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
     const heroVisual=hero.locator('.product-hero-preview');
+    const panelStyles=await heroVisual.locator('.product-preview-window').evaluate(n=>{
+      const root=document.documentElement,previous=root.getAttribute('data-theme');
+      const read=theme=>{
+        root.dataset.theme=theme;
+        const style=getComputedStyle(n);
+        return {gradient:style.backgroundImage,border:style.borderStyle,shadow:style.boxShadow};
+      };
+      try{return {light:read('light'),dark:read('dark')};}
+      finally{if(previous===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',previous);}
+    });
+    for(const style of Object.values(panelStyles)){
+      assert(style.gradient.startsWith('linear-gradient(155deg,'),'Builder preview retains a subtle background gradient');
+      assert.equal(style.border,'solid');
+      assert.notEqual(style.shadow,'none');
+    }
+    assert.notEqual(panelStyles.light.gradient,panelStyles.dark.gradient,'Builder preview gradient adapts to both themes');
     assert.deepEqual(await heroVisual.locator('.product-preview-option > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Adobe Reader','Windows Update','Start menu','File type associations']);
     assert.deepEqual(await heroVisual.locator('.product-preview-option.selected > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Windows Update']);
     assert.equal(await heroVisual.locator('.product-preview-check').count(),0);
