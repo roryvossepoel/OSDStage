@@ -70,7 +70,13 @@ const server=http.createServer(async(req,res)=>{
       const utilityBounds=await utilities.evaluate(n=>({width:n.getBoundingClientRect().width,items:Array.from(n.querySelectorAll(':scope > .header-icon'),el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};}),navRight:n.parentElement.querySelector('.site-nav').getBoundingClientRect().right}));
       assert.equal(utilityBounds.items.length,3);
       assert(utilityBounds.items.every(i=>i.width===40&&i.height===40&&i.left>=0&&i.right<=viewport.width+1),'Header utilities are evenly sized and fit the viewport');
-      if(viewport.width>850) assert(utilityBounds.navRight<=utilityBounds.items[0].left+1,'Primary navigation does not overlap utilities');
+      if(viewport.width>850){
+        assert(utilityBounds.navRight<=utilityBounds.items[0].left+1,'Primary navigation does not overlap utilities');
+        const bar=await entry.locator('.nav-wrap').boundingBox();
+        assert(Math.abs(bar.height-78)<1,'Compact desktop header retains its 78px navigation height');
+        const centers=await entry.locator('.nav-wrap > .brand, .nav-wrap .site-nav, .nav-wrap .header-actions').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return r.y+r.height/2;}));
+        assert(centers.length===3&&Math.max(...centers)-Math.min(...centers)<1,'Brand, navigation and utilities remain vertically aligned');
+      }
       await docsToggle.click();
       // Compare the actual rendered text boxes, not only the surrounding controls.
       const metrics=await navigation.locator(':scope > a, .documentation-toggle').evaluateAll(nodes=>nodes.map(el=>{

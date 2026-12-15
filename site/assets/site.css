@@ -798,7 +798,7 @@ html .site-header.documentation-open{box-shadow:none;border-bottom-color:var(--h
   z-index:35;padding:0 var(--site-gutter) 24px;
   background:var(--header-surface);border:0;border-bottom:1px solid var(--header-divider);
   border-radius:0;box-shadow:var(--header-expanded-shadow);color:var(--ink);text-align:left;
-  max-height:calc(100dvh - 92px);overflow:auto
+  max-height:calc(100dvh - 82px);overflow:auto
 }
 /* Documentation hub: a focused overview card and three groups of direct links. */
 .documentation-menu-grid{
@@ -864,7 +864,7 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
 }
 @media(prefers-reduced-motion:reduce){.documentation-chevron{transition:none}}
 @media(min-width:851px){
-  .nav-wrap{min-height:92px}
+  .nav-wrap{min-height:78px}
   .site-nav{gap:clamp(10px,1.8vw,28px)}
 }
 @media(min-width:851px) and (max-width:1099px){
