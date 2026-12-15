@@ -123,6 +123,9 @@ class PagesTests(unittest.TestCase):
         self.assertEqual(hero.count('class="button primary"'),1)
         self.assertIn('Open Builder',hero)
         self.assertIn('href="get-started.html"',hero)
+        self.assertLess(hero.index('class="button secondary"'),hero.index('class="button primary"'))
+        self.assertIn('Less clicking. More typing.',hero)
+        self.assertIn('Less typing. More deploying.',hero)
         self.assertNotIn('#/browse',hero)
 
     def test_report_example_is_fictional_offline_and_linked(self):

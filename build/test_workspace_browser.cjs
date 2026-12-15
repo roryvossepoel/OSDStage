@@ -191,6 +191,11 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await hero.locator('.button.primary').count(),1,'One primary homepage starting point');
     assert.equal(await hero.getByRole('link',{name:'Open Builder'}).getAttribute('href'),'workspace-preview/index.html#/start');
     assert.equal(await hero.getByRole('link',{name:'Get started'}).getAttribute('href'),'get-started.html');
+    const heroActions=hero.locator('.actions .button');
+    assert.deepEqual((await heroActions.locator('.product-action-title').allTextContents()).map(s=>s.trim()),['Get started','Open Builder']);
+    assert.deepEqual(await heroActions.locator('.product-action-caption').allTextContents(),['Less clicking. More typing.','Less typing. More deploying.']);
+    assert.equal(await heroActions.first().getAttribute('aria-describedby'),'hero-manual-caption');
+    assert.equal(await heroActions.last().getAttribute('aria-describedby'),'hero-builder-caption');
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
     const heroVisual=hero.locator('.product-hero-preview');
     for(const viewport of [{width:1366,height:900},{width:1024,height:768},{width:768,height:900},{width:390,height:844},{width:320,height:680}]){
@@ -200,6 +205,12 @@ const server=http.createServer(async(req,res)=>{
       else assert(copy.y+copy.height<=visual.y,'Narrow hero stacks the illustration below the copy');
       assert(visual.x>=0&&visual.x+visual.width<=viewport.width+1,'Hero illustration fits viewport');
       assert(await heroVisual.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No horizontal overflow in hero illustration');
+      const [manual,builder]=await Promise.all([heroActions.first().boundingBox(),heroActions.last().boundingBox()]);
+      if(viewport.width>350){
+        assert(manual.x+manual.width<=builder.x,'Get started is left of Builder');
+        assert(Math.abs(manual.height-builder.height)<1,'Hero actions match height');
+      }else assert(manual.y+manual.height<=builder.y,'Hero actions stack on very narrow screens');
+      assert(await heroActions.evaluateAll(buttons=>buttons.every(el=>el.scrollWidth<=el.clientWidth+1)),'Hero actions and descriptions fit without overflow');
       assert(await hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),'Hero uses bundled component icons');
     }
     await entry.setViewportSize({width:1366,height:900});

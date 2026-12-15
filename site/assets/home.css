@@ -882,8 +882,11 @@ html[data-theme="dark"] .product-hero h1>span{color:var(--accent);background:non
   html:not([data-theme]) .product-hero h1>span{color:var(--accent);background:none;-webkit-text-fill-color:currentColor}
 }
 .product-hero .home-lead{font-size:clamp(1rem,1.35vw,1.13rem);max-width:530px;line-height:1.75;color:var(--soft);margin-top:24px}
-.product-hero .actions{margin-top:30px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.product-hero .button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:12px 22px;gap:13px;font-size:.95rem;font-weight:700;line-height:1.35}
+.product-hero .actions{margin-top:30px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px;max-width:510px}
+.product-hero .button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:76px;padding:14px 14px;gap:5px;font-size:1rem;font-weight:700;line-height:1.35;text-align:center;white-space:normal}
+.product-action-title{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.product-action-caption{font-size:.8rem;font-weight:500;line-height:1.4;color:var(--soft)}
+.product-hero .button.primary .product-action-caption{color:#e1f4ed}
 .product-hero .button svg,.product-preview-transition svg,.product-preview-code svg,.product-hero-facts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .product-hero-preview{margin:0;min-width:0;max-width:100%;border:1px solid var(--edge);border-radius:20px;box-shadow:0 20px 50px #173f3514;background:var(--paper);overflow:hidden}
 .product-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid var(--edge);font-size:1rem;font-weight:750;color:var(--ink)}
@@ -932,7 +935,8 @@ html[data-theme="dark"] .product-hero h1>span{color:var(--accent);background:non
   .product-hero h1{font-size:clamp(2.1rem,9vw,2.7rem)}
   .product-hero .home-lead{margin-top:18px}
   .product-hero .actions{margin-top:24px}
-  .product-hero .button{min-height:46px;padding:11px 15px;font-size:.88rem}
+  .product-hero .button{min-height:78px;padding:11px 8px;font-size:.9rem}
+  .product-action-caption{font-size:.73rem}
   .product-preview-heading{padding:13px;font-size:.93rem;gap:8px}
   .product-preview-heading .brand-mark{width:24px;height:24px;background-size:24px}
   .product-preview-heading small{font-size:.65rem}
@@ -945,3 +949,5 @@ html[data-theme="dark"] .product-hero h1>span{color:var(--accent);background:non
   .product-preview-transition{font-size:.72rem}
   .product-hero-facts{justify-content:flex-start;font-size:.77rem;gap:10px 18px}
 }
+
+@media(max-width:350px){.product-hero .actions{grid-template-columns:1fr}.product-hero .button{min-height:68px}}
