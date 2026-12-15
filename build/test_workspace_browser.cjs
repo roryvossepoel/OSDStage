@@ -41,8 +41,10 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.isVisible(),false);
     await docsToggle.click();
     assert.equal(await docsToggle.getAttribute('aria-expanded'),'true');
-    assert.deepEqual(await docsMenu.locator('h2').allTextContents(),['Guides','Reference','Support & Updates']);
+    assert.deepEqual(await docsMenu.locator('.documentation-menu-group h2').allTextContents(),['Guides','Reference','Support & Updates']);
     assert.equal(await docsMenu.locator('.documentation-menu-item').count(),8);
+    assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
+    assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
     await docsMenu.getByRole('link',{name:/Release notes/}).focus();
     await entry.keyboard.press('Escape');
     assert.equal(await docsMenu.isVisible(),false);
@@ -52,7 +54,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.isVisible(),false);
     await entry.locator('.share-button').click();
     // Verify wide and narrow layouts, including dark mode.
-    for(const viewport of [{width:1366,height:900},{width:851,height:850},{width:390,height:844}]){
+    for(const viewport of [{width:1366,height:900},{width:1100,height:850},{width:851,height:850},{width:390,height:844}]){
       await entry.setViewportSize(viewport);
       if(viewport.width<=850) await entry.getByRole('button',{name:'Open menu'}).click();
       await docsToggle.click();
@@ -73,7 +75,17 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(iconSizes.length,8);
       assert(iconSizes.every(size=>size>=22),'Documentation glyphs are consistently legible');
       assert.equal(await docsToggle.locator('.documentation-chevron').count(),1);
-      assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:3);
+      assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:viewport.width<1100?3:4);
+      const feature=docsMenu.locator('.documentation-menu-feature');
+      const featureBounds=await feature.boundingBox(), groupBounds=await docsMenu.locator('.documentation-menu-group').first().boundingBox();
+      if(viewport.width>=1100){
+        assert(featureBounds.x+featureBounds.width<=groupBounds.x,'Hub sits to the left of the guides');
+      }else{
+        assert(featureBounds.y+featureBounds.height<=groupBounds.y,'Hub sits above the groups on narrower screens');
+      }
+      assert.equal(await docsMenu.locator('.documentation-menu-icon').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert.notEqual(await docsToggle.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert.equal(await entry.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No page overflow with navigation open');
       await entry.evaluate(()=>document.documentElement.dataset.theme='dark');
       assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(16, 27, 32)');
       assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),await docsMenu.evaluate(el=>getComputedStyle(el).backgroundColor),'Header and menu share the same dark surface');

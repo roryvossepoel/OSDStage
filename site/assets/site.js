@@ -35,7 +35,7 @@ if (documentationLink) {
   // Consistent 24px outline artwork, with real shapes rather than tiny
   // combined paths. Each glyph describes a distinct documentation topic.
   const glyphs = {
-    workflow: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h3.5a4 4 0 0 1 4 4V14M6.5 10v3.5a4 4 0 0 0 4 4H14"/>',
+    workflow: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h3.5a4 4 0 0 1 4 4V14m-3-3 3 3 3-3M6.5 10v3.5a4 4 0 0 0 4 4H14"/>',
     repository: '<path d="M3 19V6a2 2 0 0 1 2-2h3.4a2 2 0 0 1 1.4.6L12 7h7a2 2 0 0 1 2 2v3M3 19a2 2 0 0 0 2 2h13.5a2 2 0 0 0 1.9-1.4L22 14a1.5 1.5 0 0 0-1.4-2H8a2 2 0 0 0-1.9 1.4L3 19Z"/>',
     cache: '<rect x="3" y="13" width="18" height="8" rx="2"/><path d="m3.3 14.1 3.2-9.2A2 2 0 0 1 8.4 3.5h7.2a2 2 0 0 1 1.9 1.4l3.2 9.2M7 17h.01M10.5 17h.01M14 17h3"/>',
     terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3.5 3.5L7 16m6.5 0H17"/>',
@@ -76,12 +76,16 @@ if (documentationLink) {
   menu.className = 'documentation-menu';
   menu.id = 'documentation-menu';
   menu.hidden = true;
-  menu.innerHTML = '<div class="documentation-menu-grid">'+groups.map(([heading, items]) =>
+  menu.innerHTML = '<div class="documentation-menu-grid"><section class="documentation-menu-feature" aria-labelledby="documentation-hub-title">'+
+    '<span class="documentation-feature-icon">'+icon('book')+'</span>'+
+    '<h2 id="documentation-hub-title">Documentation</h2>'+
+    '<p>Everything you need to deploy, configure and troubleshoot.</p>'+
+    '<a class="documentation-menu-overview" href="'+overviewUrl+'"><span>Explore documentation</span>'+icon('arrow')+'</a></section>'+groups.map(([heading, items]) =>
     '<section class="documentation-menu-group" aria-label="'+heading+'"><h2>'+heading+'</h2>'+
     items.map(([name, description, href, glyph]) =>
       '<a class="documentation-menu-item" href="'+new URL(href,overviewUrl).href+'"><span class="documentation-menu-icon">'+icon(glyph)+'</span><span><strong>'+name+'</strong><small>'+description+'</small></span></a>'
     ).join('')+'</section>'
-  ).join('')+'</div><a class="documentation-menu-overview" href="'+overviewUrl+'">'+icon('book')+'<span>View all documentation</span>'+icon('arrow')+'</a>';
+  ).join('')+'</div>';
   documentationLink.replaceWith(disclosure);
   disclosure.append(trigger,menu);
   const setOpen = open => {
