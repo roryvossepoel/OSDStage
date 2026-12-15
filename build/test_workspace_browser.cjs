@@ -219,11 +219,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await heroActions.locator('.product-action-caption').count(),0);
     assert.equal(await heroActions.first().getAttribute('aria-describedby'),null);
     assert.equal(await heroActions.last().getAttribute('aria-describedby'),null);
-    const facts=hero.locator('.product-hero-facts');
-    assert.deepEqual(await facts.locator('li').allTextContents(),['Available on PowerShell Gallery','Open source','USB caching']);
-    assert.equal(await facts.getByRole('link',{name:'Available on PowerShell Gallery'}).getAttribute('href'),'https://www.powershellgallery.com/packages/OSDStage');
-    assert.equal(await facts.locator('svg').count(),0);
-    assert.equal(await hero.locator('.product-hero-copy > .product-hero-facts').count(),1);
+    assert.equal(await hero.locator('.product-hero-facts').count(),0);
     assert.equal(await heroActions.locator('.product-action-title > svg:first-child').count(),2);
     assert.equal(await hero.locator('.product-preview-code').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 49, 47)');
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
@@ -284,11 +280,6 @@ const server=http.createServer(async(req,res)=>{
       const badge=await kicker.evaluate(n=>({visible:n.getBoundingClientRect().height>0,fits:n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=n.closest('.product-hero-copy').getBoundingClientRect().right+1,above:n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top}));
       assert(badge.visible&&badge.fits&&badge.above,'Homepage badge is visible, fits, and stays above the headline');
       assert(manual.height>=44&&builder.height>=44&&manual.height<=60&&builder.height<=60,'Compact, accessible hero action heights');
-      const factLayout=await facts.evaluate(n=>({fits:n.scrollWidth<=n.clientWidth+1,left:n.getBoundingClientRect().left,top:n.getBoundingClientRect().top,items:Array.from(n.children,li=>({fits:li.scrollWidth<=li.clientWidth+1,separator:parseFloat(getComputedStyle(li).borderInlineStartWidth),top:li.getBoundingClientRect().top}))}));
-      assert(factLayout.fits&&factLayout.items.every(i=>i.fits),'Feature labels fit without horizontal overflow');
-      assert.deepEqual(factLayout.items.map(i=>i.separator),viewport.width>460?[0,1,1]:[0,0,1],'No orphan separators when feature labels stack');
-      assert(Math.abs(factLayout.left-copy.x)<1&&factLayout.top>Math.max(builder.bottom,manual.bottom),'Feature labels are left-aligned below hero buttons');
-      if(viewport.width>=1024) assert(Math.max(...factLayout.items.map(i=>i.top))-Math.min(...factLayout.items.map(i=>i.top))<1,'Wide desktop features stay on one row');
       assert(await hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),'Hero uses bundled component icons');
     }
     await entry.setViewportSize({width:1366,height:900});

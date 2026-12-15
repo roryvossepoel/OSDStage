@@ -126,13 +126,7 @@ class PagesTests(unittest.TestCase):
         self.assertLess(hero.index('class="button primary"'),hero.index('class="button secondary"'))
         self.assertNotIn('product-action-caption',hero)
         self.assertNotIn('aria-describedby="hero-',hero)
-        facts=hero.split('<ul class="product-hero-facts"',1)[1].split('</ul>',1)[0]
-        self.assertIn('<a href="https://www.powershellgallery.com/packages/OSDStage">Available on PowerShell Gallery</a>',facts)
-        for label in ('Open source','USB caching'):
-            self.assertIn(f'<li>{label}</li>',facts)
-        self.assertEqual(facts.count('<li>'),3)
-        self.assertLess(hero.index('class="product-hero-facts"'),hero.index('class="product-hero-preview"'))
-        self.assertNotIn('<svg',facts)
+        self.assertNotIn('product-hero-facts',hero)
         self.assertNotIn('#/browse',hero)
         visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
         self.assertEqual(visual.count('class="product-preview-option"')+visual.count('class="product-preview-option selected"'),6)
