@@ -429,6 +429,14 @@ const server=http.createServer(async(req,res)=>{
       await compare.setViewportSize({width,height:900});
       await reference.goto(baseAddress+'index.html');
       const expected=await bounds(reference);
+      const footerLayout=await reference.locator('.site-footer').evaluate(footer=>{
+        const main=footer.querySelector('.footer-main'),columns=Array.from(main.querySelectorAll('nav')),brand=main.querySelector('.footer-brand');
+        const b=brand.getBoundingClientRect(),r=columns.map(n=>n.getBoundingClientRect());
+        const links=Array.from(main.querySelectorAll('nav a'));
+        return {links:links.length,columnsAligned:Math.abs(r[0].top-r[1].top)<1.5,columnsDistinct:r[0].right<=r[1].left+1,brandStacked:b.bottom<=r[0].top+1,fit:main.scrollWidth<=main.clientWidth+1&&links.every(n=>n.scrollWidth<=n.clientWidth+1),externalIndicators:main.querySelectorAll('.link-indicator-external').length};
+      });
+      assert(footerLayout.links===11&&footerLayout.columnsAligned&&footerLayout.columnsDistinct&&footerLayout.fit&&footerLayout.externalIndicators===4,'Footer preserves every link in balanced columns: '+JSON.stringify(footerLayout));
+      if(width<=850) assert(footerLayout.brandStacked,'Mobile and tablet footer show the brand above both navigation groups');
       for(const path of ['get-started.html','guides.html','faq.html','report.html','catalog/index.html','workspace-preview/']){
         await compare.goto(baseAddress+path);
         const actual=await bounds(compare);
