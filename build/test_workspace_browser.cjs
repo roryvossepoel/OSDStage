@@ -316,6 +316,10 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(workflowLayout.connector,'""','Desktop steps are connected by a decorative arrow');
         assert(workflowLayout.arrowCenterError<1.5&&workflowLayout.arrowVerticalError<1.5&&workflowLayout.arrowWidth>=40,'Arrows are centered between step markers: '+JSON.stringify(workflowLayout));
       }else assert.equal(workflowLayout.connector,'none','Desktop connectors do not wrap across rows');
+      const sectionLabels=await entry.locator('.home-section .eyebrow').evaluateAll(nodes=>nodes.map(node=>{
+        const style=getComputedStyle(node);return {size:style.fontSize,weight:style.fontWeight,spacing:style.letterSpacing};
+      }));
+      assert(sectionLabels.length===4&&sectionLabels.every(label=>JSON.stringify(label)===JSON.stringify(sectionLabels[0]))&&parseFloat(sectionLabels[0].size)>=13,'All homepage section labels share the same readable typography: '+JSON.stringify(sectionLabels));
       const featureLayout=await entry.locator('.home-capabilities').evaluate(section=>{
         const cards=Array.from(section.querySelectorAll('.capability'));
         const bounds=cards.map(card=>card.getBoundingClientRect());

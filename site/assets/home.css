@@ -50,13 +50,11 @@
 .preview-packages small{font-size:.7rem}
 .preview-status{font-size:.68rem;padding:3px 8px}
 .preview-summary{font-size:.74rem}
-.section-intro .eyebrow,.home-start .eyebrow{font-size:.72rem}
 .capability-number{font-size:.72rem}
 .capability>p:not(.capability-number){font-size:.88rem}
 .capability-sample>span{font-size:.69rem}
 .capability-sample>strong{font-size:.78rem}
 .capability .capability-note{font-size:.8rem!important}
-.workflow-panel .section-intro .eyebrow{font-size:.82rem}
 .home-start p:not(.eyebrow){font-size:.94rem}
 .home-install-links{font-size:.8rem}
 .capability>a span{font-size:1.15rem;line-height:1}
@@ -1022,4 +1020,11 @@ html[data-theme="dark"] .home-capabilities :is(.cache-selector-title,.capability
 @media(max-width:390px){
   .home-page .report-showcase .report-preview-metrics{padding:13px 10px}
   .home-page .report-showcase .report-preview-metrics>div+div{padding-left:9px}
+}
+
+/* Use one section-label scale throughout the homepage, in both themes. */
+.home-page .home-section .eyebrow{
+  font-size:.82rem;
+  font-weight:750;
+  letter-spacing:.15em;
 }
