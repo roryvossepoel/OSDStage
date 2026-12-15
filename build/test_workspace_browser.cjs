@@ -442,6 +442,10 @@ const server=http.createServer(async(req,res)=>{
       await compare.setViewportSize({width,height:900});
       await reference.goto(baseAddress+'index.html');
       const expected=await bounds(reference);
+      const homeSeparation=await reference.evaluate(()=>({gap:document.querySelector('.site-footer').getBoundingClientRect().top-document.querySelector('.home-start').getBoundingClientRect().bottom,labels:[...document.querySelectorAll('.home-section .eyebrow')].map(e=>getComputedStyle(e).fontSize)}));
+      assert(homeSeparation.gap>=31,'Installation and footer need visible separation: '+JSON.stringify(homeSeparation));
+      assert.equal(new Set(homeSeparation.labels).size,1,'Homepage section labels use the same scale');
+      assert(expected.scrollWidth<=expected.width+1,'Homepage horizontal overflow');
       const footerLayout=await reference.locator('.site-footer').evaluate(footer=>{
         const main=footer.querySelector('.footer-main'),columns=Array.from(main.querySelectorAll('nav')),brand=main.querySelector('.footer-brand');
         const b=brand.getBoundingClientRect(),r=columns.map(n=>n.getBoundingClientRect());
@@ -453,6 +457,14 @@ const server=http.createServer(async(req,res)=>{
       for(const path of ['get-started.html','guides.html','faq.html','report.html','catalog/index.html','workspace-preview/']){
         await compare.goto(baseAddress+path);
         const actual=await bounds(compare);
+        if(path==='report.html'){
+          const report=await compare.evaluate(()=>{
+            const minFont=selector=>Math.min(...[...document.querySelectorAll(selector)].map(e=>parseFloat(getComputedStyle(e).fontSize)));
+            return {rows:document.querySelectorAll('.report-preview-row').length,detail:minFont('.report-preview-row small'),metric:minFont('.report-preview-metrics span'),badge:minFont('.report-pill'),copy:minFont('.report-content article p:not(.eyebrow),.report-status-grid article p'),code:minFont('.report-access-item pre code'),cards:document.querySelectorAll('.report-content article').length,states:document.querySelectorAll('.report-status-grid article').length,access:document.querySelectorAll('.report-access-item').length,formats:document.querySelectorAll('.report-formats article').length,icons:[...document.querySelectorAll('.report-card-category img')].every(e=>e.complete&&e.naturalWidth>0)};
+          });
+          assert(report.rows===4&&report.cards===3&&report.states===3&&report.access===2&&report.formats===2&&report.icons,JSON.stringify(report));
+          assert(report.detail>=14&&report.metric>=14&&report.badge>=13&&report.copy>=15.9&&report.code>=14,JSON.stringify(report));
+        }
         for(const section of ['main','nav','footer']){
           for(let side=0;side<2;side++)assert(Math.abs(actual[section][side]-expected.main[side])<1,path+' '+width+' '+section+' '+JSON.stringify({expected,actual}));
         }

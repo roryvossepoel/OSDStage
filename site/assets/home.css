@@ -843,7 +843,7 @@ html[data-theme="dark"] .repository-copy{
 /* Separate the final installation section with a full-width, softly tinted surface. */
 .home-start{
   position:relative;isolation:isolate;
-  --start-band:#e9f4ed;
+  --start-band:#e1f1e7;
   margin-top:0;padding-top:66px;padding-bottom:70px;
 }
 .home-start::before{
@@ -851,14 +851,14 @@ html[data-theme="dark"] .repository-copy{
   background:var(--start-band);box-shadow:0 0 0 100vmax var(--start-band);
   clip-path:inset(0 -100vmax);
 }
-.home-page .site-footer{margin-top:0!important}
+.home-page .site-footer{margin-top:44px!important}
 html[data-theme="dark"] .home-start{--start-band:#1b3028}
 @media(prefers-color-scheme:dark){
   html:not([data-theme]) .home-start{--start-band:#1b3028}
 }
 @media(max-width:600px){
   .home-start{padding-top:44px;padding-bottom:48px}
-  .home-page .site-footer{margin-top:0!important}
+  .home-page .site-footer{margin-top:32px!important}
 }
 
 
@@ -1028,3 +1028,6 @@ html[data-theme="dark"] .home-capabilities :is(.cache-selector-title,.capability
   font-weight:750;
   letter-spacing:.15em;
 }
+
+/* Keep full-bleed homepage sections within the viewport, including desktop scrollbars. */
+html:has(body.home-page),body.home-page{overflow-x:clip}
