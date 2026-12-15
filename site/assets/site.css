@@ -723,3 +723,9 @@ html[data-theme="dark"] .guide-list .guide[open]{
   text-decoration:none;
 }
 .home-gallery:hover{text-decoration:none}
+
+/* Shared documentation wayfinding, aligned with the Builder cards. */
+.documentation-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:0 0 26px}
+.documentation-links a{display:flex;flex-direction:column;gap:6px;padding:18px;border:1px solid var(--edge);border-radius:12px;color:var(--ink);background:var(--paper)}
+.documentation-links a:hover{border-color:var(--accent);text-decoration:none}
+.documentation-links span{font-size:.9rem;line-height:1.5;color:var(--soft)}

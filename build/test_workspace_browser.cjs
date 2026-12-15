@@ -16,7 +16,7 @@ const server=http.createServer(async(req,res)=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let browser;
   try{
-    browser=await chromium.launch({headless:true});
+    browser=await chromium.launch({headless:true,executablePath:process.env.OSDSTAGE_CHROMIUM||undefined});
     const page=await browser.newPage({viewport:{width:1366,height:900}});
     const errors=[],archiveRequests=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -29,6 +29,28 @@ const server=http.createServer(async(req,res)=>{
       const body=url.endsWith('catalog.json')?catalog:{SchemaVersion:2,Id:url.includes('/font/')?'FixtureFont':'FixtureApp',Architecture:url.includes('/arm64/')?'arm64':url.includes('/font/')?'any':'x64',Version:'1.0',PackageType:url.includes('/font/')?'Font':'App',SuccessCodes:[0],Payload:{FileName:'Package.zip',Sha256:hash}};
       await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)});
     });
+    const homeUrl='http://127.0.0.1:'+server.address().port+'/index.html';
+    const entry=await browser.newPage({viewport:{width:1366,height:900}});
+    await entry.goto(homeUrl);
+    const launchers=entry.locator('.platform-launcher');
+    assert.equal(await launchers.count(),2);
+    const launcherWidths=await launchers.evaluateAll(links=>links.map(el=>el.getBoundingClientRect().width));
+    assert(Math.abs(launcherWidths[0]-launcherWidths[1])<1,'Equal-width platform entry points');
+    await launchers.nth(1).click();
+    await entry.locator('#workspace-items .workspace-card').first().waitFor();
+    assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
+    assert.equal(await entry.locator('[data-workspace-nav="catalog"]').getAttribute('aria-current'),'page');
+    await entry.locator('#workspace-architecture-filter').selectOption('x86');
+    assert.equal(await entry.locator('[data-component-key="Built-in:DotNetDesktopRuntime"]').count(),1);
+    assert.equal(await entry.locator('[data-component-key="Built-in:MicrosoftCompanyPortal"]').count(),0);
+    await entry.locator('[data-workspace-nav="builder"]').click();
+    await entry.locator('#foundation-view').waitFor({state:'visible'});
+    assert.equal(await entry.locator('[data-workspace-nav="builder"]').getAttribute('aria-current'),'page');
+    assert.equal(await entry.locator('#workspace-architecture-filter').isVisible(),false);
+    await entry.goto(homeUrl);
+    await entry.locator('.platform-launcher').first().click();
+    await entry.locator('#foundation-view').waitFor({state:'visible'});
+    await entry.close();
     await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/');
     await page.locator('#workspace-landing').waitFor({state:'visible'});
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
@@ -1653,6 +1675,15 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
+    // Switching the top-level workspace modes does not clear a connected repository or rescan manifests.
+    await page.locator('[data-workspace-nav="catalog"]').click();
+    await page.locator('#catalog-validation-summary').waitFor({state:'visible'});
+    assert.match(await page.locator('#catalog-validation-summary').textContent(),/3 \/ 3 manifests validated/);
+    await page.locator('#workspace-source-filter').selectOption('repository');
+    assert.equal(await page.locator('[data-component-key="Repository:FixtureApp"]').count(),1);
+    await page.locator('[data-workspace-nav="builder"]').click();
+    await page.locator('#workspace-repository').waitFor({state:'visible'});
+    assert.match(await page.locator('#cart-repository').textContent(),/available/);
     // Verify the catalog and project are kept in memory, not browser storage.
     const storage=await page.evaluate(()=>({local:Object.keys(localStorage),session:Object.keys(sessionStorage)}));
     assert.deepEqual(storage.local.filter(k=>k!=='osdstage.theme'),[]);

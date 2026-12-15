@@ -153,42 +153,46 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
   existingGithubLink.parentNode.insertBefore(actions, existingGithubLink);
   actions.append(shareButton, existingGithubLink, popover);
 
-  const currentUrl = location.href;
-  const currentTitle = document.title.replace(/ · OSDStage$/, '') || 'OSDStage';
-  const shareText = `${currentTitle} · OSDStage`;
-  const encodedUrl = encodeURIComponent(currentUrl);
-  const encodedText = encodeURIComponent(`${shareText} ${currentUrl}`);
-
-  const directLinks = {
-    x: `https://x.com/intent/tweet?text=${encodedText}`,
-    bluesky: `https://bsky.app/intent/compose?text=${encodedText}`,
-    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
-    email: `mailto:?subject=${encodeURIComponent(shareText)}&body=${encodeURIComponent(currentUrl)}`
+  // The Builder and Catalog are hash routes within one in-memory workspace.
+  // Refresh sharing targets when opening the menu rather than sharing the initial route.
+  const shareUrl = () => location.href;
+  const shareTitle = () => (document.title.replace(/ · OSDStage$/, '') || 'OSDStage') + ' · OSDStage';
+  const refreshShareLinks = () => {
+    const encodedUrl = encodeURIComponent(shareUrl());
+    const encodedText = encodeURIComponent(shareTitle() + ' ' + shareUrl());
+    const directLinks = {
+      x: 'https://x.com/intent/tweet?text=' + encodedText,
+      bluesky: 'https://bsky.app/intent/compose?text=' + encodedText,
+      linkedin: 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodedUrl,
+      email: 'mailto:?subject=' + encodeURIComponent(shareTitle()) + '&body=' + encodedUrl
+    };
+    popover.querySelectorAll('[data-share-link]').forEach(link => {
+      link.href = directLinks[link.dataset.shareLink];
+      if (link.dataset.shareLink !== 'email') {
+        link.target = '_blank';
+        link.rel = 'noreferrer';
+      }
+    });
   };
-  popover.querySelectorAll('[data-share-link]').forEach(link => {
-    link.href = directLinks[link.dataset.shareLink];
-    if (link.dataset.shareLink !== 'email') {
-      link.target = '_blank';
-      link.rel = 'noreferrer';
-    }
-  });
+  refreshShareLinks();
 
   const nativeButton = popover.querySelector('[data-share="native"]');
   if (!navigator.share) nativeButton.hidden = true;
 
   const setShareOpen = open => {
     shareButton.setAttribute('aria-expanded', String(open));
+    if(open)refreshShareLinks();
     popover.hidden = !open;
   };
   shareButton.addEventListener('click', () => setShareOpen(popover.hidden));
   popover.querySelector('[data-share="copy"]').addEventListener('click', async event => {
     const label = event.currentTarget.querySelector('span');
     try {
-      await navigator.clipboard.writeText(currentUrl);
+      await navigator.clipboard.writeText(shareUrl());
       label.textContent = 'Link copied';
     } catch {
       const input = document.createElement('input');
-      input.value = currentUrl;
+      input.value = shareUrl();
       document.body.append(input);
       input.select();
       document.execCommand('copy');
@@ -198,7 +202,7 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
     setTimeout(() => { label.textContent = 'Copy link'; }, 1800);
   });
   nativeButton.addEventListener('click', async () => {
-    try { await navigator.share({title: shareText, url: currentUrl}); } catch {}
+    try { await navigator.share({title: shareTitle(), url: shareUrl()}); } catch {}
   });
   document.addEventListener('click', event => {
     if (!actions.contains(event.target)) setShareOpen(false);
@@ -217,6 +221,7 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
 const siteFooter = document.querySelector('.site-footer');
 if (siteFooter) {
   const pathPrefix = document.body.matches('.catalog-page, .builder-page') ? '../' : '';
+  const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'workspace-preview/index.html';
   siteFooter.innerHTML = `
     <div class="footer-main">
       <div class="footer-brand">
@@ -227,9 +232,10 @@ if (siteFooter) {
       <nav class="footer-column" aria-label="Resources">
         <span class="footer-heading">Resources</span>
         <a href="${pathPrefix}get-started.html">Get started</a>
-        <a href="${pathPrefix}catalog/index.html">Catalog</a>
-        <a href="${pathPrefix}guides.html">Guides</a>
-        <a href="${pathPrefix}report.html">Report</a>
+        <a href="${workspaceLink}#/start">Builder</a>
+        <a href="${workspaceLink}#/browse">Catalog</a>
+        <a href="${pathPrefix}guides.html">Documentation</a>
+        <a href="${pathPrefix}report.html">Delivery report</a>
         <a href="${pathPrefix}faq.html">FAQ</a>
       </nav>
       <nav class="footer-column footer-project" aria-label="Project">

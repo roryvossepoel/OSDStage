@@ -33,7 +33,7 @@ class PagesTests(unittest.TestCase):
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
-                self.assertEqual(d.current,0 if p.parent.name in ('examples','builders') else 1)
+                self.assertEqual(d.current,0 if p.parent.name == 'examples' or (p.parent.name == 'builders' and p.name != 'index.html') else 1)
                 self.assertEqual(len(d.ids),len(set(d.ids)))
                 for link in d.links:
                     u=urlsplit(link)
@@ -43,7 +43,7 @@ class PagesTests(unittest.TestCase):
                     target=(p.parent/unquote(u.path)).resolve() if u.path else p
                     self.assertTrue(target.is_relative_to(OUT),link)
                     self.assertTrue(target.is_file(),f'{p.name}: {link}')
-                    if target==p and p.parent.name in ('builders','workspace-preview') and u.fragment.startswith('/'):
+                    if target.parent.name == 'workspace-preview' and u.fragment.startswith('/') or target==p and p.parent.name == 'builders' and u.fragment.startswith('/'):
                         self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review','/landing','/browse'})
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
@@ -51,9 +51,11 @@ class PagesTests(unittest.TestCase):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
             html=(OUT/'builders'/name).read_text()
             self.assertIn('noindex,nofollow', html)
-        self.assertIn('builders/index.html', self.docs[OUT/'index.html'].links)
-        for name in ['get-started.html','guides.html','faq.html','catalog/index.html']:
-            self.assertNotIn('builders/', (OUT/name).read_text())
+        for name in ['index.html','get-started.html','guides.html','faq.html','report.html','catalog/index.html']:
+            links=self.docs[OUT/name].links
+            prefix='../' if name.startswith('catalog/') else ''
+            self.assertIn(prefix+'workspace-preview/index.html#/start',links)
+            self.assertIn(prefix+'workspace-preview/index.html#/browse',links)
         builder = (OUT/'builders/index.html').read_text()
         self.assertIn('<h1>Deployment Builder</h1>', builder)
         self.assertIn('aria-label="Deployment steps"', builder)
@@ -70,7 +72,10 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('validation-step',self.docs[page].ids)
         self.assertNotIn('workspace-full',self.docs[page].ids)
         self.assertIn('workspace-items',self.docs[page].ids)
-        self.assertNotIn('workspace-preview/',(OUT/'index.html').read_text())
+        self.assertIn('workspace-architecture-filter',self.docs[page].ids)
+        self.assertIn('catalog-validation-summary',self.docs[page].ids)
+        self.assertIn('data-workspace-nav="builder"',page.read_text())
+        self.assertIn('data-workspace-nav="catalog"',page.read_text())
         self.assertTrue(any(urlsplit(link).path == 'workspace.js' and urlsplit(link).query.startswith('v=') and len(urlsplit(link).query) > 2 for link in self.docs[page].links), 'Workspace must load its versioned script')
 
     def test_homepage_features_office_and_windows_update(self):
@@ -79,6 +84,9 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Add-OSDStageWindowsUpdate',html)
         self.assertNotIn('Add-OSDStageAdobeAcrobatUnified',html)
         self.assertIn('Generate a PowerShell script for WinPE',html)
+        self.assertEqual(html.count('class="platform-launcher"'),2)
+        self.assertIn('Open Builder',html)
+        self.assertIn('Explore Catalog',html)
 
     def test_report_example_is_fictional_offline_and_linked(self):
         example=OUT/'examples/DeliveryReport.html'
