@@ -25,6 +25,13 @@ applyTheme(themePreference);
 const siteHeader = document.querySelector('.site-header');
 const navToggle = siteHeader?.querySelector('.nav-toggle');
 const navPanel = siteHeader?.querySelector('.nav-panel');
+// Give the primary links and disclosure the same measurable text line box.
+navPanel?.querySelectorAll('.site-nav > a').forEach(link => {
+  const label = document.createElement('span');
+  label.className = 'nav-label';
+  label.append(...link.childNodes);
+  link.append(label);
+});
 // One shared documentation disclosure; the original Documentation link is
 // the no-JavaScript fallback. The destination URLs work at any page depth.
 const documentationLink = navPanel?.querySelector('[data-documentation-link]');
@@ -71,16 +78,16 @@ if (documentationLink) {
   trigger.setAttribute('aria-expanded','false');
   trigger.setAttribute('aria-controls','documentation-menu');
   if (documentationLink.hasAttribute('aria-current')) trigger.setAttribute('aria-current','page');
-  trigger.innerHTML = 'Documentation <svg class="documentation-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 5.75 4.5 4.5 4.5-4.5"/></svg>';
+  trigger.innerHTML = '<span class="nav-label">Documentation</span><svg class="documentation-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 5.75 4.5 4.5 4.5-4.5"/></svg>';
   const menu = document.createElement('div');
   menu.className = 'documentation-menu';
   menu.id = 'documentation-menu';
   menu.hidden = true;
-  menu.innerHTML = '<div class="documentation-menu-grid"><section class="documentation-menu-feature" aria-labelledby="documentation-hub-title">'+
+  menu.innerHTML = '<div class="documentation-menu-grid"><a class="documentation-menu-feature" href="'+overviewUrl+'" aria-labelledby="documentation-hub-cta" aria-describedby="documentation-hub-description">'+
     '<span class="documentation-feature-icon">'+icon('book')+'</span>'+
     '<h2 id="documentation-hub-title">Documentation</h2>'+
-    '<p>Everything you need to deploy, configure and troubleshoot.</p>'+
-    '<a class="documentation-menu-overview" href="'+overviewUrl+'"><span>Explore documentation</span>'+icon('arrow')+'</a></section>'+groups.map(([heading, items]) =>
+    '<p id="documentation-hub-description">Everything you need to deploy, configure and troubleshoot.</p>'+
+    '<span class="documentation-menu-overview" id="documentation-hub-cta"><span>Explore documentation</span>'+icon('arrow')+'</span></a>'+groups.map(([heading, items]) =>
     '<section class="documentation-menu-group" aria-label="'+heading+'"><h2>'+heading+'</h2>'+
     items.map(([name, description, href, glyph]) =>
       '<a class="documentation-menu-item" href="'+new URL(href,overviewUrl).href+'"><span class="documentation-menu-icon">'+icon(glyph)+'</span><span><strong>'+name+'</strong><small>'+description+'</small></span></a>'

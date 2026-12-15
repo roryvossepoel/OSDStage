@@ -45,6 +45,10 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.locator('.documentation-menu-item').count(),8);
     assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
     assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
+    assert.equal(await docsMenu.locator('a.documentation-menu-feature').count(),1,'The entire documentation card is one native link');
+    assert.equal(await docsMenu.locator('.documentation-menu-feature a').count(),0,'No nested links');
+    await docsMenu.locator('.documentation-menu-feature').focus();
+    assert.equal(await docsMenu.locator('.documentation-menu-feature').evaluate(el=>el===document.activeElement),true);
     await docsMenu.getByRole('link',{name:/Release notes/}).focus();
     await entry.keyboard.press('Escape');
     assert.equal(await docsMenu.isVisible(),false);
@@ -58,6 +62,19 @@ const server=http.createServer(async(req,res)=>{
       await entry.setViewportSize(viewport);
       if(viewport.width<=850) await entry.getByRole('button',{name:'Open menu'}).click();
       await docsToggle.click();
+      // Compare the actual rendered text boxes, not only the surrounding controls.
+      const metrics=await navigation.locator(':scope > a, .documentation-toggle').evaluateAll(nodes=>nodes.map(el=>{
+        const label=el.querySelector('.nav-label');
+        const rect=el.getBoundingClientRect(),line=label.getBoundingClientRect(),range=document.createRange();
+        range.selectNodeContents(label);
+        const text=range.getBoundingClientRect(),style=getComputedStyle(el);
+        return {height:rect.height,center:rect.y+rect.height/2,lineCenter:line.y+line.height/2,
+          textOffset:text.y+text.height/2-(rect.y+rect.height/2),lineHeight:style.lineHeight,font:style.fontFamily};
+      }));
+      assert.equal(metrics.length,4);
+      assert(metrics.every(m=>m.height===(viewport.width<=850?48:44)&&m.lineHeight==='24px'&&m.font===metrics[0].font),'Identical primary menu control metrics');
+      assert(metrics.every(m=>Math.abs(m.lineCenter-m.center)<.5&&Math.abs(m.textOffset-metrics[0].textOffset)<.5),'All labels are vertically centered with identical text baselines');
+      if(viewport.width>850) assert(metrics.every(m=>Math.abs(m.center-metrics[0].center)<.5),'Desktop controls share the same centerline');
       const bounds=await docsMenu.boundingBox();
       assert(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1,'Documentation fits viewport');
       // Desktop mega menu is attached to the full-width header, without a
@@ -84,6 +101,12 @@ const server=http.createServer(async(req,res)=>{
         assert(featureBounds.y+featureBounds.height<=groupBounds.y,'Hub sits above the groups on narrower screens');
       }
       assert.equal(await docsMenu.locator('.documentation-menu-icon').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert(await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).strokeWidth==='1.9px')),'Consistent stronger icon strokes');
+      assert(await docsMenu.locator('.documentation-menu-item').evaluateAll(nodes=>nodes.every(el=>{
+        const icon=el.querySelector('.documentation-menu-icon').getBoundingClientRect();
+        const title=el.querySelector('strong').getBoundingClientRect();
+        return Math.abs(icon.y+icon.height/2-(title.y+22/2))<.5;
+      })),'Icons aligned with first title line');
       assert.notEqual(await docsToggle.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
       assert.equal(await entry.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No page overflow with navigation open');
       await entry.evaluate(()=>document.documentElement.dataset.theme='dark');
@@ -100,6 +123,24 @@ const server=http.createServer(async(req,res)=>{
       }
     }
     await entry.setViewportSize({width:1366,height:900});
+    // A current page is distinct from an open dropdown or a mouse hover.
+    await docsToggle.click();
+    await docsMenu.locator('.documentation-menu-feature').click({position:{x:12,y:12}});
+    await entry.waitForURL(new URL('guides.html',homeUrl).href);
+    await docsToggle.waitFor();
+    assert.equal(await docsMenu.isVisible(),false,'Clicking the overview card outside the CTA navigates');
+    await entry.mouse.move(0,0);
+    assert.equal(await docsToggle.getAttribute('aria-current'),'page');
+    const activeStyle=async control=>control.evaluate(el=>({
+      bg:getComputedStyle(el).backgroundColor,
+      underline:getComputedStyle(el.querySelector('.nav-label'),'::after').height
+    }));
+    assert.deepEqual(await activeStyle(docsToggle),{bg:'rgba(0, 0, 0, 0)',underline:'2px'});
+    await docsToggle.click();
+    assert.equal((await activeStyle(docsToggle)).underline,'2px');
+    assert.notEqual((await activeStyle(docsToggle)).bg,'rgba(0, 0, 0, 0)');
+    await entry.keyboard.press('Escape');
+    await entry.goto(homeUrl);
     // Release notes are sourced from GitHub without treating its text as HTML.
     const releaseApi='https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20';
     await entry.route(releaseApi,route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify([
@@ -132,6 +173,16 @@ const server=http.createServer(async(req,res)=>{
     await entry.locator('#workspace-items .workspace-card').first().waitFor();
     assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
     assert.equal(await entry.locator('[data-workspace-nav="catalog"]').getAttribute('aria-current'),'page');
+    await entry.mouse.move(0,0);
+    const catalogNav=entry.locator('[data-workspace-nav="catalog"]');
+    assert.deepEqual(await activeStyle(catalogNav),{bg:'rgba(0, 0, 0, 0)',underline:'2px'});
+    await docsToggle.click();
+    assert.deepEqual(await activeStyle(catalogNav),{bg:'rgba(0, 0, 0, 0)',underline:'2px'});
+    assert.notEqual((await activeStyle(docsToggle)).bg,'rgba(0, 0, 0, 0)');
+    await entry.keyboard.press('Escape');
+    assert.equal(await docsMenu.isVisible(),false);
+    await catalogNav.hover();
+    assert.notEqual((await activeStyle(catalogNav)).bg,'rgba(0, 0, 0, 0)');
     await entry.locator('#workspace-architecture-filter').selectOption('x86');
     assert.equal(await entry.locator('[data-component-key="Built-in:DotNetDesktopRuntime"]').count(),1);
     assert.equal(await entry.locator('[data-component-key="Built-in:MicrosoftCompanyPortal"]').count(),0);
