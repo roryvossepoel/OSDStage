@@ -215,7 +215,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await hero.getByRole('link',{name:'Open Builder'}).getAttribute('href'),'workspace-preview/index.html#/start');
     assert.equal(await hero.getByRole('link',{name:'Get started'}).getAttribute('href'),'get-started.html');
     const heroActions=hero.locator('.actions .button');
-    assert.deepEqual((await heroActions.locator('.product-action-title').allTextContents()).map(s=>s.trim()),['Get started','Open Builder']);
+    assert.deepEqual((await heroActions.locator('.product-action-title').allTextContents()).map(s=>s.trim()),['Open Builder','Get started']);
     assert.equal(await heroActions.locator('.product-action-caption').count(),0);
     assert.equal(await heroActions.first().getAttribute('aria-describedby'),null);
     assert.equal(await heroActions.last().getAttribute('aria-describedby'),null);
@@ -259,9 +259,9 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(layout.columns,2,'Illustration retains a two-column tile grid');
       assert(layout.lastTileBottom<=terminal.y+1&&terminal.y<layout.window.bottom,'Code panel overlaps the window without obscuring any tile');
       if(viewport.width>350){
-        assert(manual.right<=builder.x+1,'Get started is left of Builder');
+        assert(builder.right<=manual.x+1,'Builder is left of Get started');
         assert(Math.abs(manual.height-builder.height)<1,'Hero actions match height');
-      }else assert(manual.bottom<=builder.y+1,'Hero actions stack on very narrow screens');
+      }else assert(builder.bottom<=manual.y+1,'Builder is first when hero actions stack on very narrow screens');
       assert(layout.actionsFit,'Hero actions fit without overflow');
       const badge=await kicker.evaluate(n=>({visible:n.getBoundingClientRect().height>0,fits:n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=n.closest('.product-hero-copy').getBoundingClientRect().right+1,above:n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top}));
       assert(badge.visible&&badge.fits&&badge.above,'Homepage badge is visible, fits, and stays above the headline');

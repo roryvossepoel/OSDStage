@@ -123,7 +123,7 @@ class PagesTests(unittest.TestCase):
         self.assertEqual(hero.count('class="button primary"'),1)
         self.assertIn('Open Builder',hero)
         self.assertIn('href="get-started.html"',hero)
-        self.assertLess(hero.index('class="button secondary"'),hero.index('class="button primary"'))
+        self.assertLess(hero.index('class="button primary"'),hero.index('class="button secondary"'))
         self.assertNotIn('product-action-caption',hero)
         self.assertNotIn('aria-describedby="hero-',hero)
         facts=hero.split('<ul class="product-hero-facts"',1)[1].split('</ul>',1)[0]
