@@ -32,6 +32,68 @@ const server=http.createServer(async(req,res)=>{
     const homeUrl='http://127.0.0.1:'+server.address().port+'/index.html';
     const entry=await browser.newPage({viewport:{width:1366,height:900}});
     await entry.goto(homeUrl);
+    // The global menu is product navigation, not a second start page.
+    const navigation=entry.locator('.site-nav');
+    assert.deepEqual(await navigation.locator(':scope > a').allTextContents(),['Get started','Builder','Catalog']);
+    const docsToggle=entry.getByRole('button',{name:'Documentation',exact:true});
+    const docsMenu=entry.locator('#documentation-menu');
+    assert.equal(await docsToggle.getAttribute('aria-expanded'),'false');
+    assert.equal(await docsMenu.isVisible(),false);
+    await docsToggle.click();
+    assert.equal(await docsToggle.getAttribute('aria-expanded'),'true');
+    assert.deepEqual(await docsMenu.locator('h2').allTextContents(),['Guides','Reference','Support & Updates']);
+    assert.equal(await docsMenu.locator('.documentation-menu-item').count(),8);
+    await docsMenu.getByRole('link',{name:/Release notes/}).focus();
+    await entry.keyboard.press('Escape');
+    assert.equal(await docsMenu.isVisible(),false);
+    assert.equal(await docsToggle.evaluate(el=>document.activeElement===el),true);
+    await docsToggle.click();
+    await entry.locator('#hero-title').click();
+    assert.equal(await docsMenu.isVisible(),false);
+    // Verify wide and narrow layouts, including dark mode.
+    for(const viewport of [{width:1366,height:900},{width:851,height:850},{width:390,height:844}]){
+      await entry.setViewportSize(viewport);
+      if(viewport.width<=850) await entry.getByRole('button',{name:'Open menu'}).click();
+      await docsToggle.click();
+      const bounds=await docsMenu.boundingBox();
+      assert(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1,'Documentation fits viewport');
+      assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:3);
+      await entry.evaluate(()=>document.documentElement.dataset.theme='dark');
+      assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(16, 27, 32)');
+      await entry.evaluate(()=>delete document.documentElement.dataset.theme);
+      await entry.keyboard.press('Escape');
+      assert.equal(await docsMenu.isVisible(),false);
+      if(viewport.width<=850){
+        assert.equal(await entry.locator('.nav-toggle').getAttribute('aria-expanded'),'true');
+        await entry.keyboard.press('Escape');
+        assert.equal(await entry.locator('.nav-toggle').getAttribute('aria-expanded'),'false');
+      }
+    }
+    await entry.setViewportSize({width:1366,height:900});
+    // Release notes are sourced from GitHub without treating its text as HTML.
+    const releaseApi='https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20';
+    await entry.route(releaseApi,route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify([
+      {tag_name:'v1.0.0',name:'Stable fixture',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))'},
+      {tag_name:'v0.9.0-rc',name:'RC fixture',published_at:'2025-12-01T00:00:00Z',prerelease:true,body:'Earlier release'},
+      {tag_name:'draft',draft:true}
+    ])}));
+    await docsToggle.click();
+    await docsMenu.getByRole('link',{name:/Release notes/}).click();
+    await entry.locator('.release-card').first().waitFor();
+    assert.equal(await entry.locator('.release-card').count(),2);
+    assert.equal(await entry.locator('.release-kind').first().textContent(),'Stable release');
+    assert.equal(await entry.locator('.release-kind').last().textContent(),'Pre-release');
+    assert.equal(await entry.locator('.release-card img').count(),0);
+    assert.equal(await entry.locator('.release-card a[href^="javascript:"]').count(),0);
+    assert.equal(await entry.locator('.release-card').first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.0.0/docs/README.md');
+    assert.equal(await entry.locator('.release-card details').first().getAttribute('open'),'');
+    assert.equal(await entry.locator('.release-card details').last().getAttribute('open'),null);
+    await entry.unroute(releaseApi);
+    await entry.route(releaseApi,route=>route.fulfill({status:403,headers:{'access-control-allow-origin':'*'}}));
+    await entry.reload();
+    await entry.getByText('Release notes could not be loaded.',{exact:false}).waitFor();
+    assert.equal(await entry.getByRole('link',{name:'All releases on GitHub'}).isVisible(),true);
+    await entry.goto(homeUrl);
     const launchers=entry.locator('.platform-launcher');
     assert.equal(await launchers.count(),2);
     const launcherWidths=await launchers.evaluateAll(links=>links.map(el=>el.getBoundingClientRect().width));

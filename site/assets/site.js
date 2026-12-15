@@ -25,6 +25,78 @@ applyTheme(themePreference);
 const siteHeader = document.querySelector('.site-header');
 const navToggle = siteHeader?.querySelector('.nav-toggle');
 const navPanel = siteHeader?.querySelector('.nav-panel');
+// One shared documentation disclosure; the original Documentation link is
+// the no-JavaScript fallback. The destination URLs work at any page depth.
+const documentationLink = navPanel?.querySelector('[data-documentation-link]');
+let closeDocumentation = () => {};
+if (documentationLink) {
+  const overviewUrl = documentationLink.href;
+  const docs = 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
+  const groups = [
+    ['Guides', [
+      ['Deployment workflow', 'Understand the deployment process.', docs+'architecture.md#end-to-end-flow', 'M4 5h6v5H4zM14 14h6v5h-6zM7 10v7h7M12 5h6v5m-2-2 2 2 2-2'],
+      ['Repository guide', 'Manage your own content.', 'guides.html#repository', 'M3 7h7l2 2h9v10H3zM8 13h8m-4-3v6'],
+      ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'M4 5h16l2 9v5H2v-5l2-9ZM2 14h20M6 17h1m3 0h1']
+    ]],
+    ['Reference', [
+      ['Command reference', 'Cmdlets and parameters.', docs+'README.md#user-guides', 'm4 6 6 6-6 6m9 0h7'],
+      ['Delivery Report', 'Explore deployment results.', 'report.html', 'M6 3h8l4 4v14H6zM14 3v5h4M9 17v-3m3 3v-5m3 5v-2']
+    ]],
+    ['Support & Updates', [
+      ['Troubleshooting', 'Diagnose common issues.', docs+'faq.md#failures-and-recovery', 'M14 7l3 3 4-4a6 6 0 0 1-7 8l-7 7-4-4 7-7a6 6 0 0 1 8-7z'],
+      ['FAQ', 'Frequently asked questions.', 'faq.html', 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 4h.01'],
+      ['Release notes', 'Discover what’s new.', 'release-notes.html', 'M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4-2v6l4 2']
+    ]]
+  ];
+  const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="'+path+'"/></svg>';
+  const disclosure = document.createElement('div');
+  disclosure.className = 'documentation-disclosure';
+  const trigger = document.createElement('button');
+  trigger.className = 'documentation-toggle';
+  trigger.type = 'button';
+  trigger.setAttribute('aria-expanded','false');
+  trigger.setAttribute('aria-controls','documentation-menu');
+  if (documentationLink.hasAttribute('aria-current')) trigger.setAttribute('aria-current','page');
+  trigger.innerHTML = 'Documentation '+icon('m6 9 6 6 6-6');
+  const menu = document.createElement('div');
+  menu.className = 'documentation-menu';
+  menu.id = 'documentation-menu';
+  menu.hidden = true;
+  menu.innerHTML = '<div class="documentation-menu-grid">'+groups.map(([heading, items]) =>
+    '<section class="documentation-menu-group" aria-label="'+heading+'"><h2>'+heading+'</h2>'+
+    items.map(([name, description, href, glyph]) =>
+      '<a class="documentation-menu-item" href="'+new URL(href,overviewUrl).href+'"><span class="documentation-menu-icon">'+icon(glyph)+'</span><span><strong>'+name+'</strong><small>'+description+'</small></span></a>'
+    ).join('')+'</section>'
+  ).join('')+'</div><a class="documentation-menu-overview" href="'+overviewUrl+'">'+icon('M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4zM12 6v15')+'<span>View all documentation</span>'+icon('M5 12h14m-6-6 6 6-6 6')+'</a>';
+  documentationLink.replaceWith(disclosure);
+  disclosure.append(trigger,menu);
+  const setOpen = open => {
+    trigger.setAttribute('aria-expanded',String(open));
+    menu.hidden = !open;
+  };
+  closeDocumentation = (restoreFocus = false) => {
+    if (menu.hidden) return;
+    setOpen(false);
+    if (restoreFocus) trigger.focus({preventScroll:true});
+  };
+  trigger.addEventListener('click',()=>setOpen(menu.hidden));
+  menu.addEventListener('click',event=>{
+    if (event.target.closest('a')) closeDocumentation(true);
+  });
+  document.addEventListener('keydown',event=>{
+    if (event.key==='Escape' && !menu.hidden) {
+      event.preventDefault();
+      closeDocumentation(true);
+    }
+  });
+  document.addEventListener('click',event=>{
+    if (!disclosure.contains(event.target)) closeDocumentation(menu.contains(document.activeElement));
+  });
+  disclosure.addEventListener('focusout',event=>{
+    if (event.relatedTarget && !disclosure.contains(event.relatedTarget)) closeDocumentation();
+  });
+}
+
 if (navToggle && navPanel) {
   const mobileNavigation = window.matchMedia('(max-width: 850px)');
   const setNavigationOpen = open => {
@@ -34,12 +106,14 @@ if (navToggle && navPanel) {
     navPanel.hidden = mobileNavigation.matches && !expanded;
   };
   const closeNavigation = (restoreFocus = false) => {
+    closeDocumentation();
     setNavigationOpen(false);
     if (restoreFocus) navToggle.focus({preventScroll: true});
   };
   const syncNavigation = () => {
     const focused = document.activeElement;
     navToggle.hidden = !mobileNavigation.matches;
+    closeDocumentation();
     setNavigationOpen(false);
     if (mobileNavigation.matches && navPanel.contains(focused)) {
       navToggle.focus({preventScroll: true});
@@ -49,7 +123,8 @@ if (navToggle && navPanel) {
   };
 
   navToggle.addEventListener('click', () => {
-    setNavigationOpen(navToggle.getAttribute('aria-expanded') !== 'true');
+    if (navToggle.getAttribute('aria-expanded') === 'true') closeNavigation();
+    else setNavigationOpen(true);
   });
   navPanel.addEventListener('click', event => {
     if (mobileNavigation.matches && event.target.closest('a')) {
@@ -57,7 +132,7 @@ if (navToggle && navPanel) {
     }
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') {
+    if (!event.defaultPrevented && event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') {
       event.preventDefault();
       closeNavigation(true);
     }
@@ -241,7 +316,7 @@ if (siteFooter) {
       <nav class="footer-column footer-project" aria-label="Project">
         <span class="footer-heading">Project</span>
         <a class="footer-primary-link" href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a>
-        <a href="https://github.com/roryvossepoel/OSDStage/releases">Releases</a>
+        <a href="${pathPrefix}release-notes.html">Release notes</a>
         <a href="https://github.com/roryvossepoel/OSDStage">GitHub</a>
         <a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a>
         <a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources & references</a>
@@ -349,3 +424,101 @@ function highlightPowerShell(code) {
   code.dataset.highlighted = 'true';
 }
 document.querySelectorAll('.code-block pre code, .preview-code pre code').forEach(highlightPowerShell);
+
+// Release notes use published GitHub releases directly, with no second
+// changelog to maintain. Render a small safe Markdown subset with DOM nodes;
+// never interpret release content as HTML or allow non-HTTPS links.
+const releaseList = document.getElementById('release-list');
+if (releaseList) {
+  const repository = 'https://github.com/roryvossepoel/OSDStage';
+  const status = document.getElementById('release-status');
+  const element = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const appendInline = (parent, text, tag) => {
+    const tokens = /\x60([^\x60]+)\x60|\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*/g;
+    let offset = 0;
+    for (const match of text.matchAll(tokens)) {
+      parent.append(document.createTextNode(text.slice(offset,match.index)));
+      if (match[1]) parent.append(element('code',match[1]));
+      else if (match[2]) {
+        try {
+          const url = new URL(match[3], repository+'/blob/'+encodeURIComponent(tag)+'/');
+          if (url.protocol !== 'https:') throw Error('Unsupported URL');
+          const link = element('a',match[2]);
+          link.href = url.href;
+          parent.append(link);
+        } catch { parent.append(document.createTextNode(match[2])); }
+      } else parent.append(element('strong',match[4]));
+      offset = match.index+match[0].length;
+    }
+    parent.append(document.createTextNode(text.slice(offset)));
+  };
+  const releaseBody = (text, tag) => {
+    const body = element('div','','release-body');
+    let list=null, code=null;
+    for (const line of String(text||'').split(/\r?\n/)) {
+      if (/^\x60{3}/.test(line)) {
+        if (code) code=null;
+        else { code=element('pre');body.append(code); }
+        list=null;continue;
+      }
+      if (code) { code.append(document.createTextNode(line+'\n'));continue; }
+      if (!line.trim()) { list=null;continue; }
+      const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+      const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
+      if (heading) {
+        list=null;
+        if (heading[1]==='#' && heading[2].includes(tag)) continue;
+        const h=element('h3');appendInline(h,heading[2],tag);body.append(h);
+      } else if (bullet) {
+        if (!list) {list=element('ul');body.append(list);}
+        const li=element('li');appendInline(li,bullet[1],tag);list.append(li);
+      } else {
+        list=null;const p=element('p');appendInline(p,line,tag);body.append(p);
+      }
+    }
+    if (!body.hasChildNodes()) body.append(element('p','No release description was supplied.'));
+    return body;
+  };
+  async function loadReleaseNotes() {
+    status.textContent='Loading published releases…';
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),10000);
+    try {
+      const response=await fetch('https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20',{
+        headers:{Accept:'application/vnd.github+json'},signal:controller.signal
+      });
+      if (!response.ok) throw Error('Release feed unavailable');
+      const data=await response.json();
+      if (!Array.isArray(data)) throw Error('Unexpected release feed');
+      const releases=data.filter(r=>!r.draft && typeof r.tag_name==='string');
+      if (!releases.length) {status.textContent='No published releases returned. View GitHub for the complete history.';return;}
+      const fragment=document.createDocumentFragment();
+      releases.forEach((release,index)=>{
+        const card=element('article','','release-card');
+        const tag=release.tag_name;
+        card.append(element('span',release.prerelease?'Pre-release':'Stable release','release-kind'),
+          element('h2',release.name || tag));
+        const published=new Date(release.published_at);
+        const date=Number.isFinite(published.getTime()) ? published.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}) : '';
+        card.append(element('p',[tag,date].filter(Boolean).join(' · '),'release-version'));
+        const details=element('details');
+        details.open=index===0;
+        details.append(element('summary','Release details'),releaseBody(release.body,tag));
+        const link=element('a','View on GitHub','text-link');
+        link.href=repository+'/releases/tag/'+encodeURIComponent(tag);
+        card.append(details,link);
+        fragment.append(card);
+      });
+      releaseList.replaceChildren(fragment);
+      status.textContent='Latest '+releases.length+' published release'+(releases.length===1?'':'s')+' · Source: GitHub';
+    } catch {
+      status.textContent='Release notes could not be loaded. View the current release history on GitHub.';
+    } finally {clearTimeout(timer);}
+  }
+  loadReleaseNotes();
+}

@@ -9,6 +9,7 @@ class Document(HTMLParser):
     def __init__(self, text):
         super().__init__(); self.ids=[]; self.links=[]; self.h1=0; self.main=0; self.current=0; self.lang=None
         self.main_nav=False
+        self.nav_links=[]
         self.feed(text)
     def handle_starttag(self, tag, attrs):
         a=dict(attrs)
@@ -17,7 +18,9 @@ class Document(HTMLParser):
         if tag=='h1': self.h1+=1
         if tag=='main': self.main+=1
         if tag=='nav': self.main_nav='site-nav' in a.get('class','').split()
-        if self.main_nav and a.get('aria-current')=='page': self.current+=1
+        if self.main_nav and tag=='a':
+            self.nav_links.append(a.get('href'))
+            if a.get('aria-current')=='page': self.current+=1
         for key in ('href','src'):
             if key in a: self.links.append(a[key])
     def handle_endtag(self, tag):
@@ -29,11 +32,11 @@ class PagesTests(unittest.TestCase):
         build()
         cls.docs={p:Document(p.read_text()) for p in OUT.rglob('*.html')}
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),12)
+        self.assertEqual(len(self.docs),13)
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
-                self.assertEqual(d.current,0 if p.parent.name == 'examples' or (p.parent.name == 'builders' and p.name != 'index.html') else 1)
+                self.assertEqual(d.current,0 if p==OUT/'index.html' or p.parent.name == 'examples' or (p.parent.name == 'builders' and p.name != 'index.html') else 1)
                 self.assertEqual(len(d.ids),len(set(d.ids)))
                 for link in d.links:
                     u=urlsplit(link)
@@ -47,6 +50,17 @@ class PagesTests(unittest.TestCase):
                         self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review','/landing','/browse'})
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
+    def test_four_primary_navigation_links(self):
+        for p,d in self.docs.items():
+            if not d.nav_links: continue
+            with self.subTest(page=p):
+                prefix = '' if p.parent == OUT else '../'
+                workspace = '' if p.parent.name == 'workspace-preview' else prefix+'workspace-preview/index.html'
+                self.assertEqual(d.nav_links,[prefix+'get-started.html',workspace+'#/start',workspace+'#/browse',prefix+'guides.html'])
+                self.assertIn('data-documentation-link',p.read_text())
+                self.assertIn(prefix+'release-notes.html',d.links)
+        self.assertIn('release-list',self.docs[OUT/'release-notes.html'].ids)
+
     def test_builder_preview_is_linked_from_homepage(self):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
             html=(OUT/'builders'/name).read_text()
