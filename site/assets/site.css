@@ -766,7 +766,7 @@ html .site-header,html[data-theme="dark"] .site-header{
 }
 .skip-link{z-index:60}
 /* Identical link/button metrics keep every label on the same baseline.
-   The current page is underlined; the open disclosure and hover have a tint. */
+   Current pages, open disclosures and hover use the same subtle surface. */
 html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggle{
   display:inline-flex;align-items:center;justify-content:center;gap:7px;
   height:44px;min-height:44px;padding:0 12px;margin:0;
@@ -777,18 +777,9 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 }
 html .site-header .site-nav > a[aria-current],
 html .site-header .site-nav .documentation-toggle[aria-current]{
-  color:var(--accent);background:transparent;box-shadow:none
+  color:var(--accent);background:var(--header-icon-surface);box-shadow:none
 }
 .site-nav .nav-label{display:block;position:relative;line-height:24px}
-.site-nav > a[aria-current] .nav-label::after,
-.documentation-toggle[aria-current] .nav-label::after{
-  content:"";position:absolute;inset-inline:0;bottom:-4px;
-  height:2px;border-radius:2px;background:var(--accent)
-}
-html .site-header .site-nav > a[aria-current]:not(:has(.nav-label)){
-  text-decoration:underline;text-decoration-color:var(--accent);
-  text-decoration-thickness:2px;text-underline-offset:6px
-}
 html .site-header .site-nav > a:hover,
 html .site-header .site-nav .documentation-toggle:hover,
 html .site-header .site-nav .documentation-toggle[aria-expanded="true"]{
@@ -804,7 +795,7 @@ html .site-header .site-nav .documentation-toggle[aria-expanded="true"]{
 html .site-header.documentation-open{box-shadow:none;border-bottom-color:var(--header-surface)}
 .documentation-menu{
   position:absolute;top:calc(100% - 1px);left:0;right:0;width:auto;
-  z-index:35;padding:0 var(--site-gutter) 18px;
+  z-index:35;padding:0 var(--site-gutter) 24px;
   background:var(--header-surface);border:0;border-bottom:1px solid var(--header-divider);
   border-radius:0;box-shadow:var(--header-expanded-shadow);color:var(--ink);text-align:left;
   max-height:calc(100dvh - 92px);overflow:auto
@@ -813,12 +804,12 @@ html .site-header.documentation-open{box-shadow:none;border-bottom-color:var(--h
 .documentation-menu-grid{
   max-width:calc(var(--site-width) - 2*var(--site-gutter));margin-inline:auto;
   display:grid;grid-template-columns:minmax(0,1.08fr) repeat(3,minmax(0,1fr));
-  align-items:stretch;gap:clamp(16px,2vw,30px);
-  border-top:1px solid var(--header-divider);padding-top:18px
+  align-items:stretch;gap:clamp(20px,2.4vw,36px);
+  border-top:1px solid var(--header-divider);padding-top:24px
 }
 html .site-header .site-nav .documentation-menu-feature{
   min-width:0;display:flex;flex-direction:column;align-items:flex-start;
-  padding:19px;border:1px solid var(--header-icon-edge);border-radius:11px;
+  padding:22px;border:1px solid var(--header-icon-edge);border-radius:11px;
   background:linear-gradient(145deg,var(--header-icon-surface),var(--header-feature-end));
   color:var(--ink);white-space:normal;text-decoration:none
 }
@@ -826,30 +817,27 @@ html .site-header .site-nav .documentation-menu-feature:hover,
 html .site-header .site-nav .documentation-menu-feature:focus-visible{
   background:var(--header-icon-surface);border-color:var(--accent);color:var(--ink);text-decoration:none
 }
-.documentation-menu-feature:hover .documentation-menu-overview,
-.documentation-menu-feature:focus-visible .documentation-menu-overview{
-  text-decoration:underline;text-underline-offset:4px
-}
-.documentation-feature-icon{display:inline-flex;color:var(--accent);margin-bottom:11px}
+.documentation-feature-icon{display:inline-flex;color:var(--accent);margin-bottom:13px}
 .documentation-menu .documentation-feature-icon svg{width:27px;height:27px}
 .documentation-menu-feature h2{color:var(--ink);font-size:1.24rem;line-height:1.25;font-weight:750;letter-spacing:-.03em}
-.documentation-menu-feature p{color:var(--soft);font-size:.87rem;line-height:1.55;margin:8px 0 13px}
+.documentation-menu-feature p{color:var(--soft);font-size:.87rem;font-weight:400;line-height:1.6;margin:11px 0 18px}
 .site-nav .documentation-menu-overview{
   display:inline-flex;align-items:center;gap:8px;
   margin-top:auto;padding:4px 0;min-height:30px;color:var(--accent);
   font-size:.87rem;font-weight:750;line-height:1.4;white-space:normal;text-decoration:none
 }
 .documentation-menu .documentation-menu-overview svg{width:18px;height:18px}
-.documentation-menu-group{min-width:0;padding-top:6px}
+.documentation-menu-group{min-width:0;padding-top:7px}
 .documentation-menu-group h2{
   color:var(--header-ink);font-size:.73rem;font-weight:750;text-transform:uppercase;
-  letter-spacing:.075em;line-height:1.4;padding:0 8px;margin:0 0 8px
+  letter-spacing:.075em;line-height:1.4;padding:0 10px;margin:0 0 10px
 }
 html .site-header .site-nav .documentation-menu-item{
-  display:flex;align-items:flex-start;gap:10px;
-  min-width:0;padding:8px 8px;min-height:58px;color:var(--ink);
+  display:flex;align-items:flex-start;gap:12px;
+  min-width:0;padding:10px;min-height:64px;color:var(--ink);
   border-radius:8px;white-space:normal;line-height:1.35;text-decoration:none
 }
+html .site-header .site-nav .documentation-menu-item + .documentation-menu-item{margin-top:3px}
 html .site-header .site-nav .documentation-menu-item:hover,
 html .site-header .site-nav .documentation-menu-item:focus-visible{
   background:var(--header-icon-surface);color:var(--ink);text-decoration:none
@@ -877,7 +865,7 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
 @media(prefers-reduced-motion:reduce){.documentation-chevron{transition:none}}
 @media(min-width:851px){
   .nav-wrap{min-height:92px}
-  .site-nav{gap:clamp(8px,1.4vw,24px)}
+  .site-nav{gap:clamp(10px,1.8vw,28px)}
 }
 @media(min-width:851px) and (max-width:1099px){
   .site-nav{gap:8px}
@@ -910,7 +898,8 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
   .documentation-menu-feature p{margin:5px 0}
   .site-nav .documentation-menu-overview{margin:0;min-height:44px}
   .documentation-menu-group h2{padding:0 7px;margin:0 0 3px}
-  html .site-header .site-nav .documentation-menu-item{min-height:56px;padding:9px 7px}
+  html .site-header .site-nav .documentation-menu-item{min-height:56px;padding:9px 7px;gap:10px}
+  html .site-header .site-nav .documentation-menu-item + .documentation-menu-item{margin-top:0}
 }
 .release-page{max-width:var(--site-width)}
 .release-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:14px 0;border-bottom:1px solid var(--edge);flex-wrap:wrap}

@@ -94,6 +94,11 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await docsToggle.locator('.documentation-chevron').count(),1);
       assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:viewport.width<1100?3:4);
       const feature=docsMenu.locator('.documentation-menu-feature');
+      assert.equal(await feature.locator('p').evaluate(el=>getComputedStyle(el).fontWeight),'400','Documentation card description remains regular weight');
+      if(viewport.width>=1100){
+        assert(await docsMenu.locator('.documentation-menu-item').evaluateAll(nodes=>nodes.every(el=>el.getBoundingClientRect().height>=64)),'Airier desktop menu rows');
+        assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).paddingBottom),'24px');
+      }
       const featureBounds=await feature.boundingBox(), groupBounds=await docsMenu.locator('.documentation-menu-group').first().boundingBox();
       if(viewport.width>=1100){
         assert(featureBounds.x+featureBounds.width<=groupBounds.x,'Hub sits to the left of the guides');
@@ -123,7 +128,7 @@ const server=http.createServer(async(req,res)=>{
       }
     }
     await entry.setViewportSize({width:1366,height:900});
-    // A current page is distinct from an open dropdown or a mouse hover.
+    // Current page, open disclosure and hover all use the same tint without underlines.
     await docsToggle.click();
     await docsMenu.locator('.documentation-menu-feature').click({position:{x:12,y:12}});
     await entry.waitForURL(new URL('guides.html',homeUrl).href);
@@ -133,12 +138,29 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsToggle.getAttribute('aria-current'),'page');
     const activeStyle=async control=>control.evaluate(el=>({
       bg:getComputedStyle(el).backgroundColor,
-      underline:getComputedStyle(el.querySelector('.nav-label'),'::after').height
+      underline:getComputedStyle(el.querySelector('.nav-label'),'::after').content,
+      textDecoration:getComputedStyle(el).textDecorationLine,
+      shadow:getComputedStyle(el).boxShadow
     }));
-    assert.deepEqual(await activeStyle(docsToggle),{bg:'rgba(0, 0, 0, 0)',underline:'2px'});
+    const activeTint={bg:'rgb(228, 241, 235)',underline:'none',textDecoration:'none',shadow:'none'};
+    const inactiveTint={...activeTint,bg:'rgba(0, 0, 0, 0)'};
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
     await docsToggle.click();
-    assert.equal((await activeStyle(docsToggle)).underline,'2px');
-    assert.notEqual((await activeStyle(docsToggle)).bg,'rgba(0, 0, 0, 0)');
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
+    await entry.keyboard.press('Escape');
+    await entry.goto(new URL('get-started.html',homeUrl).href);
+    const getStarted=navigation.getByRole('link',{name:'Get started',exact:true});
+    await entry.mouse.move(0,0);
+    assert.deepEqual(await activeStyle(getStarted),activeTint);
+    assert.deepEqual(await activeStyle(docsToggle),inactiveTint);
+    await docsToggle.click();
+    assert.deepEqual(await activeStyle(getStarted),activeTint);
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
+    await entry.evaluate(()=>document.documentElement.dataset.theme='dark');
+    const darkTint={...activeTint,bg:'rgb(26, 48, 47)'};
+    assert.deepEqual(await activeStyle(getStarted),darkTint);
+    assert.deepEqual(await activeStyle(docsToggle),darkTint);
+    await entry.evaluate(()=>delete document.documentElement.dataset.theme);
     await entry.keyboard.press('Escape');
     await entry.goto(homeUrl);
     // Release notes are sourced from GitHub without treating its text as HTML.
@@ -175,20 +197,23 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await entry.locator('[data-workspace-nav="catalog"]').getAttribute('aria-current'),'page');
     await entry.mouse.move(0,0);
     const catalogNav=entry.locator('[data-workspace-nav="catalog"]');
-    assert.deepEqual(await activeStyle(catalogNav),{bg:'rgba(0, 0, 0, 0)',underline:'2px'});
+    assert.deepEqual(await activeStyle(catalogNav),activeTint);
     await docsToggle.click();
-    assert.deepEqual(await activeStyle(catalogNav),{bg:'rgba(0, 0, 0, 0)',underline:'2px'});
-    assert.notEqual((await activeStyle(docsToggle)).bg,'rgba(0, 0, 0, 0)');
+    assert.deepEqual(await activeStyle(catalogNav),activeTint);
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
     await entry.keyboard.press('Escape');
     assert.equal(await docsMenu.isVisible(),false);
     await catalogNav.hover();
-    assert.notEqual((await activeStyle(catalogNav)).bg,'rgba(0, 0, 0, 0)');
+    assert.deepEqual(await activeStyle(catalogNav),activeTint);
     await entry.locator('#workspace-architecture-filter').selectOption('x86');
     assert.equal(await entry.locator('[data-component-key="Built-in:DotNetDesktopRuntime"]').count(),1);
     assert.equal(await entry.locator('[data-component-key="Built-in:MicrosoftCompanyPortal"]').count(),0);
     await entry.locator('[data-workspace-nav="builder"]').click();
     await entry.locator('#foundation-view').waitFor({state:'visible'});
     assert.equal(await entry.locator('[data-workspace-nav="builder"]').getAttribute('aria-current'),'page');
+    await entry.mouse.move(0,0);
+    assert.deepEqual(await activeStyle(entry.locator('[data-workspace-nav="builder"]')),activeTint);
+    assert.deepEqual(await activeStyle(catalogNav),inactiveTint);
     assert.equal(await entry.locator('#workspace-architecture-filter').isVisible(),false);
     await entry.goto(homeUrl);
     await entry.locator('.platform-launcher').first().click();
