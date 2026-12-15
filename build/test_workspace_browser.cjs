@@ -213,9 +213,14 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await hero.getByRole('link',{name:'Get started'}).getAttribute('href'),'get-started.html');
     const heroActions=hero.locator('.actions .button');
     assert.deepEqual((await heroActions.locator('.product-action-title').allTextContents()).map(s=>s.trim()),['Get started','Open Builder']);
-    assert.deepEqual(await heroActions.locator('.product-action-caption').allTextContents(),['Less clicking. More typing.','Less typing. More deploying.']);
-    assert.equal(await heroActions.first().getAttribute('aria-describedby'),'hero-manual-caption');
-    assert.equal(await heroActions.last().getAttribute('aria-describedby'),'hero-builder-caption');
+    assert.equal(await heroActions.locator('.product-action-caption').count(),0);
+    assert.equal(await heroActions.first().getAttribute('aria-describedby'),null);
+    assert.equal(await heroActions.last().getAttribute('aria-describedby'),null);
+    const facts=hero.locator('.product-hero-facts');
+    assert.deepEqual(await facts.locator('li').allTextContents(),['Available on PowerShell Gallery','Open source','USB caching','Deployment report']);
+    assert.equal(await facts.getByRole('link',{name:'Available on PowerShell Gallery'}).getAttribute('href'),'https://www.powershellgallery.com/packages/OSDStage');
+    assert.equal(await facts.locator('svg').count(),0);
+    assert.equal(await hero.locator('.product-preview-code').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 49, 47)');
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
     const heroVisual=hero.locator('.product-hero-preview');
     assert.deepEqual(await heroVisual.locator('.product-preview-option > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Adobe Reader','Windows Update','Start menu','File type associations']);
@@ -254,7 +259,12 @@ const server=http.createServer(async(req,res)=>{
         assert(manual.right<=builder.x+1,'Get started is left of Builder');
         assert(Math.abs(manual.height-builder.height)<1,'Hero actions match height');
       }else assert(manual.bottom<=builder.y+1,'Hero actions stack on very narrow screens');
-      assert(layout.actionsFit,'Hero actions and descriptions fit without overflow');
+      assert(layout.actionsFit,'Hero actions fit without overflow');
+      assert(manual.height>=44&&builder.height>=44&&manual.height<=60&&builder.height<=60,'Compact, accessible hero action heights');
+      const factLayout=await facts.evaluate(n=>({fits:n.scrollWidth<=n.clientWidth+1,items:Array.from(n.children,li=>({fits:li.scrollWidth<=li.clientWidth+1,separator:parseFloat(getComputedStyle(li).borderInlineStartWidth),top:li.getBoundingClientRect().top}))}));
+      assert(factLayout.fits&&factLayout.items.every(i=>i.fits),'Feature labels fit without horizontal overflow');
+      assert.deepEqual(factLayout.items.map(i=>i.separator),viewport.width>680?[0,1,1,1]:viewport.width>350?[0,1,0,1]:[0,0,0,0],'No orphan separators when feature labels stack');
+      if(viewport.width>680) assert(Math.max(...factLayout.items.map(i=>i.top))-Math.min(...factLayout.items.map(i=>i.top))<1,'Desktop features stay on one row');
       assert(await hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),'Hero uses bundled component icons');
     }
     await entry.setViewportSize({width:1366,height:900});
