@@ -188,6 +188,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await entry.getByRole('link',{name:'All releases on GitHub'}).isVisible(),true);
     await entry.goto(homeUrl);
     const hero=entry.locator('.product-hero');
+    const kicker=hero.locator('.home-kicker');
+    assert.equal(await kicker.textContent(),'Beyond Windows deployment');
+    assert.equal(await kicker.evaluate(n=>getComputedStyle(n).textTransform),'uppercase');
     // Keep the original public homepage's distinctive title colors and gradient.
     const titleStyles=await hero.locator('h1').evaluate(n=>{
       const root=document.documentElement, previous=root.getAttribute('data-theme');
@@ -260,6 +263,8 @@ const server=http.createServer(async(req,res)=>{
         assert(Math.abs(manual.height-builder.height)<1,'Hero actions match height');
       }else assert(manual.bottom<=builder.y+1,'Hero actions stack on very narrow screens');
       assert(layout.actionsFit,'Hero actions fit without overflow');
+      const badge=await kicker.evaluate(n=>({visible:n.getBoundingClientRect().height>0,fits:n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=n.closest('.product-hero-copy').getBoundingClientRect().right+1,above:n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top}));
+      assert(badge.visible&&badge.fits&&badge.above,'Homepage badge is visible, fits, and stays above the headline');
       assert(manual.height>=44&&builder.height>=44&&manual.height<=60&&builder.height<=60,'Compact, accessible hero action heights');
       const factLayout=await facts.evaluate(n=>({fits:n.scrollWidth<=n.clientWidth+1,items:Array.from(n.children,li=>({fits:li.scrollWidth<=li.clientWidth+1,separator:parseFloat(getComputedStyle(li).borderInlineStartWidth),top:li.getBoundingClientRect().top}))}));
       assert(factLayout.fits&&factLayout.items.every(i=>i.fits),'Feature labels fit without horizontal overflow');

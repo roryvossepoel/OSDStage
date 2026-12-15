@@ -119,6 +119,7 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Windows deployed.<br>',html)
         self.assertIn('Make it yours.<br>Before OOBE.',html)
         hero=html.split('<section class="home-hero product-hero"',1)[1].split('</section>',1)[0]
+        self.assertIn('<p class="home-kicker"><span aria-hidden="true"></span>Beyond Windows deployment</p>',hero)
         self.assertEqual(hero.count('class="button primary"'),1)
         self.assertIn('Open Builder',hero)
         self.assertIn('href="get-started.html"',hero)
