@@ -873,7 +873,7 @@ html[data-theme="dark"] .home-start::before{
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);
   grid-template-areas:"copy visual";
   gap:40px clamp(36px,5vw,76px);
-  padding:clamp(48px,5.5vw,84px) 0 48px;
+  padding:clamp(48px,5.5vw,84px) 0 80px;
 }
 .product-hero-copy{grid-area:copy;min-width:0}
 /* Inherit the existing homepage display typography and gradient in both themes. */
@@ -907,7 +907,7 @@ html[data-theme="dark"] .home-start::before{
 }
 @media(max-width:850px){
   .platform-command{grid-template-columns:1fr}
-  .product-hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "visual";gap:32px;padding:46px 0 36px}
+  .product-hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "visual";gap:32px;padding:46px 0 48px}
   .product-hero h1{font-size:clamp(2.6rem,7.5vw,4rem)}
   .product-hero-preview{width:100%;max-width:650px;justify-self:center}
 }
