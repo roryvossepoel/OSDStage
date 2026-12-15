@@ -52,7 +52,7 @@ class PagesTests(unittest.TestCase):
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
     def test_shared_navigation_assets_are_content_versioned(self):
-        names = ('site.css', 'site.js', 'home.css')
+        names = ('site.css', 'site.js', 'home.css', 'report.css')
         versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                     for name in names}
         seen = set()
@@ -66,7 +66,12 @@ class PagesTests(unittest.TestCase):
                     present.add(name)
                     seen.add(name)
             if doc.nav_links:
-                self.assertEqual(present, set(names if page == OUT / 'index.html' else names[:2]), f'Content-versioned assets missing in {page}')
+                expected = set(names[:2])
+                if page == OUT / 'index.html':
+                    expected.add('home.css')
+                if 'assets/report.css' in (ROOT / 'site' / page.relative_to(OUT)).read_text(encoding='utf-8'):
+                    expected.add('report.css')
+                self.assertEqual(present, expected, f'Content-versioned assets missing in {page}')
         self.assertEqual(seen, set(names))
 
     def test_four_primary_navigation_links(self):
@@ -100,7 +105,7 @@ class PagesTests(unittest.TestCase):
         self.assertIn('workspace-repo-dialog',self.docs[page].ids)
         self.assertIn('workspace-landing',self.docs[page].ids)
         self.assertIn('workspace-landing-eyebrow',self.docs[page].ids)
-        self.assertIn('../assets/report.css',self.docs[page].links)
+        self.assertIn('../assets/report.css',[urlsplit(link).path for link in self.docs[page].links])
         self.assertNotIn('choice-arrow',page.read_text())
         self.assertNotIn('validation-step',self.docs[page].ids)
         self.assertNotIn('workspace-full',self.docs[page].ids)
