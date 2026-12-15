@@ -303,14 +303,19 @@ const server=http.createServer(async(req,res)=>{
       }else assert(builder.bottom<=manual.y+1,'Builder is first when hero actions stack on very narrow screens');
       assert(layout.actionsFit,'Hero actions fit without overflow');
       const workflowLayout=await workflow.evaluate(panel=>{
-        const grid=panel.querySelector('.workflow-steps'),hero=document.querySelector('.product-hero'),visual=hero.querySelector('.product-hero-preview'),step=grid.firstElementChild;
-        return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,room:panel.getBoundingClientRect().top-visual.getBoundingClientRect().bottom,stepsFit:grid.scrollWidth<=grid.clientWidth+1&&Array.from(grid.children).every(step=>Array.from(step.children).every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=step.getBoundingClientRect().right+1)),connector:getComputedStyle(step,'::after').content};
+        const grid=panel.querySelector('.workflow-steps'),hero=document.querySelector('.product-hero'),visual=hero.querySelector('.product-hero-preview'),step=grid.firstElementChild,next=step.nextElementSibling;
+        const badge=step.querySelector('.workflow-number'),nextBadge=next.querySelector('.workflow-number'),a=badge.getBoundingClientRect(),b=nextBadge.getBoundingClientRect(),s=step.getBoundingClientRect(),arrow=getComputedStyle(step,'::after');
+        const center=s.left+parseFloat(arrow.left)+parseFloat(arrow.width)/2,arrowY=s.top+parseFloat(arrow.top)+parseFloat(arrow.height)/2;
+        return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,room:panel.getBoundingClientRect().top-visual.getBoundingClientRect().bottom,stepsFit:grid.scrollWidth<=grid.clientWidth+1&&Array.from(grid.children).every(step=>Array.from(step.children).every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=step.getBoundingClientRect().right+1)),connector:arrow.content,markerSize:a.width,phaseFont:parseFloat(getComputedStyle(step.querySelector('.workflow-phase')).fontSize),bodyFont:parseFloat(getComputedStyle(step.querySelector('p:last-child')).fontSize),arrowCenterError:Math.abs(center-(a.right+b.left)/2),arrowVerticalError:Math.abs(arrowY-(a.top+a.height/2)),arrowWidth:parseFloat(arrow.width)};
       });
-      assert.equal(workflowLayout.columns,viewport.width>850?4:viewport.width>600?2:1,'Workflow columns adapt to the viewport');
+      assert.equal(workflowLayout.columns,viewport.width>1180?4:viewport.width>600?2:1,'Workflow columns adapt to the viewport');
       assert(workflowLayout.stepsFit,'Workflow content fits without overflow at '+viewport.width+'px: '+JSON.stringify(workflowLayout));
-      assert(workflowLayout.room>=(viewport.width>850?79:47),'Workflow remains separated from the hero illustration');
-      if(viewport.width>850) assert.equal(workflowLayout.connector,'""','Desktop steps are connected by a decorative timeline');
-      else assert.equal(workflowLayout.connector,'none','Desktop connectors do not wrap across rows');
+      assert(workflowLayout.room>=(viewport.width>850?103:55),'Workflow remains separated from the hero illustration');
+      assert(workflowLayout.markerSize>=46&&workflowLayout.phaseFont>=13.5&&workflowLayout.bodyFont>=15,'Workflow uses readable markers and supporting typography');
+      if(viewport.width>1180){
+        assert.equal(workflowLayout.connector,'""','Desktop steps are connected by a decorative arrow');
+        assert(workflowLayout.arrowCenterError<1.5&&workflowLayout.arrowVerticalError<1.5&&workflowLayout.arrowWidth>=40,'Arrows are centered between step markers: '+JSON.stringify(workflowLayout));
+      }else assert.equal(workflowLayout.connector,'none','Desktop connectors do not wrap across rows');
       const badge=await kicker.evaluate(n=>({visible:n.getBoundingClientRect().height>0,fits:n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=n.closest('.product-hero-copy').getBoundingClientRect().right+1,above:n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top}));
       assert(badge.visible&&badge.fits&&badge.above,'Homepage badge is visible, fits, and stays above the headline');
       assert(manual.height>=44&&builder.height>=44&&manual.height<=60&&builder.height<=60,'Compact, accessible hero action heights');

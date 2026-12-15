@@ -18,17 +18,17 @@
 .home-section{padding:58px 0}.section-intro{text-align:center;max-width:710px;margin:0 auto 30px}.section-intro .eyebrow{font-size:.66rem;margin-bottom:13px}.section-intro h2{font-size:clamp(1.8rem,2.8vw,2.35rem);line-height:1.2;font-weight:750;letter-spacing:-.04em;color:#173c30}.section-intro>p:last-child:not(.eyebrow){font-size:.94rem;margin:15px auto 0;max-width:600px}
 .home-capabilities{border-top:1px solid #ddeae2}.capability-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.capability{display:flex;flex-direction:column;min-width:0;background:#ffffffcc;border:1px solid #dfe9e3;border-radius:17px;padding:27px;box-shadow:0 8px 28px #1b483106}.capability-number{font-size:.64rem;text-transform:uppercase;letter-spacing:.12em;color:#248364;font-weight:750;margin:0 0 17px}.capability h3{font-size:1.25rem;line-height:1.3;font-weight:700;letter-spacing:-.025em;color:#173c30}.capability>p:not(.capability-number){font-size:.83rem;line-height:1.8;margin:14px 0 20px}.capability>a{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:22px;font-size:.81rem;font-weight:650}.capability-sample{display:grid;gap:5px;padding:15px 17px;border:1px solid #e1eae5;border-radius:10px;background:#f7fbf9}.capability-sample>span{font-size:.61rem;color:#74887c}.capability-sample>strong{font-size:.73rem;font-weight:600;line-height:1.7;color:#3f6251}.capability-sample>span:not(:first-child){margin-top:7px}.cache-example{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f3f9f5;border:1px solid #e1eae5;border-radius:10px;padding:20px 12px;font-size:.67rem;color:#567561}.cache-example strong{color:#23764f;background:#e2f1e6;border-radius:6px;padding:8px}.capability .capability-note{font-size:.73rem!important;margin:14px 0 0!important}
 /* The complete deployment sequence, before the capability details. */
-.workflow-panel{background:linear-gradient(135deg,#fff,#f5fbf7);border:1px solid #cddfd4;border-radius:20px;padding:36px 32px;text-align:center;margin:0 0 68px;box-shadow:0 14px 40px #1b544509}
-.workflow-panel .section-intro{max-width:780px;margin-bottom:30px}.workflow-panel .section-intro h2{font-size:1.85rem}
-.workflow-steps{--step-gap:48px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--step-gap);list-style:none;padding:0;margin:0 0 28px;text-align:left}
+.workflow-panel{background:linear-gradient(135deg,#fff,#f5fbf7);border:1px solid #cddfd4;border-radius:20px;padding:42px 32px;text-align:center;margin:0 0 68px;box-shadow:0 14px 40px #1b544509}
+.workflow-panel .section-intro{max-width:850px;margin-bottom:36px}.workflow-panel .section-intro h2{font-size:clamp(1.8rem,2.4vw,2.12rem)}
+.workflow-steps{--step-gap:36px;--step-size:46px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--step-gap);list-style:none;padding:0;margin:0 0 34px;text-align:left}
 .workflow-steps li{position:relative;min-width:0;overflow-wrap:anywhere}
-.workflow-number{display:grid;place-items:center;width:36px;height:36px;background:var(--wash);color:var(--soft);border:1px solid var(--edge);border-radius:10px;font-size:.78rem;font-weight:750;margin-bottom:17px}
+.workflow-number{display:grid;place-items:center;width:var(--step-size);height:var(--step-size);background:var(--wash);color:var(--soft);border:1px solid var(--edge);border-radius:11px;font-size:1rem;font-weight:750;margin-bottom:20px}
 .workflow-stage .workflow-number{background:#1c7659;color:#fff;border-color:#1c7659}
 .workflow-execute .workflow-number{background:color-mix(in srgb,var(--paper) 89%,var(--accent));color:var(--accent);border-color:color-mix(in srgb,var(--edge) 62%,var(--accent))}
-.workflow-steps .workflow-phase{font-size:.62rem;font-weight:650;letter-spacing:.025em;color:var(--soft);margin:0 0 8px}
+.workflow-steps .workflow-phase{font-size:.86rem;font-weight:650;letter-spacing:0;color:var(--soft);line-height:1.4;margin:0 0 9px}
 .workflow-steps :is(.workflow-stage,.workflow-execute) .workflow-phase{color:var(--accent)}
-.workflow-steps h3{font-size:1rem;letter-spacing:-.01em;margin:0 0 10px}.workflow-steps p{font-size:.8rem;line-height:1.7;margin:0}
-.workflow-panel .text-link{font-size:.8rem}
+.workflow-steps h3{font-size:1.17rem;line-height:1.35;letter-spacing:-.015em;margin:0 0 11px}.workflow-steps p{font-size:.97rem;line-height:1.65;margin:0}
+.workflow-panel .text-link{font-size:.98rem}
 
 .home-start{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:70px;padding:54px 0 16px}.home-start h2{font-size:2rem;line-height:1.15;color:#173c30;font-weight:750}.home-start .eyebrow{font-size:.66rem;margin-bottom:16px}.home-start p:not(.eyebrow){max-width:460px;font-size:.9rem;margin:18px 0 24px}.home-install{min-width:0}.home-install .code-block{background:#fff;border-radius:12px;margin:0 0 14px;box-shadow:0 12px 35px #1b54450a}.home-install .code-heading{background:#edf5f0;padding:12px 15px}.home-install pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:22px;font-size:.82rem;line-height:1.9}.home-install-links{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;font-size:.73rem}
 .home-page .site-footer{margin-top:74px;padding-left:max(32px,calc((100% - 1264px)/2));padding-right:max(32px,calc((100% - 1264px)/2));background:#edf5f0}
@@ -56,29 +56,37 @@
 .capability-sample>span{font-size:.69rem}
 .capability-sample>strong{font-size:.78rem}
 .capability .capability-note{font-size:.8rem!important}
-.workflow-steps .workflow-phase{font-size:.72rem}
-.workflow-steps h3{font-size:1.05rem}
-.workflow-steps p{font-size:.88rem}
-.workflow-panel .text-link{font-size:.88rem}
+.workflow-panel .section-intro .eyebrow{font-size:.82rem}
 .home-start p:not(.eyebrow){font-size:.94rem}
 .home-install-links{font-size:.8rem}
 .capability>a span{font-size:1.15rem;line-height:1}
 
-/* A light timeline connects phases without implying the module runs in Windows.
-   Only WinPE staging receives the solid green emphasis; execution is an output. */
-@media(min-width:851px){
+/* Keep arrows centered in the open space between numbered markers, with
+   enough weight to communicate the sequence without touching either marker. */
+@media(min-width:1181px){
+  .workflow-steps li:not(:last-child){
+    --connector-center:calc((100% + var(--step-gap) + var(--step-size)) / 2);
+    --connector-color:color-mix(in srgb,var(--accent) 72%,var(--edge));
+  }
   .workflow-steps li:not(:last-child)::after{
-    content:"";position:absolute;left:48px;right:calc(10px - var(--step-gap));top:17px;height:1px;
-    background:color-mix(in srgb,var(--soft) 42%,var(--edge));
+    content:"";position:absolute;left:calc(var(--connector-center) - 21px);top:calc(var(--step-size) / 2 - 1px);width:42px;height:2px;
+    background:var(--connector-color);border-radius:2px;
   }
   .workflow-steps li:not(:last-child)::before{
-    content:"";position:absolute;right:calc(10px - var(--step-gap));top:14px;width:7px;height:7px;
-    border-top:1px solid;color:color-mix(in srgb,var(--soft) 65%,var(--edge));
-    border-right:1px solid;transform:rotate(45deg);
+    content:"";position:absolute;left:calc(var(--connector-center) + 10px);top:calc(var(--step-size) / 2 - 5px);width:10px;height:10px;
+    border-top:2px solid var(--connector-color);border-right:2px solid var(--connector-color);transform:rotate(45deg);
   }
 }
+@media(min-width:601px) and (max-width:1180px){
+  .workflow-steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 36px}
+}
 @media(max-width:600px){
-  .workflow-steps li:not(:last-child)::before{border-left-color:color-mix(in srgb,var(--soft) 35%,var(--edge))}
+  .workflow-panel{padding-inline:20px}
+  .workflow-panel .section-intro{margin-bottom:28px}
+  .workflow-steps li{padding-left:60px}
+  .workflow-steps li:not(:last-child)::before{left:22px;top:54px;border-left-color:color-mix(in srgb,var(--soft) 35%,var(--edge))}
+  .workflow-steps h3{font-size:1.1rem}
+  .workflow-steps p:not(.workflow-phase){font-size:.95rem}
 }
 
 /* The USB cache is optional, not the only path to the device. */
@@ -880,7 +888,7 @@ html[data-theme="dark"] .home-start::before{
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);
   grid-template-areas:"copy visual";
   gap:40px clamp(36px,5vw,76px);
-  padding:clamp(48px,5.5vw,84px) 0 80px;
+  padding:clamp(48px,5.5vw,84px) 0 104px;
 }
 .product-hero-copy{grid-area:copy;min-width:0}
 /* Inherit the existing homepage display typography and gradient in both themes. */
@@ -914,7 +922,7 @@ html[data-theme="dark"] .home-start::before{
 }
 @media(max-width:850px){
   .platform-command{grid-template-columns:1fr}
-  .product-hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "visual";gap:32px;padding:46px 0 48px}
+  .product-hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "visual";gap:32px;padding:46px 0 56px}
   .product-hero h1{font-size:clamp(2.6rem,7.5vw,4rem)}
   .product-hero-preview{width:100%;max-width:650px;justify-self:center}
 }
