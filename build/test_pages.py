@@ -1,4 +1,5 @@
 from html.parser import HTMLParser
+import hashlib
 import json
 from pathlib import Path
 import unittest
@@ -50,6 +51,24 @@ class PagesTests(unittest.TestCase):
                         self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review','/landing','/browse'})
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
+    def test_shared_navigation_assets_are_content_versioned(self):
+        names = ('site.css', 'site.js')
+        versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
+                    for name in names}
+        seen = set()
+        for page, doc in self.docs.items():
+            present = set()
+            for link in doc.links:
+                url = urlsplit(link)
+                name = Path(url.path).name
+                if not url.scheme and name in names and (page.parent / url.path).resolve() == OUT / 'assets' / name:
+                    self.assertEqual(url.query, versions[name], f'{page.name}: {link}')
+                    present.add(name)
+                    seen.add(name)
+            if doc.nav_links:
+                self.assertEqual(present, set(names), f'Shared navigation assets missing in {page}')
+        self.assertEqual(seen, set(names))
+
     def test_four_primary_navigation_links(self):
         for p,d in self.docs.items():
             if not d.nav_links: continue
