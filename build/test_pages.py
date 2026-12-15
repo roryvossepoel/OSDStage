@@ -141,6 +141,19 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('Test-OSDStageDeployment',visual)
         self.assertNotIn('PowerShell for WinPE',visual)
 
+    def test_homepage_workflow_distinguishes_staging_from_execution(self):
+        html=(OUT/'index.html').read_text()
+        workflow=html.split('<section class="home-section workflow-panel"',1)[1].split('</section>',1)[0]
+        self.assertIn('OSDStage · WinPE',workflow)
+        self.assertIn('temporary OSDStage PowerShell module in WinPE',workflow)
+        self.assertIn('Windows 11 · SetupComplete',workflow)
+        self.assertIn('SetupComplete runs the staged commands',workflow)
+        self.assertIn('The OSDStage module is not installed in Windows.',workflow)
+        self.assertNotIn('OSDStage · SetupComplete',workflow)
+        self.assertNotIn('USB',workflow)
+        self.assertNotIn('let OSDStage apply them',html)
+        self.assertEqual(workflow.count('class="workflow-number"'),4)
+
     def test_report_example_is_fictional_offline_and_linked(self):
         example=OUT/'examples/DeliveryReport.html'
         html=example.read_text()

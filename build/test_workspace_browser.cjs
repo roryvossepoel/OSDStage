@@ -239,6 +239,15 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await heroActions.locator('svg').count(),0,'Hero actions contain only centered text');
     assert.equal(await hero.locator('.product-preview-code').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 49, 47)');
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
+    const workflow=entry.locator('.workflow-panel');
+    assert.deepEqual(await workflow.locator('h3').allTextContents(),['Deploy Windows','Stage your deployment','Execute staged commands','Continue setup']);
+    assert.equal(await workflow.locator('.workflow-phase').nth(1).textContent(),'OSDStage · WinPE');
+    assert.equal(await workflow.locator('.workflow-phase').nth(2).textContent(),'Windows 11 · SetupComplete');
+    const workflowColors=await workflow.locator('.workflow-number').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor));
+    assert.equal(workflowColors[0],workflowColors[3],'Outer phases have equal neutral styling');
+    assert.notEqual(workflowColors[0],workflowColors[1],'WinPE staging is highlighted');
+    assert.notEqual(workflowColors[1],workflowColors[2],'Windows execution visually differs from module staging');
+    assert.notEqual(workflowColors[0],workflowColors[2],'Staged command execution receives a lighter accent');
     const heroVisual=hero.locator('.product-hero-preview');
     const panelStyles=await heroVisual.locator('.product-preview-window').evaluate(n=>{
       const root=document.documentElement,previous=root.getAttribute('data-theme');
@@ -293,6 +302,15 @@ const server=http.createServer(async(req,res)=>{
         assert(Math.abs(manual.height-builder.height)<1,'Hero actions match height');
       }else assert(builder.bottom<=manual.y+1,'Builder is first when hero actions stack on very narrow screens');
       assert(layout.actionsFit,'Hero actions fit without overflow');
+      const workflowLayout=await workflow.evaluate(panel=>{
+        const grid=panel.querySelector('.workflow-steps'),hero=document.querySelector('.product-hero'),visual=hero.querySelector('.product-hero-preview'),step=grid.firstElementChild;
+        return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,room:panel.getBoundingClientRect().top-visual.getBoundingClientRect().bottom,stepsFit:Array.from(grid.children).every(n=>n.scrollWidth<=n.clientWidth+1),connector:getComputedStyle(step,'::after').content};
+      });
+      assert.equal(workflowLayout.columns,viewport.width>850?4:viewport.width>600?2:1,'Workflow columns adapt to the viewport');
+      assert(workflowLayout.stepsFit,'Workflow steps fit without overflow');
+      assert(workflowLayout.room>=(viewport.width>850?79:47),'Workflow remains separated from the hero illustration');
+      if(viewport.width>850) assert.equal(workflowLayout.connector,'""','Desktop steps are connected by a decorative timeline');
+      else assert.equal(workflowLayout.connector,'none','Desktop connectors do not wrap across rows');
       const badge=await kicker.evaluate(n=>({visible:n.getBoundingClientRect().height>0,fits:n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=n.closest('.product-hero-copy').getBoundingClientRect().right+1,above:n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top}));
       assert(badge.visible&&badge.fits&&badge.above,'Homepage badge is visible, fits, and stays above the headline');
       assert(manual.height>=44&&builder.height>=44&&manual.height<=60&&builder.height<=60,'Compact, accessible hero action heights');

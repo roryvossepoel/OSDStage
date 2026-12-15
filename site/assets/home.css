@@ -21,9 +21,12 @@
 .workflow-panel{background:linear-gradient(135deg,#fff,#f5fbf7);border:1px solid #cddfd4;border-radius:20px;padding:36px 32px;text-align:center;margin:0 0 68px;box-shadow:0 14px 40px #1b544509}
 .workflow-panel .section-intro{max-width:780px;margin-bottom:30px}.workflow-panel .section-intro h2{font-size:1.85rem}
 .workflow-steps{--step-gap:48px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--step-gap);list-style:none;padding:0;margin:0 0 28px;text-align:left}
-.workflow-steps li{position:relative;min-width:0}.workflow-steps li:not(:last-child)::after{content:'';position:absolute;left:calc(100% + var(--step-gap)/2);top:6px;transform:translateX(-50%);width:24px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c7659' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h16m-6-6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
-.workflow-number{display:grid;place-items:center;width:36px;height:36px;background:#1c7659;color:#fff;border:1px solid #1c7659;border-radius:10px;font-size:.78rem;font-weight:750;margin-bottom:17px}
-.workflow-steps .workflow-phase{font-size:.62rem;font-weight:750;letter-spacing:.035em;color:#287459;margin:0 0 8px}
+.workflow-steps li{position:relative;min-width:0;overflow-wrap:anywhere}
+.workflow-number{display:grid;place-items:center;width:36px;height:36px;background:var(--wash);color:var(--soft);border:1px solid var(--edge);border-radius:10px;font-size:.78rem;font-weight:750;margin-bottom:17px}
+.workflow-stage .workflow-number{background:#1c7659;color:#fff;border-color:#1c7659}
+.workflow-execute .workflow-number{background:color-mix(in srgb,var(--paper) 89%,var(--accent));color:var(--accent);border-color:color-mix(in srgb,var(--edge) 62%,var(--accent))}
+.workflow-steps .workflow-phase{font-size:.62rem;font-weight:650;letter-spacing:.025em;color:var(--soft);margin:0 0 8px}
+.workflow-steps :is(.workflow-stage,.workflow-execute) .workflow-phase{color:var(--accent)}
 .workflow-steps h3{font-size:1rem;letter-spacing:-.01em;margin:0 0 10px}.workflow-steps p{font-size:.8rem;line-height:1.7;margin:0}
 .workflow-panel .text-link{font-size:.8rem}
 
@@ -61,13 +64,21 @@
 .home-install-links{font-size:.8rem}
 .capability>a span{font-size:1.15rem;line-height:1}
 
-/* Put the workflow arrows exactly between the numbered blocks. */
-.workflow-steps li:not(:last-child)::after{
-  left:calc(50% + var(--step-gap)/2 + 18px);
-  top:7px;
-  width:46px;
-  height:22px;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 22' fill='none' stroke='%231c7659' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 11h39m-8-7 8 7-8 7'/%3E%3C/svg%3E") center/contain no-repeat;
+/* A light timeline connects phases without implying the module runs in Windows.
+   Only WinPE staging receives the solid green emphasis; execution is an output. */
+@media(min-width:851px){
+  .workflow-steps li:not(:last-child)::after{
+    content:"";position:absolute;left:48px;right:calc(10px - var(--step-gap));top:17px;height:1px;
+    background:color-mix(in srgb,var(--soft) 42%,var(--edge));
+  }
+  .workflow-steps li:not(:last-child)::before{
+    content:"";position:absolute;right:calc(10px - var(--step-gap));top:14px;width:7px;height:7px;
+    border-top:1px solid;color:color-mix(in srgb,var(--soft) 65%,var(--edge));
+    border-right:1px solid;transform:rotate(45deg);
+  }
+}
+@media(max-width:600px){
+  .workflow-steps li:not(:last-child)::before{border-left-color:color-mix(in srgb,var(--soft) 35%,var(--edge))}
 }
 
 /* The USB cache is optional, not the only path to the device. */
@@ -361,8 +372,6 @@ html[data-theme="dark"] .preview-status{background:#19382d;color:#8fd6bd}
 html[data-theme="dark"] .workflow-panel{background:linear-gradient(135deg,#142328,#13261f);border-color:#2e4b40;box-shadow:none}
 html[data-theme="dark"] .section-intro h2,
 html[data-theme="dark"] .home-start h2{color:#dce9e7}
-html[data-theme="dark"] .workflow-steps .workflow-phase{color:#7ed0b4}
-html[data-theme="dark"] .workflow-number{background:#257b62;border-color:#257b62}
 html[data-theme="dark"] .capability h3{color:#dce9e7}
 html[data-theme="dark"] .capability-number{color:#79cfb2}
 html[data-theme="dark"] .capability-pills span,
@@ -392,8 +401,6 @@ html[data-theme="dark"] .home-page .site-footer{background:#142922}
   html:not([data-theme]) .workflow-panel{background:linear-gradient(135deg,#142328,#13261f);border-color:#2e4b40;box-shadow:none}
   html:not([data-theme]) .section-intro h2,
   html:not([data-theme]) .home-start h2{color:#dce9e7}
-  html:not([data-theme]) .workflow-steps .workflow-phase{color:#7ed0b4}
-  html:not([data-theme]) .workflow-number{background:#257b62;border-color:#257b62}
   html:not([data-theme]) .capability h3{color:#dce9e7}
   html:not([data-theme]) .capability-number{color:#79cfb2}
   html:not([data-theme]) .capability-pills span,
