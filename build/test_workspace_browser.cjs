@@ -304,10 +304,10 @@ const server=http.createServer(async(req,res)=>{
       assert(layout.actionsFit,'Hero actions fit without overflow');
       const workflowLayout=await workflow.evaluate(panel=>{
         const grid=panel.querySelector('.workflow-steps'),hero=document.querySelector('.product-hero'),visual=hero.querySelector('.product-hero-preview'),step=grid.firstElementChild;
-        return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,room:panel.getBoundingClientRect().top-visual.getBoundingClientRect().bottom,stepsFit:Array.from(grid.children).every(n=>n.scrollWidth<=n.clientWidth+1),connector:getComputedStyle(step,'::after').content};
+        return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,room:panel.getBoundingClientRect().top-visual.getBoundingClientRect().bottom,stepsFit:grid.scrollWidth<=grid.clientWidth+1&&Array.from(grid.children).every(step=>Array.from(step.children).every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=step.getBoundingClientRect().right+1)),connector:getComputedStyle(step,'::after').content};
       });
       assert.equal(workflowLayout.columns,viewport.width>850?4:viewport.width>600?2:1,'Workflow columns adapt to the viewport');
-      assert(workflowLayout.stepsFit,'Workflow steps fit without overflow');
+      assert(workflowLayout.stepsFit,'Workflow content fits without overflow at '+viewport.width+'px: '+JSON.stringify(workflowLayout));
       assert(workflowLayout.room>=(viewport.width>850?79:47),'Workflow remains separated from the hero illustration');
       if(viewport.width>850) assert.equal(workflowLayout.connector,'""','Desktop steps are connected by a decorative timeline');
       else assert.equal(workflowLayout.connector,'none','Desktop connectors do not wrap across rows');
