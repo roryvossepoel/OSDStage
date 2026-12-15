@@ -58,12 +58,29 @@ const server=http.createServer(async(req,res)=>{
       await docsToggle.click();
       const bounds=await docsMenu.boundingBox();
       assert(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1,'Documentation fits viewport');
+      // Desktop mega menu is attached to the full-width header, without a
+      // rounded floating card or a layout shift in the page beneath it.
+      const header=entry.locator('.site-header');
+      assert.equal(await header.evaluate(el=>el.classList.contains('documentation-open')),true);
+      if(viewport.width>850){
+        const headerBounds=await header.boundingBox();
+        assert(Math.abs(bounds.x-headerBounds.x)<=1&&Math.abs(bounds.width-headerBounds.width)<=1,'Menu is full header width');
+        assert(Math.abs(bounds.y-(headerBounds.y+headerBounds.height))<=3,'Menu is seamlessly attached to the header');
+        assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).borderRadius),'0px');
+        assert.equal(await docsToggle.evaluate(el=>getComputedStyle(el).fontWeight),'700');
+      }
+      const iconSizes=await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width));
+      assert.equal(iconSizes.length,8);
+      assert(iconSizes.every(size=>size>=22),'Documentation glyphs are consistently legible');
+      assert.equal(await docsToggle.locator('.documentation-chevron').count(),1);
       assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:3);
       await entry.evaluate(()=>document.documentElement.dataset.theme='dark');
       assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(16, 27, 32)');
+      assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),await docsMenu.evaluate(el=>getComputedStyle(el).backgroundColor),'Header and menu share the same dark surface');
       await entry.evaluate(()=>delete document.documentElement.dataset.theme);
       await entry.keyboard.press('Escape');
       assert.equal(await docsMenu.isVisible(),false);
+      assert.equal(await header.evaluate(el=>el.classList.contains('documentation-open')),false);
       if(viewport.width<=850){
         assert.equal(await entry.locator('.nav-toggle').getAttribute('aria-expanded'),'true');
         await entry.keyboard.press('Escape');

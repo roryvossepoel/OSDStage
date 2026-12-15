@@ -32,23 +32,37 @@ let closeDocumentation = () => {};
 if (documentationLink) {
   const overviewUrl = documentationLink.href;
   const docs = 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
+  // Consistent 24px outline artwork, with real shapes rather than tiny
+  // combined paths. Each glyph describes a distinct documentation topic.
+  const glyphs = {
+    workflow: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h3.5a4 4 0 0 1 4 4V14M6.5 10v3.5a4 4 0 0 0 4 4H14"/>',
+    repository: '<path d="M3 19V6a2 2 0 0 1 2-2h3.4a2 2 0 0 1 1.4.6L12 7h7a2 2 0 0 1 2 2v3M3 19a2 2 0 0 0 2 2h13.5a2 2 0 0 0 1.9-1.4L22 14a1.5 1.5 0 0 0-1.4-2H8a2 2 0 0 0-1.9 1.4L3 19Z"/>',
+    cache: '<rect x="3" y="13" width="18" height="8" rx="2"/><path d="m3.3 14.1 3.2-9.2A2 2 0 0 1 8.4 3.5h7.2a2 2 0 0 1 1.9 1.4l3.2 9.2M7 17h.01M10.5 17h.01M14 17h3"/>',
+    terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3.5 3.5L7 16m6.5 0H17"/>',
+    report: '<path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-11Zm0 0v5a1 1 0 0 0 1 1h5M8 17v-3m4 3v-6m4 6v-4"/>',
+    troubleshooting: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94Z"/>',
+    faq: '<path d="M21 11.5a8.8 8.8 0 0 1-9 9 10 10 0 0 1-4-.8L3 21l1.4-4.5a9.1 9.1 0 0 1-1.3-5A8.8 8.8 0 0 1 12 3a8.8 8.8 0 0 1 9 8.5Z"/><path d="M9.1 8.5a2.9 2.9 0 0 1 5.7.7c0 1.9-2.8 2.5-2.8 4m0 3.2h.01"/>',
+    releases: '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5m4-1v5l3.5 2"/>',
+    book: '<path d="M12 7a5 5 0 0 0-4-2H3v14h5a5 5 0 0 1 4 2 5 5 0 0 1 4-2h5V5h-5a5 5 0 0 0-4 2Zm0 0v14"/>',
+    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>'
+  };
   const groups = [
     ['Guides', [
-      ['Deployment workflow', 'Understand the deployment process.', docs+'architecture.md#end-to-end-flow', 'M4 5h6v5H4zM14 14h6v5h-6zM7 10v7h7M12 5h6v5m-2-2 2 2 2-2'],
-      ['Repository guide', 'Manage your own content.', 'guides.html#repository', 'M3 7h7l2 2h9v10H3zM8 13h8m-4-3v6'],
-      ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'M4 5h16l2 9v5H2v-5l2-9ZM2 14h20M6 17h1m3 0h1']
+      ['Deployment workflow', 'Understand the deployment process.', docs+'architecture.md#end-to-end-flow', 'workflow'],
+      ['Repository guide', 'Manage your own content.', 'guides.html#repository', 'repository'],
+      ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'cache']
     ]],
     ['Reference', [
-      ['Command reference', 'Cmdlets and parameters.', docs+'README.md#user-guides', 'm4 6 6 6-6 6m9 0h7'],
-      ['Delivery Report', 'Explore deployment results.', 'report.html', 'M6 3h8l4 4v14H6zM14 3v5h4M9 17v-3m3 3v-5m3 5v-2']
+      ['Command reference', 'Cmdlets and parameters.', docs+'README.md#user-guides', 'terminal'],
+      ['Delivery Report', 'Explore deployment results.', 'report.html', 'report']
     ]],
     ['Support & Updates', [
-      ['Troubleshooting', 'Diagnose common issues.', docs+'faq.md#failures-and-recovery', 'M14 7l3 3 4-4a6 6 0 0 1-7 8l-7 7-4-4 7-7a6 6 0 0 1 8-7z'],
-      ['FAQ', 'Frequently asked questions.', 'faq.html', 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 4h.01'],
-      ['Release notes', 'Discover what’s new.', 'release-notes.html', 'M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4-2v6l4 2']
+      ['Troubleshooting', 'Diagnose common issues.', docs+'faq.md#failures-and-recovery', 'troubleshooting'],
+      ['FAQ', 'Frequently asked questions.', 'faq.html', 'faq'],
+      ['Release notes', 'Discover what’s new.', 'release-notes.html', 'releases']
     ]]
   ];
-  const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="'+path+'"/></svg>';
+  const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+glyphs[name]+'</svg>';
   const disclosure = document.createElement('div');
   disclosure.className = 'documentation-disclosure';
   const trigger = document.createElement('button');
@@ -57,7 +71,7 @@ if (documentationLink) {
   trigger.setAttribute('aria-expanded','false');
   trigger.setAttribute('aria-controls','documentation-menu');
   if (documentationLink.hasAttribute('aria-current')) trigger.setAttribute('aria-current','page');
-  trigger.innerHTML = 'Documentation '+icon('m6 9 6 6 6-6');
+  trigger.innerHTML = 'Documentation <svg class="documentation-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 5.75 4.5 4.5 4.5-4.5"/></svg>';
   const menu = document.createElement('div');
   menu.className = 'documentation-menu';
   menu.id = 'documentation-menu';
@@ -67,11 +81,12 @@ if (documentationLink) {
     items.map(([name, description, href, glyph]) =>
       '<a class="documentation-menu-item" href="'+new URL(href,overviewUrl).href+'"><span class="documentation-menu-icon">'+icon(glyph)+'</span><span><strong>'+name+'</strong><small>'+description+'</small></span></a>'
     ).join('')+'</section>'
-  ).join('')+'</div><a class="documentation-menu-overview" href="'+overviewUrl+'">'+icon('M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4zM12 6v15')+'<span>View all documentation</span>'+icon('M5 12h14m-6-6 6 6-6 6')+'</a>';
+  ).join('')+'</div><a class="documentation-menu-overview" href="'+overviewUrl+'">'+icon('book')+'<span>View all documentation</span>'+icon('arrow')+'</a>';
   documentationLink.replaceWith(disclosure);
   disclosure.append(trigger,menu);
   const setOpen = open => {
     trigger.setAttribute('aria-expanded',String(open));
+    siteHeader.classList.toggle('documentation-open',open);
     menu.hidden = !open;
   };
   closeDocumentation = (restoreFocus = false) => {
