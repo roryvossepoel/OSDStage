@@ -316,6 +316,23 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(workflowLayout.connector,'""','Desktop steps are connected by a decorative arrow');
         assert(workflowLayout.arrowCenterError<1.5&&workflowLayout.arrowVerticalError<1.5&&workflowLayout.arrowWidth>=40,'Arrows are centered between step markers: '+JSON.stringify(workflowLayout));
       }else assert.equal(workflowLayout.connector,'none','Desktop connectors do not wrap across rows');
+      const featureLayout=await entry.locator('.home-capabilities').evaluate(section=>{
+        const cards=Array.from(section.querySelectorAll('.capability'));
+        const bounds=cards.map(card=>card.getBoundingClientRect());
+        const rowTops=cards.map(card=>Array.from(card.children).map(n=>n.getBoundingClientRect().top));
+        const fits=cards.every((card,i)=>Array.from(card.querySelectorAll('h3,p,.capability-sample,.capability-pills,.cache-example,.cache-source-row')).every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=bounds[i].right+1));
+        const icons=Array.from(section.querySelectorAll('.capability-pills img'));
+        return {fits,iconCount:icons.length,iconsReady:icons.every(img=>img.complete&&img.naturalWidth>0),rowsAligned:rowTops[0].every((top,i)=>rowTops.every(row=>Math.abs(row[i]-top)<1.5))};
+      });
+      assert(featureLayout.fits,'Capability cards fit without overflow: '+JSON.stringify(featureLayout));
+      assert(featureLayout.iconCount===13&&featureLayout.iconsReady,'Capability cards use the bundled icons');
+      if(viewport.width>850) assert(featureLayout.rowsAligned,'Capability card rows align: '+JSON.stringify(featureLayout));
+      assert.equal(await entry.locator('.platform-command').count(),0,'The redundant staging example is absent from the homepage');
+      const reportLayout=await entry.locator('.report-showcase').evaluate(section=>{
+        const preview=section.querySelector('.report-preview'),metrics=preview.querySelector('.report-preview-metrics');
+        return {fits:section.scrollWidth<=section.clientWidth+1&&preview.scrollWidth<=preview.clientWidth+1&&metrics.scrollWidth<=metrics.clientWidth+1,rows:Array.from(preview.querySelectorAll('.report-preview-row')).every(row=>row.scrollWidth<=row.clientWidth+1),benefits:section.querySelectorAll('.report-benefits li').length};
+      });
+      assert(reportLayout.fits&&reportLayout.rows&&reportLayout.benefits===3,'Homepage delivery report remains compact and readable: '+JSON.stringify(reportLayout));
       const badge=await kicker.evaluate(n=>({visible:n.getBoundingClientRect().height>0,fits:n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=n.closest('.product-hero-copy').getBoundingClientRect().right+1,above:n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top}));
       assert(badge.visible&&badge.fits&&badge.above,'Homepage badge is visible, fits, and stays above the headline');
       assert(manual.height>=44&&builder.height>=44&&manual.height<=60&&builder.height<=60,'Compact, accessible hero action heights');
