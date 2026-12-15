@@ -221,7 +221,8 @@ const server=http.createServer(async(req,res)=>{
       assert(layout.visualFits&&layout.codeFits&&layout.tilesFit,'Hero tiles and code do not overflow');
       if(viewport.width>=1366){
         assert(await heroVisual.locator('.product-code-line code').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height<=parseFloat(getComputedStyle(n).lineHeight)+1)),'PowerShell commands remain single-line on wide desktop');
-        assert(await hero.locator('h1').evaluate(n=>n.getBoundingClientRect().height<=3*parseFloat(getComputedStyle(n).lineHeight)+1),'Hero headline fits three lines on wide desktop');
+        const heading=await hero.locator('h1').evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth,height:n.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(n).lineHeight),fontSize:getComputedStyle(n).fontSize}));
+        assert(heading.height<=3*heading.lineHeight+1&&heading.scrollWidth<=heading.width+1,'Hero headline fits three lines on wide desktop: '+JSON.stringify({viewport:viewport.width,...heading}));
       }
       assert.equal(layout.columns,2,'Illustration retains a two-column tile grid');
       assert(layout.lastTileBottom<=terminal.y+1&&terminal.y<layout.window.bottom,'Code panel overlaps the window without obscuring any tile');
