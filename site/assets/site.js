@@ -212,7 +212,7 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
 }
 
 
-// Shared header utilities: add a compact Share + GitHub control without
+// Shared header utilities: add compact Share, PowerShell Gallery and GitHub controls without
 // duplicating menu markup across every page.
 const existingGithubLink = siteHeader?.querySelector('.github-link');
 if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
@@ -227,6 +227,13 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
   shareButton.setAttribute('aria-expanded', 'false');
   shareButton.title = 'Share this page';
   shareButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.1M8.7 13.3l6.6 4.1"/></svg><span class="sr-only">Share</span>';
+
+  const galleryLink = document.createElement('a');
+  galleryLink.className = 'header-icon powershell-gallery-link';
+  galleryLink.href = 'https://www.powershellgallery.com/packages/OSDStage';
+  galleryLink.setAttribute('aria-label', 'OSDStage on PowerShell Gallery');
+  galleryLink.title = 'OSDStage on PowerShell Gallery';
+  galleryLink.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h17l-3 16H2L5 4Z"/><path d="m8 8 4 4-5 4m7 0h3"/></svg><span class="sr-only">PowerShell Gallery</span>';
 
   existingGithubLink.classList.add('header-icon');
   existingGithubLink.setAttribute('aria-label', 'OSDStage on GitHub');
@@ -252,7 +259,7 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
     </div>`;
 
   existingGithubLink.parentNode.insertBefore(actions, existingGithubLink);
-  actions.append(shareButton, existingGithubLink, popover);
+  actions.append(shareButton, galleryLink, existingGithubLink, popover);
 
   // The Builder and Catalog are hash routes within one in-memory workspace.
   // Refresh sharing targets when opening the menu rather than sharing the initial route.

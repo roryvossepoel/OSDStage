@@ -34,6 +34,12 @@ const server=http.createServer(async(req,res)=>{
     await entry.goto(homeUrl);
     // The global menu is product navigation, not a second start page.
     const navigation=entry.locator('.site-nav');
+    const utilities=entry.locator('.header-actions');
+    const gallery=utilities.getByRole('link',{name:'OSDStage on PowerShell Gallery'});
+    assert.equal(await gallery.getAttribute('href'),'https://www.powershellgallery.com/packages/OSDStage');
+    assert.equal(await gallery.getAttribute('title'),'OSDStage on PowerShell Gallery');
+    assert.equal(await gallery.locator('svg').count(),1);
+    assert.deepEqual(await utilities.locator(':scope > .header-icon').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['Share this page','OSDStage on PowerShell Gallery','OSDStage on GitHub']);
     assert.deepEqual(await navigation.locator(':scope > a').allTextContents(),['Get started','Builder','Catalog']);
     const docsToggle=entry.getByRole('button',{name:'Documentation',exact:true});
     const docsMenu=entry.locator('#documentation-menu');
@@ -61,6 +67,10 @@ const server=http.createServer(async(req,res)=>{
     for(const viewport of [{width:1366,height:900},{width:1100,height:850},{width:851,height:850},{width:390,height:844}]){
       await entry.setViewportSize(viewport);
       if(viewport.width<=850) await entry.getByRole('button',{name:'Open menu'}).click();
+      const utilityBounds=await utilities.evaluate(n=>({width:n.getBoundingClientRect().width,items:Array.from(n.querySelectorAll(':scope > .header-icon'),el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};}),navRight:n.parentElement.querySelector('.site-nav').getBoundingClientRect().right}));
+      assert.equal(utilityBounds.items.length,3);
+      assert(utilityBounds.items.every(i=>i.width===40&&i.height===40&&i.left>=0&&i.right<=viewport.width+1),'Header utilities are evenly sized and fit the viewport');
+      if(viewport.width>850) assert(utilityBounds.navRight<=utilityBounds.items[0].left+1,'Primary navigation does not overlap utilities');
       await docsToggle.click();
       // Compare the actual rendered text boxes, not only the surrounding controls.
       const metrics=await navigation.locator(':scope > a, .documentation-toggle').evaluateAll(nodes=>nodes.map(el=>{

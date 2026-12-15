@@ -81,7 +81,7 @@ body,.catalog-page{background:radial-gradient(ellipse 850px 540px at 85% 0%,#eaf
 .header-actions .github-link svg{width:21px;height:21px;fill:currentColor;stroke:none}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .share-popover{position:absolute;z-index:40;top:calc(100% + 10px);right:0;width:280px;padding:17px;border:1px solid var(--edge);border-radius:16px;background:#fff;box-shadow:0 18px 48px #17394b20;color:var(--ink)}
-.share-popover::before{content:"";position:absolute;top:-7px;right:56px;width:12px;height:12px;transform:rotate(45deg);background:#fff;border-left:1px solid var(--edge);border-top:1px solid var(--edge)}
+.share-popover::before{content:"";position:absolute;top:-7px;right:98px;width:12px;height:12px;transform:rotate(45deg);background:#fff;border-left:1px solid var(--edge);border-top:1px solid var(--edge)}
 .share-popover h2{font-size:.96rem;letter-spacing:-.01em}
 .share-popover p{font-size:.8rem;line-height:1.5;margin:6px 0 12px}
 .share-options{display:grid;gap:3px}
