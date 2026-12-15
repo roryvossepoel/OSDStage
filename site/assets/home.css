@@ -876,12 +876,7 @@ html[data-theme="dark"] .home-start::before{
   padding:clamp(48px,5.5vw,84px) 0 48px;
 }
 .product-hero-copy{grid-area:copy;min-width:0}
-.product-hero h1{font-size:clamp(2.6rem,4.35vw,4.35rem);line-height:1.04;letter-spacing:-.052em;color:var(--ink);font-weight:800}
-.product-hero h1>span,
-html[data-theme="dark"] .product-hero h1>span{color:var(--accent);background:none;-webkit-text-fill-color:currentColor}
-@media(prefers-color-scheme:dark){
-  html:not([data-theme]) .product-hero h1>span{color:var(--accent);background:none;-webkit-text-fill-color:currentColor}
-}
+/* Inherit the existing homepage display typography and gradient in both themes. */
 .product-hero .home-lead{font-size:clamp(1rem,1.35vw,1.13rem);max-width:530px;line-height:1.75;color:var(--soft);margin-top:24px}
 .product-hero .actions{margin-top:30px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px;max-width:510px}
 .product-hero .button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:76px;padding:14px 14px;gap:5px;font-size:1rem;font-weight:700;line-height:1.35;text-align:center;white-space:normal}

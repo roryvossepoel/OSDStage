@@ -188,6 +188,26 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await entry.getByRole('link',{name:'All releases on GitHub'}).isVisible(),true);
     await entry.goto(homeUrl);
     const hero=entry.locator('.product-hero');
+    // Keep the original public homepage's distinctive title colors and gradient.
+    const titleStyles=await hero.locator('h1').evaluate(n=>{
+      const root=document.documentElement, previous=root.getAttribute('data-theme');
+      const styles=theme=>{
+        root.dataset.theme=theme;
+        const heading=getComputedStyle(n), accent=getComputedStyle(n.querySelector('span'));
+        return {color:heading.color,gradient:accent.backgroundImage,clip:accent.backgroundClip,fill:accent.webkitTextFillColor,weight:heading.fontWeight};
+      };
+      try{return {light:styles('light'),dark:styles('dark')};}
+      finally{if(previous===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',previous);}
+    });
+    assert.equal(titleStyles.light.color,'rgb(19, 47, 44)');
+    assert.equal(titleStyles.dark.color,'rgb(220, 233, 231)');
+    assert.equal(titleStyles.light.gradient,'linear-gradient(110deg, rgb(22, 112, 78), rgb(19, 157, 136))');
+    assert.equal(titleStyles.dark.gradient,'linear-gradient(110deg, rgb(117, 205, 181), rgb(70, 215, 189))');
+    for(const style of Object.values(titleStyles)){
+      assert.equal(style.clip,'text');
+      assert.equal(style.fill,'rgba(0, 0, 0, 0)');
+      assert.equal(style.weight,'800');
+    }
     assert.equal(await hero.locator('.button.primary').count(),1,'One primary homepage starting point');
     assert.equal(await hero.getByRole('link',{name:'Open Builder'}).getAttribute('href'),'workspace-preview/index.html#/start');
     assert.equal(await hero.getByRole('link',{name:'Get started'}).getAttribute('href'),'get-started.html');
@@ -221,8 +241,10 @@ const server=http.createServer(async(req,res)=>{
       assert(layout.visualFits&&layout.codeFits&&layout.tilesFit,'Hero tiles and code do not overflow');
       if(viewport.width>=1366){
         assert(await heroVisual.locator('.product-code-line code').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height<=parseFloat(getComputedStyle(n).lineHeight)+1)),'PowerShell commands remain single-line on wide desktop');
-        const heading=await hero.locator('h1').evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth,height:n.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(n).lineHeight),fontWeight:getComputedStyle(n).fontWeight}));
+        const heading=await hero.locator('h1').evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth,height:n.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(n).lineHeight),fontWeight:getComputedStyle(n).fontWeight,fontSize:parseFloat(getComputedStyle(n).fontSize),letterSpacing:parseFloat(getComputedStyle(n).letterSpacing)}));
         assert.equal(heading.fontWeight,'800','Preserve the bold display typography');
+        assert(Math.abs(heading.letterSpacing+heading.fontSize*.055)<.02,'Preserve the original compact letter spacing');
+        assert(Math.abs(heading.lineHeight-heading.fontSize*1.06)<.02,'Preserve the original title line height');
         // The large editorial headline may intentionally wrap the opening phrase.
         assert(heading.height<=4*heading.lineHeight+1&&heading.scrollWidth<=heading.width+1,'Hero headline fits up to four lines on wide desktop: '+JSON.stringify({viewport:viewport.width,...heading}));
       }
