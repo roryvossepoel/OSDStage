@@ -199,10 +199,11 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
     const heroVisual=hero.locator('.product-hero-preview');
     assert.deepEqual(await heroVisual.locator('.product-preview-option > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Adobe Reader','Windows Update','Start menu','File type associations']);
-    assert.deepEqual(await heroVisual.locator('.product-preview-option.selected > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Windows Update']);
-    assert.deepEqual(await heroVisual.locator('.product-code-line code').allTextContents(),['Add-OSDStageMicrosoft365Apps','Add-OSDStageWindowsUpdate']);
-    assert.deepEqual(await heroVisual.locator('.product-code-number').allTextContents(),['1','2']);
-    for(const viewport of [{width:1366,height:900},{width:1024,height:768},{width:768,height:900},{width:390,height:844},{width:320,height:680}]){
+    assert.deepEqual(await heroVisual.locator('.product-preview-option.selected > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Windows Update']);
+    assert.equal(await heroVisual.locator('.product-preview-check').count(),0);
+    assert.deepEqual(await heroVisual.locator('.product-code-line code').allTextContents(),['Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise','Add-OSDStageMicrosoftCompanyPortal','Add-OSDStageWindowsUpdate -IncludeDrivers']);
+    assert.deepEqual(await heroVisual.locator('.product-code-number').allTextContents(),['1','2','3']);
+    for(const viewport of [{width:1920,height:1080},{width:1366,height:900},{width:1024,height:768},{width:768,height:900},{width:390,height:844},{width:320,height:680}]){
       await entry.setViewportSize(viewport);
       // Wait for the resized viewport to settle, then capture all related bounds
       // from one layout, rather than sequential measurements across reflows.
@@ -218,6 +219,10 @@ const server=http.createServer(async(req,res)=>{
       else assert(copy.bottom<=visual.y+1,'Narrow hero stacks the illustration below the copy');
       assert(visual.x>=0&&visual.right<=viewport.width+1,'Hero illustration fits viewport');
       assert(layout.visualFits&&layout.codeFits&&layout.tilesFit,'Hero tiles and code do not overflow');
+      if(viewport.width>=1366){
+        assert(await heroVisual.locator('.product-code-line code').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height<=parseFloat(getComputedStyle(n).lineHeight)+1)),'PowerShell commands remain single-line on wide desktop');
+        assert(await hero.locator('h1').evaluate(n=>n.getBoundingClientRect().height<=3*parseFloat(getComputedStyle(n).lineHeight)+1),'Hero headline fits three lines on wide desktop');
+      }
       assert.equal(layout.columns,2,'Illustration retains a two-column tile grid');
       assert(layout.lastTileBottom<=terminal.y+1&&terminal.y<layout.window.bottom,'Code panel overlaps the window without obscuring any tile');
       if(viewport.width>350){

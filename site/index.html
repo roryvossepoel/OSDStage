@@ -19,17 +19,18 @@
       <div class="product-preview-window">
         <div class="product-preview-heading"><span class="brand-mark" aria-hidden="true"></span>Deployment Builder</div>
         <div class="product-preview-options">
-          <div class="product-preview-option selected"><img src="metadata/icons/microsoft365.svg" alt=""><span>Microsoft 365 Apps</span><span class="product-preview-check" aria-label="Selected">✓</span></div>
-          <div class="product-preview-option"><img src="metadata/icons/companyportal.svg" alt=""><span>Company Portal</span></div>
+          <div class="product-preview-option selected"><img src="metadata/icons/microsoft365.svg" alt=""><span>Microsoft 365 Apps</span><span class="sr-only">Selected</span></div>
+          <div class="product-preview-option selected"><img src="metadata/icons/companyportal.svg" alt=""><span>Company Portal</span><span class="sr-only">Selected</span></div>
           <div class="product-preview-option"><img src="metadata/icons/acrobatunified.svg" alt=""><span>Adobe Reader</span></div>
-          <div class="product-preview-option selected"><img src="metadata/icons/windowsupdate.svg" alt=""><span>Windows Update</span><span class="product-preview-check" aria-label="Selected">✓</span></div>
+          <div class="product-preview-option selected"><img src="metadata/icons/windowsupdate.svg" alt=""><span>Windows Update</span><span class="sr-only">Selected</span></div>
           <div class="product-preview-option"><img src="metadata/icons/startmenu.svg" alt=""><span>Start menu</span></div>
           <div class="product-preview-option"><img src="metadata/icons/associations.svg" alt=""><span>File type associations</span></div>
         </div>
       </div>
       <div class="product-preview-code" role="group" aria-label="PowerShell script excerpt">
-        <div class="product-code-line"><span class="product-code-number" aria-hidden="true">1</span><code>Add-OSDStageMicrosoft365Apps</code></div>
-        <div class="product-code-line"><span class="product-code-number" aria-hidden="true">2</span><code>Add-OSDStageWindowsUpdate</code></div>
+        <div class="product-code-line"><span class="product-code-number" aria-hidden="true">1</span><code>Add-OSDStageMicrosoft365Apps <span class="product-code-parameter">-Channel</span> <span class="product-code-value">MonthlyEnterprise</span></code></div>
+        <div class="product-code-line"><span class="product-code-number" aria-hidden="true">2</span><code>Add-OSDStageMicrosoftCompanyPortal</code></div>
+        <div class="product-code-line"><span class="product-code-number" aria-hidden="true">3</span><code>Add-OSDStageWindowsUpdate <span class="product-code-parameter">-IncludeDrivers</span></code></div>
       </div>
     </figure>
     <ul class="product-hero-facts" aria-label="OSDStage features">

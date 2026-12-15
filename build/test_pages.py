@@ -128,10 +128,14 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('#/browse',hero)
         visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
         self.assertEqual(visual.count('class="product-preview-option"')+visual.count('class="product-preview-option selected"'),6)
-        self.assertEqual(visual.count('class="product-preview-option selected"'),2)
+        self.assertEqual(visual.count('class="product-preview-option selected"'),3)
+        self.assertNotIn('product-preview-check',visual)
+        self.assertIn('MonthlyEnterprise',visual)
+        self.assertIn('-IncludeDrivers',visual)
+        self.assertIn('Add-OSDStageMicrosoftCompanyPortal',visual)
         for icon in ('microsoft365','companyportal','acrobatunified','windowsupdate','startmenu','associations'):
             self.assertIn(f'metadata/icons/{icon}.svg',visual)
-        self.assertEqual(visual.count('class="product-code-line"'),2)
+        self.assertEqual(visual.count('class="product-code-line"'),3)
         self.assertNotIn('Test-OSDStageDeployment',visual)
         self.assertNotIn('PowerShell for WinPE',visual)
 
