@@ -987,26 +987,33 @@ html[data-theme="dark"] .home-capabilities :is(.cache-selector-title,.capability
 }
 
 /* Homepage delivery report: a concise explanation beside a focused report example. */
-.home-page .report-showcase-copy>p:not(.eyebrow){font-size:1rem;line-height:1.75;max-width:530px}
-.home-page .report-showcase .report-benefits{margin:24px 0 28px;display:grid;gap:14px}
-.home-page .report-showcase .report-benefits li{padding:0 0 0 36px;font-size:.92rem;line-height:1.55}
+.home-page .report-showcase-copy>p:not(.eyebrow){font-size:1.04rem;line-height:1.75;max-width:550px}
+.home-page .report-showcase .report-benefits{margin:25px 0 30px;display:grid;gap:16px}
+.home-page .report-showcase .report-benefits li{padding:0 0 0 39px;font-size:1rem;line-height:1.55}
 .home-page .report-showcase .report-benefits li::before{
-  width:24px;height:24px;display:grid;place-items:center;top:2px;left:0;border-radius:7px;
-  background:color-mix(in srgb,var(--paper) 85%,var(--accent));color:var(--accent);font-size:.92rem;
+  width:27px;height:27px;display:grid;place-items:center;top:2px;left:0;border-radius:7px;
+  background:color-mix(in srgb,var(--paper) 85%,var(--accent));color:var(--accent);font-size:1rem;
 }
-.home-page .report-showcase .report-benefits strong{display:block;font-size:.95rem;font-weight:700;margin-bottom:3px}
+.home-page .report-showcase .report-benefits strong{display:block;font-size:1.04rem;font-weight:700;margin-bottom:4px}
 .home-page .report-showcase .report-benefits li>span{display:block;color:var(--soft)}
-.home-page .report-showcase .report-preview-body .preview-label{font-size:.68rem;letter-spacing:.07em;margin-bottom:13px}
+.home-page .report-showcase .report-preview-heading{font-size:1rem;line-height:1.4;padding-top:20px;padding-bottom:20px}
+.home-page .report-showcase .report-preview-heading>span:first-child{min-width:0}
+.home-page .report-showcase .report-preview-heading .brand-mark{width:31px;height:31px;background-size:31px;flex-shrink:0}
+.home-page .report-showcase .report-preview-body .preview-label{font-size:.8rem;letter-spacing:.07em;margin-bottom:13px}
 .home-page .report-showcase .report-preview h3{font-size:clamp(1.45rem,2.1vw,1.8rem);letter-spacing:-.03em}
-.home-page .report-showcase .report-preview-note{font-size:.86rem;line-height:1.45;margin:10px 0 18px}
-.home-page .report-showcase .report-preview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:16px 18px;margin:18px 0 14px}
+.home-page .report-showcase .report-preview-note{font-size:.98rem;line-height:1.5;margin:10px 0 18px}
+.home-page .report-showcase .report-preview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:18px 20px;margin:18px 0 14px}
 .home-page .report-showcase .report-preview-metrics>div+div{padding-left:16px;border-left:1px solid var(--edge)}
-.home-page .report-showcase .report-preview-metrics strong{font-size:clamp(1.04rem,1.4vw,1.3rem);font-variant-numeric:tabular-nums;line-height:1.4}
-.home-page .report-showcase .report-preview-row{gap:12px;padding:12px 0}
+.home-page .report-showcase .report-preview-metrics strong{font-size:clamp(1.15rem,1.65vw,1.48rem);font-variant-numeric:tabular-nums;line-height:1.4}
+.home-page .report-showcase .report-preview-metrics span{font-size:.9rem;line-height:1.45}
+.home-page .report-showcase .report-preview-row{gap:12px;padding:14px 0;font-size:1rem;line-height:1.4}
+.home-page .report-showcase .report-preview-row small{font-size:.9rem;line-height:1.5}
+.home-page .report-showcase .report-pill{font-size:.83rem;padding:5px 11px;line-height:1.35}
 .home-page .report-showcase .report-preview-row>span:first-child{min-width:0;overflow-wrap:anywhere}
 .home-page .report-showcase .report-preview-row .report-pill{flex-shrink:0}
-.home-page .report-showcase .report-preview-link{align-items:center}
-.home-page .report-showcase .report-format-note{font-size:.8rem!important;margin-top:18px;line-height:1.55}
+.home-page .report-showcase .report-preview-link{align-items:center;font-size:.98rem;line-height:1.45;padding-top:16px;padding-bottom:16px}
+.home-page .report-showcase .actions .button,.home-page .report-showcase .actions .text-link{font-size:1rem}
+.home-page .report-showcase .report-format-note{font-size:.92rem!important;margin-top:18px;line-height:1.55}
 .home-page .report-showcase{padding-bottom:60px}
 @media(max-width:850px){
   .home-page .report-showcase{grid-template-columns:1fr;gap:32px;padding:44px 0}

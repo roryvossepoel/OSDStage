@@ -337,9 +337,11 @@ const server=http.createServer(async(req,res)=>{
       assert(startBand.height>=startBand.sectionHeight-1&&startBand.color!=='rgba(0, 0, 0, 0)'&&startBand.clip!=='none','The final installation section has a full-height tinted background: '+JSON.stringify(startBand));
       const reportLayout=await entry.locator('.report-showcase').evaluate(section=>{
         const preview=section.querySelector('.report-preview'),metrics=preview.querySelector('.report-preview-metrics');
-        return {fits:section.scrollWidth<=section.clientWidth+1&&preview.scrollWidth<=preview.clientWidth+1&&metrics.scrollWidth<=metrics.clientWidth+1,rows:Array.from(preview.querySelectorAll('.report-preview-row')).every(row=>row.scrollWidth<=row.clientWidth+1),benefits:section.querySelectorAll('.report-benefits li').length};
+        const font=selector=>Math.min(...Array.from(section.querySelectorAll(selector),node=>parseFloat(getComputedStyle(node).fontSize)));
+        const readable=font('.report-preview-row')>=15.8&&font('.report-preview-row small')>=14.3&&font('.report-preview-metrics span')>=14.3&&font('.report-pill')>=13.2&&font('.report-preview-link')>=15.6;
+        return {readable,fits:section.scrollWidth<=section.clientWidth+1&&preview.scrollWidth<=preview.clientWidth+1&&metrics.scrollWidth<=metrics.clientWidth+1,rows:Array.from(preview.querySelectorAll('.report-preview-row')).every(row=>row.scrollWidth<=row.clientWidth+1),benefits:section.querySelectorAll('.report-benefits li').length};
       });
-      assert(reportLayout.fits&&reportLayout.rows&&reportLayout.benefits===3,'Homepage delivery report remains compact and readable: '+JSON.stringify(reportLayout));
+      assert(reportLayout.readable&&reportLayout.fits&&reportLayout.rows&&reportLayout.benefits===3,'Homepage delivery report remains compact and readable: '+JSON.stringify(reportLayout));
       const badge=await kicker.evaluate(n=>({visible:n.getBoundingClientRect().height>0,fits:n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=n.closest('.product-hero-copy').getBoundingClientRect().right+1,above:n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top}));
       assert(badge.visible&&badge.fits&&badge.above,'Homepage badge is visible, fits, and stays above the headline');
       assert(manual.height>=44&&builder.height>=44&&manual.height<=60&&builder.height<=60,'Compact, accessible hero action heights');
