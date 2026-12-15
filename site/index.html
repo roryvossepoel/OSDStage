@@ -15,31 +15,21 @@
         </a>
       </div>
     </div>
-    <figure class="product-hero-preview">
-      <figcaption class="product-preview-heading"><span><span class="brand-mark" aria-hidden="true"></span>Deployment Builder</span><small>Example configuration</small></figcaption>
-      <div class="product-preview-body">
-        <div class="product-preview-steps" aria-hidden="true"><span>Foundation</span><span class="current">Components</span><span>Review &amp; download</span></div>
-        <div class="product-preview-grid">
-          <div class="product-preview-options">
-            <div class="product-preview-option selected"><img src="metadata/icons/microsoft365.svg" alt=""><span>Microsoft 365 Apps</span><span class="product-preview-check" aria-label="Selected">✓</span></div>
-            <div class="product-preview-option"><img src="metadata/icons/chrome.svg" alt=""><span>Google Chrome</span></div>
-            <div class="product-preview-option selected"><img src="metadata/icons/windowsupdate.svg" alt=""><span>Windows Update</span><span class="product-preview-check" aria-label="Selected">✓</span></div>
-            <div class="product-preview-option"><img src="metadata/icons/services.svg" alt=""><span>Services</span></div>
-          </div>
-          <div class="product-preview-selection">
-            <strong>Your deployment</strong>
-            <span>Microsoft 365 Apps</span>
-            <span>Windows Update</span>
-            <span class="product-preview-total">2 components</span>
-          </div>
+    <figure class="product-hero-preview" aria-label="Illustrative deployment choices and PowerShell script excerpt">
+      <div class="product-preview-window">
+        <div class="product-preview-heading"><span class="brand-mark" aria-hidden="true"></span>Deployment Builder</div>
+        <div class="product-preview-options">
+          <div class="product-preview-option selected"><img src="metadata/icons/microsoft365.svg" alt=""><span>Microsoft 365 Apps</span><span class="product-preview-check" aria-label="Selected">✓</span></div>
+          <div class="product-preview-option"><img src="metadata/icons/companyportal.svg" alt=""><span>Company Portal</span></div>
+          <div class="product-preview-option"><img src="metadata/icons/acrobatunified.svg" alt=""><span>Adobe Reader</span></div>
+          <div class="product-preview-option selected"><img src="metadata/icons/windowsupdate.svg" alt=""><span>Windows Update</span><span class="product-preview-check" aria-label="Selected">✓</span></div>
+          <div class="product-preview-option"><img src="metadata/icons/startmenu.svg" alt=""><span>Start menu</span></div>
+          <div class="product-preview-option"><img src="metadata/icons/associations.svg" alt=""><span>File type associations</span></div>
         </div>
-        <div class="product-preview-transition"><span aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg><span>Generate a PowerShell script for WinPE</span><span aria-hidden="true"></span></div>
-        <div class="product-preview-code"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5m8 0h6"/></svg><strong>PowerShell</strong><small>Script excerpt</small></div><pre><code><span class="product-code-comment"># Configure the deployment</span>
-Add-OSDStageMicrosoft365Apps
-Add-OSDStageWindowsUpdate
-
-<span class="product-code-comment"># Validate before the first boot</span>
-Test-OSDStageDeployment -ThrowOnFailure</code></pre></div>
+      </div>
+      <div class="product-preview-code" role="group" aria-label="PowerShell script excerpt">
+        <div class="product-code-line"><span class="product-code-number" aria-hidden="true">1</span><code>Add-OSDStageMicrosoft365Apps</code></div>
+        <div class="product-code-line"><span class="product-code-number" aria-hidden="true">2</span><code>Add-OSDStageWindowsUpdate</code></div>
       </div>
     </figure>
     <ul class="product-hero-facts" aria-label="OSDStage features">

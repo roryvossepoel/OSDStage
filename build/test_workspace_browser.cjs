@@ -198,19 +198,33 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await heroActions.last().getAttribute('aria-describedby'),'hero-builder-caption');
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
     const heroVisual=hero.locator('.product-hero-preview');
+    assert.deepEqual(await heroVisual.locator('.product-preview-option > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Adobe Reader','Windows Update','Start menu','File type associations']);
+    assert.deepEqual(await heroVisual.locator('.product-preview-option.selected > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Windows Update']);
+    assert.deepEqual(await heroVisual.locator('.product-code-line code').allTextContents(),['Add-OSDStageMicrosoft365Apps','Add-OSDStageWindowsUpdate']);
+    assert.deepEqual(await heroVisual.locator('.product-code-number').allTextContents(),['1','2']);
     for(const viewport of [{width:1366,height:900},{width:1024,height:768},{width:768,height:900},{width:390,height:844},{width:320,height:680}]){
       await entry.setViewportSize(viewport);
-      const copy=await hero.locator('.product-hero-copy').boundingBox(), visual=await heroVisual.boundingBox();
-      if(viewport.width>850) assert(copy.x+copy.width<=visual.x,'Desktop hero has two columns');
-      else assert(copy.y+copy.height<=visual.y,'Narrow hero stacks the illustration below the copy');
-      assert(visual.x>=0&&visual.x+visual.width<=viewport.width+1,'Hero illustration fits viewport');
-      assert(await heroVisual.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No horizontal overflow in hero illustration');
-      const [manual,builder]=await Promise.all([heroActions.first().boundingBox(),heroActions.last().boundingBox()]);
+      // Wait for the resized viewport to settle, then capture all related bounds
+      // from one layout, rather than sequential measurements across reflows.
+      await entry.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const layout=await hero.evaluate(el=>{
+        const rect=selector=>{const r=el.querySelector(selector).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
+        const visual=el.querySelector('.product-hero-preview');
+        return {innerWidth:window.innerWidth,copy:rect('.product-hero-copy'),visual:rect('.product-hero-preview'),tiles:rect('.product-preview-options'),window:rect('.product-preview-window'),terminal:rect('.product-preview-code'),lastTileBottom:Math.max(...Array.from(el.querySelectorAll('.product-preview-option'),node=>node.getBoundingClientRect().bottom)),manual:rect('.actions .button.secondary'),builder:rect('.actions .button.primary'),columns:getComputedStyle(el.querySelector('.product-preview-options')).gridTemplateColumns.split(' ').length,visualFits:visual.scrollWidth<=visual.clientWidth+1,codeFits:el.querySelector('.product-preview-code').scrollWidth<=el.querySelector('.product-preview-code').clientWidth+1,tilesFit:Array.from(el.querySelectorAll('.product-preview-option'),n=>n.scrollWidth<=n.clientWidth+1).every(Boolean),actionsFit:Array.from(el.querySelectorAll('.actions .button'),n=>n.scrollWidth<=n.clientWidth+1).every(Boolean)};
+      });
+      const {copy,visual,manual,builder,terminal}=layout;
+      assert.equal(layout.innerWidth,viewport.width,'Resize applied');
+      if(viewport.width>850) assert(copy.right<=visual.x+1,'Desktop hero has two columns');
+      else assert(copy.bottom<=visual.y+1,'Narrow hero stacks the illustration below the copy');
+      assert(visual.x>=0&&visual.right<=viewport.width+1,'Hero illustration fits viewport');
+      assert(layout.visualFits&&layout.codeFits&&layout.tilesFit,'Hero tiles and code do not overflow');
+      assert.equal(layout.columns,2,'Illustration retains a two-column tile grid');
+      assert(layout.lastTileBottom<=terminal.y+1&&terminal.y<layout.window.bottom,'Code panel overlaps the window without obscuring any tile');
       if(viewport.width>350){
-        assert(manual.x+manual.width<=builder.x,'Get started is left of Builder');
+        assert(manual.right<=builder.x+1,'Get started is left of Builder');
         assert(Math.abs(manual.height-builder.height)<1,'Hero actions match height');
-      }else assert(manual.y+manual.height<=builder.y,'Hero actions stack on very narrow screens');
-      assert(await heroActions.evaluateAll(buttons=>buttons.every(el=>el.scrollWidth<=el.clientWidth+1)),'Hero actions and descriptions fit without overflow');
+      }else assert(manual.bottom<=builder.y+1,'Hero actions stack on very narrow screens');
+      assert(layout.actionsFit,'Hero actions and descriptions fit without overflow');
       assert(await hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),'Hero uses bundled component icons');
     }
     await entry.setViewportSize({width:1366,height:900});

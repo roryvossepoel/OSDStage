@@ -116,7 +116,6 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Add-OSDStageMicrosoft365Apps',html)
         self.assertIn('Add-OSDStageWindowsUpdate',html)
         self.assertNotIn('Add-OSDStageAdobeAcrobatUnified',html)
-        self.assertIn('Generate a PowerShell script for WinPE',html)
         self.assertIn('Windows deployed.<br>',html)
         self.assertIn('Make it yours.<br>Before OOBE.',html)
         hero=html.split('<section class="home-hero product-hero"',1)[1].split('</section>',1)[0]
@@ -127,6 +126,14 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Less clicking. More typing.',hero)
         self.assertIn('Less typing. More deploying.',hero)
         self.assertNotIn('#/browse',hero)
+        visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
+        self.assertEqual(visual.count('class="product-preview-option"')+visual.count('class="product-preview-option selected"'),6)
+        self.assertEqual(visual.count('class="product-preview-option selected"'),2)
+        for icon in ('microsoft365','companyportal','acrobatunified','windowsupdate','startmenu','associations'):
+            self.assertIn(f'metadata/icons/{icon}.svg',visual)
+        self.assertEqual(visual.count('class="product-code-line"'),2)
+        self.assertNotIn('Test-OSDStageDeployment',visual)
+        self.assertNotIn('PowerShell for WinPE',visual)
 
     def test_report_example_is_fictional_offline_and_linked(self):
         example=OUT/'examples/DeliveryReport.html'
