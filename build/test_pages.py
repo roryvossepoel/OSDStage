@@ -128,9 +128,10 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('aria-describedby="hero-',hero)
         facts=hero.split('<ul class="product-hero-facts"',1)[1].split('</ul>',1)[0]
         self.assertIn('<a href="https://www.powershellgallery.com/packages/OSDStage">Available on PowerShell Gallery</a>',facts)
-        for label in ('Open source','USB caching','Deployment report'):
+        for label in ('Open source','USB caching'):
             self.assertIn(f'<li>{label}</li>',facts)
-        self.assertEqual(facts.count('<li>'),4)
+        self.assertEqual(facts.count('<li>'),3)
+        self.assertLess(hero.index('class="product-hero-facts"'),hero.index('class="product-hero-preview"'))
         self.assertNotIn('<svg',facts)
         self.assertNotIn('#/browse',hero)
         visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
