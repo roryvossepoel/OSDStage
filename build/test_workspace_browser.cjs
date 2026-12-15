@@ -48,8 +48,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.isVisible(),false);
     assert.equal(await docsToggle.evaluate(el=>document.activeElement===el),true);
     await docsToggle.click();
-    await entry.locator('#hero-title').click();
+    await entry.locator('.share-button').click();
     assert.equal(await docsMenu.isVisible(),false);
+    await entry.locator('.share-button').click();
     // Verify wide and narrow layouts, including dark mode.
     for(const viewport of [{width:1366,height:900},{width:851,height:850},{width:390,height:844}]){
       await entry.setViewportSize(viewport);
