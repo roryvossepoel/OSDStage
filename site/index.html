@@ -1,33 +1,47 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Stage selected apps, Windows updates and device configuration after Windows deployment and before OOBE."><meta name="color-scheme" content="light dark"><title>Software and settings, ready before OOBE · OSDStage</title><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/home.css"><link rel="stylesheet" href="assets/report.css"><script defer src="assets/site.js"></script></head><body class="home-page"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html" aria-current="page"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="get-started.html">Get started</a><a href="workspace-preview/index.html#/start">Builder</a><a href="workspace-preview/index.html#/browse">Catalog</a><a href="guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" class="home-main">
-  <section class="platform-intro" aria-labelledby="hero-title">
-    <h1 id="hero-title">Your choices.<br><span>Ready before OOBE.</span></h1>
-    <p>Prepare Windows deployments with the apps, settings and content that your devices need. Configure a deployment visually or explore and validate the content available to OSDStage.</p>
-    <div class="platform-launchers">
-      <a class="platform-launcher" href="workspace-preview/index.html#/start">
-        <div class="platform-launcher-copy"><span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span>
-          <h2>Deployment Builder</h2><p>Configure applications, Windows settings and your own packages. Generate a PowerShell script for WinPE.</p></div>
-        <div class="platform-illustration platform-builder" aria-hidden="true">
-          <div class="platform-mini-header">Foundation <span>Components</span> Review</div>
-          <div class="platform-mini-builder"><div class="platform-mini-grid">
-            <div><img src="metadata/icons/microsoft365.svg" alt="">Microsoft 365</div><div><img src="metadata/icons/chrome.svg" alt="">Chrome</div>
-            <div><img src="metadata/icons/windowsupdate.svg" alt="">Windows Update</div><div><img src="metadata/icons/dotnet.svg" alt="">.NET Runtime</div></div>
-            <div class="platform-mini-selection"><strong>Your deployment</strong><span>Microsoft 365</span><span>Windows Update</span><span class="platform-mini-action">Review &amp; download</span></div></div>
-        </div><span class="platform-launch-action">Open Builder <span aria-hidden="true">→</span></span>
-      </a>
-      <a class="platform-launcher" href="workspace-preview/index.html#/browse">
-        <div class="platform-launcher-copy"><span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
-          <h2>Content Catalog</h2><p>Explore built-in integrations, connect your own repository and inspect package metadata and validation findings.</p></div>
-        <div class="platform-illustration platform-catalog" aria-hidden="true">
-          <div class="platform-mini-header"><span>Built-in</span> Your repository</div>
-          <div class="platform-mini-search">Search components…</div>
-          <div class="platform-mini-row"><img src="metadata/icons/microsoftteams.svg" alt="">Microsoft Teams <small>x64 · x86 · ARM64</small></div>
-          <div class="platform-mini-row"><img src="metadata/icons/dotnet.svg" alt="">.NET Desktop Runtime <small>x64 · x86 · ARM64</small></div>
-          <div class="platform-mini-row"><img src="metadata/icons/services.svg" alt="">Services <small>Configuration</small></div>
-        </div><span class="platform-launch-action">Explore Catalog <span aria-hidden="true">→</span></span>
-      </a>
+  <section class="home-hero product-hero" aria-labelledby="hero-title">
+    <div class="product-hero-copy">
+      <h1 id="hero-title">Windows deployed.<br><span>Make it yours.<br>Before OOBE.</span></h1>
+      <p class="home-lead">Choose the applications, Windows updates and device settings your devices need. Stage your choices in WinPE and let OSDStage apply them before OOBE.</p>
+      <div class="actions">
+        <a class="button primary" href="workspace-preview/index.html#/start">Open Builder <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        <a class="button secondary" href="get-started.html">Get started</a>
+      </div>
     </div>
-    <div class="platform-resources"><a href="get-started.html">Getting started</a><a href="guides.html">Documentation</a><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a></div>
+    <figure class="product-hero-preview">
+      <figcaption class="product-preview-heading"><span><span class="brand-mark" aria-hidden="true"></span>Deployment Builder</span><small>Example configuration</small></figcaption>
+      <div class="product-preview-body">
+        <div class="product-preview-steps" aria-hidden="true"><span>Foundation</span><span class="current">Components</span><span>Review &amp; download</span></div>
+        <div class="product-preview-grid">
+          <div class="product-preview-options">
+            <div class="product-preview-option selected"><img src="metadata/icons/microsoft365.svg" alt=""><span>Microsoft 365 Apps</span><span class="product-preview-check" aria-label="Selected">✓</span></div>
+            <div class="product-preview-option"><img src="metadata/icons/chrome.svg" alt=""><span>Google Chrome</span></div>
+            <div class="product-preview-option selected"><img src="metadata/icons/windowsupdate.svg" alt=""><span>Windows Update</span><span class="product-preview-check" aria-label="Selected">✓</span></div>
+            <div class="product-preview-option"><img src="metadata/icons/services.svg" alt=""><span>Services</span></div>
+          </div>
+          <div class="product-preview-selection">
+            <strong>Your deployment</strong>
+            <span>Microsoft 365 Apps</span>
+            <span>Windows Update</span>
+            <span class="product-preview-total">2 components</span>
+          </div>
+        </div>
+        <div class="product-preview-transition"><span aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg><span>Generate a PowerShell script for WinPE</span><span aria-hidden="true"></span></div>
+        <div class="product-preview-code"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5m8 0h6"/></svg><strong>PowerShell</strong><small>Script excerpt</small></div><pre><code><span class="product-code-comment"># Configure the deployment</span>
+Add-OSDStageMicrosoft365Apps
+Add-OSDStageWindowsUpdate
+
+<span class="product-code-comment"># Validate before the first boot</span>
+Test-OSDStageDeployment -ThrowOnFailure</code></pre></div>
+      </div>
+    </figure>
+    <ul class="product-hero-facts" aria-label="OSDStage features">
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>PowerShell</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Open source</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Optional USB cache</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Offline delivery report</li>
+    </ul>
   </section>
 
   <section class="home-section workflow-panel" aria-labelledby="workflow-title">

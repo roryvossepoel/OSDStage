@@ -12,12 +12,12 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / 'site', OUT)
-    # Version the shared header CSS and JavaScript from their actual bytes.
+    # Version the shared header CSS and JavaScript and homepage CSS from their actual bytes.
     # This keeps preview updates visible without requiring a hard refresh,
     # while retaining the same relative URLs on root and nested Pages sites.
     versions = {name: hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
-                for name in ('site.css', 'site.js')}
-    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/(site\.(?:css|js)))(?:\?v=[^"#]*)?"')
+                for name in ('site.css', 'site.js', 'home.css')}
+    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/(site\.(?:css|js)|home\.css))(?:\?v=[^"#]*)?"')
     for page in OUT.rglob('*.html'):
         original = page.read_text(encoding='utf-8')
         versioned = shared_asset.sub(lambda match: f'{match[1]}?v={versions[match[2]]}"', original)

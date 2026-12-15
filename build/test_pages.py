@@ -52,7 +52,7 @@ class PagesTests(unittest.TestCase):
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
     def test_shared_navigation_assets_are_content_versioned(self):
-        names = ('site.css', 'site.js')
+        names = ('site.css', 'site.js', 'home.css')
         versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                     for name in names}
         seen = set()
@@ -66,7 +66,7 @@ class PagesTests(unittest.TestCase):
                     present.add(name)
                     seen.add(name)
             if doc.nav_links:
-                self.assertEqual(present, set(names), f'Shared navigation assets missing in {page}')
+                self.assertEqual(present, set(names if page == OUT / 'index.html' else names[:2]), f'Content-versioned assets missing in {page}')
         self.assertEqual(seen, set(names))
 
     def test_four_primary_navigation_links(self):
@@ -117,9 +117,13 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Add-OSDStageWindowsUpdate',html)
         self.assertNotIn('Add-OSDStageAdobeAcrobatUnified',html)
         self.assertIn('Generate a PowerShell script for WinPE',html)
-        self.assertEqual(html.count('class="platform-launcher"'),2)
-        self.assertIn('Open Builder',html)
-        self.assertIn('Explore Catalog',html)
+        self.assertIn('Windows deployed.<br>',html)
+        self.assertIn('Make it yours.<br>Before OOBE.',html)
+        hero=html.split('<section class="home-hero product-hero"',1)[1].split('</section>',1)[0]
+        self.assertEqual(hero.count('class="button primary"'),1)
+        self.assertIn('Open Builder',hero)
+        self.assertIn('href="get-started.html"',hero)
+        self.assertNotIn('#/browse',hero)
 
     def test_report_example_is_fictional_offline_and_linked(self):
         example=OUT/'examples/DeliveryReport.html'

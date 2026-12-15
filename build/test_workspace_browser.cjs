@@ -187,11 +187,23 @@ const server=http.createServer(async(req,res)=>{
     await entry.getByText('Release notes could not be loaded.',{exact:false}).waitFor();
     assert.equal(await entry.getByRole('link',{name:'All releases on GitHub'}).isVisible(),true);
     await entry.goto(homeUrl);
-    const launchers=entry.locator('.platform-launcher');
-    assert.equal(await launchers.count(),2);
-    const launcherWidths=await launchers.evaluateAll(links=>links.map(el=>el.getBoundingClientRect().width));
-    assert(Math.abs(launcherWidths[0]-launcherWidths[1])<1,'Equal-width platform entry points');
-    await launchers.nth(1).click();
+    const hero=entry.locator('.product-hero');
+    assert.equal(await hero.locator('.button.primary').count(),1,'One primary homepage starting point');
+    assert.equal(await hero.getByRole('link',{name:'Open Builder'}).getAttribute('href'),'workspace-preview/index.html#/start');
+    assert.equal(await hero.getByRole('link',{name:'Get started'}).getAttribute('href'),'get-started.html');
+    assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
+    const heroVisual=hero.locator('.product-hero-preview');
+    for(const viewport of [{width:1366,height:900},{width:1024,height:768},{width:768,height:900},{width:390,height:844},{width:320,height:680}]){
+      await entry.setViewportSize(viewport);
+      const copy=await hero.locator('.product-hero-copy').boundingBox(), visual=await heroVisual.boundingBox();
+      if(viewport.width>850) assert(copy.x+copy.width<=visual.x,'Desktop hero has two columns');
+      else assert(copy.y+copy.height<=visual.y,'Narrow hero stacks the illustration below the copy');
+      assert(visual.x>=0&&visual.x+visual.width<=viewport.width+1,'Hero illustration fits viewport');
+      assert(await heroVisual.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No horizontal overflow in hero illustration');
+      assert(await hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),'Hero uses bundled component icons');
+    }
+    await entry.setViewportSize({width:1366,height:900});
+    await navigation.getByRole('link',{name:'Catalog',exact:true}).click();
     await entry.locator('#workspace-items .workspace-card').first().waitFor();
     assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
     assert.equal(await entry.locator('[data-workspace-nav="catalog"]').getAttribute('aria-current'),'page');
@@ -216,7 +228,7 @@ const server=http.createServer(async(req,res)=>{
     assert.deepEqual(await activeStyle(catalogNav),inactiveTint);
     assert.equal(await entry.locator('#workspace-architecture-filter').isVisible(),false);
     await entry.goto(homeUrl);
-    await entry.locator('.platform-launcher').first().click();
+    await entry.locator('.product-hero').getByRole('link',{name:'Open Builder'}).click();
     await entry.locator('#foundation-view').waitFor({state:'visible'});
     await entry.close();
     await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/');
