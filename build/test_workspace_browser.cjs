@@ -230,7 +230,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await heroActions.first().getAttribute('aria-describedby'),null);
     assert.equal(await heroActions.last().getAttribute('aria-describedby'),null);
     assert.equal(await hero.locator('.product-hero-facts').count(),0);
-    assert.equal(await heroActions.locator('.product-action-title > svg:first-child').count(),2);
+    assert.equal(await heroActions.locator('svg').count(),0,'Hero actions contain only centered text');
     assert.equal(await hero.locator('.product-preview-code').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 49, 47)');
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
     const heroVisual=hero.locator('.product-hero-preview');

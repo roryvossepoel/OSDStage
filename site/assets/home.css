@@ -880,9 +880,8 @@ html[data-theme="dark"] .home-start::before{
 .product-hero .home-lead{font-size:clamp(1rem,1.35vw,1.13rem);max-width:530px;line-height:1.75;color:var(--soft);margin-top:24px}
 .product-hero .actions{margin-top:30px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px;max-width:510px}
 .product-hero .button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:50px;padding:12px 14px;gap:9px;font-size:1rem;font-weight:700;line-height:1.35;text-align:center;white-space:normal}
-.product-action-title{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.product-action-title{display:inline-flex;align-items:center;justify-content:center}
 /* Two layered windows: the six illustrative choices and a concise script excerpt. */
-.product-hero .button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .product-hero-preview{grid-area:visual;display:flex;flex-direction:column;position:relative;margin:0;min-width:0;width:100%;max-width:100%;isolation:isolate}
 .product-preview-window{min-width:0;margin-right:clamp(20px,3vw,48px);background:var(--paper);background:linear-gradient(155deg,var(--paper) 0%,color-mix(in srgb,var(--paper) 97%,var(--accent)) 52%,color-mix(in srgb,var(--paper) 93%,var(--accent)) 100%);border:1px solid color-mix(in srgb,var(--edge) 80%,var(--accent));border-radius:20px;box-shadow:0 20px 48px #173f351c,0 3px 12px #173f350a;overflow:hidden}
 .product-preview-heading{display:flex;align-items:center;gap:12px;padding:20px 24px;border-bottom:1px solid var(--edge);font-size:clamp(1rem,1.25vw,1.18rem);line-height:1.35;font-weight:750;color:var(--ink)}
@@ -927,7 +926,6 @@ html[data-theme="dark"] .home-start::before{
   .product-preview-code{margin:-44px 0 0 24px;padding:13px 10px;border-radius:11px}
   .product-code-line{font-size:.73rem;gap:10px}
   .product-code-number{padding-right:7px}
-  .product-hero .button svg{width:17px;height:17px}
 }
 
 @media(max-width:350px){
