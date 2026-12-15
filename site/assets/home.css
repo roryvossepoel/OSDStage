@@ -842,40 +842,26 @@ html[data-theme="dark"] .repository-copy{
 }
 
 
-/* Subtle chapter divider between the report showcase and final Get started section. */
+/* Separate the final installation section with a full-width, softly tinted surface. */
 .home-start{
-  position:relative;
-  margin-top:36px;
-  padding-top:72px;
+  position:relative;isolation:isolate;
+  --start-band:#e9f4ed;
+  margin-top:0;padding-top:66px;padding-bottom:70px;
 }
 .home-start::before{
-  content:"";
-  position:absolute;
-  top:0;
-  left:50%;
-  width:240px;
-  height:1px;
-  transform:translateX(-50%);
-  background:linear-gradient(90deg,transparent,#bfd4ca 20%,#bfd4ca 80%,transparent);
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:var(--start-band);box-shadow:0 0 0 100vmax var(--start-band);
+  clip-path:inset(0 -100vmax);
 }
-html[data-theme="dark"] .home-start::before{
-  background:linear-gradient(90deg,transparent,#31564b 20%,#31564b 80%,transparent);
-}
+.home-page .site-footer{margin-top:0!important}
+html[data-theme="dark"] .home-start{--start-band:#1b3028}
 @media(prefers-color-scheme:dark){
-  html:not([data-theme]) .home-start::before{
-    background:linear-gradient(90deg,transparent,#31564b 20%,#31564b 80%,transparent);
-  }
+  html:not([data-theme]) .home-start{--start-band:#1b3028}
 }
 @media(max-width:600px){
-  .home-start{
-    margin-top:28px;
-    padding-top:56px;
-  }
-  .home-start::before{
-    width:180px;
-  }
+  .home-start{padding-top:44px;padding-bottom:48px}
+  .home-page .site-footer{margin-top:0!important}
 }
-
 
 
 /* Product hero: one clear starting point and an illustration of the Builder output. */
@@ -952,16 +938,18 @@ html[data-theme="dark"] .home-start::before{
 .home-capabilities .section-intro{max-width:900px;margin-bottom:36px}
 .home-capabilities .section-intro>p:last-child:not(.eyebrow){max-width:660px}
 .home-capabilities .capability>p:not(.capability-number){font-size:.94rem;line-height:1.65;margin:14px 0 24px;max-width:none}
-.home-capabilities .capability-pills{gap:7px}
+.home-capabilities .capability-pills{gap:8px}
 .home-capabilities .capability-pills>span{
-  gap:6px;min-height:32px;padding:6px 9px;font-size:.76rem;font-weight:600;
+  gap:7px;min-height:38px;padding:7px 10px;font-size:.92rem;font-weight:600;
 }
-.home-capabilities .capability-pills>span img{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
-.home-capabilities .capability-pills .more{padding-inline:10px}
+.home-capabilities .capability-pills>span img{width:21px;height:21px;object-fit:contain;flex:0 0 21px}
+.home-capabilities .capability-pills .more{padding-inline:12px}
+.home-capabilities .capability>a{font-size:1rem;font-weight:700;line-height:1.45}
+.home-capabilities .capability>a .link-indicator{width:.9em;height:.9em}
 .home-capabilities .capability-sample{display:flex;flex-direction:column;gap:0;align-items:flex-start}
 .home-capabilities .cache-example{padding-top:0}
 .home-capabilities .cache-selector-title,.home-capabilities .capability-subhead{
-  color:#6f857a!important;font-size:.7rem!important;line-height:1.45;margin:0 0 10px!important;
+  color:#6f857a!important;font-size:.8rem!important;line-height:1.45;margin:0 0 12px!important;
 }
 @media(min-width:851px){
   .home-capabilities .capability-grid{grid-template-rows:repeat(5,auto);row-gap:0}
@@ -976,12 +964,26 @@ html[data-theme="dark"] .home-capabilities :is(.cache-selector-title,.capability
   html:not([data-theme]) .home-capabilities :is(.cache-selector-title,.capability-subhead){color:#95b5a9!important}
 }
 
-/* Stack the cache status inside narrow cards rather than squeezing the source text. */
-.home-capabilities .cache-source-row>div{overflow-wrap:anywhere}
-@media(min-width:601px) and (max-width:1180px){
-  .home-capabilities .cache-source-row{grid-template-columns:34px minmax(0,1fr);gap:6px 9px}
-  .home-capabilities .cache-source-icon{width:34px;grid-row:span 2}
-  .home-capabilities .cache-state{grid-column:2;justify-self:start}
+/* Give source names, descriptions and state badges their own readable space. */
+.home-capabilities .cache-example{container-type:inline-size}
+.home-capabilities .cache-source-row{
+  grid-template-columns:42px minmax(0,1fr) max-content;
+  grid-template-areas:"icon title state" "icon detail detail";
+  gap:4px 11px;padding:11px 12px;align-items:center;
+}
+.home-capabilities .cache-source-row>div{display:contents}
+.home-capabilities .cache-source-icon{grid-area:icon;width:42px;height:42px;min-height:42px;align-self:start}
+.home-capabilities .cache-source-icon svg{width:21px;height:21px}
+.home-capabilities .cache-source-row strong{grid-area:title;font-size:.94rem!important;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+.home-capabilities .cache-source-row small{grid-area:detail;font-size:.86rem!important;line-height:1.4;margin:0;overflow-wrap:anywhere;min-width:0}
+.home-capabilities .cache-state{grid-area:state;justify-self:end;font-size:.78rem!important;line-height:1.3;padding:5px 8px;margin:0}
+@container(max-width:325px){
+  .home-capabilities .cache-source-row{
+    grid-template-columns:36px minmax(0,1fr);
+    grid-template-areas:"icon title" "icon detail" "icon state";gap:5px 9px;
+  }
+  .home-capabilities .cache-source-icon{width:36px;height:36px;min-height:36px}
+  .home-capabilities .cache-state{justify-self:start}
 }
 
 /* Homepage delivery report: a concise explanation beside a focused report example. */

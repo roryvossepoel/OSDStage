@@ -322,12 +322,19 @@ const server=http.createServer(async(req,res)=>{
         const rowTops=cards.map(card=>Array.from(card.children).map(n=>n.getBoundingClientRect().top));
         const fits=cards.every((card,i)=>Array.from(card.querySelectorAll('h3,p,.capability-sample,.capability-pills,.cache-example,.cache-source-row')).every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=bounds[i].right+1));
         const icons=Array.from(section.querySelectorAll('.capability-pills img'));
-        return {fits,iconCount:icons.length,iconsReady:icons.every(img=>img.complete&&img.naturalWidth>0),rowsAligned:rowTops[0].every((top,i)=>rowTops.every(row=>Math.abs(row[i]-top)<1.5))};
+        const font=selector=>Math.min(...Array.from(section.querySelectorAll(selector),n=>parseFloat(getComputedStyle(n).fontSize)));
+        const readable=font('.capability-pills>span')>=14.5&&font('.cache-source-row small')>=13.5&&font('.cache-state')>=12.4&&font('.capability > a')>=15.8&&icons.every(img=>img.getBoundingClientRect().width>=20);
+        return {readable,fits,iconCount:icons.length,iconsReady:icons.every(img=>img.complete&&img.naturalWidth>0),rowsAligned:rowTops[0].every((top,i)=>rowTops.every(row=>Math.abs(row[i]-top)<1.5))};
       });
-      assert(featureLayout.fits,'Capability cards fit without overflow: '+JSON.stringify(featureLayout));
+      assert(featureLayout.fits&&featureLayout.readable,'Capability cards are readable and fit without overflow: '+JSON.stringify(featureLayout));
       assert(featureLayout.iconCount===13&&featureLayout.iconsReady,'Capability cards use the bundled icons');
       if(viewport.width>850) assert(featureLayout.rowsAligned,'Capability card rows align: '+JSON.stringify(featureLayout));
       assert.equal(await entry.locator('.platform-command').count(),0,'The redundant staging example is absent from the homepage');
+      const startBand=await entry.locator('.home-start').evaluate(section=>{
+        const bg=getComputedStyle(section,'::before'),bounds=section.getBoundingClientRect();
+        return {height:parseFloat(bg.height),width:parseFloat(bg.width),sectionHeight:bounds.height,color:bg.backgroundColor,clip:bg.clipPath};
+      });
+      assert(startBand.height>=startBand.sectionHeight-1&&startBand.color!=='rgba(0, 0, 0, 0)'&&startBand.clip!=='none','The final installation section has a full-height tinted background: '+JSON.stringify(startBand));
       const reportLayout=await entry.locator('.report-showcase').evaluate(section=>{
         const preview=section.querySelector('.report-preview'),metrics=preview.querySelector('.report-preview-metrics');
         return {fits:section.scrollWidth<=section.clientWidth+1&&preview.scrollWidth<=preview.clientWidth+1&&metrics.scrollWidth<=metrics.clientWidth+1,rows:Array.from(preview.querySelectorAll('.report-preview-row')).every(row=>row.scrollWidth<=row.clientWidth+1),benefits:section.querySelectorAll('.report-benefits li').length};
