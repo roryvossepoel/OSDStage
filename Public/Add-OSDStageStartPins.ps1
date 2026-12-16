@@ -13,7 +13,7 @@ function Add-OSDStageStartPins {
         if ($rawJson -notmatch '^\s*\{') { throw 'Start JSON must contain a top-level object with a pinnedList array.' }
         $json = $rawJson | ConvertFrom-Json -ErrorAction Stop
         # PowerShell can accept repeated JSON properties by retaining only the last
-        # value. Refuse ambiguous pin objects or application modes, including escaped keys.
+        # value. Refuse ambiguous pin objects or Start pin modes, including escaped keys.
         $scopes = [Collections.Generic.Stack[object]]::new()
         foreach ($token in [regex]::Matches($rawJson, '"(?:\\.|[^"\\])*"|[{}\[\]]')) {
             switch ($token.Value) {
