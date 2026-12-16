@@ -98,6 +98,29 @@ function Test-OSDStageDeployment {
         )
 
         $failedRequired = @($checks | Where-Object { $_.Required -and -not $_.Passed })
+        # Count manifest entries, not command invocations. Legacy built-in app
+        # entries can have Type without PackageType; do not guess unknown types.
+        $appCount = 0
+        $configurationCount = 0
+        $windowsUpdateCount = 0
+        $otherPackageCount = 0
+        foreach ($entry in @($Apps | Where-Object { $null -ne $_ })) {
+            if ($entry.Source -eq 'BuiltIn' -and $entry.Type -eq 'WindowsUpdateScript' -and $entry.Id -eq 'WindowsUpdate') {
+                $windowsUpdateCount++
+            }
+            elseif ($entry.PackageType -eq 'App' -or
+                ($entry.Source -eq 'BuiltIn' -and $entry.Type -in @('OfficeDeploymentTool','MicrosoftTeamsBootstrapper','VendorMsi','AdobeAcrobatUnifiedZip','7ZipExe','VisualStudioCodeExe','PrerequisiteExe','CompanyPortalAppxBundle'))) {
+                $appCount++
+            }
+            elseif ($entry.Source -eq 'BuiltIn' -and $entry.PackageType -eq 'Script') {
+                $configurationCount++
+            }
+            else { $otherPackageCount++ }
+        }
+        $finalAction = if ($Manifest -and $Manifest.Runtime) {
+            if ($Manifest.Runtime.PSObject.Properties['FinalAction']) { [string]$Manifest.Runtime.FinalAction }
+            else { 'None' }
+        } else { $null }
         $result = [pscustomobject]@{
             PSTypeName       = 'OSDStage.DeploymentValidation'
             WindowsPath      = $target
@@ -106,6 +129,11 @@ function Test-OSDStageDeployment {
             SetupCompletePath= $setupCompletePath
             DeploymentId     = if ($Manifest -and $Manifest.DeploymentId) { [string]$Manifest.DeploymentId } else { $null }
             PackageCount = @($Apps).Count
+            AppCount = $appCount
+            ConfigurationCount = $configurationCount
+            WindowsUpdateCount = $windowsUpdateCount
+            OtherPackageCount = $otherPackageCount
+            FinalAction = $finalAction
             Packages     = @($Apps)
             RequireOfflineReady = [bool]$RequireOfflineReady
             OfflineReady     = $OfflineReady

@@ -405,14 +405,17 @@
                 FinalAction = 'None (default), Reboot or Shutdown after the complete successful deployment. Set before staging. A one-shot SYSTEM worker waits for Runner, SetupComplete and Windows Setup to exit successfully, then completes cleanup and report writes before submitting the power request. Failures, filtered runs, incomplete evidence or a 30-minute wait timeout skip the action. No startup trigger or retry.'
                 CleanupMode = 'OnSuccess schedules local staging cleanup after installation success; Never retains it. Failures retain source. Does not clear USB cache.'
                 CacheVolumeLabel = 'Label used to find the cache volume; default configuration is OSDCloud. Does not rename or format a volume.'
-                LogPath = 'Runtime log path recorded during staging. Default configuration is %ProgramData%\OSDStage\Logs\Runtime.log.'
-                ResultPath = 'Machine-readable final deployment result path recorded during staging. Default configuration is %ProgramData%\OSDStage\Results\Latest.json.'
+                LogPath = 'Complete runtime log file path recorded during staging. Default: %ProgramData%\OSDStage\Logs\Runtime.log. Cannot be combined with LogDirectory in the same call.'
+                ResultPath = 'Complete machine-readable final deployment result file path. Default: %ProgramData%\OSDStage\Results\Latest.json. Cannot be combined with ResultDirectory in the same call.'
+                LogDirectory = 'Target Windows directory for runtime logging. Appends Runtime.log automatically; environment variables are preserved until runtime. Use LogPath instead for a custom file name. Does not create directories during configuration.'
+                ResultDirectory = 'Target Windows directory for deployment results. Appends Latest.json automatically; delivery reports are saved in the same directory. Environment variables are preserved until runtime. Use ResultPath instead for a custom result file name.'
                 PassThru = 'Return effective configuration after updating it.'
             }
             Examples = @(
                 @{ Code = 'Set-OSDStageConfiguration -CleanupMode OnSuccess -CacheVolumeLabel ''OSDCloud'' -PassThru'; Remarks = 'Windows or WinPE: configure the session without staging.' },
                 @{ Code = 'Set-OSDStageConfiguration -CatalogUri ''https://example.org/osdstage/catalog.json'''; Remarks = 'Replace the URL with your own published repository.' },
                 @{ Code = 'Set-OSDStageConfiguration -FinalAction Shutdown -PassThru'; Remarks = 'Configure shutdown after successful deployment; this command alone never shuts down the preparation PC.' },
+                @{ Code = 'Set-OSDStageConfiguration -LogDirectory ''%ProgramData%\OSDStage\Logs'' -ResultDirectory ''%ProgramData%\OSDStage\Results'' -PassThru'; Remarks = 'Choose output directories on the target Windows installation; OSDStage adds Runtime.log and Latest.json.' },
                 @{ Code = 'Set-OSDStageConfiguration -EnableRepository $false'; Remarks = 'Use built-ins only for this module session.' },
                 @{ Code = 'Set-OSDStageConfiguration -EnableBuiltIns $false'; Remarks = 'Use repository/catalog packages only for this module session.' }
             )

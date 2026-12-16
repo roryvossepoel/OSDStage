@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (unreleased)
+
+- Add optional `-LogDirectory` and `-ResultDirectory` parameters to `Set-OSDStageConfiguration`. Automatically append `Runtime.log` and `Latest.json`, preserve target environment variables, and retain the existing file-path parameters and runtime manifest contract. Reject conflicting arguments for the same output. Default locations remain unchanged.
+
 ## 1.0.0
 
 - First stable OSDStage release. Stage built-in apps, repository packages and device configuration in WinPE after Windows is applied; execute before OOBE with optional validated USB caching. Includes automatic JSON/HTML delivery reports and one final Windows Update pass with opt-in drivers/firmware.
