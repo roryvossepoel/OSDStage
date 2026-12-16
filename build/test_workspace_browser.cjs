@@ -363,6 +363,32 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.isVisible(),false);
     await catalogNav.hover();
     assert.deepEqual(await activeStyle(catalogNav),activeTint);
+    // Regression: a full-width select must never consume the search field's grid column.
+    const checkCatalogToolbar=async(p,width,expectedControls)=>{
+      await p.setViewportSize({width,height:900});
+      const geometry=await p.locator('.workspace-catalog-toolbar').evaluate(toolbar=>{
+        const area=toolbar.getBoundingClientRect();
+        const controls=[...toolbar.querySelectorAll('input,select')].filter(el=>!el.hidden&&el.getBoundingClientRect().width>0);
+        const rects=controls.map(el=>{const b=el.getBoundingClientRect();return {id:el.id,left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height};});
+        const inside=rects.every(r=>r.left>=area.left-1&&r.right<=area.right+1&&r.height>=47);
+        const overlap=rects.some((a,i)=>rects.slice(i+1).some(b=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1));
+        return {areaWidth:area.width,rects,inside,overlap,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+      });
+      assert.equal(geometry.rects.length,expectedControls,JSON.stringify(geometry));
+      assert(geometry.inside&&!geometry.overlap&&geometry.scrollWidth<=geometry.viewport+1,JSON.stringify(geometry));
+      const [search,...filters]=geometry.rects;
+      assert(search.id==='workspace-search'&&search.width>=Math.min(220,geometry.areaWidth-1),'Search must be usable: '+JSON.stringify(geometry));
+      if(geometry.areaWidth>680){
+        assert(filters.every(f=>Math.abs(f.top-search.top)<1),'Desktop search and filters align: '+JSON.stringify(geometry));
+      }else{
+        assert(Math.abs(search.width-geometry.areaWidth)<1&&filters.every(f=>f.top>=search.bottom+8),'Narrow search is full-width above filters: '+JSON.stringify(geometry));
+      }
+    };
+    for(const width of [1920,1366,1024,768,390,320])await checkCatalogToolbar(entry,width,2);
+    await entry.setViewportSize({width:1366,height:900});
+    await entry.locator('#workspace-search').fill('7-Zip');
+    assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1);
+    await entry.locator('#workspace-search').fill('');
     await entry.locator('#workspace-architecture-filter').selectOption('x86');
     assert.equal(await entry.locator('[data-component-key="Built-in:DotNetDesktopRuntime"]').count(),1);
     assert.equal(await entry.locator('[data-component-key="Built-in:MicrosoftCompanyPortal"]').count(),0);
@@ -2025,6 +2051,8 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('[data-workspace-nav="catalog"]').click();
     await page.locator('#catalog-validation-summary').waitFor({state:'visible'});
     assert.match(await page.locator('#catalog-validation-summary').textContent(),/3 \/ 3 manifests validated/);
+    for(const width of [1366,768,390,320])await checkCatalogToolbar(page,width,3);
+    await page.setViewportSize({width:1366,height:900});
     await page.locator('#workspace-source-filter').selectOption('repository');
     assert.equal(await page.locator('[data-component-key="Repository:FixtureApp"]').count(),1);
     await page.locator('[data-workspace-nav="builder"]').click();
