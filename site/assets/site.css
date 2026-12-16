@@ -1100,8 +1100,8 @@ html[data-theme="dark"] .docs-surface{
   .docs-surface .code-heading{padding-inline:12px}
 }
 /* Keep documentation and the Builder landing introduction in lockstep. */
-:is(.docs-surface,.workspace-landing-page) .page-intro .eyebrow{font-size:.875rem;color:var(--accent)}
-:is(.docs-surface,.workspace-landing-page) .page-intro .lead{font-size:1.125rem;line-height:1.65}
+:is(.docs-surface,.workspace-preview-page) .page-intro .eyebrow{font-size:.875rem;color:var(--accent)}
+:is(.docs-surface,.workspace-preview-page) .page-intro .lead{font-size:1.125rem;line-height:1.65}
 html[data-theme="dark"] .docs-surface .guide-list .guide[open]{background:var(--doc-panel);box-shadow:none}
 @media(prefers-color-scheme:dark){
   html:not([data-theme]) .docs-surface .guide-list .guide[open]{background:var(--doc-panel);box-shadow:none}
