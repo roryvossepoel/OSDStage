@@ -27,7 +27,7 @@ const WorkspaceCode=(()=>{
     output.push(indent+'# '+title,...lines);
   }
   function build(project,catalogRows=[]){
-    const result=D.build(project,catalogRows);
+    const result=D.build(project,catalogRows,{targetArchitecture:'x64'});
     if(result.issues.length)return result;
     return C.withDeploymentFiles(()=>{
       const online=D.onlineProject(project), base=S.baseState(online.base||{});

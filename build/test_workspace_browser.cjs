@@ -1610,6 +1610,9 @@ const server=http.createServer(async(req,res)=>{
     const teamsArchitecture=teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.architecture"]'),teamsAddin=teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.addin"]');
     assert.equal(await teamsArchitecture.inputValue(),'x64');
     assert.deepEqual(await teamsArchitecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['x64','x86','arm64']);
+    assert.equal(await teamsArchitecture.locator('option[value="arm64"]').isDisabled(),true);
+    assert.match(await teamsArchitecture.locator('option[value="arm64"]').textContent(),/not compatible with x64/);
+    assert.equal(await teamsArchitecture.locator('option[value="x86"]').isEnabled(),true);
     assert.equal(await teamsAddin.isChecked(),true);
     assert.equal(await teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.bootstrapper"],.appdetail,.option').count(),0);
     await checkAppDocumentation(teamsDialog,'microsoft-teams.md');
@@ -1635,15 +1638,20 @@ const server=http.createServer(async(req,res)=>{
     assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'stage').find(c=>c.name==='Add-OSDStageMicrosoftTeams').params),{Architecture:'x86',InstallMeetingAddin:false});
     await teamsCard.locator('[data-action="edit"]').click();
     await teamsDialog.waitFor();
-    await teamsArchitecture.selectOption('arm64');
+    await teamsArchitecture.selectOption('x64');
     await teamsAddin.check();
     await teamsDialog.locator('#app-save').click();
     await teamsDialog.waitFor({state:'hidden'});
-    assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'stage').find(c=>c.name==='Add-OSDStageMicrosoftTeams').params),{Architecture:'arm64',InstallMeetingAddin:true});
-    assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'prepare').find(c=>c.name==='Sync-OSDStageMicrosoftTeams').params),{Architecture:'arm64'});
+    assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'stage').find(c=>c.name==='Add-OSDStageMicrosoftTeams').params),{Architecture:'x64',InstallMeetingAddin:true});
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
-    assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageMicrosoftTeams -Architecture 'arm64' -InstallMeetingAddin:\$true/);
+    assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageMicrosoftTeams -InstallMeetingAddin:\$true/);
+    // Previously saved configurations must not silently export an incompatible script.
+    await page.evaluate(()=>{project.parts.apps.appOptions.MicrosoftTeams.architecture='arm64';renderReview();});
+    assert.equal(await page.locator('#review-output').isVisible(),false);
+    assert.match(await page.locator('#review-help').textContent(),/Microsoft Teams: ARM64 is not compatible with this x64 deployment/);
+    await page.evaluate(()=>{project.parts.apps.appOptions.MicrosoftTeams.architecture='x64';renderReview();});
+    await page.locator('#review-output').waitFor({state:'visible'});
     await page.locator('#choose-step').click();
     const teamsRow=cart.locator('li[data-selection-key="builtin:MicrosoftTeams"]');
     await teamsRow.locator('[data-remove-item]').click();
@@ -1677,6 +1685,7 @@ const server=http.createServer(async(req,res)=>{
       const architecture=dialog.locator('[data-field="appOptions.'+browser.id+'.architecture"]');
       assert.equal(await architecture.inputValue(),'x64');
       assert.deepEqual(await architecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),browser.architectures);
+      if(browser.architectures.includes('arm64'))assert.equal(await architecture.locator('option[value="arm64"]').isDisabled(),true);
       assert.equal(await dialog.locator('#appsettings [data-field]').count(),browser.fields);
       await checkAppDocumentation(dialog,browser.id==='GoogleChromeEnterprise'?'google-chrome.md':'mozilla-firefox.md');
       await checkFullWidthAppFields(dialog);
@@ -1771,6 +1780,8 @@ const server=http.createServer(async(req,res)=>{
       await dialog.waitFor();
       const choices=dialog.locator('[data-architecture-choice]');
       assert.deepEqual(await choices.evaluateAll(nodes=>nodes.map(el=>el.value)),['x86','x64','arm64']);
+      assert.equal(await dialog.locator('[data-architecture-choice][value="arm64"]').isDisabled(),true);
+      assert.equal(await dialog.locator('[data-architecture-choice][value="x86"]').isEnabled(),true);
       assert.deepEqual(await choices.evaluateAll(nodes=>nodes.filter(el=>el.checked).map(el=>el.value)),['x64']);
       await dialog.locator('[data-architecture-choice][value="x64"]').uncheck();
       assert.equal(await dialog.locator('#app-save').isDisabled(),true);
