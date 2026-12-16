@@ -459,13 +459,24 @@ const server=http.createServer(async(req,res)=>{
         const el=document.querySelector(selector),s=getComputedStyle(el),b=el.getBoundingClientRect();
         return [b.left+parseFloat(s.paddingLeft),b.right-parseFloat(s.paddingRight)];
       };
-      return {main:inset('main'),nav:inset('.nav-wrap'),footer:inset('.footer-main'),width:innerWidth,scrollWidth:document.documentElement.scrollWidth};
+      return {main:inset('main'),nav:inset('.nav-wrap'),footer:inset('.footer-main'),utility:inset('.footer-utility'),width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth};
     });
-    for(const width of [1366,768,390]){
+    for(const width of [1920,1366,1024,768,390,320]){
       await reference.setViewportSize({width,height:900});
       await compare.setViewportSize({width,height:900});
       await reference.goto(baseAddress+'index.html');
       const expected=await bounds(reference);
+      const gutter=width<=600?16:width<=850?24:32;
+      const inset=Math.max(gutter,(expected.width-1400)/2);
+      for(const section of ['main','nav','footer','utility']){
+        assert(Math.abs(expected[section][0]-inset)<1&&Math.abs(expected[section][1]-(expected.width-inset))<1,'Shared 1400px content shell and responsive gutters: '+JSON.stringify({width,inset,expected,section}));
+      }
+      const band=await reference.evaluate(()=>{
+        const section=document.querySelector('.home-capabilities').getBoundingClientRect();
+        const grid=document.querySelector('.home-capabilities .capability-grid').getBoundingClientRect();
+        return {left:section.left,right:section.right,gridLeft:grid.left,gridRight:grid.right};
+      });
+      assert(Math.abs(band.left)<1&&Math.abs(band.right-expected.width)<1&&Math.abs(band.gridLeft-inset)<1&&Math.abs(band.gridRight-(expected.width-inset))<1,'Full-bleed chapter aligned to the shared content: '+JSON.stringify({width,band,inset}));
       const homeSeparation=await reference.evaluate(()=>({gap:document.querySelector('.site-footer').getBoundingClientRect().top-document.querySelector('.home-main').getBoundingClientRect().bottom,bottomSpace:parseFloat(getComputedStyle(document.querySelector('.home-page .report-showcase')).paddingBottom),labels:[...document.querySelectorAll('.home-section .eyebrow')].map(e=>getComputedStyle(e).fontSize)}));
       assert(homeSeparation.gap>=-1&&homeSeparation.gap<=1&&homeSeparation.bottomSpace>=40,'Delivery report closes the homepage with comfortable space before the footer: '+JSON.stringify(homeSeparation));
       assert.equal(new Set(homeSeparation.labels).size,1,'Homepage section labels use the same scale');
@@ -478,7 +489,7 @@ const server=http.createServer(async(req,res)=>{
       });
       assert(footerLayout.links===11&&footerLayout.columnsAligned&&footerLayout.columnsDistinct&&footerLayout.fit&&footerLayout.externalIndicators===4,'Footer preserves every link in balanced columns: '+JSON.stringify(footerLayout));
       if(width<=850) assert(footerLayout.brandStacked,'Mobile and tablet footer show the brand above both navigation groups');
-      for(const path of ['get-started.html','guides.html','faq.html','report.html','catalog/index.html','workspace-preview/']){
+      for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','workspace-preview/']){
         await compare.goto(baseAddress+path);
         const actual=await bounds(compare);
         if(path==='report.html'){
@@ -489,7 +500,7 @@ const server=http.createServer(async(req,res)=>{
           assert(report.rows===4&&report.cards===3&&report.states===3&&report.access===2&&report.formats===2&&report.icons,JSON.stringify(report));
           assert(report.detail>=15.9&&report.metric>=15.9&&report.badge>=14.9&&report.copy>=16.9&&report.code>=14.9,JSON.stringify(report));
         }
-        for(const section of ['main','nav','footer']){
+        for(const section of ['main','nav','footer','utility']){
           for(let side=0;side<2;side++)assert(Math.abs(actual[section][side]-expected.main[side])<1,path+' '+width+' '+section+' '+JSON.stringify({expected,actual}));
         }
         // Verify expanded page panels use the content width, not the retired 960px cap.
