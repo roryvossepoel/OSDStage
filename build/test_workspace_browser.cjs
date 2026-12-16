@@ -535,6 +535,46 @@ const server=http.createServer(async(req,res)=>{
       assert(layout.fits&&layout.clipped.length===0&&layout.copyButtons.every(h=>h>=44),width+' report layout: '+JSON.stringify(layout));
     }
     await reportPage.close();
+    // Validate the actual standalone report, not only the website preview card.
+    const offline=await browser.newPage({viewport:{width:1366,height:900}});
+    const exampleUrl=baseAddress+'examples/DeliveryReport.html';
+    const requests=[];
+    offline.on('request',req=>requests.push(req.url()));
+    await offline.goto(exampleUrl);
+    const exampleTables=await offline.locator('table').allTextContents();
+    const reportTargets=[exampleUrl];
+    // Preview CI renders a fictional JSON report with the runtime generator.
+    if(process.env.OSDSTAGE_REPORT_GENERATED)reportTargets.push(require('node:url').pathToFileURL(process.env.OSDSTAGE_REPORT_GENERATED).href);
+    for(const target of reportTargets){
+      requests.length=0;
+      await offline.goto(target);
+      assert.deepEqual(await offline.locator('table').allTextContents(),exampleTables,'Runtime and sample table values must match');
+      for(const scheme of ['light','dark']){
+        await offline.emulateMedia({colorScheme:scheme});
+        for(const width of [1920,1366,1024,768,390,320]){
+          await offline.setViewportSize({width,height:900});
+          const result=await offline.evaluate(()=>{
+            const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
+            const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+            const bg=e=>{for(let n=e;n;n=n.parentElement){let c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]>=.99)return c}return [255,255,255]};
+            const selectors='h1,h1 span,h2,h3,p,.eyebrow,.brand,.header-label,.badge,.status,th,td,summary,.metric,.metric strong,dt,dd,.footer-links a';
+            const failures=[];const textNodes=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length);
+            for(const e of textNodes){const a=lum(rgb(getComputedStyle(e).color)),b=lum(bg(e)),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);if(ratio<4.5)failures.push([e.textContent,ratio])}
+            const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);
+            return {fits:document.documentElement.scrollWidth<=innerWidth+1,failures,count:textNodes.length,uniqueIds:new Set(ids).size===ids.length,tableMin:Math.min(...[...document.querySelectorAll('td')].map(e=>parseFloat(getComputedStyle(e).fontSize))),summaryMin:Math.min(...[...document.querySelectorAll('summary')].map(e=>e.getBoundingClientRect().height)),clipped:[...document.querySelectorAll('.metric,.execution-card,section.panel,details')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)};
+          });
+          assert(result.fits&&result.uniqueIds&&result.count>50&&result.failures.length===0&&result.tableMin>=16&&result.summaryMin>=44&&result.clipped.length===0,JSON.stringify({target,scheme,width,result}));
+        }
+      }
+      const disclosure=offline.locator('details.component-details').first();
+      await disclosure.locator('summary').click();
+      assert(await disclosure.getAttribute('open')!==null,'Component evidence must be expandable without scripts');
+      assert(requests.every(url=>url===target),'Standalone report must not load other resources: '+JSON.stringify(requests));
+      await offline.emulateMedia({colorScheme:'dark',media:'print'});
+      assert.equal(await offline.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)','Print stays light');
+      await offline.emulateMedia({media:'screen'});
+    }
+    await offline.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
     assert.equal(cardLayout.length,2);
     // Keep the full card clickable and its icon aligned with the top of the title.

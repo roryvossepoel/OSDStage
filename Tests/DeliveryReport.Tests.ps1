@@ -30,6 +30,27 @@ Describe 'Standalone delivery report' {
         $html | Should -Not -Match '<script|<link|<img'
         $result.Status | Should -Be 'Succeeded'
     }
+    It 'renders status text with safe fixed tones and preserves the offline contract' {
+        $report = New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report.Packages = @(
+            [pscustomobject]@{Id='Good';Status='Succeeded';RebootRequired=$true},
+            [pscustomobject]@{Id='Bad';Status='Failed';RebootRequired=$false},
+            [pscustomobject]@{Id='Skip';Status='Skipped'},
+            [pscustomobject]@{Id='Unexpected';Status='<script>bad</script>'}
+        )
+        $report.Checks = @([pscustomobject]@{Name='Failed check';Passed=$false;Detail='Review'})
+        $html = ConvertTo-OSDStageReportHtml $report
+        $html | Should -Match '<span class="status good">Succeeded</span>'
+        $html | Should -Match '<span class="status bad">Failed</span>'
+        $html | Should -Match '<span class="status warn">Skipped</span>'
+        $html | Should -Match '<span class="status warn">Yes</span>'
+        $html | Should -Match '<span class="status bad">No</span>'
+        $html | Should -Match '<span class="status neutral">&lt;script&gt;bad&lt;/script&gt;</span>'
+        $html | Should -Not -Match '<script|<link|<img'
+        $html | Should -Match 'prefers-color-scheme:dark'
+        $ids = @([regex]::Matches($html, ' id="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+        $ids.Count | Should -Be (@($ids | Select-Object -Unique).Count)
+    }
     It 'groups apps by recorded source in one card without guessing unknown sources' {
         $report = New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
         $report.Packages = @(

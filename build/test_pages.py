@@ -166,6 +166,13 @@ class PagesTests(unittest.TestCase):
         self.assertIs(data['SampleData'],True)
         self.assertEqual(data['Device']['ComputerName'],'EXAMPLE-PC')
         self.assertIn('Fictional example',html)
+        runtime=(ROOT/'Runtime/OSDStageDeliveryReport.ps1').read_text(encoding='utf-8-sig')
+        def styles(text):
+            return text.split('<style>',1)[1].split('</style>',1)[0].strip()
+        self.assertEqual(styles(runtime),styles(html), 'Example and runtime must share exactly the same offline CSS')
+        self.assertIn('prefers-color-scheme:dark',html)
+        self.assertIn('class="status good">Succeeded',html)
+        self.assertIn('class="status warn">Yes',html)
         self.assertNotIn('<script',html)
         self.assertNotIn('<link',html)
         self.assertIn(data['ReportId'],html)
