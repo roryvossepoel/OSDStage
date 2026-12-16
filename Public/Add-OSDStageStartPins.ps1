@@ -10,6 +10,7 @@ function Add-OSDStageStartPins {
     if (-not (Test-OSDStageWinPE)) { throw 'Stage desktop settings in WinPE after OSDCloud, not on the preparation PC.' }
     if ($PSCmdlet.ParameterSetName -eq 'Json') {
         $rawJson = Get-Content -LiteralPath $JsonPath -Raw -Encoding UTF8 -ErrorAction Stop
+        if ($rawJson -notmatch '^\s*\{') { throw 'Start JSON must contain a top-level object with a pinnedList array.' }
         $json = $rawJson | ConvertFrom-Json -ErrorAction Stop
         # PowerShell can accept repeated JSON properties by retaining only the last
         # value. Refuse ambiguous pin objects or application modes, including escaped keys.

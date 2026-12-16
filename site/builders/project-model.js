@@ -162,7 +162,7 @@ const Deployment = (() => {
       if (base.source === 'builtin') issues.push('Enable your repository and set its catalog URL in Deployment settings.');
       else if (apps && C.repos(apps).length && apps.catalog.trim() !== base.catalog.trim()) issues.push('Choose the same catalog URL in Apps and Deployment settings.');
     }
-    const blocks = [], repositoryGroups = new Map(), packageTypes = new Map();
+    const blocks = [], commandDescriptors = [], repositoryGroups = new Map(), packageTypes = new Map();
     for (const row of catalogRows) {
       if (row.status !== 'ready') continue;
       for (const id of [row.id, ...(row.aliases || [])]) packageTypes.set(id.toLowerCase(), row.type);
@@ -186,15 +186,19 @@ const Deployment = (() => {
         }
       }
       if (issues.length !== previousIssueCount) continue;
+      if (key !== 'apps') commandDescriptors.push(...B.commands(key, state));
       const block = key === 'apps' ? S.appCode(state, APPS, 'stage', scriptOptions) : B.generate(key, state, scriptOptions);
       blocks.push('# ' + title(key) + '\r\n' + block.trimEnd());
     }
+    const requiredParameters = C.requiredModuleParameters(commandDescriptors);
+    const compatibilityIssue = C.moduleCompatibilityIssue(base, requiredParameters);
+    if (compatibilityIssue) issues.push(compatibilityIssue);
     if (issues.length) return {issues, files, code:''};
-    const script = C.renderDeployment(base, blocks, compact);
+    const script = C.renderDeployment(base, blocks, compact, requiredParameters);
     const needsFilesRoot = files.some(f => !/^[a-z]:\\/i.test(f.path));
     const header = ['# WinPE · after Windows is applied, before the first reboot.', '& {', "$ErrorActionPreference = 'Stop'"];
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
-    return {issues, files, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
+    return {issues, files, requiredParameters, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
   return {types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
     build: (project, catalogRows = []) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows))};

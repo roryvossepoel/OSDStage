@@ -153,7 +153,7 @@
             '{"applyOnce":false,"pinnedList":[]}' | Set-Content $file
             (Add-OSDStageStartPins -JsonPath $file).ApplyOnce | Should -BeFalse
             { Add-OSDStageStartPins -JsonPath $file -ApplyOnce:$true } | Should -Throw '*conflicts*'
-            foreach ($json in @('{"applyOnce":"false","pinnedList":[]}','{"applyOnce":true,"applyOnce":false,"pinnedList":[]}','{"applyOnce":true,"apply\u004Fnce":false,"pinnedList":[]}','{"pinnedList":{}}','{"applyOnce":true}','{"pinnedList":[],"extra":1}')) {
+            foreach ($json in @('[{"pinnedList":[]}]','{"applyOnce":"false","pinnedList":[]}','{"applyOnce":true,"applyOnce":false,"pinnedList":[]}','{"applyOnce":true,"apply\u004Fnce":false,"pinnedList":[]}','{"pinnedList":{}}','{"applyOnce":true}','{"pinnedList":[],"extra":1}')) {
                 $json | Set-Content $file
                 { Add-OSDStageStartPins -JsonPath $file } | Should -Throw
             }

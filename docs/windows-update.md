@@ -46,6 +46,8 @@ Add-OSDStageWindowsUpdate -IncludeDrivers -DriverClass Networking,Sound,Video
 Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware
 ```
 
+The deployment Builder blocks `-ExcludeDriverClass` with a pinned Gallery version older than 1.0.1 and checks that the imported module exposes the parameter before staging. For source-build testing, choose the local 1.0.1 manifest.
+
 These are alternatives, not multiple update passes. Staging never updates the WinPE or
 preparation computer. Full Windows 11 25H2+ and native 64-bit SYSTEM are required
 at execution time. The existing launcher controls the first Windows boot.

@@ -325,16 +325,45 @@ const BuilderCore = (() => {
   if (compact) for (const [key, val] of Object.entries(defaults)) if (config[key] === val) delete config[key];
   return config;
  }
- function renderDeployment(s, blocks, compact) {
+ // Feature-specific requirements come from typed command descriptors, not
+ // from searching generated script text (which may contain literal file content).
+ function requiredModuleParameters(commands) {
+  const minimum={'Add-OSDStageStartPins':['ApplyOnce'],'Add-OSDStageWindowsUpdate':['ExcludeDriverClass']};
+  const requirements=[];
+  for(const command of commands){
+   for(const parameter of minimum[command.name]||[]){
+    if(own(command.params,parameter))requirements.push({command:command.name,parameter});
+   }
+  }
+  return requirements.filter((item,index)=>requirements.findIndex(x=>x.command===item.command&&x.parameter===item.parameter)===index);
+ }
+ function moduleCompatibilityIssue(base,requirements) {
+  if(!requirements.length||base.moduleSource!=='gallery'||base.moduleVersion==='current')return '';
+  const match=base.moduleVersion.match(/^(\d+)\.(\d+)\.(\d+)/);
+  if(!match)return ''; // Base validation reports malformed versions.
+  const [major,minor,patch]=match.slice(1).map(Number);
+  if(major>1||(major===1&&(minor>0||patch>=1)))return '';
+  return 'Selected Start pins or driver exclusion settings require OSDStage 1.0.1 or later. Choose a compatible Gallery version or a local 1.0.1 module in Deployment settings.';
+ }
+ function moduleCompatibilityChecks(requirements) {
+  return requirements.map(({command,parameter})=>{
+   const qualified='OSDStage\\'+command;
+   return "if (-not (Get-Command -Name "+ps(qualified)+" -ErrorAction Stop).Parameters.ContainsKey("+ps(parameter)+")) { throw "+ps(command+' -'+parameter+' requires OSDStage 1.0.1 or later. Import a compatible module before staging.')+" }";
+  });
+ }
+ function renderDeployment(s, blocks, compact, requirements=[]) {
   const config = deploymentConfiguration(s, compact);
   return [
-   ...deploymentSetup(s), ...importModule(s), '',
+   ...deploymentSetup(s), ...importModule(s), ...moduleCompatibilityChecks(requirements), '',
    line({name:'Set-OSDStageConfiguration',params:config}), '',
    blocks.join('\r\n\r\n'), '',
    line({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true}, s.windowsPath)
   ].join('\r\n');
  }
  function renderScript(s,apps,phase){const prep=phase==='prepare',q=commands(s,apps,phase);
+ const requirements=requiredModuleParameters(q);
+ const compatibilityIssue=moduleCompatibilityIssue(s,requirements);
+ if(compatibilityIssue)throw Error(compatibilityIssue);
  const conf=moduleConfiguration(s,prep);
  const a=s.baseOnly?["# === BEGIN SESSION PREPARATION ===", "# Remove this section if your session is already prepared.", "Write-Host \"Setting the session execution policy to RemoteSigned.\"", "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force", "", "Write-Host \"Enabling TLS 1.2.\"", "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12", "", "Write-Host \"Installing NuGet provider.\"", "Install-PackageProvider -Name NuGet -Scope CurrentUser -Force -ErrorAction Stop |", "    ForEach-Object { Write-Host \"NuGet version: $($_.Version)\" }", "", "Write-Host \"Trusting PSGallery for the current user.\"", "Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction Stop", "# === END SESSION PREPARATION ===", "", "# Install and import OSDStage."]:['#requires -Version 5.1','#requires -RunAsAdministrator',`# ${prep?'Prepare the USB cache on a full Windows PC.':'Run in WinPE after OSDCloud, before the first Windows boot.'}`,"$ErrorActionPreference = 'Stop'",''];
  if(!s.baseOnly&&s.moduleSource!=='local')a.push("Install-PackageProvider -Name NuGet -Scope CurrentUser -Force -ErrorAction Stop | ForEach-Object { Write-Host \"NuGet provider installed. Version: $($_.Version).\" }");
@@ -342,6 +371,7 @@ const BuilderCore = (() => {
  const moduleLines = importModule(s);
  if (moduleLines.length === 2) moduleLines.splice(1, 0, '', 'Write-Host "Importing OSDStage."');
  a.push(...moduleLines);
+ a.push(...moduleCompatibilityChecks(requirements));
  a.push("Get-Module -Name OSDStage | ForEach-Object { Write-Host \"OSDStage version: $($_.Version)\" }");
  a.push('','# Configure OSDStage.',s.baseOnly?['Set-OSDStageConfiguration',...Object.entries(conf).map(([k,v])=>'   '+line({name:'',params:{[k]:v}}))].join(' `\r\n'):line({name:'Set-OSDStageConfiguration',params:conf}));
  if(!prep&&repos(s).length)a.push('','# Check all selected repository packages before staging.',line({name:'Test-OSDStageRepositoryAvailability',params:{Name:repos(s).map(p=>p.id),SkipCacheRefresh:s.skipRefresh||s.mode==='offline',ThrowOnFailure:true},dest:true},s.windowsPath));
@@ -522,6 +552,6 @@ const BuilderCore = (() => {
  function validateOptions(s,apps){const errors=[];for(const a of selected(s,apps))for(const d of APP_OPTIONS[a.Id]||[]){const v=s.appOptions[a.Id]?.[d.key];if((a.Id==='ZoomWorkplace'&&['sso','config','recommend'].includes(d.key))||(a.Id==='CiscoWebex'&&['email','msi'].includes(d.key))){const message=a.Id==='ZoomWorkplace'?zoomOptionError(d.key,v):webexOptionError(d.key,v);if(message)errors.push({step:1,message:a.DisplayName+': '+d.label+' — '+message});continue;}let bad=typeof v!==typeof d.default;if(d.values&&!d.values.includes(v))bad=true;if(d.kind==='number'&&(!Number.isInteger(v)||v<1||v>120))bad=true;if(d.kind==='url'&&v){try{url(v)}catch{bad=true}}if(d.kind==='json'&&v){try{const obj=JSON.parse(v);if(!obj||Array.isArray(obj)||typeof obj!=='object'||Object.entries(obj).some(([k,v])=>!k.trim()||!['string','number','boolean'].includes(typeof v)||typeof v==='number'&&!Number.isFinite(v)))bad=true}catch{bad=true}}if(bad)errors.push({step:1,message:a.DisplayName+': invalid '+d.label+'.'});}return errors;}
  const appDocumentation={"Microsoft365Apps":"microsoft-365-apps.md","MicrosoftTeams":"microsoft-teams.md","AdobeAcrobatUnified":"adobe-acrobat.md","GoogleChromeEnterprise":"google-chrome.md","MozillaFirefoxEnterprise":"mozilla-firefox.md","CiscoWebex":"cisco-webex.md","ZoomWorkplace":"zoom-workplace.md","7Zip":"7zip.md","VisualStudioCode":"visual-studio-code.md","VisualCRedist":"runtime-prerequisites.md","DotNetRuntime":"runtime-prerequisites.md","DotNetStandaloneRuntime":"runtime-prerequisites.md","DotNetDesktopRuntime":"runtime-prerequisites.md","MicrosoftCompanyPortal":"microsoft-company-portal.md","CMTraceOpen":"cmtrace-open.md"};
  function appDocumentationUrl(id,repository=false){const file=repository?'repository.md':own(appDocumentation,id)?appDocumentation[id]:'built-in-apps.md';return 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+file;}
- return {normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
+ return {requiredModuleParameters,moduleCompatibilityIssue,moduleCompatibilityChecks,normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=BuilderCore;

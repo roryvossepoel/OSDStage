@@ -68,3 +68,51 @@ test('both deployment generators include inline Wi-Fi credentials only in the st
 const out=path.join(root,'dist','workspace-code-tests');
 fs.mkdirSync(out,{recursive:true});
 for(const [name,code] of [['office.ps1',result.code],['mixed.ps1',mixed.code],['long.ps1',long],['wifi.ps1',wifi.code]])if(code)fs.writeFileSync(path.join(out,name),'\ufeff'+code);
+const featureParts={startmenu:{startMode:'pins',startPins:[],startApplyMode:'recurring'},updates:{drivers:true,driverClassMode:'exclude',driverClasses:'Firmware',scanOnly:true}};
+context.featureProject={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:featureParts};
+test('new module parameters cannot be exported with a pinned incompatible Gallery version',()=>{
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const incompatible=evaluate(build+'(featureProject)');
+  assert.equal(incompatible.code,'');
+  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.0\.1 or later/);
+ }
+ // Existing defaults and inclusion filters continue to work with 1.0.0.
+ context.legacyProject={base:context.featureProject.base,parts:{startmenu:{startMode:'pins',startPins:[]},updates:{drivers:true,driverClassMode:'include',driverClasses:'Sound'}}};
+ assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(legacyProject)').issues),[]);
+ assert.doesNotMatch(evaluate('WorkspaceCode.build(legacyProject)').code,/Verify module compatibility|ContainsKey\('ApplyOnce'\)|ContainsKey\('ExcludeDriverClass'\)/);
+});
+test('both deployment exporters guard the actual imported module before staging preview-only features',()=>{
+ for(const base of [{moduleSource:'gallery',moduleVersion:'current'},{moduleSource:'gallery',moduleVersion:'1.0.1-preview1'},{moduleSource:'gallery',moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+  context.compatibleProject={base,parts:context.featureProject.parts};
+  for(const build of ['Deployment.build','WorkspaceCode.build']){
+   const got=evaluate(build+'(compatibleProject)');
+   assert.deepEqual(Array.from(got.issues),[]);
+   const first=got.code.indexOf("ContainsKey('ApplyOnce')");
+   const second=got.code.indexOf("ContainsKey('ExcludeDriverClass')");
+   assert(first>got.code.indexOf('Import-Module'));
+   assert(second>got.code.indexOf('Import-Module'));
+   assert(first<got.code.indexOf('Set-OSDStageConfiguration'));
+   assert(second<got.code.indexOf('Set-OSDStageConfiguration'));
+   assert.match(got.code,/-ApplyOnce:\$false/);
+   assert.match(got.code,/-ExcludeDriverClass @\('Firmware'\)/);
+   assert.match(got.code,/Get-Command -Name 'OSDStage\\Add-OSDStageStartPins'/);
+  }
+  const fixture=evaluate('WorkspaceCode.build(compatibleProject)').code;
+  fs.writeFileSync(path.join(out,'module-compatibility.ps1'),'\ufeff'+fixture);
+ }
+});
+test('explicit external Start mode requires a compatible module even when applying once',()=>{
+ context.externalStart={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:{startmenu:{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'once'}}};
+ assert.match(evaluate('WorkspaceCode.build(externalStart)').issues.join(' '),/require OSDStage 1\.0\.1/);
+ context.externalStart.parts.startmenu.startApplyMode='auto';
+ assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(externalStart)').issues),[]);
+});
+test('the full legacy script generator also checks feature compatibility before staging',()=>{
+ const settings={...context.featureProject.parts.startmenu,...context.featureProject.parts.updates,startEnabled:true,updates:true,moduleVersion:'1.0.0'};
+ context.legacySettings=settings;
+ assert.throws(()=>evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")'),/require OSDStage 1\.0\.1/);
+ context.legacySettings.moduleVersion='1.0.1';
+ const script=evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")');
+ assert(script.indexOf("ContainsKey('ApplyOnce')")<script.indexOf('Set-OSDStageConfiguration'));
+ assert(script.indexOf("ContainsKey('ExcludeDriverClass')")<script.indexOf('Set-OSDStageConfiguration'));
+});
