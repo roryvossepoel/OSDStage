@@ -486,7 +486,7 @@ const server=http.createServer(async(req,res)=>{
             return {rows:document.querySelectorAll('.report-preview-row').length,detail:minFont('.report-preview-row small'),metric:minFont('.report-preview-metrics span'),badge:minFont('.report-pill'),copy:minFont('.report-content article p:not(.eyebrow),.report-status-grid article p'),code:minFont('.report-access-item pre code'),cards:document.querySelectorAll('.report-content article').length,states:document.querySelectorAll('.report-status-grid article').length,access:document.querySelectorAll('.report-access-item').length,formats:document.querySelectorAll('.report-formats article').length,icons:[...document.querySelectorAll('.report-card-category img')].every(e=>e.complete&&e.naturalWidth>0)};
           });
           assert(report.rows===4&&report.cards===3&&report.states===3&&report.access===2&&report.formats===2&&report.icons,JSON.stringify(report));
-          assert(report.detail>=14&&report.metric>=14&&report.badge>=13&&report.copy>=15.9&&report.code>=14,JSON.stringify(report));
+          assert(report.detail>=15.9&&report.metric>=15.9&&report.badge>=14.9&&report.copy>=16.9&&report.code>=14.9,JSON.stringify(report));
         }
         for(const section of ['main','nav','footer']){
           for(let side=0;side<2;side++)assert(Math.abs(actual[section][side]-expected.main[side])<1,path+' '+width+' '+section+' '+JSON.stringify({expected,actual}));
@@ -503,6 +503,38 @@ const server=http.createServer(async(req,res)=>{
       }
     }
     await reference.close();await compare.close();
+    // The report page has its own accessible palette, including syntax tokens.
+    const reportPage=await browser.newPage({viewport:{width:1366,height:900}});
+    await reportPage.goto(baseAddress+'report.html');
+    for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
+      await reportPage.emulateMedia({colorScheme:scheme});
+      await reportPage.locator('[data-theme-mode="'+preference+'"]').evaluate(el=>el.click());
+      const palette=await reportPage.evaluate(()=>{
+        const rgb=value=>(value.match(/[\d.]+/g)||[]).map(Number);
+        const luminance=color=>color.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+        const background=el=>{
+          for(let node=el;node;node=node.parentElement){
+            if(node.matches('.report-status-section,.report-access'))return rgb(getComputedStyle(node,'::before').backgroundColor);
+            const c=rgb(getComputedStyle(node).backgroundColor);
+            if(c.length===3||(c.length===4&&c[3]>=.99))return c;
+          }
+          return [255,255,255];
+        };
+        const selectors=['.report-showcase-copy h1 span','.report-showcase-copy>p','.report-preview-heading>span','.report-preview-body .preview-label','.report-preview h2','.report-preview-note','.report-preview-metrics strong','.report-preview-metrics span','.report-preview-row>span','.report-preview-row small','.report-preview-link','.report-status-section>h2','.report-status-section>p','.report-status-grid h3','.report-status-grid p','.report-pill','.report-content h3','.report-content article p','.report-access-copy h3','.report-access-copy p','.report-access-item .code-heading span','.report-access-item .copy-code','.report-access-item pre code','.report-access-item pre code [class^="ps-"]','.report-context>p','.report-formats .text-link'];
+        const nodes=[...new Set(selectors.flatMap(q=>[...document.querySelectorAll(q)]))];
+        return {count:nodes.length,failures:nodes.map(el=>{const fg=rgb(getComputedStyle(el).color),bg=background(el),a=luminance(fg),b=luminance(bg);return {text:el.textContent.trim().slice(0,85),fg,bg,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>!(x.ratio>=4.5)),codeTokens:document.querySelectorAll('.report-access-item pre code [class^="ps-"]').length};
+      });
+      assert(palette.count>40&&palette.codeTokens>10&&palette.failures.length===0,preference+'/'+scheme+' contrast: '+JSON.stringify(palette));
+    }
+    for(const width of [1920,1366,1024,768,390,320]){
+      await reportPage.setViewportSize({width,height:900});
+      const layout=await reportPage.evaluate(()=>{
+        const elements=[...document.querySelectorAll('.report-preview,.report-preview-row,.report-preview-metrics,.report-preview-metrics>div,.report-features article,.report-status-grid article,.report-access-item,.report-access-item .code-block,.report-context')];
+        return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:elements.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.tagName),copyButtons:[...document.querySelectorAll('.report-access-item .copy-code')].map(e=>e.getBoundingClientRect().height),metrics:[...document.querySelectorAll('.report-preview-metrics>div')].map(e=>e.getBoundingClientRect().width),heading:getComputedStyle(document.querySelector('.report-preview h2')).fontSize};
+      });
+      assert(layout.fits&&layout.clipped.length===0&&layout.copyButtons.every(h=>h>=44),width+' report layout: '+JSON.stringify(layout));
+    }
+    await reportPage.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
     assert.equal(cardLayout.length,2);
     // Keep the full card clickable and its icon aligned with the top of the title.
