@@ -188,6 +188,59 @@ Describe 'Conservative Windows Update selection and execution' {
         $u=New-TestUpdate;$u.AutoSelectOnWebSites=$false
         (Get-OSDStageWindowsUpdateSelection $u $true).Reason | Should -Be NotAutomatic
     }
+    It 'excludes exact driver classes with case-insensitive matches, including bundled members' {
+        $firmware=New-TestUpdate -Type 2 -Category 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0'
+        $firmware.DriverClass='Firmware'
+        (Get-OSDStageWindowsUpdateSelection $firmware $true -ExcludeDriverClass @('firmware','FIRMWARE')).Reason | Should -Be DriverClassExcluded
+        $parent=New-TestUpdate -Type 2 -Category 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0'
+        $parent.DriverClass='FutureHardware'
+        (Get-OSDStageWindowsUpdateSelection $parent $true -ExcludeDriverClass Firmware).Selected | Should -BeTrue
+        $parent.BundledUpdates=@($firmware)
+        $decision=Get-OSDStageWindowsUpdateSelection $parent $true -ExcludeDriverClass Firmware
+        $decision.Reason | Should -Be 'BundleRejected: DriverClassExcluded'
+        $decision.BundleDecisions[0].Reason | Should -Be DriverClassExcluded
+        $parent.BundledUpdates=@();$parent.DriverClass=''
+        (Get-OSDStageWindowsUpdateSelection $parent $true -ExcludeDriverClass Firmware).Reason | Should -Be DriverClassMissing
+        (Get-OSDStageWindowsUpdateSelection (New-TestUpdate) $true -ExcludeDriverClass Firmware).Selected | Should -BeTrue
+    }
+    It 'rejects invalid exclusion policies and keeps scan and install selection identical' {
+        $invalid=@(
+            @{Include=$false;Exclude=@('Firmware');Allow=@()},
+            @{Include=$true;Exclude=@();Allow=@()},
+            @{Include=$true;Exclude=@('');Allow=@()},
+            @{Include=$true;Exclude=@('Firm*');Allow=@()},
+            @{Include=$true;Exclude=@(' Firmware');Allow=@()},
+            @{Include=$true;Exclude=@(123);Allow=@()},
+            @{Include=$true;Exclude='Firmware';Allow=@()},
+            @{Include=$true;Exclude=@('Firmware');Allow=@('Sound')}
+        )
+        foreach ($case in $invalid) {
+            $c=$script:config.PSObject.Copy();$c.IncludeDrivers=$case.Include
+            $c | Add-Member NoteProperty DriverClass $case.Allow
+            $c | Add-Member NoteProperty ExcludeDriverClass $case.Exclude
+            { Assert-OSDStageWindowsUpdateConfiguration $c } | Should -Throw
+        }
+        $script:config.IncludeDrivers=$true
+        $script:config | Add-Member NoteProperty ExcludeDriverClass @('Firmware','firmware')
+        $firmware=New-TestUpdate -Title 'Firmware update' -Type 2 -Category 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0'
+        $firmware.DriverClass='Firmware'
+        $future=New-TestUpdate -Title 'Future class driver' -Type 2 -Category 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0'
+        $future.DriverClass='FutureHardware'
+        $script:updates=@($script:update,$firmware,$future)
+        $script:config.ScanOnly=$true
+        $scan=Invoke-OSDStageWindowsUpdateConfiguration $script:config
+        $scan.DriverClassMode | Should -Be Exclude
+        @($scan.ExcludeDriverClass).Count | Should -Be 1
+        $scan.SelectionPolicy | Should -Be QualityAndDriversV6
+        $scan.Items[1].SelectionReason | Should -Be DriverClassExcluded
+        $scan.SelectedCount | Should -Be 2
+        $script:installOrder.Count | Should -Be 0
+        $script:config.ScanOnly=$false
+        $install=Invoke-OSDStageWindowsUpdateConfiguration $script:config
+        @($install.Items | ForEach-Object SelectionReason) | Should -Be @($scan.Items | ForEach-Object SelectionReason)
+        $install.SelectedCount | Should -Be 2
+        @($script:installOrder) | Should -Be @('Beveiligingsupdate','Future class driver')
+    }
     It 'allows normal NET Updates and rollups but excludes previews and feature packs' {
         foreach ($category in @('cd5ffd1e-e932-4e3a-bf74-18bf0b1bbd83','28bc880e-0592-4cbf-8f95-c79b17911d5f')) {
             $u=New-TestUpdate -Title '.NET cumulative update' -Category $category
@@ -467,7 +520,15 @@ Describe 'Conservative Windows Update selection and execution' {
             $c=Join-Path $stage 'BuiltIn/WindowsUpdate/config.json'
             (Get-Content $c -Raw | ConvertFrom-Json).ScanOnly | Should -BeTrue
             @((Get-Content $c -Raw | ConvertFrom-Json).DriverClass) | Should -Be @('Networking','Sound')
-            { Add-OSDStageWindowsUpdate -WindowsPath $target -DriverClass Sound } | Should -Throw '*requires*'
+            { Add-OSDStageWindowsUpdate -WindowsPath $target -DriverClass Sound } | Should -Throw '*require*'
+            { Add-OSDStageWindowsUpdate -WindowsPath $target -ExcludeDriverClass Firmware } | Should -Throw '*require*'
+            { Add-OSDStageWindowsUpdate -WindowsPath $target -IncludeDrivers -DriverClass Sound -ExcludeDriverClass Firmware } | Should -Throw '*exclusive*'
+            { Add-OSDStageWindowsUpdate -WindowsPath $target -IncludeDrivers -ExcludeDriverClass @() } | Should -Throw
+            Add-OSDStageWindowsUpdate -WindowsPath $target -ScanOnly -IncludeDrivers -ExcludeDriverClass Firmware,firmware | Out-Null
+            $exclusion=Get-Content $c -Raw | ConvertFrom-Json
+            @($exclusion.DriverClass).Count | Should -Be 0
+            @($exclusion.ExcludeDriverClass).Count | Should -Be 1
+            $exclusion.ExcludeDriverClass[0] | Should -Be Firmware
             $check=Test-OSDStageDeployment -WindowsPath $target -ThrowOnFailure
             $check.Valid | Should -BeTrue
             $check.NetworkRequired | Should -BeTrue

@@ -2,6 +2,9 @@
 
 ## 1.0.1 (unreleased)
 
+- Add opt-in recurring Start pins via `-ApplyOnce:$false` or Boolean `applyOnce: false` in imported JSON. Preserve one-time defaults and existing staged configurations; record policy mode without claiming a verified rendered layout (#236).
+- Add explicit `-ExcludeDriverClass` for Windows Update and diagnostics. Exact case-insensitive filtering retains other eligible and future classes; preserves safety checks, records exclusion decisions and does not guarantee absence of embedded firmware logic (#237). Both new modes require physical acceptance.
+
 - Validation source build (1.0.1-preview1); not published to PowerShell Gallery. Physical WinPE/SetupComplete acceptance for the new variants remains pending.
 - Present consistent built-in acquisition outcomes, warn about optional cache media, and show a readable staging validation summary.
 - Update the generated offline HTML delivery report with the current OSDStage mark, improved typography, responsive/light/dark/print styling, accessible navigation and escaped status indicators. Structured JSON and offline operation are unchanged.

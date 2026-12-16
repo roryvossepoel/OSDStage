@@ -13,11 +13,20 @@ function Assert-OSDStageWindowsUpdateConfiguration {
         $Configuration.TimeoutMinutes -lt 5 -or $Configuration.TimeoutMinutes -gt 180) {
         throw 'Invalid Windows Update configuration.'
     }
+    $classes=@()
     if ($Configuration.PSObject.Properties.Name -contains 'DriverClass') {
         $classes=@($Configuration.DriverClass)
         if (($classes.Count -gt 0 -and -not $Configuration.IncludeDrivers) -or
             @($classes | Where-Object { $_ -isnot [string] -or [string]::IsNullOrWhiteSpace($_) -or $_ -match '[*?\[\]]' }).Count -gt 0) {
             throw 'DriverClass must contain exact, nonempty WUA class names and requires IncludeDrivers.'
+        }
+    }
+    if ($Configuration.PSObject.Properties.Name -contains 'ExcludeDriverClass') {
+        $excluded=@($Configuration.ExcludeDriverClass)
+        if (-not $Configuration.IncludeDrivers -or $classes.Count -gt 0 -or
+            $Configuration.ExcludeDriverClass -isnot [System.Collections.IList] -or $excluded.Count -eq 0 -or
+            @($excluded | Where-Object { $_ -isnot [string] -or [string]::IsNullOrWhiteSpace($_) -or $_ -ne $_.Trim() -or $_.Length -gt 256 -or $_ -match '[\x00-\x1f*?\[\],;]' }).Count -gt 0) {
+            throw 'ExcludeDriverClass requires IncludeDrivers and a nonempty array of exact WUA class names; it cannot be combined with DriverClass.'
         }
     }
 }
@@ -55,7 +64,7 @@ function Assert-OSDStageWindowsUpdateContext {
 
 function Get-OSDStageWindowsUpdateSelection {
     param([Parameter(Mandatory)]$Update,[bool]$IncludeDrivers=$false,[int]$Depth=0,
-        [string[]]$ParentSoftwareClassifications=@(),[string[]]$DriverClass=@())
+        [string[]]$ParentSoftwareClassifications=@(),[string[]]$DriverClass=@(),[string[]]$ExcludeDriverClass=@())
     # Category IDs are language independent. Root updates require their own
     # classification. Unclassified software members can use a checked software
     # parent's classification; explicit disallowed metadata is never overridden.
@@ -106,10 +115,11 @@ function Get-OSDStageWindowsUpdateSelection {
         }
         elseif ([int]$Update.Type -eq 2) {
             # Explicit opt-in includes ALL WUA driver classes, including firmware.
-            # An optional exact-name allowlist narrows root and member offers.
+            # Exact-name inclusion or exclusion narrows root and member offers.
             # Hardware IDs and titles are evidence, not a home-grown PnP ranker.
             if ([string]::IsNullOrWhiteSpace([string]$Update.DriverClass)) { throw 'DriverClassMissing' }
             if ($DriverClass.Count -gt 0 -and [string]$Update.DriverClass -notin $DriverClass) { throw 'DriverClassNotIncluded' }
+            if ($ExcludeDriverClass.Count -gt 0 -and [string]$Update.DriverClass -in $ExcludeDriverClass) { throw 'DriverClassExcluded' }
             if ($categories.Count -eq 0 -or @($categories | Where-Object { $_ -ne 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0' }).Count -gt 0) { throw 'DriverClassificationNotAllowed' }
         }
         else { throw 'UpdateTypeNotAllowed' }
@@ -118,7 +128,7 @@ function Get-OSDStageWindowsUpdateSelection {
         if ([int]$Update.Type -eq 1) { $childClassifications=@($effectiveCategories) }
         $bundleRejection=$null
         foreach ($child in $Update.BundledUpdates) {
-            $decision=Get-OSDStageWindowsUpdateSelection -Update $child -IncludeDrivers $IncludeDrivers -Depth ($Depth+1) -ParentSoftwareClassifications $childClassifications -DriverClass $DriverClass
+            $decision=Get-OSDStageWindowsUpdateSelection -Update $child -IncludeDrivers $IncludeDrivers -Depth ($Depth+1) -ParentSoftwareClassifications $childClassifications -DriverClass $DriverClass -ExcludeDriverClass $ExcludeDriverClass
             $bundleDecisions.Add([pscustomobject]@{
                 UpdateId=[string]$child.Identity.UpdateID;Title=[string]$child.Title;Type=[int]$child.Type
                 DriverClass=$(if ([int]$child.Type -eq 2) { [string]$child.DriverClass } else { $null })
@@ -141,11 +151,11 @@ function Get-OSDStageWindowsUpdateSelection {
 }
 
 function Get-OSDStageWindowsUpdateSelections {
-    param([AllowEmptyCollection()][object[]]$Updates,[bool]$IncludeDrivers=$false,[string[]]$DriverClass=@())
+    param([AllowEmptyCollection()][object[]]$Updates,[bool]$IncludeDrivers=$false,[string[]]$DriverClass=@(),[string[]]$ExcludeDriverClass=@())
     # Do not discard distinct updates just because their hardware IDs match.
     # Keep WUA identities and delegate installation to WUA; no version/title sorting.
     foreach ($update in $Updates) {
-        [pscustomobject]@{Update=$update;Decision=(Get-OSDStageWindowsUpdateSelection -Update $update -IncludeDrivers $IncludeDrivers -DriverClass $DriverClass)}
+        [pscustomobject]@{Update=$update;Decision=(Get-OSDStageWindowsUpdateSelection -Update $update -IncludeDrivers $IncludeDrivers -DriverClass $DriverClass -ExcludeDriverClass $ExcludeDriverClass)}
     }
 }
 
@@ -239,6 +249,10 @@ function Invoke-OSDStageWindowsUpdateConfiguration {
     Assert-OSDStageWindowsUpdateConfiguration $Configuration
     $driverClasses=@()
     if ($Configuration.PSObject.Properties.Name -contains 'DriverClass') { $driverClasses=@($Configuration.DriverClass) }
+    $excludedClasses=@()
+    if ($Configuration.PSObject.Properties.Name -contains 'ExcludeDriverClass') { $excludedClasses=@($Configuration.ExcludeDriverClass | Sort-Object -Unique) }
+    $driverClassMode=if (-not $Configuration.IncludeDrivers) {'Disabled'} elseif ($excludedClasses.Count) {'Exclude'} elseif ($driverClasses.Count) {'Include'} else {'All'}
+    $selectionPolicy=if ($excludedClasses.Count) {'QualityAndDriversV6'} else {'QualityAndDriversV5'}
     $previousLogPath=$script:OSDStageWindowsUpdateLogPath
     $resolvedResult=[Environment]::ExpandEnvironmentVariables([string]$Configuration.ResultPath)
     $script:OSDStageWindowsUpdateLogPath=[IO.Path]::ChangeExtension($resolvedResult,'.log')
@@ -248,7 +262,7 @@ function Invoke-OSDStageWindowsUpdateConfiguration {
     $report=[ordered]@{
         SchemaVersion=2;DeploymentId=[string]$Configuration.DeploymentId
         Phase=$(if ($OobeTest) {'ManualOobeTest'} else {'LastWithinSetupComplete'});Status='Running';Outcome='Running';ScanOnly=$Configuration.ScanOnly
-        IncludeDrivers=$Configuration.IncludeDrivers;DriverClass=$driverClasses;Source='PolicyDefault';SelectionPolicy='QualityAndDriversV5'
+        IncludeDrivers=$Configuration.IncludeDrivers;DriverClass=$driverClasses;ExcludeDriverClass=$excludedClasses;DriverClassMode=$driverClassMode;Source='PolicyDefault';SelectionPolicy=$selectionPolicy
         StartedAtUtc=[DateTime]::UtcNow.ToString('o');CompletedAtUtc=$null;DurationSeconds=0
         LogPath=$script:OSDStageWindowsUpdateLogPath
         ReleaseBefore=$null;ReleaseAfter=$null;ReleaseUnchanged=$null
@@ -273,7 +287,7 @@ function Invoke-OSDStageWindowsUpdateConfiguration {
         $report.FoundCount=$candidates.Count
         $selected=[Collections.Generic.List[object]]::new()
         $items=[Collections.Generic.List[object]]::new()
-        foreach ($candidate in @(Get-OSDStageWindowsUpdateSelections -Updates $candidates -IncludeDrivers $Configuration.IncludeDrivers -DriverClass $driverClasses)) {
+        foreach ($candidate in @(Get-OSDStageWindowsUpdateSelections -Updates $candidates -IncludeDrivers $Configuration.IncludeDrivers -DriverClass $driverClasses -ExcludeDriverClass $excludedClasses)) {
             $update=$candidate.Update;$decision=$candidate.Decision
             $item=[pscustomobject]@{
                 UpdateId=[string]$update.Identity.UpdateID;Revision=$update.Identity.RevisionNumber

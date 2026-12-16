@@ -21,7 +21,7 @@ const Deployment = (() => {
         // Keep invalid/empty legacy configurations visible to validation.
         if(!operations.length)parts.filesystem=item;
       }else if(key==='desktop'&&!input.startmenu&&!input.taskbar){
-        if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
+        if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startApplyMode:item.startApplyMode||'auto',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
         if(item.taskbarEnabled)parts.taskbar={taskbarEnabled:true,taskbarPins:item.taskbarPins||[]};
         if(!item.startEnabled&&!item.taskbarEnabled)parts.desktop=item;
       }else parts[key]=key==='apps'?C.normalizeRuntimeSelection(item):item;

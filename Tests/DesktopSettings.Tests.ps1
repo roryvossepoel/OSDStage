@@ -1,4 +1,4 @@
-﻿Describe 'One-time Windows desktop configuration' {
+﻿Describe 'Windows desktop configuration' {
     BeforeAll {
         $script:root=Split-Path $PSScriptRoot -Parent
         Import-Module (Join-Path $script:root 'OSDStage.psd1') -Force
@@ -138,7 +138,7 @@
             { Add-OSDStageStartPins -Pins @() -WindowsPath $target } | Should -Throw '*not an intact*'
         }
     }
-    It 'imports supported Start JSON, normalizes applyOnce, and rejects recurring configuration' {
+    It 'supports explicit recurring Start pins and rejects conflicting or invalid JSON' {
         InModuleScope OSDStage {
             Mock Test-OSDStageWinPE { $true }
             Mock Save-OSDStageDesktopStaging { param($Operation) $Operation }
@@ -147,11 +147,29 @@
             $op=Add-OSDStageStartPins -JsonPath $file
             $op.Kind | Should -Be StartPins
             @($op.Pins).Count | Should -Be 0
-            foreach ($json in @('{"applyOnce":false,"pinnedList":[]}','{"pinnedList":{}}','{"applyOnce":true}','{"pinnedList":[],"extra":1}')) {
+            $op.ApplyOnce | Should -BeTrue
+            (Add-OSDStageStartPins -Pins @() -ApplyOnce:$false).ApplyOnce | Should -BeFalse
+            (Add-OSDStageStartPins -JsonPath $file -ApplyOnce:$false).ApplyOnce | Should -BeFalse
+            '{"applyOnce":false,"pinnedList":[]}' | Set-Content $file
+            (Add-OSDStageStartPins -JsonPath $file).ApplyOnce | Should -BeFalse
+            { Add-OSDStageStartPins -JsonPath $file -ApplyOnce:$true } | Should -Throw '*conflicts*'
+            foreach ($json in @('{"applyOnce":"false","pinnedList":[]}','{"applyOnce":true,"applyOnce":false,"pinnedList":[]}','{"applyOnce":true,"apply\u004Fnce":false,"pinnedList":[]}','{"pinnedList":{}}','{"applyOnce":true}','{"pinnedList":[],"extra":1}')) {
                 $json | Set-Content $file
                 { Add-OSDStageStartPins -JsonPath $file } | Should -Throw
             }
         }
+    }
+    It 'validates the Start mode without changing legacy or Taskbar contracts' {
+        { Assert-OSDStageDesktopOperation ([pscustomobject]@{Kind='StartPins';Pins=@()}) } | Should -Not -Throw
+        { Assert-OSDStageDesktopOperation ([pscustomobject]@{Kind='StartPins';Pins=@();ApplyOnce=$false}) } | Should -Not -Throw
+        { Assert-OSDStageDesktopOperation ([pscustomobject]@{Kind='StartPins';Pins=@();ApplyOnce='false'}) } | Should -Throw
+        { Assert-OSDStageDesktopOperation ([pscustomobject]@{Kind='StartPins';Pins=@();ApplyOnce=$null}) } | Should -Throw
+        { Assert-OSDStageDesktopOperation ([pscustomobject]@{Kind='TaskbarPins';Pins=@();ApplyOnce=$false}) } | Should -Throw
+        Mock Set-OSDStageStartPinsConfiguration { [pscustomobject]@{ApplyOnce=$ApplyOnce} }
+        $config=[pscustomobject]@{SchemaVersion=2;DeploymentId=[guid]::NewGuid().Guid;ResultPath='C:\result.json';Operations=@([pscustomobject]@{Kind='StartPins';Pins=@()})}
+        (Invoke-OSDStageDesktopConfiguration $config).Items[0].Detail.ApplyOnce | Should -BeTrue
+        $config.Operations[0] | Add-Member NoteProperty ApplyOnce $false
+        (Invoke-OSDStageDesktopConfiguration $config).Items[0].Detail.ApplyOnce | Should -BeFalse
     }
     It 'rejects the preparation PC and disabled built-ins' {
         InModuleScope OSDStage {
@@ -228,8 +246,15 @@ Describe 'Desktop settings native registry and transaction boundaries' {
                 $key.SetValue('Unrelated','preserved')
             }
             finally { $key.Dispose();$base.Dispose() }
+            $recurring=Set-OSDStageStartPinsConfiguration -Pins @() -ApplyOnce:$false
+            $recurring.Outcome | Should -Be ConfiguredForEachSignIn
+            $recurring.ApplyOnce | Should -BeFalse
+            $recurring.Mode | Should -Be ReapplyAtSignIn
+            $persistent=Get-Content $result.Path -Raw | ConvertFrom-Json
+            $persistent.applyOnce | Should -BeFalse
+            @($persistent.pinnedList).Count | Should -Be 0
             Set-OSDStageStartPinsConfiguration -Pins @() | Out-Null
-            @((Get-Content $result.Path -Raw | ConvertFrom-Json).pinnedList).Count | Should -Be 0
+            (Get-Content $result.Path -Raw | ConvertFrom-Json).applyOnce | Should -BeTrue
             $base=[Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine,[Microsoft.Win32.RegistryView]::Registry64)
             $key=$base.OpenSubKey($script:fixturePolicy,$true)
             try {

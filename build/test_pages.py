@@ -1,3 +1,4 @@
+import re
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -87,6 +88,9 @@ class PagesTests(unittest.TestCase):
         self.assertIs(data['SampleData'],True)
         self.assertEqual(data['Device']['ComputerName'],'EXAMPLE-PC')
         self.assertIn('Fictional example',html)
+        runtime = (ROOT / 'Runtime/OSDStageDeliveryReport.ps1').read_text(encoding='utf-8-sig')
+        styles = lambda text: re.search(r'<style>(.*?)</style>', text, re.S).group(1)
+        self.assertEqual(styles(runtime), styles(html), 'The offline example must share the runtime CSS')
         self.assertNotIn('<script',html)
         self.assertNotIn('<link',html)
         self.assertIn(data['ReportId'],html)

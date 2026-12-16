@@ -80,7 +80,7 @@
             ProjectUri = 'https://github.com/roryvossepoel/OSDStage'
             LicenseUri = 'https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE'
             Prerelease = 'preview1'
-            ReleaseNotes = 'OSDStage 1.0.1 validation preview: console acquisition and staging summaries, optional output directories, offline report refinements, .NET 11 selection and expanded ARM64/x86 app options. Source build for validation; not a published release.'
+            ReleaseNotes = 'OSDStage 1.0.1 validation preview: console acquisition and staging summaries, optional output directories, offline report refinements, .NET 11 selection, expanded ARM64/x86 app options, opt-in recurring Start pins and WUA driver-class exclusions. Source build for validation; not a published release.'
             RequireLicenseAcceptance = $false
         }
     }

@@ -244,15 +244,22 @@ function desktopForm(){
  return (type==='startmenu'?['start']:type==='taskbar'?['taskbar']:['start','taskbar']).map(area=>{
   const start=area==='start',mode=desktopModes[area],key=start?'startPins':'taskbarPins';
   const label=type==='desktop'?(start?'Start menu':'Taskbar'):start?'Configuration source':'Pin list';
-  const info=start?'Applied once per user. Users can personalize the Start menu afterwards. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Requests replacement of default taskbar app pins through native Windows policy and PinGeneration. Windows may add other pins. This is not applyOnce. Requires Windows 11 business editions, build 26100.4770 or later.';
+  const info=start?'Apply pins once per user or reapply them at every sign-in. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Requests replacement of default taskbar app pins through native Windows policy and PinGeneration. Windows may add other pins. This is not applyOnce. Requires Windows 11 business editions, build 26100.4770 or later.';
   const modes=[...(type==='desktop'?[['none','Not configured']]:[]),['pins','Configure pins'],...(start?[['json','Use JSON file'],['inline','Enter JSON']]:[]),['empty','Empty pin list']];
   let body=helpField(label,area+'-mode','<select id="'+area+'-mode" data-desktop-area="'+area+'">'+modes.map(([v,t])=>'<option value="'+v+'"'+(mode===v?' selected':'')+'>'+t+'</option>').join('')+'</select>',info);
-  if(start&&mode!=='none')body+='<p class="component-caption">Applied once per user.</p>';
+  if(start&&mode!=='none'){
+   const usesJson=['json','inline'].includes(mode);
+   body+=simpleSelect('Application mode','startApplyMode','startApplyMode',[
+    ['auto',usesJson?'Use JSON setting (once if omitted)':'Apply once (default)'],
+    ...(usesJson?[['once','Apply once']]:[]),
+    ['recurring','Reapply at every sign-in']
+   ],'Apply once preserves later user changes. Recurring application resets pins at the next sign-in, not continuously. An explicit JSON applyOnce must match your selected mode. A later Intune or Group Policy configuration can supersede this setting. Recurring mode requires OSDStage 1.0.1.');
+  }
   if(mode==='pins')body+=flatRows(key,'Pin','Add pin',(r,p,id)=>
    '<div class="fields component-pin-fields">'+simpleSelect('Pin type',id+'-kind',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+
    simpleText(r.kind==='desktopAppLink'?'Shortcut path':'Application ID',id+'-value',p+'.value',r.kind==='desktopAppLink'?'%ProgramData%\\...\\App.lnk':r.kind==='packagedAppId'?'PackageFamilyName!App':'MSEdge',help)+'</div>',{reorder:true});
-  if(start&&mode==='json')body+=simpleText('JSON file path','startJson','startJson','Files\\Start.json',sourcePathHelp+' The JSON must contain pinnedList and may omit applyOnce or set it to true.');
-  if(start&&mode==='inline')body+=simpleTextarea('Start layout JSON','startInlineJson','startInlineJson','{\n  "pinnedList": [\n    { "desktopAppId": "MSEdge" }\n  ],\n  "applyOnce": true\n}','Paste the Windows Start layout JSON. The Builder validates supported pin types, duplicates and applyOnce (omitted or true only), then converts the list to the existing module Pins parameter.',9);
+  if(start&&mode==='json')body+=simpleText('JSON file path','startJson','startJson','Files\\Start.json',sourcePathHelp+' The JSON must contain pinnedList. applyOnce may be true or false; if omitted, the selected mode applies. An explicit conflicting value is rejected.');
+  if(start&&mode==='inline')body+=simpleTextarea('Start layout JSON','startInlineJson','startInlineJson','{\n  "pinnedList": [\n    { "desktopAppId": "MSEdge" }\n  ],\n  "applyOnce": true\n}','Paste the Windows Start layout JSON. The Builder validates supported pin types, duplicates and the Boolean applyOnce property, then converts the list and mode to native module parameters.',9);
   return '<section class="component-desktop-section">'+body+'</section>';
  }).join('');
 }
@@ -271,8 +278,8 @@ function updatesForm(){
  let body=helpField('Action','updates-action','<select id="updates-action"><option value="install"'+(!state.scanOnly?' selected':'')+'>Install updates</option><option value="scan"'+(state.scanOnly?' selected':'')+'>Scan only</option></select>','Install eligible quality, security and definition updates, or scan without downloading/installing updates. Feature upgrades and previews are excluded by the selection policy. Windows Update runs last during SetupComplete and requires network access. No restart is requested.');
  body+=helpCheck('Include drivers and firmware','drivers','updates-drivers','Include eligible driver and firmware offers from the configured Windows Update source. Driver opt-in can include optional drivers; class filtering cannot guarantee that other drivers contain no embedded firmware logic.');
  if(state.drivers){
-  body+=simpleSelect('Driver selection','driverClassMode','driverClassMode',[['all','All driver classes'],['include','Include selected classes']],'All permits every otherwise eligible WUA class. Include is an exact class-name allowlist; it must contain at least one class.');
-  if(mode==='include'){
+  body+=simpleSelect('Driver selection','driverClassMode','driverClassMode',[['all','All driver classes'],['include','Include selected classes'],['exclude','Exclude selected classes']],'All permits every otherwise eligible WUA class. Include allows only exact selected class names. Exclude permits other eligible classes, including future classes. Both filters require at least one class; Exclude requires OSDStage 1.0.1.');
+  if(['include','exclude'].includes(mode)){
    body+='<div class="component-driver-classes">'+knownClasses.map(c=>'<label class="inlinecheck"><input type="checkbox" data-driver-class="'+c+'"'+(selectedClasses.includes(c)?' checked':'')+'>'+c+'</label>').join('')+'</div>'+
     helpField('Additional driver classes (optional)','driver-custom','<textarea id="driver-custom" rows="2" spellcheck="false" placeholder="Enter additional class names">'+escapeHTML(customClasses)+'</textarea>','Enter additional exact WUA driver class names, one per line. Windows Update metadata may differ from Device Manager setup classes; the listed classes are not exhaustive.');
   }
@@ -325,7 +332,7 @@ function render(){
    const row=state.services[Number(p.split('.')[1])];if(row.startup==='Disabled'&&row.state==='Running')row.state='';
   }
   if(p==='drivers'&&!state.drivers){state.driverClassMode='all';clearDriverClasses();}
-  if(p==='driverClassMode'&&state.driverClassMode==='all')clearDriverClasses();
+  if(p==='driverClassMode')clearDriverClasses();
   if(type==='wifi'&&!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
   if(change&&p!=='inboxDiagnose')render();else updateOutput();
  }});
@@ -346,7 +353,7 @@ function render(){
   const area=el.dataset.desktopArea,mode=el.value;
   desktopModes[area]=mode;
   if(area==='start'){
-   state.startEnabled=mode!=='none';state.startMode=['json','inline'].includes(mode)?mode:'pins';
+   state.startEnabled=mode!=='none';state.startMode=['json','inline'].includes(mode)?mode:'pins';state.startApplyMode='auto';
    if(mode==='pins'){if(!state.startPins.length)state.startPins.push(newRows.startPins());}
    else state.startPins=[];
    if(mode!=='json')state.startJson='';

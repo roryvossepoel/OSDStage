@@ -211,6 +211,21 @@ Describe 'Standalone delivery report' {
             $report.WindowsUpdate.RebootRequested | Should -BeFalse
             $report.Status | Should -Be 'Attention'
         }
+        It 'shows the correlated exclusion policy and safely encodes exact class names' {
+            $wu | Add-Member NoteProperty DriverClassMode 'Exclude'
+            $wu | Add-Member NoteProperty ExcludeDriverClass @('Firmware','<script>bad</script>')
+            $wu | Add-Member NoteProperty SelectionPolicy 'QualityAndDriversV6'
+            $wu.Items[1].SelectionReason='DriverClassExcluded'
+            $wu | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $directory 'WindowsUpdate-Result.json')
+            $report=New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+            $report.WindowsUpdate.DriverClassMode | Should -Be Exclude
+            $report.WindowsUpdate.ExcludeDriverClass | Should -Contain Firmware
+            $report.WindowsUpdate.SelectionPolicy | Should -Be QualityAndDriversV6
+            $html=ConvertTo-OSDStageReportHtml $report
+            $html | Should -Match 'Driver selection: Exclude \(Firmware, &lt;script&gt;bad&lt;/script&gt;\)'
+            $html | Should -Not -Match '<script'
+            $html | Should -Match 'DriverClassExcluded'
+        }
         It 'rejects a previous deployment or a previous execution within the same deployment' {
             $wu.DeploymentId = [guid]::NewGuid().Guid
             $wu | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $directory 'WindowsUpdate-Result.json')

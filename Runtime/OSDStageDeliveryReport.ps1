@@ -120,7 +120,7 @@ function Get-OSDStageReportComponent {
         $details.Evidence = 'Matched'
         $details.Note = switch ($kind) {
             'DefaultAssociations' { 'Recorded import for first sign-in; current user defaults are not verified.' }
-            'DesktopSettings' { 'Recorded preparation for first sign-in; the rendered user layout is not verified.' }
+            'DesktopSettings' { 'Recorded desktop policy preparation; Start mode is shown when known. The rendered user layout is not verified.' }
             'Driver' { 'Driver Store and device-install outcomes are separate; successful import does not confirm an active device binding.' }
             'WiFiProfiles' { 'Profile import results; a working Wi-Fi connection is not verified.' }
             'EnvironmentVariables' { 'Machine environment changes; existing process environments are not verified.' }
@@ -214,8 +214,9 @@ function New-OSDStageDeliveryReport {
                 $source.SelectedCount -eq @($source.Items | Where-Object Selected -eq $true).Count -and
                 $source.InstalledCount -eq @($source.Items | Where-Object Status -eq 'Installed').Count
             if ($wuValid) {
-                $wu = Select-OSDStageReportField $source @('Status','Outcome','Phase','ScanOnly','IncludeDrivers','FoundCount','SelectedCount','InstalledCount','RebootRequired','RebootStateKnown','InstallationBlockedByReboot','RebootRequested','FurtherScanRequired','DurationSeconds','ReleaseUnchanged')
+                $wu = Select-OSDStageReportField $source @('Status','Outcome','Phase','ScanOnly','IncludeDrivers','SelectionPolicy','DriverClassMode','FoundCount','SelectedCount','InstalledCount','RebootRequired','RebootStateKnown','InstallationBlockedByReboot','RebootRequested','FurtherScanRequired','DurationSeconds','ReleaseUnchanged')
                 $wu | Add-Member -NotePropertyName DriverClass -NotePropertyValue @($source.DriverClass | ForEach-Object { ConvertTo-OSDStageReportText $_ })
+                $wu | Add-Member -NotePropertyName ExcludeDriverClass -NotePropertyValue @($source.ExcludeDriverClass | Where-Object { $_ -is [string] } | ForEach-Object { ConvertTo-OSDStageReportText $_ })
                 $wu | Add-Member -NotePropertyName Items -NotePropertyValue @(foreach ($update in $source.Items) {
                     Select-OSDStageReportField $update @('UpdateId','Revision','Title','Type','DriverClass','Selected','SelectionReason','Status','DownloadResultCode','DownloadHResult','InstallResultCode','InstallHResult','RebootRequired')
                 })
@@ -348,7 +349,12 @@ function ConvertTo-OSDStageReportHtml {
     $deviceTable = Format-ReportTable @($Report.Device) @('ComputerName','Manufacturer','Model','WindowsVersion','Build','Revision')
     $updateContent = '<p>No correlated Windows Update details are available for this execution. See the checks below.</p>'
     if ($null -ne $Report.WindowsUpdate) {
-        $updateContent = (Format-ReportTable @($Report.WindowsUpdate) @('Status','Outcome','FoundCount','SelectedCount','InstalledCount','SkippedCount','RebootRequired','RebootRequested','InstallationBlockedByReboot','FurtherScanRequired')) +
+        $filterDetail = ''
+        if ($Report.WindowsUpdate.DriverClassMode -in @('Disabled','All','Include','Exclude')) {
+            $filterClasses = if ($Report.WindowsUpdate.DriverClassMode -eq 'Include') { $Report.WindowsUpdate.DriverClass -join ', ' } elseif ($Report.WindowsUpdate.DriverClassMode -eq 'Exclude') { $Report.WindowsUpdate.ExcludeDriverClass -join ', ' }
+            $filterDetail = '<p class="muted">Driver selection: ' + (Format-ReportValue $Report.WindowsUpdate.DriverClassMode) + $(if ($filterClasses) { ' (' + (Format-ReportValue $filterClasses) + ')' }) + '</p>'
+        }
+        $updateContent = $filterDetail + (Format-ReportTable @($Report.WindowsUpdate) @('Status','Outcome','FoundCount','SelectedCount','InstalledCount','SkippedCount','RebootRequired','RebootRequested','InstallationBlockedByReboot','FurtherScanRequired')) +
             (Format-ReportTable @($Report.WindowsUpdate.Items) @('Title','DriverClass','Selected','SelectionReason','Status','InstallResultCode','InstallHResult'))
     }
     $appPackages = @($Report.Packages | Where-Object { $_.PackageType -eq 'App' -and $_.Id -ne 'WindowsUpdate' -and $null -eq $_.Details })

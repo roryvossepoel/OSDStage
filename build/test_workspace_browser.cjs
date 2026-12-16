@@ -1072,8 +1072,11 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await field('commit').isEnabled(),true);
     await field('start-mode').selectOption('inline');
     await field('startInlineJson').fill('{"pinnedList":[],"applyOnce":false}');
-    assert.match(await field('settings-input-message').textContent(),/applyOnce must be omitted or set to true/);
+    assert.equal(await field('commit').isEnabled(),true);
+    await field('startApplyMode').selectOption('once');
+    assert.match(await field('settings-input-message').textContent(),/conflicts/);
     assert.equal(await field('commit').isDisabled(),true);
+    await field('startApplyMode').selectOption('auto');
     await field('startInlineJson').fill('{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":true}');
     await saveSettings();
     assert.deepEqual((await commandsFor('startmenu')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"}}]);
@@ -1127,6 +1130,13 @@ const server=http.createServer(async(req,res)=>{
     await field('driver-custom').fill('FutureClass');
     await saveSettings();
     assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,DriverClass:['Networking','FutureClass'],ScanOnly:true,TimeoutMinutes:30});
+    await cart.locator('li[data-selection-key="updates"] [data-edit]').click();
+    await settingsEditor.waitFor();
+    await field('driverClassMode').selectOption('exclude');
+    assert.equal(await field('commit').isDisabled(),true);
+    await settingsEditor.locator('[data-driver-class="Firmware"]').check();
+    await saveSettings();
+    assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,ExcludeDriverClass:['Firmware'],ScanOnly:true,TimeoutMinutes:30});
     // Validate the combined generated deployment, including required external files.
     const combinedSettings=await page.evaluate(()=>WorkspaceCode.build(project,[]));
     assert.deepEqual(combinedSettings.issues,[]);

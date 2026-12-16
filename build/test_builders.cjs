@@ -222,7 +222,17 @@ test('inline Start JSON is validated and converted to existing ordered Pins; emp
  assert.deepEqual(commands[1].params.Pins,{raw:'@()'});
  assert.deepEqual(C.requiredFiles(B.state('desktop',input),[]),[]);
  assert.equal(B.generate('desktop',{startEnabled:true,startMode:'inline',startInlineJson:'{"pinnedList":[]}'}),"Add-OSDStageStartPins -Pins @()\r\n");
- for(const json of ['{','{"pinnedList":[],"applyOnce":false}','{"pinnedList":[],"applyOnce":false,"applyOnce":true}','{"pinnedList":[{"desktopAppId":"MSEdge","desktopAppId":"Other"}]}','{"pinnedList":[{"desktopAppId":"MSEdge"},{"desktopAppId":"msedge"}]}','{"pinnedList":[{"desktopAppId":"MSEdge","packagedAppId":"App"}]}','{"pinnedList":[{"unknown":"App"}]}','{"pinnedList":[{"desktopAppLink":"C:\\\\bad.txt"}]}','{"pinnedList":[],"unexpected":true}'])assert.throws(()=>B.generate('desktop',{startEnabled:true,startMode:'inline',startInlineJson:json}));
+ for(const json of ['{','{"pinnedList":[],"applyOnce":"false"}','{"pinnedList":[],"applyOnce":false,"applyOnce":true}','{"pinnedList":[{"desktopAppId":"MSEdge","desktopAppId":"Other"}]}','{"pinnedList":[{"desktopAppId":"MSEdge"},{"desktopAppId":"msedge"}]}','{"pinnedList":[{"desktopAppId":"MSEdge","packagedAppId":"App"}]}','{"pinnedList":[{"unknown":"App"}]}','{"pinnedList":[{"desktopAppLink":"C:\\\\bad.txt"}]}','{"pinnedList":[],"unexpected":true}'])assert.throws(()=>B.generate('desktop',{startEnabled:true,startMode:'inline',startInlineJson:json}));
+});
+test('Start mode is explicit and round-trips manual, inline and external JSON',()=>{
+ const pins=[{kind:'desktopAppId',value:'MSEdge'}];
+ assert.match(B.generate('startmenu',{startPins:pins,startApplyMode:'recurring'}),/-ApplyOnce:\$false/);
+ assert.equal(B.generate('startmenu',{startMode:'inline',startInlineJson:'{"pinnedList":[],"applyOnce":false}'}),"Add-OSDStageStartPins -Pins @() -ApplyOnce:$false\r\n");
+ assert.match(B.generate('startmenu',{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'recurring'}),/-ApplyOnce:\$false/);
+ assert.match(B.generate('startmenu',{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'once'}),/-ApplyOnce:\$true/);
+ assert.doesNotMatch(B.generate('startmenu',{startMode:'json',startJson:'Files\\Start.json'}),/-ApplyOnce/);
+ assert.throws(()=>B.generate('startmenu',{startMode:'inline',startInlineJson:'{"pinnedList":[],"applyOnce":false}',startApplyMode:'once'}),/conflicts/);
+ assert.equal(C.importSettings({...C.defaults(),startApplyMode:'recurring'},apps).startApplyMode,'recurring');
 });
 test('default association rules mirror module validation and preserve grouped identifiers',()=>{
  const associations=[{identifiers:'.htm,.html\nhttp\nhttps',progId:'ChromeHTML',appName:'Google Chrome'},{identifiers:'.pdf',progId:'Acrobat.Document.DC',appName:'Adobe Acrobat'}];
@@ -231,7 +241,7 @@ test('default association rules mirror module validation and preserve grouped id
  for(const rows of [[{identifiers:'https:',progId:'ChromeHTML',appName:'Chrome'}],[{identifiers:'.pdf',progId:'C:\\Handler',appName:'App'}],[{identifiers:'.pdf',progId:'Handler',appName:' App'}],[associations[1],{...associations[1],identifiers:'.PDF'}]])assert.throws(()=>B.generate('associations',{associations:rows}));
  assert.match(B.generate('associations',{associationXml:'E:\\Files\\DefaultAssociations.xml'}),/-XmlPath 'E:\\Files\\DefaultAssociations.xml'/);
 });
-test('Windows Update supports all and explicit inclusion without accidentally widening empty filters',()=>{
+test('Windows Update supports all, inclusion and exclusion without accidentally widening empty filters',()=>{
  const all=B.commands('updates',{drivers:true,driverClassMode:'all'})[0];
  assert.equal(all.params.IncludeDrivers,true);
  assert.equal(Object.hasOwn(all.params,'DriverClass'),false);
@@ -241,7 +251,13 @@ test('Windows Update supports all and explicit inclusion without accidentally wi
  assert.deepEqual(B.commands('updates',{drivers:true,driverClasses:'Sound, Video'})[0].params.DriverClass,['Sound','Video']);
  assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'include'}),/Select at least one driver class/);
  assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'all',driverClasses:'Firmware'}));
- assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'exclude',driverClasses:'Firmware'}));
+ const excluded={drivers:true,driverClassMode:'exclude',driverClasses:'Firmware\nfirmware\nFuture Class',scanOnly:true};
+ assert.deepEqual(B.commands('updates',excluded)[0].params.ExcludeDriverClass,['Firmware','Future Class']);
+ assert.equal(Object.hasOwn(B.commands('updates',excluded)[0].params,'DriverClass'),false);
+ assert.match(B.generate('updates',excluded),/-ExcludeDriverClass @\('Firmware', 'Future Class'\)/);
+ assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'exclude'}),/Select at least one driver class/);
+ assert.throws(()=>B.generate('updates',{drivers:false,driverClassMode:'exclude',driverClasses:'Firmware'}));
+ assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'exclude',driverClasses:'Firm*'}));
  assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'include',driverClasses:'Net*'}));
  assert.throws(()=>B.generate('updates',{drivers:false,driverClassMode:'include',driverClasses:'Firmware'}));
 });
