@@ -214,10 +214,13 @@ Describe 'Zoom configuration and publisher boundaries' {
             (Get-FileHash $file).Hash | Should -Be $hash
         }
     }
-    It 'accepts the observed Zoom organization and rejects look-alike publishers' {
+    It 'accepts both official Zoom organizations and rejects look-alike publishers' {
         InModuleScope OSDStage {
             Test-OSDStageExpectedPublisher -Id ZoomWorkplace -SignerSubject 'CN="Zoom Communications, Inc.", O="Zoom Communications, Inc.", C=US' | Should -BeTrue
+            Test-OSDStageExpectedPublisher -Id ZoomWorkplace -SignerSubject 'CN="Zoom Video Communications, Inc.", O="Zoom Video Communications, Inc.", C=US' | Should -BeTrue
             Test-OSDStageExpectedPublisher -Id ZoomWorkplace -SignerSubject 'CN="Zoom Communications, Inc.", O=Someone Else, C=US' | Should -BeFalse
+            Test-OSDStageExpectedPublisher -Id ZoomWorkplace -SignerSubject 'CN="Zoom Video Communications, Inc.", O="Zoom Video Communications, Inc. Fake", C=US' | Should -BeFalse
+            Test-OSDStageExpectedPublisher -Id GoogleChromeEnterprise -SignerSubject 'CN="Zoom Video Communications, Inc.", O="Zoom Video Communications, Inc.", C=US' | Should -BeFalse
         }
     }
 }

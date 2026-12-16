@@ -75,7 +75,7 @@ On full Windows, the publisher-validated integrations listed below require:
 | Microsoft Teams | `teamsbootstrapper.exe` | Microsoft Corporation |
 | Google Chrome Enterprise | Vendor MSI | Google LLC |
 | Cisco Webex | Vendor MSI | Cisco Systems, Inc. |
-| Zoom Workplace | Vendor MSI | Zoom Communications, Inc. |
+| Zoom Workplace | Vendor MSI | Zoom Communications, Inc. or Zoom Video Communications, Inc. (previous legal name) |
 | Mozilla Firefox Enterprise | Vendor MSI | Mozilla Corporation |
 | Visual Studio Code | System installer EXE | Microsoft Corporation |
 | Visual C++ v14 | Redistributable EXE | Microsoft Corporation |

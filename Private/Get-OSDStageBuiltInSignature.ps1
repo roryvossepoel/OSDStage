@@ -13,7 +13,7 @@ function Get-OSDStageExpectedPublisher {
         'DotNetRuntime'            { 'Microsoft Corporation'; break }
         'GoogleChromeEnterprise'   { 'Google LLC'; break }
         'CiscoWebex'               { 'Cisco Systems, Inc.'; break }
-        'ZoomWorkplace'            { 'Zoom Communications, Inc.'; break }
+        'ZoomWorkplace'            { 'Zoom Communications, Inc.'; 'Zoom Video Communications, Inc.'; break }
         'MozillaFirefoxEnterprise' { 'Mozilla Corporation'; break }
         default                    { $null }
     }
@@ -37,7 +37,10 @@ function Test-OSDStageExpectedPublisher {
     $org = if ($match.Groups['quoted'].Success) {
         $match.Groups['quoted'].Value.Replace('""','"')
     } else { $match.Groups['plain'].Value.Trim() }
-    return [string]::Equals($org,$expected,[StringComparison]::OrdinalIgnoreCase)
+    foreach ($publisher in @($expected)) {
+        if ([string]::Equals($org,$publisher,[StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
 }
 
 function Assert-OSDStageBuiltInSignature {
@@ -49,7 +52,7 @@ function Assert-OSDStageBuiltInSignature {
 
     $signature = Get-OSDStageBuiltInSignature -Id $Id -FilePath $FilePath -CheckPublisher
     if ($signature.Status -ne 'Valid') {
-        throw "Built-in '$Id' was rejected: signature status '$($signature.Status)' for '$FilePath'. Expected publisher: $(Get-OSDStageExpectedPublisher -Id $Id). Actual signer: $($signature.Signer)."
+        throw "Built-in '$Id' was rejected: signature status '$($signature.Status)' for '$FilePath'. Expected publisher: $((Get-OSDStageExpectedPublisher -Id $Id) -join ' or '). Actual signer: $($signature.Signer)."
     }
     return $signature
 }
@@ -130,10 +133,10 @@ function Get-OSDStageBuiltInSignature {
             Scope=$scope
             File=$path
             Signer=$signer
-            ExpectedPublisher=$expectedPublisher
+            ExpectedPublisher=if ($expectedPublisher) { $expectedPublisher -join ' or ' } else { $null }
             PublisherMatches=$publisherMatches
             Detail=if ($status -eq 'PublisherMismatch') {
-                "The valid signature was not issued to expected publisher '$expectedPublisher'."
+                "The valid signature was not issued to expected publisher '$($expectedPublisher -join ' or ')'."
             } elseif ($signature.StatusMessage) {
                 [string]$signature.StatusMessage
             } else { $status }

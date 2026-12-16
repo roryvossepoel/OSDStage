@@ -468,7 +468,7 @@ function Assert-PreInstallSignedPayload {
         'MicrosoftTeams'           { 'Microsoft Corporation'; break }
         'GoogleChromeEnterprise'   { 'Google LLC'; break }
         'CiscoWebex'               { 'Cisco Systems, Inc.'; break }
-        'ZoomWorkplace'            { 'Zoom Communications, Inc.'; break }
+        'ZoomWorkplace'            { 'Zoom Communications, Inc.'; 'Zoom Video Communications, Inc.'; break }
         'MozillaFirefoxEnterprise' { 'Mozilla Corporation'; break }
         default                    { $null }
     }
@@ -493,10 +493,17 @@ function Assert-PreInstallSignedPayload {
             $orgMatch.Groups['plain'].Value.Trim()
         }
     } else { $null }
-    if (-not [string]::Equals($org,$expected,[StringComparison]::OrdinalIgnoreCase)) {
+    $publisherMatches = $false
+    foreach ($publisher in @($expected)) {
+        if ([string]::Equals($org,$publisher,[StringComparison]::OrdinalIgnoreCase)) {
+            $publisherMatches = $true
+            break
+        }
+    }
+    if (-not $publisherMatches) {
         throw [System.Security.SecurityException]::new("Built-in '$Id' publisher mismatch. Expected '$expected'; signer subject: $subject")
     }
-    Write-PreInstallLog -Event 'BuiltInSignatureVerified' -Message 'Built-in MSI/EXE Authenticode and expected publisher validated.' -Data @{Id=$Id;File=$Path;Publisher=$expected}
+    Write-PreInstallLog -Event 'BuiltInSignatureVerified' -Message 'Built-in MSI/EXE Authenticode and expected publisher validated.' -Data @{Id=$Id;File=$Path;Publisher=$org}
 }
 
 

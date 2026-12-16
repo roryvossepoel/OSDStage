@@ -34,7 +34,7 @@ Downloads use Zoom's latest MSI endpoints:
 
 Each architecture uses `BuiltIn/ZoomWorkplace/<architecture>/ZoomInstallerFull.msi` and
 `CacheInfo.json`. HTTP metadata decides reuse versus acquisition. Windows checks
-Authenticode and the expected organization **Zoom Communications, Inc.** before
+Authenticode and the expected organization **Zoom Communications, Inc.** or **Zoom Video Communications, Inc.** (previous legal name) before
 accepting signed content. A candidate is validated before the active generation
 is replaced; failed acquisition preserves the previous generation. Offline use
 requires a valid staged MSI. The ordinary MSI runner installs silently with

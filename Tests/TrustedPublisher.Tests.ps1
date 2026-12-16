@@ -25,6 +25,52 @@ Describe 'Trusted built-in publisher enforcement' {
         }
     }
 
+    It 'enforces the exact Zoom organization aliases in the standalone runtime' {
+        $path = Join-Path $TestDrive 'zoom.msi'
+        Set-Content -LiteralPath $path -Value 'fixture' -Encoding ASCII
+        $runtime = Join-Path $script:root 'Runtime\Invoke-OSDStagePreInstall.ps1'
+        $tokens = $null
+        $parseErrors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($runtime,[ref]$tokens,[ref]$parseErrors)
+        $parseErrors.Count | Should -Be 0
+        $assertion = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+            $node.Name -eq 'Assert-PreInstallSignedPayload'
+        },$true)
+        . ([scriptblock]::Create($assertion.Extent.Text))
+        function Write-PreInstallLog { param($Event,$Message,$Data) }
+
+        Mock Get-AuthenticodeSignature {
+            [pscustomobject]@{Status='Valid';SignerCertificate=[pscustomobject]@{
+                Subject='CN="Zoom Video Communications, Inc.", O="Zoom Video Communications, Inc.", C=US'
+            }}
+        }
+        { Assert-PreInstallSignedPayload -Id ZoomWorkplace -Path $path } | Should -Not -Throw
+        { Assert-PreInstallSignedPayload -Id GoogleChromeEnterprise -Path $path } | Should -Throw '*publisher mismatch*'
+
+        Mock Get-AuthenticodeSignature {
+            [pscustomobject]@{Status='Valid';SignerCertificate=[pscustomobject]@{
+                Subject='CN="Zoom Communications, Inc.", O="Zoom Communications, Inc.", C=US'
+            }}
+        }
+        { Assert-PreInstallSignedPayload -Id ZoomWorkplace -Path $path } | Should -Not -Throw
+
+        Mock Get-AuthenticodeSignature {
+            [pscustomobject]@{Status='Valid';SignerCertificate=[pscustomobject]@{
+                Subject='CN="Zoom Video Communications, Inc.", O="Zoom Video Communications, Inc. Fake", C=US'
+            }}
+        }
+        { Assert-PreInstallSignedPayload -Id ZoomWorkplace -Path $path } | Should -Throw '*publisher mismatch*'
+
+        Mock Get-AuthenticodeSignature {
+            [pscustomobject]@{Status='NotSigned';SignerCertificate=[pscustomobject]@{
+                Subject='CN="Zoom Video Communications, Inc.", O="Zoom Video Communications, Inc.", C=US'
+            }}
+        }
+        { Assert-PreInstallSignedPayload -Id ZoomWorkplace -Path $path } | Should -Throw '*signature validation failed*'
+    }
+
     It 'exposes PublisherMismatch as distinct from signature Invalid' {
         InModuleScope OSDStage {
             $dir = Join-Path $TestDrive 'Installer'
