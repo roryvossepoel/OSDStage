@@ -582,7 +582,7 @@ const server=http.createServer(async(req,res)=>{
       await docsPage.goto(baseAddress+docPath);
       if(docPath==='guides.html'){
         await docsPage.locator('.documentation-links a[href="#repository"]').click();
-        assert(await docsPage.locator('#repository').getAttribute('open')!==null,'Repository direct link opens its guide');
+        await docsPage.locator('#repository[open]').waitFor({state:'visible',timeout:5000});
       }
       await docsPage.locator('main details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
       for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){

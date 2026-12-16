@@ -67,6 +67,8 @@ Load the module from Gallery and add the intended apps. OSDStage discovers the o
 - [Online WinPE deployment](../Examples/WinPE-Online.md): use the current Gallery module with or without a USB flash drive; optionally add repository packages.
 - [Offline WinPE deployment](../Examples/WinPE-Offline.md): validate the expected cache entries, stage them locally and skip repository refresh explicitly.
 
+For repository apps, configure your actual catalog URL and use app IDs that it contains. In a combined deployment, [preflight the complete repository selection](repository-availability.md) before the first Add command, including built-ins.
+
 This complete online example needs PowerShellGet and Gallery access in WinPE:
 
 ```powershell
@@ -102,7 +104,7 @@ Runtime settings, including source selection, are copied into the device manifes
 
 New app IDs are appended to `DeviceManifest.json` in staging order. Runtime prerequisites are placed before apps. Re-adding an existing app ID replaces its entry; it does not create a duplicate. Configuration commands can combine several operations into one entry; see each guide for its ordering rules.
 
-For repository apps, configure your actual catalog URL and use app IDs that it contains. In a combined deployment, [preflight the complete repository selection](repository-availability.md) before the first Add command, including built-ins. The final deployment preflight still checks the staged queue. `-SkipCacheRefresh` belongs to the generic repository `Add-OSDStage`; it does not control built-in freshness checks.
+The final deployment preflight still checks the staged queue. `-SkipCacheRefresh` belongs to the generic repository `Add-OSDStage`; it does not control built-in freshness checks.
 
 ## 3. Inspect before reboot
 
