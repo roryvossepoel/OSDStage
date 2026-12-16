@@ -1,6 +1,6 @@
 # Delivery report
 
-> Included in release candidate 1.0.0-rc4. See [release availability](release-status.md) for installation and publication links.
+> Included in stable OSDStage 1.0.0 (introduced in RC4). See [release availability](release-status.md) for installation and publication links.
 
 OSDStage writes `DeliveryReport.json` and `DeliveryReport.html` beside the configured runtime result file when execution finishes. The default folder is `%ProgramData%\OSDStage\Results`. `Latest.json` and the existing per-component reports remain unchanged.
 
@@ -21,8 +21,9 @@ $report.Checks | Format-Table Name, Passed, Detail -Wrap
 - Staging module version, device name, manufacturer, model and Windows version/build when available.
 - App and configuration results, versions, exit codes, durations and recorded acquisition/cache outcomes.
 - App tables use the recorded display name, falling back to the package ID. JSON keeps both fields. A successful entry without failure evidence displays `n/a` for Failure Type; genuinely unknown failure details remain `Unknown`.
-- In current development, the runner records MSI ProductVersion (including Chrome) and the Acrobat patch version from the executed payload. This is package-version evidence, not an independent installed-product inventory. Optional metadata failures do not fail an otherwise successful installation. Unresolved versions display `Unknown`, never the `Current` selection placeholder. Historical results without version evidence cannot be reconstructed by rendering them again.
+- The runner records supported MSI ProductVersion (including Chrome) and the Acrobat patch version from the executed payload. This is package-version evidence, not an independent installed-product inventory. Optional metadata failures do not fail an otherwise successful installation. Unresolved versions display `Unknown`, never the `Current` selection placeholder. Historical results without version evidence cannot be reconstructed by rendering them again.
 - Correlated Windows Update totals, individual selections and outcomes, restart requirements and follow-up scan indication.
+- Optional final action state when present. A requested reboot or shutdown records the power request, not proof of actual restart or shutdown. See [final action](runtime.md#final-action).
 - Evidence checks for matching deployment identity, complete package results and matching component/Windows Update details.
 - Expandable component operations from the runtime reports, stored under `Packages[].Details` in JSON schema 1.1.
 
@@ -30,7 +31,7 @@ The report uses an explicit field allowlist. Registry and environment values, fi
 
 ## Component details
 
-The report uses the available screen width with small side margins. Short status, code and version cells stay on one line; long names, paths and update titles can wrap. Wide tables scroll within their panel on smaller screens.
+The report uses the available screen width with small side margins. Status, code, version, name and path cells retain their recorded values. Wide tables scroll within their panel on smaller screens. The development preview adds larger labels, colored status text and a system-driven dark theme; those presentation changes do not change the report schema and are not part of the already published 1.0.0 package.
 
 All apps are grouped in one **Apps** card, with separate **Built-in apps** and **Repository apps** sections based on the recorded `Source`. Empty sections are omitted; missing or unrecognized sources appear under **Apps with unknown source**. JSON retains the original `Source` value. Each configuration component has its own card with its execution result. Expand **Recorded component details** inside that card to see individual operations. Windows Update has its own card with expandable update details:
 

@@ -1,15 +1,19 @@
 import re
 from html.parser import HTMLParser
+import hashlib
 import json
+import re
+import os
 from pathlib import Path
 import unittest
 from urllib.parse import urlsplit, unquote
-from build_pages import ROOT, OUT, build
+from build_pages import ROOT, OUT, build, preview_title
 
 class Document(HTMLParser):
     def __init__(self, text):
         super().__init__(); self.ids=[]; self.links=[]; self.h1=0; self.main=0; self.current=0; self.lang=None
         self.main_nav=False
+        self.nav_links=[]
         self.feed(text)
     def handle_starttag(self, tag, attrs):
         a=dict(attrs)
@@ -18,7 +22,9 @@ class Document(HTMLParser):
         if tag=='h1': self.h1+=1
         if tag=='main': self.main+=1
         if tag=='nav': self.main_nav='site-nav' in a.get('class','').split()
-        if self.main_nav and a.get('aria-current')=='page': self.current+=1
+        if self.main_nav and tag=='a':
+            self.nav_links.append(a.get('href'))
+            if a.get('aria-current')=='page': self.current+=1
         for key in ('href','src'):
             if key in a: self.links.append(a[key])
     def handle_endtag(self, tag):
@@ -29,12 +35,21 @@ class PagesTests(unittest.TestCase):
     def setUpClass(cls):
         build()
         cls.docs={p:Document(p.read_text()) for p in OUT.rglob('*.html')}
+    def test_preview_tab_titles(self):
+        self.assertEqual(preview_title('<title>OSDStage</title>'), '<title>Preview | OSDStage</title>')
+        self.assertEqual(preview_title('<title>Preview | OSDStage</title>'), '<title>Preview | OSDStage</title>')
+        prefix = 'Preview | ' if os.environ.get('OSDSTAGE_DOCS_REF', 'main') != 'main' else ''
+        for page in self.docs:
+            source = (ROOT / 'site' / page.relative_to(OUT)).read_text(encoding='utf-8')
+            original = re.search(r'<title>(.*?)</title>', source, re.I | re.S).group(1)
+            generated = re.search(r'<title>(.*?)</title>', page.read_text(encoding='utf-8'), re.I | re.S).group(1)
+            self.assertEqual(generated, prefix + original, page.name)
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),12)
+        self.assertEqual(len(self.docs),13)
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
-                self.assertEqual(d.current,0 if p.parent.name in ('examples','builders') else 1)
+                self.assertEqual(d.current,0 if p==OUT/'index.html' or p.parent.name == 'examples' or (p.parent.name == 'builders' and p.name != 'index.html') else 1)
                 self.assertEqual(len(d.ids),len(set(d.ids)))
                 for link in d.links:
                     u=urlsplit(link)
@@ -44,17 +59,53 @@ class PagesTests(unittest.TestCase):
                     target=(p.parent/unquote(u.path)).resolve() if u.path else p
                     self.assertTrue(target.is_relative_to(OUT),link)
                     self.assertTrue(target.is_file(),f'{p.name}: {link}')
-                    if target==p and p.parent.name in ('builders','workspace-preview') and u.fragment.startswith('/'):
+                    if target.parent.name == 'workspace-preview' and u.fragment.startswith('/') or target==p and p.parent.name == 'builders' and u.fragment.startswith('/'):
                         self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review','/landing','/browse'})
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
+    def test_shared_navigation_assets_are_content_versioned(self):
+        names = ('site.css', 'site.js', 'home.css', 'report.css')
+        versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
+                    for name in names}
+        seen = set()
+        for page, doc in self.docs.items():
+            present = set()
+            for link in doc.links:
+                url = urlsplit(link)
+                name = Path(url.path).name
+                if not url.scheme and name in names and (page.parent / url.path).resolve() == OUT / 'assets' / name:
+                    self.assertEqual(url.query, versions[name], f'{page.name}: {link}')
+                    present.add(name)
+                    seen.add(name)
+            if doc.nav_links:
+                expected = set(names[:2])
+                if page == OUT / 'index.html':
+                    expected.add('home.css')
+                if 'assets/report.css' in (ROOT / 'site' / page.relative_to(OUT)).read_text(encoding='utf-8'):
+                    expected.add('report.css')
+                self.assertEqual(present, expected, f'Content-versioned assets missing in {page}')
+        self.assertEqual(seen, set(names))
+
+    def test_four_primary_navigation_links(self):
+        for p,d in self.docs.items():
+            if not d.nav_links: continue
+            with self.subTest(page=p):
+                prefix = '' if p.parent == OUT else '../'
+                workspace = '' if p.parent.name == 'workspace-preview' else prefix+'workspace-preview/index.html'
+                self.assertEqual(d.nav_links,[prefix+'get-started.html',workspace+'#/start',workspace+'#/browse',prefix+'guides.html'])
+                self.assertIn('data-documentation-link',p.read_text())
+                self.assertIn(prefix+'release-notes.html',d.links)
+        self.assertIn('release-list',self.docs[OUT/'release-notes.html'].ids)
+
     def test_builder_preview_is_linked_from_homepage(self):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
             html=(OUT/'builders'/name).read_text()
             self.assertIn('noindex,nofollow', html)
-        self.assertIn('builders/index.html', self.docs[OUT/'index.html'].links)
-        for name in ['get-started.html','guides.html','faq.html','catalog/index.html']:
-            self.assertNotIn('builders/', (OUT/name).read_text())
+        for name in ['index.html','get-started.html','guides.html','faq.html','report.html','catalog/index.html']:
+            links=self.docs[OUT/name].links
+            prefix='../' if name.startswith('catalog/') else ''
+            self.assertIn(prefix+'workspace-preview/index.html#/start',links)
+            self.assertIn(prefix+'workspace-preview/index.html#/browse',links)
         builder = (OUT/'builders/index.html').read_text()
         self.assertIn('<h1>Deployment Builder</h1>', builder)
         self.assertIn('aria-label="Deployment steps"', builder)
@@ -66,12 +117,15 @@ class PagesTests(unittest.TestCase):
         self.assertIn('workspace-repo-dialog',self.docs[page].ids)
         self.assertIn('workspace-landing',self.docs[page].ids)
         self.assertIn('workspace-landing-eyebrow',self.docs[page].ids)
-        self.assertIn('../assets/report.css',self.docs[page].links)
+        self.assertIn('../assets/report.css',[urlsplit(link).path for link in self.docs[page].links])
         self.assertNotIn('choice-arrow',page.read_text())
         self.assertNotIn('validation-step',self.docs[page].ids)
         self.assertNotIn('workspace-full',self.docs[page].ids)
         self.assertIn('workspace-items',self.docs[page].ids)
-        self.assertNotIn('workspace-preview/',(OUT/'index.html').read_text())
+        self.assertIn('workspace-architecture-filter',self.docs[page].ids)
+        self.assertIn('catalog-validation-summary',self.docs[page].ids)
+        self.assertIn('data-workspace-nav="builder"',page.read_text())
+        self.assertIn('data-workspace-nav="catalog"',page.read_text())
         self.assertTrue(any(urlsplit(link).path == 'workspace.js' and urlsplit(link).query.startswith('v=') and len(urlsplit(link).query) > 2 for link in self.docs[page].links), 'Workspace must load its versioned script')
 
     def test_homepage_features_office_and_windows_update(self):
@@ -79,7 +133,43 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Add-OSDStageMicrosoft365Apps',html)
         self.assertIn('Add-OSDStageWindowsUpdate',html)
         self.assertNotIn('Add-OSDStageAdobeAcrobatUnified',html)
-        self.assertIn('Generate a PowerShell script for WinPE',html)
+        self.assertIn('Windows deployed.<br>',html)
+        self.assertIn('Make it yours.<br>Before OOBE.',html)
+        hero=html.split('<section class="home-hero product-hero"',1)[1].split('</section>',1)[0]
+        self.assertIn('<p class="home-kicker"><span aria-hidden="true"></span>Beyond Windows deployment</p>',hero)
+        self.assertEqual(hero.count('class="button primary"'),1)
+        self.assertIn('Open Builder',hero)
+        self.assertIn('href="get-started.html"',hero)
+        self.assertLess(hero.index('class="button primary"'),hero.index('class="button secondary"'))
+        self.assertNotIn('product-action-caption',hero)
+        self.assertNotIn('aria-describedby="hero-',hero)
+        self.assertNotIn('product-hero-facts',hero)
+        self.assertNotIn('#/browse',hero)
+        visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
+        self.assertEqual(visual.count('class="product-preview-option"')+visual.count('class="product-preview-option selected"'),6)
+        self.assertEqual(visual.count('class="product-preview-option selected"'),3)
+        self.assertNotIn('product-preview-check',visual)
+        self.assertIn('MonthlyEnterprise',visual)
+        self.assertIn('-IncludeDrivers',visual)
+        self.assertIn('Add-OSDStageMicrosoftCompanyPortal',visual)
+        for icon in ('microsoft365','companyportal','acrobatunified','windowsupdate','startmenu','associations'):
+            self.assertIn(f'metadata/icons/{icon}.svg',visual)
+        self.assertEqual(visual.count('class="product-code-line"'),3)
+        self.assertNotIn('Test-OSDStageDeployment',visual)
+        self.assertNotIn('PowerShell for WinPE',visual)
+
+    def test_homepage_workflow_distinguishes_staging_from_execution(self):
+        html=(OUT/'index.html').read_text()
+        workflow=html.split('<section class="home-section workflow-panel"',1)[1].split('</section>',1)[0]
+        self.assertIn('OSDStage · WinPE',workflow)
+        self.assertIn('temporary OSDStage PowerShell module in WinPE',workflow)
+        self.assertIn('Windows 11 · SetupComplete',workflow)
+        self.assertIn('SetupComplete runs the staged commands',workflow)
+        self.assertIn('The OSDStage module is not installed in Windows.',workflow)
+        self.assertNotIn('OSDStage · SetupComplete',workflow)
+        self.assertNotIn('USB',workflow)
+        self.assertNotIn('let OSDStage apply them',html)
+        self.assertEqual(workflow.count('class="workflow-number"'),4)
 
     def test_report_example_is_fictional_offline_and_linked(self):
         example=OUT/'examples/DeliveryReport.html'
@@ -88,9 +178,13 @@ class PagesTests(unittest.TestCase):
         self.assertIs(data['SampleData'],True)
         self.assertEqual(data['Device']['ComputerName'],'EXAMPLE-PC')
         self.assertIn('Fictional example',html)
-        runtime = (ROOT / 'Runtime/OSDStageDeliveryReport.ps1').read_text(encoding='utf-8-sig')
-        styles = lambda text: re.search(r'<style>(.*?)</style>', text, re.S).group(1)
-        self.assertEqual(styles(runtime), styles(html), 'The offline example must share the runtime CSS')
+        runtime=(ROOT/'Runtime/OSDStageDeliveryReport.ps1').read_text(encoding='utf-8-sig')
+        def styles(text):
+            return text.split('<style>',1)[1].split('</style>',1)[0].strip()
+        self.assertEqual(styles(runtime),styles(html), 'Example and runtime must share exactly the same offline CSS')
+        self.assertIn('prefers-color-scheme:dark',html)
+        self.assertIn('class="status good">Succeeded',html)
+        self.assertIn('class="status warn">Yes',html)
         self.assertNotIn('<script',html)
         self.assertNotIn('<link',html)
         self.assertIn(data['ReportId'],html)
@@ -100,6 +194,41 @@ class PagesTests(unittest.TestCase):
         self.assertEqual(data['WindowsUpdate']['InstalledCount'],len(data['WindowsUpdate']['Items']))
         for name in ['index.html','get-started.html','guides.html','faq.html','catalog/index.html']:
             self.assertIn('report.html', (OUT/name).read_text())
+
+    def test_documentation_matches_current_deployment_contract(self):
+        start=(OUT/'get-started.html').read_text()
+        guide=(OUT/'guides.html').read_text()
+        faq=(OUT/'faq.html').read_text()
+        self.assertIn('Target PC in WinPE',start)
+        self.assertIn('module is not installed or imported',start)
+        self.assertIn('Windows 11 x64',start)
+        self.assertEqual(start.count('class="instruction"'),3)
+        self.assertIn('id="results"',start)
+        self.assertIn('DeliveryReport.html',start)
+        repo=guide.split('id="repository"',1)[1].split('</details>',1)[0]
+        self.assertLess(repo.index('Test-OSDStageRepositoryAvailability'),repo.index('Add-OSDStage -Name'))
+        for target in ('files','updates','final-action','cache','features','cleanup'):
+            self.assertIn('id="'+target+'"',guide)
+        self.assertIn('Add-OSDStageWindowsUpdate',guide)
+        self.assertIn('FinalAction Shutdown',guide)
+        self.assertIn('FinalAction Reboot',faq)
+        self.assertIn('ARM64 has not received',faq)
+        self.assertNotIn('No. Staging and SetupComplete do not force',faq)
+        ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
+        prefix=f'https://github.com/roryvossepoel/OSDStage/blob/{ref}/'
+        for name in ['get-started.html','guides.html','faq.html']:
+            for link in self.docs[OUT/name].links:
+                if not link.startswith(prefix):
+                    continue
+                parsed=urlsplit(link[len(prefix):])
+                path=ROOT/unquote(parsed.path)
+                if parsed.fragment and path.suffix=='.md':
+                    text=path.read_text(encoding='utf-8-sig')
+                    # The site uses ordinary GitHub headings and explicit IDs.
+                    anchors={re.sub(r'[^\w -]','',line.lower()).replace(' ','-')
+                             for line in re.findall(r'^#{1,6}\s+(.+)$',text,re.M)}
+                    anchors.update(re.findall(r'<a\s+id="([^"]+)"',text))
+                    self.assertIn(unquote(parsed.fragment),anchors,link)
 
     def test_metadata_and_icons_are_bundled_from_current_revision(self):
         original=json.loads((ROOT/'metadata/builtins.json').read_text(encoding='utf-8-sig'))
@@ -119,9 +248,17 @@ class PagesTests(unittest.TestCase):
                 self.assertNotIn('571e6899e2596d6c59d54b8e2447223dba25481d',s,str(p))
         self.assertTrue((OUT/'.nojekyll').exists())
     def test_github_reference_paths_exist(self):
-        prefix='https://github.com/roryvossepoel/OSDStage/blob/main/'
+        ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
+        prefixes=('https://github.com/roryvossepoel/OSDStage/blob/main/',f'https://github.com/roryvossepoel/OSDStage/blob/{ref}/')
         for d in self.docs.values():
             for link in d.links:
-                if link.startswith(prefix):self.assertTrue((ROOT/unquote(urlsplit(link[len(prefix):]).path)).is_file(),link)
+                for prefix in set(prefixes):
+                    if link.startswith(prefix):
+                        self.assertTrue((ROOT/unquote(urlsplit(link[len(prefix):]).path)).is_file(),link)
+        if ref!='main':
+            for name in ['get-started.html','guides.html','faq.html','assets/site.js']:
+                text=(OUT/name).read_text()
+                self.assertNotRegex(text,r'https://github\.com/roryvossepoel/OSDStage/(?:blob|tree)/main/(?:docs|Examples)(?:/|["\'])')
+                self.assertIn(f'/blob/{ref}/docs/',text)
 
 if __name__=='__main__':unittest.main()

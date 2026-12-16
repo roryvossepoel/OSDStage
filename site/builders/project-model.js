@@ -144,7 +144,7 @@ const Deployment = (() => {
     }
     delete parts[item.type];
   }
-  function build(project, catalogRows) {
+  function build(project, catalogRows, {targetArchitecture}={}) {
     const base = S.baseState(project.base || {}), apps = project.parts.apps;
     const items = executionRows(project), files = [], issues = [];
     for(const key of fileTypes)if(project.parts[key])issues.push(...B.validate(key,project.parts[key]).map(e=>title(key)+' · '+e.message));
@@ -169,7 +169,7 @@ const Deployment = (() => {
     }
     files.push(...C.requiredFiles(base, []));
     for (const [key, state] of items) {
-      const errors = key === 'apps' ? S.validateApps(state, APPS) : B.validate(key, state);
+      const errors = key === 'apps' ? S.validateApps(state, APPS, targetArchitecture) : B.validate(key, state);
       issues.push(...errors.map(e => title(key) + ' · ' + e.message));
       if (errors.length) continue;
       const cfg = key === 'apps' ? state : B.state(key, state);
@@ -201,5 +201,5 @@ const Deployment = (() => {
     return {issues, files, requiredParameters, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
   return {types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
-    build: (project, catalogRows = []) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows))};
+    build: (project, catalogRows = [], options={}) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows, options))};
 })();

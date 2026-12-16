@@ -25,6 +25,104 @@ applyTheme(themePreference);
 const siteHeader = document.querySelector('.site-header');
 const navToggle = siteHeader?.querySelector('.nav-toggle');
 const navPanel = siteHeader?.querySelector('.nav-panel');
+// Give the primary links and disclosure the same measurable text line box.
+navPanel?.querySelectorAll('.site-nav > a').forEach(link => {
+  const label = document.createElement('span');
+  label.className = 'nav-label';
+  label.append(...link.childNodes);
+  link.append(label);
+});
+// One shared documentation disclosure; the original Documentation link is
+// the no-JavaScript fallback. The destination URLs work at any page depth.
+const documentationLink = navPanel?.querySelector('[data-documentation-link]');
+let closeDocumentation = () => {};
+if (documentationLink) {
+  const overviewUrl = documentationLink.href;
+  const docs = 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
+  // Consistent 24px outline artwork, with real shapes rather than tiny
+  // combined paths. Each glyph describes a distinct documentation topic.
+  const glyphs = {
+    workflow: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M10 6.5h4.5a3 3 0 0 1 3 3v2.75m-2.75-2.75 2.75 2.75 2.75-2.75"/>',
+    repository: '<path d="M3 19V6a2 2 0 0 1 2-2h3.4a2 2 0 0 1 1.4.6L12 7h7a2 2 0 0 1 2 2v3M3 19a2 2 0 0 0 2 2h13.5a2 2 0 0 0 1.9-1.4L22 14a1.5 1.5 0 0 0-1.4-2H8a2 2 0 0 0-1.9 1.4L3 19Z"/>',
+    cache: '<rect x="3" y="13" width="18" height="8" rx="2"/><path d="m3.3 14.1 3.2-9.2A2 2 0 0 1 8.4 3.5h7.2a2 2 0 0 1 1.9 1.4l3.2 9.2M7 17h.01M10.5 17h.01M14 17h3"/>',
+    terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3.5 3.5L7 16m6.5 0H17"/>',
+    report: '<path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-11Zm0 0v5a1 1 0 0 0 1 1h5M8 17v-3m4 3v-6m4 6v-4"/>',
+    troubleshooting: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94Z"/>',
+    faq: '<path d="M21 11.5a8.8 8.8 0 0 1-9 9 10 10 0 0 1-4-.8L3 21l1.4-4.5a9.1 9.1 0 0 1-1.3-5A8.8 8.8 0 0 1 12 3a8.8 8.8 0 0 1 9 8.5Z"/><path d="M9.1 8.5a2.9 2.9 0 0 1 5.7.7c0 1.9-2.8 2.5-2.8 4m0 3.2h.01"/>',
+    releases: '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5m4-1v5l3.5 2"/>',
+    book: '<path d="M12 7a5 5 0 0 0-4-2H3v14h5a5 5 0 0 1 4 2 5 5 0 0 1 4-2h5V5h-5a5 5 0 0 0-4 2Zm0 0v14"/>',
+    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>'
+  };
+  const groups = [
+    ['Guides', [
+      ['Deployment workflow', 'Understand the deployment process.', docs+'architecture.md#end-to-end-flow', 'workflow'],
+      ['Repository guide', 'Manage your own content.', 'guides.html#repository', 'repository'],
+      ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'cache']
+    ]],
+    ['Reference', [
+      ['Command reference', 'Cmdlets and parameters.', docs+'README.md#user-guides', 'terminal'],
+      ['Delivery Report', 'Explore deployment results.', 'report.html', 'report']
+    ]],
+    ['Support & Updates', [
+      ['Troubleshooting', 'Diagnose common issues.', docs+'faq.md#failures-and-recovery', 'troubleshooting'],
+      ['FAQ', 'Frequently asked questions.', 'faq.html', 'faq'],
+      ['Release notes', 'Discover what’s new.', 'release-notes.html', 'releases']
+    ]]
+  ];
+  const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+glyphs[name]+'</svg>';
+  const disclosure = document.createElement('div');
+  disclosure.className = 'documentation-disclosure';
+  const trigger = document.createElement('button');
+  trigger.className = 'documentation-toggle';
+  trigger.type = 'button';
+  trigger.setAttribute('aria-expanded','false');
+  trigger.setAttribute('aria-controls','documentation-menu');
+  if (documentationLink.hasAttribute('aria-current')) trigger.setAttribute('aria-current','page');
+  trigger.innerHTML = '<span class="nav-label">Documentation</span><svg class="documentation-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 5.75 4.5 4.5 4.5-4.5"/></svg>';
+  const menu = document.createElement('div');
+  menu.className = 'documentation-menu';
+  menu.id = 'documentation-menu';
+  menu.hidden = true;
+  menu.innerHTML = '<div class="documentation-menu-grid"><a class="documentation-menu-feature" href="'+overviewUrl+'" aria-labelledby="documentation-hub-cta" aria-describedby="documentation-hub-description">'+
+    '<span class="documentation-feature-icon">'+icon('book')+'</span>'+
+    '<h2 id="documentation-hub-title">Documentation</h2>'+
+    '<p id="documentation-hub-description">Everything you need to deploy, configure and troubleshoot.</p>'+
+    '<span class="documentation-menu-overview" id="documentation-hub-cta"><span>Explore documentation</span>'+icon('arrow')+'</span></a>'+groups.map(([heading, items]) =>
+    '<section class="documentation-menu-group" aria-label="'+heading+'"><h2>'+heading+'</h2>'+
+    items.map(([name, description, href, glyph]) =>
+      '<a class="documentation-menu-item" href="'+new URL(href,overviewUrl).href+'"><span class="documentation-menu-icon">'+icon(glyph)+'</span><span><strong>'+name+'</strong><small>'+description+'</small></span></a>'
+    ).join('')+'</section>'
+  ).join('')+'</div>';
+  documentationLink.replaceWith(disclosure);
+  disclosure.append(trigger,menu);
+  const setOpen = open => {
+    trigger.setAttribute('aria-expanded',String(open));
+    siteHeader.classList.toggle('documentation-open',open);
+    menu.hidden = !open;
+  };
+  closeDocumentation = (restoreFocus = false) => {
+    if (menu.hidden) return;
+    setOpen(false);
+    if (restoreFocus) trigger.focus({preventScroll:true});
+  };
+  trigger.addEventListener('click',()=>setOpen(menu.hidden));
+  menu.addEventListener('click',event=>{
+    if (event.target.closest('a')) closeDocumentation(true);
+  });
+  document.addEventListener('keydown',event=>{
+    if (event.key==='Escape' && !menu.hidden) {
+      event.preventDefault();
+      closeDocumentation(true);
+    }
+  });
+  document.addEventListener('click',event=>{
+    if (!disclosure.contains(event.target)) closeDocumentation(menu.contains(document.activeElement));
+  });
+  disclosure.addEventListener('focusout',event=>{
+    if (event.relatedTarget && !disclosure.contains(event.relatedTarget)) closeDocumentation();
+  });
+}
+
 if (navToggle && navPanel) {
   const mobileNavigation = window.matchMedia('(max-width: 850px)');
   const setNavigationOpen = open => {
@@ -34,12 +132,14 @@ if (navToggle && navPanel) {
     navPanel.hidden = mobileNavigation.matches && !expanded;
   };
   const closeNavigation = (restoreFocus = false) => {
+    closeDocumentation();
     setNavigationOpen(false);
     if (restoreFocus) navToggle.focus({preventScroll: true});
   };
   const syncNavigation = () => {
     const focused = document.activeElement;
     navToggle.hidden = !mobileNavigation.matches;
+    closeDocumentation();
     setNavigationOpen(false);
     if (mobileNavigation.matches && navPanel.contains(focused)) {
       navToggle.focus({preventScroll: true});
@@ -49,7 +149,8 @@ if (navToggle && navPanel) {
   };
 
   navToggle.addEventListener('click', () => {
-    setNavigationOpen(navToggle.getAttribute('aria-expanded') !== 'true');
+    if (navToggle.getAttribute('aria-expanded') === 'true') closeNavigation();
+    else setNavigationOpen(true);
   });
   navPanel.addEventListener('click', event => {
     if (mobileNavigation.matches && event.target.closest('a')) {
@@ -57,7 +158,7 @@ if (navToggle && navPanel) {
     }
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') {
+    if (!event.defaultPrevented && event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') {
       event.preventDefault();
       closeNavigation(true);
     }
@@ -111,7 +212,7 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
 }
 
 
-// Shared header utilities: add a compact Share + GitHub control without
+// Shared header utilities: add compact Share, PowerShell Gallery and GitHub controls without
 // duplicating menu markup across every page.
 const existingGithubLink = siteHeader?.querySelector('.github-link');
 if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
@@ -126,6 +227,13 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
   shareButton.setAttribute('aria-expanded', 'false');
   shareButton.title = 'Share this page';
   shareButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.1M8.7 13.3l6.6 4.1"/></svg><span class="sr-only">Share</span>';
+
+  const galleryLink = document.createElement('a');
+  galleryLink.className = 'header-icon powershell-gallery-link';
+  galleryLink.href = 'https://www.powershellgallery.com/packages/OSDStage';
+  galleryLink.setAttribute('aria-label', 'OSDStage on PowerShell Gallery');
+  galleryLink.title = 'OSDStage on PowerShell Gallery';
+  galleryLink.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h17l-3 16H2L5 4Z"/><path d="m8 8 4 4-5 4m7 0h3"/></svg><span class="sr-only">PowerShell Gallery</span>';
 
   existingGithubLink.classList.add('header-icon');
   existingGithubLink.setAttribute('aria-label', 'OSDStage on GitHub');
@@ -151,44 +259,48 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
     </div>`;
 
   existingGithubLink.parentNode.insertBefore(actions, existingGithubLink);
-  actions.append(shareButton, existingGithubLink, popover);
+  actions.append(shareButton, galleryLink, existingGithubLink, popover);
 
-  const currentUrl = location.href;
-  const currentTitle = document.title.replace(/ · OSDStage$/, '') || 'OSDStage';
-  const shareText = `${currentTitle} · OSDStage`;
-  const encodedUrl = encodeURIComponent(currentUrl);
-  const encodedText = encodeURIComponent(`${shareText} ${currentUrl}`);
-
-  const directLinks = {
-    x: `https://x.com/intent/tweet?text=${encodedText}`,
-    bluesky: `https://bsky.app/intent/compose?text=${encodedText}`,
-    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
-    email: `mailto:?subject=${encodeURIComponent(shareText)}&body=${encodeURIComponent(currentUrl)}`
+  // The Builder and Catalog are hash routes within one in-memory workspace.
+  // Refresh sharing targets when opening the menu rather than sharing the initial route.
+  const shareUrl = () => location.href;
+  const shareTitle = () => (document.title.replace(/^Preview \| /, '').replace(/ · OSDStage$/, '') || 'OSDStage') + ' · OSDStage';
+  const refreshShareLinks = () => {
+    const encodedUrl = encodeURIComponent(shareUrl());
+    const encodedText = encodeURIComponent(shareTitle() + ' ' + shareUrl());
+    const directLinks = {
+      x: 'https://x.com/intent/tweet?text=' + encodedText,
+      bluesky: 'https://bsky.app/intent/compose?text=' + encodedText,
+      linkedin: 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodedUrl,
+      email: 'mailto:?subject=' + encodeURIComponent(shareTitle()) + '&body=' + encodedUrl
+    };
+    popover.querySelectorAll('[data-share-link]').forEach(link => {
+      link.href = directLinks[link.dataset.shareLink];
+      if (link.dataset.shareLink !== 'email') {
+        link.target = '_blank';
+        link.rel = 'noreferrer';
+      }
+    });
   };
-  popover.querySelectorAll('[data-share-link]').forEach(link => {
-    link.href = directLinks[link.dataset.shareLink];
-    if (link.dataset.shareLink !== 'email') {
-      link.target = '_blank';
-      link.rel = 'noreferrer';
-    }
-  });
+  refreshShareLinks();
 
   const nativeButton = popover.querySelector('[data-share="native"]');
   if (!navigator.share) nativeButton.hidden = true;
 
   const setShareOpen = open => {
     shareButton.setAttribute('aria-expanded', String(open));
+    if(open)refreshShareLinks();
     popover.hidden = !open;
   };
   shareButton.addEventListener('click', () => setShareOpen(popover.hidden));
   popover.querySelector('[data-share="copy"]').addEventListener('click', async event => {
     const label = event.currentTarget.querySelector('span');
     try {
-      await navigator.clipboard.writeText(currentUrl);
+      await navigator.clipboard.writeText(shareUrl());
       label.textContent = 'Link copied';
     } catch {
       const input = document.createElement('input');
-      input.value = currentUrl;
+      input.value = shareUrl();
       document.body.append(input);
       input.select();
       document.execCommand('copy');
@@ -198,7 +310,7 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
     setTimeout(() => { label.textContent = 'Copy link'; }, 1800);
   });
   nativeButton.addEventListener('click', async () => {
-    try { await navigator.share({title: shareText, url: currentUrl}); } catch {}
+    try { await navigator.share({title: shareTitle(), url: shareUrl()}); } catch {}
   });
   document.addEventListener('click', event => {
     if (!actions.contains(event.target)) setShareOpen(false);
@@ -217,6 +329,7 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
 const siteFooter = document.querySelector('.site-footer');
 if (siteFooter) {
   const pathPrefix = document.body.matches('.catalog-page, .builder-page') ? '../' : '';
+  const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'workspace-preview/index.html';
   siteFooter.innerHTML = `
     <div class="footer-main">
       <div class="footer-brand">
@@ -227,15 +340,16 @@ if (siteFooter) {
       <nav class="footer-column" aria-label="Resources">
         <span class="footer-heading">Resources</span>
         <a href="${pathPrefix}get-started.html">Get started</a>
-        <a href="${pathPrefix}catalog/index.html">Catalog</a>
-        <a href="${pathPrefix}guides.html">Guides</a>
-        <a href="${pathPrefix}report.html">Report</a>
+        <a href="${workspaceLink}#/start">Builder</a>
+        <a href="${workspaceLink}#/browse">Catalog</a>
+        <a href="${pathPrefix}guides.html">Documentation</a>
+        <a href="${pathPrefix}report.html">Delivery report</a>
         <a href="${pathPrefix}faq.html">FAQ</a>
       </nav>
       <nav class="footer-column footer-project" aria-label="Project">
         <span class="footer-heading">Project</span>
         <a class="footer-primary-link" href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a>
-        <a href="https://github.com/roryvossepoel/OSDStage/releases">Releases</a>
+        <a href="${pathPrefix}release-notes.html">Release notes</a>
         <a href="https://github.com/roryvossepoel/OSDStage">GitHub</a>
         <a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a>
         <a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources & references</a>
@@ -343,3 +457,101 @@ function highlightPowerShell(code) {
   code.dataset.highlighted = 'true';
 }
 document.querySelectorAll('.code-block pre code, .preview-code pre code').forEach(highlightPowerShell);
+
+// Release notes use published GitHub releases directly, with no second
+// changelog to maintain. Render a small safe Markdown subset with DOM nodes;
+// never interpret release content as HTML or allow non-HTTPS links.
+const releaseList = document.getElementById('release-list');
+if (releaseList) {
+  const repository = 'https://github.com/roryvossepoel/OSDStage';
+  const status = document.getElementById('release-status');
+  const element = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const appendInline = (parent, text, tag) => {
+    const tokens = /\x60([^\x60]+)\x60|\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*/g;
+    let offset = 0;
+    for (const match of text.matchAll(tokens)) {
+      parent.append(document.createTextNode(text.slice(offset,match.index)));
+      if (match[1]) parent.append(element('code',match[1]));
+      else if (match[2]) {
+        try {
+          const url = new URL(match[3], repository+'/blob/'+encodeURIComponent(tag)+'/');
+          if (url.protocol !== 'https:') throw Error('Unsupported URL');
+          const link = element('a',match[2]);
+          link.href = url.href;
+          parent.append(link);
+        } catch { parent.append(document.createTextNode(match[2])); }
+      } else parent.append(element('strong',match[4]));
+      offset = match.index+match[0].length;
+    }
+    parent.append(document.createTextNode(text.slice(offset)));
+  };
+  const releaseBody = (text, tag) => {
+    const body = element('div','','release-body');
+    let list=null, code=null;
+    for (const line of String(text||'').split(/\r?\n/)) {
+      if (/^\x60{3}/.test(line)) {
+        if (code) code=null;
+        else { code=element('pre');body.append(code); }
+        list=null;continue;
+      }
+      if (code) { code.append(document.createTextNode(line+'\n'));continue; }
+      if (!line.trim()) { list=null;continue; }
+      const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+      const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
+      if (heading) {
+        list=null;
+        if (heading[1]==='#' && heading[2].includes(tag)) continue;
+        const h=element('h3');appendInline(h,heading[2],tag);body.append(h);
+      } else if (bullet) {
+        if (!list) {list=element('ul');body.append(list);}
+        const li=element('li');appendInline(li,bullet[1],tag);list.append(li);
+      } else {
+        list=null;const p=element('p');appendInline(p,line,tag);body.append(p);
+      }
+    }
+    if (!body.hasChildNodes()) body.append(element('p','No release description was supplied.'));
+    return body;
+  };
+  async function loadReleaseNotes() {
+    status.textContent='Loading published releases…';
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),10000);
+    try {
+      const response=await fetch('https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20',{
+        headers:{Accept:'application/vnd.github+json'},signal:controller.signal
+      });
+      if (!response.ok) throw Error('Release feed unavailable');
+      const data=await response.json();
+      if (!Array.isArray(data)) throw Error('Unexpected release feed');
+      const releases=data.filter(r=>!r.draft && typeof r.tag_name==='string');
+      if (!releases.length) {status.textContent='No published releases returned. View GitHub for the complete history.';return;}
+      const fragment=document.createDocumentFragment();
+      releases.forEach((release,index)=>{
+        const card=element('article','','release-card');
+        const tag=release.tag_name;
+        card.append(element('span',release.prerelease?'Pre-release':'Stable release','release-kind'),
+          element('h2',release.name || tag));
+        const published=new Date(release.published_at);
+        const date=Number.isFinite(published.getTime()) ? published.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}) : '';
+        card.append(element('p',[tag,date].filter(Boolean).join(' · '),'release-version'));
+        const details=element('details');
+        details.open=index===0;
+        details.append(element('summary','Release details'),releaseBody(release.body,tag));
+        const link=element('a','View on GitHub','text-link');
+        link.href=repository+'/releases/tag/'+encodeURIComponent(tag);
+        card.append(details,link);
+        fragment.append(card);
+      });
+      releaseList.replaceChildren(fragment);
+      status.textContent='Latest '+releases.length+' published release'+(releases.length===1?'':'s')+' · Source: GitHub';
+    } catch {
+      status.textContent='Release notes could not be loaded. View the current release history on GitHub.';
+    } finally {clearTimeout(timer);}
+  }
+  loadReleaseNotes();
+}
