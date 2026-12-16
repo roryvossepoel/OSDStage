@@ -1650,9 +1650,16 @@ const server=http.createServer(async(req,res)=>{
     const combinedSettings=await page.evaluate(()=>WorkspaceCode.build(project,[]));
     assert.deepEqual(combinedSettings.issues,[]);
     assert(combinedSettings.files.some(f=>f.path==='Files\\config.ini'));
-    for(const name of ['EnvironmentVariable','Directory','File','Service','StartPins','TaskbarPins','DefaultAssociation','WindowsUpdate'])assert.match(combinedSettings.code,new RegExp('Add-OSDStage'+name+'\\b'));
-    assert(combinedSettings.code.indexOf('Add-OSDStageDirectory')<combinedSettings.code.indexOf('Add-OSDStageFile'));
-    assert(combinedSettings.code.indexOf('Add-OSDStageDefaultAssociation')<combinedSettings.code.indexOf('Add-OSDStageWindowsUpdate'));
+    // Match actual staged command lines, not cmdlet names in the compatibility guard.
+    const stagedNames=Array.from(combinedSettings.code.matchAll(/^[ \t]*Add-OSDStage([A-Za-z]+)\b/gm),m=>m[1]);
+    for(const name of ['EnvironmentVariable','Directory','File','Service','StartPins','TaskbarPins','DefaultAssociation','WindowsUpdate'])assert(stagedNames.includes(name),name);
+    assert(stagedNames.indexOf('Directory')<stagedNames.indexOf('File'));
+    assert(stagedNames.indexOf('DefaultAssociation')<stagedNames.indexOf('WindowsUpdate'));
+    const configAt=combinedSettings.code.search(/^[ \t]*Set-OSDStageConfiguration\b/m);
+    for(const parameter of ['ApplyOnce','ExcludeDriverClass']){
+      const guardAt=combinedSettings.code.indexOf("ContainsKey('"+parameter+"')");
+      assert(guardAt>=0&&guardAt<configAt,parameter+' compatibility guard must precede configuration');
+    }
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageWindowsUpdate/);
