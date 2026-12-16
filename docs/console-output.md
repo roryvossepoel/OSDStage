@@ -17,6 +17,21 @@ consecutive lines, with no extra blank line per item. This is included in `1.0.0
 Staged means queued for SetupComplete. Confirm installation with
 `Get-OSDStageDeploymentResult` after Windows starts.
 
+Staging app summaries distinguish a local repository payload, USB-cached
+fallback content, and pending online acquisition. Company Portal and CMTrace Open
+may show a validated local payload copied from USB. Teams cache presence alone
+does not establish the requested architecture, so its label is a cache candidate.
+These are staging observations, not guaranteed runtime acquisition results.
+USB retention advice is emitted at most once after app-specific cache evidence;
+a connected volume alone does not trigger it. Keeping media connected preserves
+the intended cache reuse/refresh path; a staged local fallback may remain usable
+without the USB. PowerShell's normal warning stream and controls are retained.
+
+Deployment validation includes manifest-entry counts by known category and the
+selected final action. Unclassified or other packages remain separate rather than
+being counted as apps. Repository availability summaries describe metadata or
+validated cache availability, not a completed archive download.
+
 Success is green, warnings yellow and failed results red. Running/preview
 messages are cyan; ordinary information uses the terminal's default foreground.
 Colors are used only in an interactive terminal reporting virtual-terminal

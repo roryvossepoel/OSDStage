@@ -316,6 +316,17 @@ function ConvertTo-OSDStageReportHtml {
                     $row.Status -eq 'Succeeded' -and $row.ErrorPresent -ne $true) { 'n/a' }
                 elseif ($_ -eq 'Version' -and $row.Version -eq 'Current') { 'Unknown' }
                 else { Format-ReportValue $row.$_ }
+                $statusTone = if ($_ -eq 'Status') {
+                    if ($row.Status -in @('Succeeded','Installed','Matched','AlreadyPresent','Imported','Created','Written')) { 'good' }
+                    elseif ($row.Status -eq 'Failed') { 'bad' }
+                    elseif ($row.Status -in @('Attention','RebootRequired','Skipped','Unknown','NotRun')) { 'warn' }
+                    else { 'neutral' }
+                }
+                elseif ($_ -eq 'Passed' -and $row.Passed -is [bool]) {
+                    if ($row.Passed) { 'good' } else { 'bad' }
+                }
+                elseif ($_ -in @('RebootRequired','FurtherScanRequired','InstallationBlockedByReboot','RestartNeeded') -and $row.$_ -is [bool] -and $row.$_) { 'warn' }
+                if ($statusTone) { $value = '<span class="status ' + $statusTone + '">' + $value + '</span>' }
                 $cellClass = if ($_ -eq 'Title') { ' class="title-cell"' }
                     elseif ($_ -in @('DisplayName','Name','Detail','Subject','Path','Inf','FileName','RegistrationName','Identifier','ProgId','AppName')) { ' class="text-cell"' }
                     else { '' }
@@ -375,31 +386,210 @@ function ConvertTo-OSDStageReportHtml {
     })) -join '')
     $headline = if ($Report.ExecutionStatus -eq 'Succeeded') { 'Deployment complete.' } else { 'Deployment report.' }
     $state = Format-ReportValue $Report.Status
-    $brandMark = '<svg class="brand-mark" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#17394b"/><path d="m10 15 10-5 10 5-10 5Zm0 6 10 5 10-5m-20 6 10 5 10-5" fill="none" stroke="#9cdbcd" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+    # Approved website mark, embedded for offline reporting. Separate SVG IDs
+    # prevent references in one instance from resolving to another instance.
+    $markTemplate = @'
+<svg class="brand-mark" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <path id="face" d="M222 14Q244 1 268 14L477 119Q499 131 476 146L283 252Q260 266 237 253L37 149Q12 137 34 120Z"/>
+    <path id="edge" d="M24 134Q24 143 37 149L237 253Q260 266 283 252L476 146Q487 140 489 131L489 161Q489 174 476 181L282 289Q260 303 237 290L36 184Q24 178 24 166Z"/>
+    <clipPath id="tile"><use href="#face"/></clipPath>
+    <filter id="soft-shadow" x="-.2" y="-.2" width="1.4" height="1.4">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <g id="overhang" clip-path="url(#tile)">
+      <use href="#edge" transform="translate(0 -94)" fill="#073b29" opacity=".45" filter="url(#soft-shadow)"/>
+    </g>
+    <path id="rim" d="M26 139Q28 145 37 149L237 253Q260 266 283 252L476 146" fill="none" stroke-linecap="round" stroke-width="3"/>
+    <linearGradient id="highlight">
+      <stop stop-color="#e1ffeb" stop-opacity=".52"/><stop offset=".55" stop-color="#c0ffdb" stop-opacity=".3"/><stop offset="1" stop-color="#8ce4b8" stop-opacity=".05"/>
+    </linearGradient>
+    <linearGradient id="mint" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#c2f5d7"/><stop offset="1" stop-color="#8ad9aa"/>
+    </linearGradient>
+    <linearGradient id="mint-edge">
+      <stop stop-color="#8edcb0"/><stop offset=".48" stop-color="#9ae2b9"/><stop offset=".53" stop-color="#58ae7d"/><stop offset="1" stop-color="#66bc8b"/>
+    </linearGradient>
+    <linearGradient id="jade" x2="1" y2="1">
+      <stop stop-color="#33d38d"/><stop offset="1" stop-color="#21a260"/>
+    </linearGradient>
+    <linearGradient id="jade-edge">
+      <stop stop-color="#26bb77"/><stop offset=".48" stop-color="#1b985b"/><stop offset=".53" stop-color="#067339"/><stop offset="1" stop-color="#10723d"/>
+    </linearGradient>
+    <linearGradient id="forest" x1="0" y1="0" x2="1" y2=".8">
+      <stop stop-color="#267c52"/><stop offset=".6" stop-color="#195538"/><stop offset="1" stop-color="#103a28"/>
+    </linearGradient>
+    <linearGradient id="forest-edge">
+      <stop stop-color="#0b3826"/><stop offset=".5" stop-color="#0b3322"/><stop offset=".54" stop-color="#08271b"/><stop offset="1" stop-color="#0d3323"/>
+    </linearGradient>
+    <path id="prompt" d="m187 77 61 41-61 41m81 0h76"/>
+  </defs>
+  <g transform="translate(0 206)">
+    <use href="#edge" fill="url(#mint-edge)"/>
+    <use href="#face" fill="url(#mint)"/>
+    <use href="#overhang"/>
+    <use href="#rim" stroke="url(#highlight)"/>
+  </g>
+  <g transform="translate(0 103)">
+    <use href="#edge" fill="url(#jade-edge)"/>
+    <use href="#face" fill="url(#jade)"/>
+    <use href="#overhang"/>
+    <use href="#rim" stroke="url(#highlight)"/>
+  </g>
+  <use href="#edge" fill="url(#forest-edge)"/>
+  <use href="#face" fill="url(#forest)"/>
+  <use href="#rim" stroke="url(#highlight)" opacity=".54"/>
+  <g fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#prompt" stroke="#0b3625" transform="translate(0 4)"/>
+    <use href="#prompt" stroke="#f9fcf6"/>
+  </g>
+</svg>
+'@
+    $brandMark = $markTemplate -replace 'id="','id="report-header-' -replace 'href="#','href="#report-header-' -replace 'url\(#','url(#report-header-'
+    $overviewMark = $markTemplate -replace 'id="','id="report-overview-' -replace 'href="#','href="#report-overview-' -replace 'url\(#','url(#report-overview-'
+    $footerMark = $markTemplate -replace 'id="','id="report-footer-' -replace 'href="#','href="#report-footer-' -replace 'url\(#','url(#report-footer-'
     @"
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>OSDStage delivery report</title>
 <style>
-/* Shared visual tokens and mark from the OSDStage website; everything stays inline/offline. */
-:root{color-scheme:light;--ink:#182f3d;--soft:#60737f;--accent:#126854;--edge:#dce5e8;--paper:#fff;--wash:#f4f7f8}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#eaf5ef 0%,#f1f8f7 34%,#f7fafb 68%,#fff 100%);color:var(--ink);font:16px/1.65 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
-a{color:var(--accent);text-underline-offset:4px}a:focus-visible,summary:focus-visible,.scroll:focus-visible{outline:3px solid #12816b;outline-offset:4px}
-.site-header{background:#ffffffed;border-top:3px solid #187b66;border-bottom:1px solid var(--edge)}.nav-wrap{max-width:none;margin:auto;min-height:88px;padding:12px 28px;display:flex;align-items:center;justify-content:space-between;gap:24px}.brand{display:inline-flex;align-items:center;gap:11px;color:var(--ink);font-size:1.35rem;font-weight:750;letter-spacing:-.04em;text-decoration:none;white-space:nowrap}.brand-mark{width:35px;height:35px;flex-shrink:0}.header-label{font-size:.8rem;color:var(--soft)}
-main{max-width:none;margin:auto;padding:0 28px 48px}.report-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center;padding:58px 0 40px}.eyebrow{display:inline-flex;align-items:center;gap:9px;margin:0 0 22px;padding:5px 12px;background:#ffffffc9;border:1px solid #e0ede6;border-radius:999px;font-size:.65rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#22765b;box-shadow:0 2px 8px #1e695108}.eyebrow::before{content:'';width:6px;height:6px;border-radius:50%;background:#21a783;box-shadow:0 0 0 4px #ddf4eb}
-h1,h2{margin:0;line-height:1.15;letter-spacing:-.035em}h1{font-size:clamp(2.4rem,4vw,3.5rem);font-weight:800;line-height:1.06;letter-spacing:-.055em;color:#132f2c}h1 span{display:block;color:#147d5e;background:linear-gradient(110deg,#16704e,#139d88);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}h2{font-size:1.35rem;font-weight:700}p{max-width:90ch;color:var(--soft)}.lead{font-size:1.02rem;line-height:1.8;margin:22px 0 0}.execution-card{min-width:0;border:1px solid #dae7e1;border-radius:19px;background:#ffffffeb;box-shadow:0 24px 55px #1b54451a;overflow:hidden}.card-heading{padding:17px 22px;border-bottom:1px solid #e6eee9;display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:.85rem;font-weight:700}.card-heading .brand{font-size:.9rem}.card-heading .brand-mark{width:25px;height:25px}.run-facts{margin:0;padding:12px 22px 20px}.run-facts>div{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-bottom:1px solid #edf2ef;font-size:.84rem}.run-facts>div:last-child{border:0}.run-facts dt{color:var(--soft)}.run-facts dd{margin:0;font-weight:650;text-align:right;overflow-wrap:anywhere}.badge{display:inline-flex;align-items:center;background:#eaf6ef;color:#176448;border:1px solid #cde8db;padding:5px 12px;border-radius:999px;font-size:.75rem;font-weight:750;white-space:nowrap}.Attention{background:#fff3d9;color:#76520e;border-color:#f0dca8}.Failed{background:#fbe6e4;color:#8b2823;border-color:#ecc3bf}
-.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0 0 26px}.metric{background:#ffffffd9;border:1px solid #dfe9e3;border-radius:17px;padding:20px 22px;box-shadow:0 8px 28px #1b483106;font-size:.78rem;color:var(--soft)}.metric strong{display:block;font-size:2rem;line-height:1.25;letter-spacing:-.04em;color:#173c30;margin-top:6px}
-section.panel,details{min-width:0;background:#ffffffeb;border:1px solid #dfe9e3;border-radius:17px;padding:25px 26px;margin:18px 0;box-shadow:0 8px 28px #1b483106}summary{cursor:pointer;font-size:1.15rem;font-weight:700;letter-spacing:-.025em}summary::marker{color:#187358}.scroll{overflow:auto;margin-top:18px}table{border-collapse:collapse;width:100%;font-size:.8rem}th,td{text-align:left;padding:12px;border-bottom:1px solid #e2eae5;vertical-align:top;overflow-wrap:normal;word-break:normal}td{white-space:nowrap}td.text-cell,td.title-cell{white-space:normal;overflow-wrap:anywhere;min-width:14rem}td.title-cell{min-width:26rem}th{background:#eff6f2;color:#345d50;font-size:.7rem;font-weight:750}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#f7faf8}code{font-family:ui-monospace,Consolas,monospace;font-size:.82em;overflow-wrap:anywhere}.muted{font-size:.8rem;color:var(--soft)}.deployment-meta{padding:18px 0 4px;font-size:.78rem;color:var(--soft)}.deployment-meta p{margin:5px 0}.site-footer{border-top:1px solid #d9e7df;background:linear-gradient(110deg,#edf6f0,#edf4f8)}.footer-wrap{max-width:none;padding:30px 28px;margin:auto;display:flex;justify-content:space-between;gap:30px;align-items:center}.footer-wrap p{font-size:.78rem;margin:6px 0 0}.footer-links{display:flex;flex-wrap:wrap;gap:12px 24px;font-size:.8rem}.footer-links a{text-decoration:none}.footer-links a:hover{text-decoration:underline}
-details.component-details{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;margin:16px 0 0}details.component-details>summary{padding:8px 0;font-size:1rem}
-@media(max-width:850px){.report-hero{grid-template-columns:1fr;gap:26px;padding:36px 0 28px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.footer-wrap{align-items:flex-start;flex-direction:column}table{min-width:640px}}
-@media(max-width:480px){main{padding:0 16px 28px}.nav-wrap{padding:12px 16px;min-height:76px;gap:12px}.header-label{font-size:.7rem}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric{padding:16px}section.panel,details{padding:20px 16px}.run-facts>div{flex-wrap:wrap;gap:4px 16px}.footer-wrap{padding:26px 16px}}
-@media print{body{background:#fff}.site-header,.site-footer{background:#fff}.nav-wrap{min-height:60px}main{max-width:none;padding:0}.report-hero{padding:20px 0;gap:20px;grid-template-columns:1fr 1fr}h1{font-size:28px}h1 span{-webkit-text-fill-color:#147d5e;background:none}.execution-card,.metric,section.panel,details{box-shadow:none}.metrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.metric{padding:12px}.metric strong{font-size:22px}details>*{display:block!important}.scroll{overflow:visible}table{min-width:0;font-size:9px}th{font-size:9px}th,td{padding:6px}td.text-cell,td.title-cell{min-width:0}header,.report-hero,.metrics{break-inside:avoid}a{color:inherit}.footer-wrap{padding:18px 0}.site-footer .brand-mark{width:24px;height:24px}}
+/* Shared visual tokens from the OSDStage website; the report stays self-contained. */
+:root {
+    color-scheme: light dark;
+    --ink:#192f39; --heading:#143d32; --soft:#4f6269; --accent:#126854;
+    --edge:#d6e5df; --paper:#fff; --wash:#edf5f1; --canvas:#f3f8f6; --footer:#e5efeb;
+    --hover:#f1f7f4; --shadow:0 12px 32px #183f3010; --focus:#126854;
+    --good:#185e46; --good-bg:#e4f2e9; --warn:#76500a; --warn-bg:#fff0ce;
+    --bad:#942d29; --bad-bg:#fbe7e5; --neutral:#455c68; --neutral-bg:#eaf0f2;
+}
+@media (prefers-color-scheme:dark) {
+    :root {
+        --ink:#e7f2ef; --heading:#e2f5ee; --soft:#b1c6c8; --accent:#8cdbc3;
+        --edge:#314c4b; --paper:#172a2e; --wash:#203b34; --canvas:#102023; --footer:#142c2d;
+        --hover:#223938; --shadow:0 12px 32px #0003; --focus:#8cdbc3;
+        --good:#9be3c2; --good-bg:#24463a; --warn:#ffdc91; --warn-bg:#4a3920;
+        --bad:#ffb4ab; --bad-bg:#492a2b; --neutral:#c4d7de; --neutral-bg:#2e4149;
+    }
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.6 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif }
+a { color:var(--accent); text-underline-offset:4px }
+a:focus-visible,summary:focus-visible,.scroll:focus-visible { outline:3px solid var(--focus); outline-offset:3px }
+.skip-link { position:absolute; top:8px; left:12px; z-index:2; transform:translateY(-160%); background:var(--paper); padding:12px 18px; border-radius:8px; font-weight:700 }
+.skip-link:focus { transform:none }
+.site-header { background:var(--paper); border-top:3px solid var(--accent) }
+.nav-wrap,main,.footer-wrap { width:min(100%,1600px); margin:auto; padding-inline:clamp(16px,3vw,48px) }
+.nav-wrap { min-height:82px; padding-block:16px; display:flex; align-items:center; justify-content:space-between; gap:18px }
+.brand { display:inline-flex; align-items:center; gap:12px; color:var(--ink); font-size:1.45rem; font-weight:750; letter-spacing:-.04em; text-decoration:none }
+.brand-mark { width:38px; height:38px; flex-shrink:0 }
+.header-label { font-size:1rem; color:var(--soft); text-align:right; overflow-wrap:anywhere }
+main { padding-bottom:40px }
+.report-hero { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); gap:clamp(24px,5vw,72px); align-items:center; padding:48px 0 32px }
+.eyebrow { margin:0 0 16px; font-size:.95rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; color:var(--accent) }
+h1,h2,h3 { margin:0; line-height:1.2; letter-spacing:-.03em; color:var(--heading) }
+h1 { font-size:clamp(2.15rem,4vw,3.55rem); font-weight:800; line-height:1.08; letter-spacing:-.05em }
+h1 span { display:block; color:var(--accent) }
+h2 { font-size:1.6rem; font-weight:750; overflow-wrap:anywhere }
+h3 { font-size:1.13rem; font-weight:700; margin-top:23px }
+p { max-width:90ch; color:var(--soft); overflow-wrap:anywhere }
+.lead { font-size:1.13rem; line-height:1.65; margin:20px 0 0 }
+.execution-card { min-width:0; border:1px solid var(--edge); border-radius:20px; background:var(--paper); box-shadow:var(--shadow); overflow:hidden }
+.card-heading { padding:18px 22px; background:var(--wash); display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap }
+.card-heading .brand { font-size:1.1rem; letter-spacing:-.015em }
+.card-heading .brand-mark { width:32px; height:32px }
+.run-facts { margin:0; padding:10px 22px 14px }
+.run-facts>div { display:flex; justify-content:space-between; gap:16px; padding:12px 0; border-bottom:1px solid var(--edge); font-size:1rem }
+.run-facts>div:last-child { border:0 }
+.run-facts dt { color:var(--soft) }
+.run-facts dd { margin:0; font-weight:650; text-align:right; overflow-wrap:anywhere }
+.badge,.status { display:inline-block; padding:4px 11px; border-radius:999px; font-size:.94rem; line-height:1.45; font-weight:700; background:var(--neutral-bg); color:var(--neutral); white-space:normal; overflow-wrap:normal }
+.badge.Succeeded,.status.good { background:var(--good-bg); color:var(--good) }
+.badge.Attention,.status.warn { background:var(--warn-bg); color:var(--warn) }
+.badge.Failed,.status.bad { background:var(--bad-bg); color:var(--bad) }
+.metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin:0 0 32px }
+.metric { background:var(--paper); border:1px solid var(--edge); border-radius:16px; padding:18px 20px; font-size:1rem; color:var(--soft); font-weight:600; box-shadow:var(--shadow); overflow-wrap:anywhere }
+.metric strong { display:block; font-size:2.1rem; line-height:1.2; letter-spacing:-.04em; color:var(--heading); margin-top:6px; font-variant-numeric:tabular-nums }
+section.panel,details { min-width:0; background:var(--paper); border:1px solid var(--edge); border-radius:18px; padding:24px 26px; margin:20px 0; box-shadow:var(--shadow) }
+summary { cursor:pointer; font-size:1.25rem; line-height:1.4; font-weight:700; color:var(--heading); padding:10px 0; min-height:44px; overflow-wrap:anywhere }
+summary::marker { color:var(--accent) }
+.scroll { overflow:auto; margin-top:16px; border-radius:10px; scrollbar-color:var(--soft) var(--wash) }
+table { border-collapse:separate; border-spacing:0; width:100%; font-size:1rem; font-variant-numeric:tabular-nums }
+th,td { text-align:left; padding:13px 12px; border-bottom:1px solid var(--edge); vertical-align:top; overflow-wrap:anywhere }
+td { min-width:5rem }
+td.text-cell { min-width:12rem }
+td.title-cell { min-width:19rem }
+th { background:var(--wash); color:var(--heading); font-size:.94rem; line-height:1.4; font-weight:700 }
+tbody tr:last-child td { border-bottom:0 }
+tbody tr:hover { background:var(--hover) }
+code { font-family:ui-monospace,Consolas,monospace; font-size:.94em; overflow-wrap:anywhere }
+.muted { font-size:1rem; color:var(--soft) }
+.deployment-meta { padding:8px 0 0; font-size:.94rem; color:var(--soft) }
+.deployment-meta p { margin:5px 0; max-width:none }
+.site-footer { background:var(--footer) }
+.footer-wrap { padding-block:30px; display:flex; justify-content:space-between; gap:28px; align-items:center }
+.footer-wrap p { font-size:.94rem; margin:6px 0 0 }
+.footer-links { display:flex; flex-wrap:wrap; gap:12px 24px; font-size:1rem }
+.footer-links a { text-decoration:none; font-weight:600 }
+.footer-links a:hover { text-decoration:underline }
+details.component-details { background:var(--wash); border:0; border-radius:12px; box-shadow:none; padding:0 16px 14px; margin:18px 0 0 }
+details.component-details:not([open]) { padding-bottom:0 }
+details.component-details>summary { padding:14px 0; font-size:1rem }
+details.component-details .scroll { background:var(--paper) }
+details.component-details .muted { margin:2px 0 10px }
+@media(max-width:1000px) {
+    table { min-width:max-content; width:100% }
+    td.text-cell,td.title-cell { max-width:25rem }
+}
+@media(max-width:850px) {
+    .report-hero { grid-template-columns:1fr; gap:24px; padding:34px 0 26px }
+    .metrics { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .footer-wrap { align-items:flex-start; flex-direction:column }
+}
+@media(max-width:520px) {
+    .nav-wrap { flex-wrap:wrap; gap:6px 12px; padding-block:12px }
+    .header-label { text-align:left; font-size:.94rem }
+    .brand { font-size:1.3rem }
+    .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:22px }
+    .metric { padding:14px }
+    .metric strong { font-size:1.85rem }
+    section.panel,details { padding:18px 16px; margin:16px 0 }
+    .card-heading,.run-facts { padding-inline:16px }
+    .run-facts>div { flex-wrap:wrap; gap:4px 12px }
+    .run-facts dd { text-align:left }
+    details.component-details { padding-inline:12px }
+}
+@media print {
+    :root { color-scheme:light; --ink:#192f39; --heading:#143d32; --soft:#40535a; --accent:#126854; --edge:#b9c9c1; --paper:#fff; --wash:#eff5f1; --canvas:#fff; --footer:#fff; --shadow:none; --good:#185e46; --good-bg:#e4f2e9; --warn:#76500a; --warn-bg:#fff0ce; --bad:#942d29; --bad-bg:#fbe7e5; --neutral:#455c68; --neutral-bg:#eaf0f2 }
+    body { font-size:11pt }
+    .skip-link { display:none }
+    main,.nav-wrap,.footer-wrap { width:100%; padding-inline:0 }
+    .nav-wrap { min-height:52px }
+    .report-hero { padding:16px 0; gap:16px; grid-template-columns:1fr 1fr }
+    h1 { font-size:26px }
+    .lead,.run-facts>div,.header-label,.muted,.deployment-meta { font-size:11pt }
+    .metrics { grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin-bottom:12px }
+    .metric { padding:8px; font-size:10pt }
+    .metric strong { font-size:20px }
+    section.panel,details { padding:12px; margin:12px 0; box-shadow:none }
+    details.component-details { padding:6px }
+    .scroll { overflow:visible }
+    table { min-width:0; table-layout:auto; font-size:9pt }
+    th,td { padding:4px; min-width:0; max-width:none; font-size:9pt }
+    td.text-cell,td.title-cell { min-width:0; max-width:none }
+    .badge,.status { font-size:9pt; padding:2px 4px }
+    tr,header,.report-hero,.metrics { break-inside:avoid }
+    h2,h3,summary { break-after:avoid }
+    .footer-wrap { padding-block:14px }
+    a { color:inherit }
+}
 </style></head><body>
+<a class="skip-link" href="#main">Skip to report</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="https://roryvossepoel.github.io/OSDStage/">$brandMark<span>OSDStage</span></a><span class="header-label">Delivery report &middot; $(Format-ReportValue $Report.Module.Version)</span></div></header>
-<main><div class="report-hero"><div><div class="eyebrow">Your deployment, recorded</div><h1>$headline<span>Your results.</span></h1><p class="lead">$(Format-ReportValue $Report.Summary)</p>
+<main id="main"><div class="report-hero"><div><div class="eyebrow">Your deployment, recorded</div><h1>$headline<span>Your results.</span></h1><p class="lead">$(Format-ReportValue $Report.Summary)</p>
 $(if ($Report.ErrorPresent -or $Report.FailureType) { '<p class="muted">Failure type: ' + (Format-ReportValue $Report.FailureType) + '. See the local runtime log for diagnostics.</p>' })
-</div><div class="execution-card"><div class="card-heading"><span class="brand">$brandMark<span>Execution overview</span></span><span class="badge $state">$state</span></div>
+</div><div class="execution-card"><div class="card-heading"><span class="brand">$overviewMark<span>Execution overview</span></span><span class="badge $state">$state</span></div>
 <dl class="run-facts"><div><dt>Execution</dt><dd>$(Format-ReportValue $Report.ExecutionStatus)</dd></div><div><dt>Phase</dt><dd>$(Format-ReportValue $Report.Phase)</dd></div><div><dt>Restart required</dt><dd>$(Format-ReportValue $Report.RebootRequired)</dd></div><div><dt>Duration</dt><dd>$(Format-ReportDuration $Report.DurationSeconds)</dd></div></dl></div></div>
 <div class="metrics"><div class="metric">Expected<strong>$(Format-ReportValue $Report.Counts.Expected)</strong></div><div class="metric">Succeeded<strong>$(Format-ReportValue $Report.Counts.Succeeded)</strong></div><div class="metric">Failed<strong>$(Format-ReportValue $Report.Counts.Failed)</strong></div><div class="metric">Skipped<strong>$(Format-ReportValue $Report.Counts.Skipped)</strong></div><div class="metric">Unknown / not run<strong>$(Format-ReportValue $Report.Counts.UnknownOrNotRun)</strong></div></div>
 <section class="panel"><h2>Device</h2>$deviceTable</section>
@@ -409,7 +599,7 @@ $(if ($Report.PSObject.Properties['FinalAction'] -and $null -ne $Report.FinalAct
 <details open><summary>Evidence checks</summary>$checkTable</details>
 <section class="panel"><h2>Scope and follow-up</h2><p>$(Format-ReportValue $Report.Scope)</p><p>$(Format-ReportValue $Report.Privacy)</p></section>
 <div class="deployment-meta"><p>Deployment <code>$(Format-ReportValue $Report.DeploymentId)</code></p><p>Started: $(Format-ReportValue $Report.StartedAtUtc) &middot; Completed: $(Format-ReportValue $Report.CompletedAtUtc)</p><p>Report <code>$(Format-ReportValue $Report.ReportId)</code> &middot; Generated: $(Format-ReportValue $Report.GeneratedAtUtc)</p></div>
-</main><footer class="site-footer"><div class="footer-wrap"><div><span class="brand">$brandMark<span>OSDStage</span></span><p>Your choices. Ready before OOBE. &middot; $(Format-ReportValue $Report.Module.Version)</p></div><nav class="footer-links" aria-label="Project links"><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery &#8599;</a><a href="https://github.com/roryvossepoel/OSDStage">GitHub &#8599;</a><a href="https://roryvossepoel.github.io/OSDStage/">Documentation &#8599;</a></nav></div></footer>
+</main><footer class="site-footer"><div class="footer-wrap"><div><span class="brand">$footerMark<span>OSDStage</span></span><p>Your choices. Ready before OOBE. &middot; $(Format-ReportValue $Report.Module.Version)</p></div><nav class="footer-links" aria-label="Project links"><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery &#8599;</a><a href="https://github.com/roryvossepoel/OSDStage">GitHub &#8599;</a><a href="https://roryvossepoel.github.io/OSDStage/">Documentation &#8599;</a></nav></div></footer>
 </body></html>
 "@
 }

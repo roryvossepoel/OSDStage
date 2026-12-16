@@ -413,7 +413,7 @@ Verbose output shows:
 - SetupComplete integration;
 - the selected acquisition path.
 
-When OSDCloud cache media is detected, the Add cmdlet also emits a warning to keep the USB connected until OOBE is displayed.
+When app-specific USB cache content has been staged, the Add cmdlet emits one session-level warning to retain USB cache use until OOBE. Merely detecting a volume does not trigger it. A staged local fallback may remain usable without USB; runtime refresh and validation still determine the actual acquisition outcome.
 
 The same decisions are written to the CMTrace-compatible logs.
 

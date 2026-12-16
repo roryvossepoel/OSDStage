@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 (unreleased)
+
+- Validation source build (1.0.1-preview1); not published to PowerShell Gallery. Physical WinPE/SetupComplete acceptance for the new variants remains pending.
+- Present consistent built-in acquisition outcomes, warn about optional cache media, and show a readable staging validation summary.
+- Update the generated offline HTML delivery report with the current OSDStage mark, improved typography, responsive/light/dark/print styling, accessible navigation and escaped status indicators. Structured JSON and offline operation are unchanged.
+- Include the already integrated ARM64 options for Chrome, Visual C++ Redistributable and .NET Runtime, x86 for Zoom Workplace and .NET 11 channel selection. Explicit package architecture remains independent of the host architecture.
+
+- Add optional `-LogDirectory` and `-ResultDirectory` parameters to `Set-OSDStageConfiguration`. Automatically append `Runtime.log` and `Latest.json`, preserve target environment variables, and retain the existing file-path parameters and runtime manifest contract. Reject conflicting arguments for the same output. Default locations remain unchanged.
+
 ## 1.0.0
 
 - First stable OSDStage release. Stage built-in apps, repository packages and device configuration in WinPE after Windows is applied; execute before OOBE with optional validated USB caching. Includes automatic JSON/HTML delivery reports and one final Windows Update pass with opt-in drivers/firmware.
