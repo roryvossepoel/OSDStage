@@ -1,6 +1,8 @@
 from html.parser import HTMLParser
 import hashlib
 import json
+import re
+import os
 from pathlib import Path
 import unittest
 from urllib.parse import urlsplit, unquote
@@ -183,6 +185,41 @@ class PagesTests(unittest.TestCase):
         for name in ['index.html','get-started.html','guides.html','faq.html','catalog/index.html']:
             self.assertIn('report.html', (OUT/name).read_text())
 
+    def test_documentation_matches_current_deployment_contract(self):
+        start=(OUT/'get-started.html').read_text()
+        guide=(OUT/'guides.html').read_text()
+        faq=(OUT/'faq.html').read_text()
+        self.assertIn('Target PC in WinPE',start)
+        self.assertIn('module is not installed or imported',start)
+        self.assertIn('Windows 11 x64',start)
+        self.assertEqual(start.count('class="instruction"'),3)
+        self.assertIn('id="results"',start)
+        self.assertIn('DeliveryReport.html',start)
+        repo=guide.split('id="repository"',1)[1].split('</details>',1)[0]
+        self.assertLess(repo.index('Test-OSDStageRepositoryAvailability'),repo.index('Add-OSDStage -Name'))
+        for target in ('files','updates','final-action','cache','features','cleanup'):
+            self.assertIn('id="'+target+'"',guide)
+        self.assertIn('Add-OSDStageWindowsUpdate',guide)
+        self.assertIn('FinalAction Shutdown',guide)
+        self.assertIn('FinalAction Reboot',faq)
+        self.assertIn('ARM64 has not received',faq)
+        self.assertNotIn('No. Staging and SetupComplete do not force',faq)
+        ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
+        prefix=f'https://github.com/roryvossepoel/OSDStage/blob/{ref}/'
+        for name in ['get-started.html','guides.html','faq.html']:
+            for link in self.docs[OUT/name].links:
+                if not link.startswith(prefix):
+                    continue
+                parsed=urlsplit(link[len(prefix):])
+                path=ROOT/unquote(parsed.path)
+                if parsed.fragment and path.suffix=='.md':
+                    text=path.read_text(encoding='utf-8-sig')
+                    # The site uses ordinary GitHub headings and explicit IDs.
+                    anchors={re.sub(r'[^\w -]','',line.lower()).replace(' ','-')
+                             for line in re.findall(r'^#{1,6}\s+(.+)$',text,re.M)}
+                    anchors.update(re.findall(r'<a\s+id="([^"]+)"',text))
+                    self.assertIn(unquote(parsed.fragment),anchors,link)
+
     def test_metadata_and_icons_are_bundled_from_current_revision(self):
         original=json.loads((ROOT/'metadata/builtins.json').read_text(encoding='utf-8-sig'))
         bundled=json.loads((OUT/'metadata/builtins.json').read_text())
@@ -201,9 +238,17 @@ class PagesTests(unittest.TestCase):
                 self.assertNotIn('571e6899e2596d6c59d54b8e2447223dba25481d',s,str(p))
         self.assertTrue((OUT/'.nojekyll').exists())
     def test_github_reference_paths_exist(self):
-        prefix='https://github.com/roryvossepoel/OSDStage/blob/main/'
+        ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
+        prefixes=('https://github.com/roryvossepoel/OSDStage/blob/main/',f'https://github.com/roryvossepoel/OSDStage/blob/{ref}/')
         for d in self.docs.values():
             for link in d.links:
-                if link.startswith(prefix):self.assertTrue((ROOT/unquote(urlsplit(link[len(prefix):]).path)).is_file(),link)
+                for prefix in set(prefixes):
+                    if link.startswith(prefix):
+                        self.assertTrue((ROOT/unquote(urlsplit(link[len(prefix):]).path)).is_file(),link)
+        if ref!='main':
+            for name in ['get-started.html','guides.html','faq.html','assets/site.js']:
+                text=(OUT/name).read_text()
+                self.assertNotRegex(text,r'https://github\.com/roryvossepoel/OSDStage/(?:blob|tree)/main/(?:docs|Examples)(?:/|["\'])')
+                self.assertIn(f'/blob/{ref}/docs/',text)
 
 if __name__=='__main__':unittest.main()

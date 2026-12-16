@@ -4,7 +4,7 @@
 
 Choose the task you want to complete. Start with the online WinPE workflow; cache preparation is optional unless the deployment must work offline. PowerShell inspection commands read deployment and cache state without changing it.
 
-**Release candidate: RC4.** Check [release availability](release-status.md) when upgrading from RC1 or testing newer development changes.
+**OSDStage 1.0.0 — stable module.** Check [release availability](release-status.md) when upgrading from a release candidate. The web Configuration Builders remain a separate preview.
 
 See the [JSON/HTML delivery report](delivery-report.md) for deployment results, component evidence and acceptance checks.
 
@@ -28,21 +28,23 @@ See the [JSON/HTML delivery report](delivery-report.md) for deployment results, 
 
 | Topic | Contents |
 | --- | --- |
-| [Console output](console-output.md) (RC2) | Compact summaries, full result objects and diagnostic details |
+| [Console output](console-output.md) | Compact summaries, full result objects and diagnostic details |
 | [Built-in apps](built-in-apps.md) | Complete app chooser with separate configuration guides |
 | [Acquisition and validation](built-in-acquisition.md) | Vendor sources, cache freshness, fallback and signature scope |
 | [Initial default apps](default-associations.md) | File/protocol associations from parameters or XML, one-shot DISM import and physical acceptance |
 | [Repository packages](repository.md) | Catalog/alias structure, package authoring, cache health, transactional reconciliation and SHA-256 integrity |
 | [Inspection and diagnostics](viewer.md) | CLI staging, cache, result and log inspection; web catalog boundaries |
 | [Registry](registry-staging.md), [variables](environment-variables.md), [services](services.md) | Explicit machine settings applied once during SetupComplete |
-| [Files and directories](file-system.md) (RC2) | Create directories, write or copy files, and explicitly remove selected paths |
+| [Files and directories](file-system.md) | Create directories, write or copy files, and explicitly remove selected paths |
 | [Certificates](certificate-staging.md), [drivers](driver-packages.md), [fonts](repository.md) | Typed repository payloads and machine-wide installation |
 | [Wi-Fi](wifi-staging.md) | WLAN XML or parameters, profile import and credential cleanup |
 | [Start/taskbar pins](desktop-settings.md) | Explicit pin lists and documented limitations |
-| [Windows Update](windows-update.md) (release candidate) | Final quality-update pass, optional drivers, reboot boundaries and test procedure |
+| [Windows Update](windows-update.md) | Final quality-update pass, optional drivers, reboot boundaries and test procedure |
 | [Windows features](windows-features.md), [capabilities](windows-capabilities.md), [inbox cleanup](windows-inbox-cleanup.md) | Enable/disable features, add/remove FoDs and remove explicitly selected inbox apps |
 | [Delivery report](delivery-report.md) | Offline HTML and JSON results, built-in/repository app groups and component evidence |
 | [Runtime and cleanup](runtime.md) | SetupComplete, PreInstall, Runner, machine-readable results, configuration, logs and failure handling |
+| [Final action](runtime.md#final-action) | Default None or an optional successful-completion reboot/shutdown |
+| [Repository availability](repository-availability.md) | Validate the complete repository selection before the first Add command |
 | [FAQ and troubleshooting](faq.md) | Environment mistakes, cache and network failures, trust checks, logs and upgrades |
 
 ## Architecture and development
@@ -85,4 +87,4 @@ Historical test results are not claims about every currently supported architect
 
 [Back to the project](../README.md)
 
-For mixed built-in/repository selections in current development, run the [repository availability check](repository-availability.md) before the first Add command.
+For mixed built-in/repository selections, run the [repository availability check](repository-availability.md) before the first Add command.

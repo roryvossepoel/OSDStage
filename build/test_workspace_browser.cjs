@@ -2,6 +2,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
 const root=path.resolve(__dirname,'../dist/site');
+const docsBase='https://github.com/roryvossepoel/OSDStage/blob/'+(process.env.OSDSTAGE_DOCS_REF||'main')+'/';
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
 const server=http.createServer(async(req,res)=>{
   try{
@@ -575,6 +576,37 @@ const server=http.createServer(async(req,res)=>{
       await offline.emulateMedia({media:'screen'});
     }
     await offline.close();
+    // Check fully expanded documentation as well as the collapsed navigation.
+    const docsPage=await browser.newPage({viewport:{width:1366,height:900}});
+    for(const docPath of ['get-started.html','guides.html','faq.html']){
+      await docsPage.goto(baseAddress+docPath);
+      if(docPath==='guides.html'){
+        await docsPage.locator('.documentation-links a[href="#repository"]').click();
+        assert(await docsPage.locator('#repository').getAttribute('open')!==null,'Repository direct link opens its guide');
+      }
+      await docsPage.locator('main details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
+      for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
+        await docsPage.emulateMedia({colorScheme:scheme});
+        await docsPage.locator('[data-theme-mode="'+preference+'"]').evaluate(el=>el.click());
+        for(const width of [1920,1366,1024,768,390,320]){
+          await docsPage.setViewportSize({width,height:900});
+          const result=await docsPage.evaluate(()=>{
+            const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
+            const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+            const bg=e=>{for(let n=e;n;n=n.parentElement){let c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]>=.99)return c}return [255,255,255]};
+            const selectors='.page-intro .eyebrow,.instruction p,.instruction .where,.guide-body p,.guide-body li,.guide-body .where,.guide summary strong,.guide summary small,.faq-list summary,.faq-list details>p,.docs-topics a,.documentation-links strong,.documentation-links span,.quickstart-context li,.quickstart-context-aside p,.quickstart-results dt,.quickstart-results dd,.quickstart-results small,.quickstart-report p,.quickstart-next p,.code-heading span,.copy-code,.code-block pre code,.code-block pre code [class^="ps-"]';
+            const nodes=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length);
+            const failures=nodes.map(e=>{const a=lum(rgb(getComputedStyle(e).color)),b=lum(bg(e));return {text:e.textContent.trim().slice(0,100),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>x.ratio<4.5);
+            const minFont=q=>Math.min(...[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).fontSize)));
+            const targets=[...document.querySelectorAll('main .copy-code,main .docs-topics a,main summary')];
+            const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a')];
+            return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),targets:targets.every(e=>e.getBoundingClientRect().height>=44)};
+          });
+          assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=16.9&&result.code>=14.9&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
+        }
+      }
+    }
+    await docsPage.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
     assert.equal(cardLayout.length,2);
     // Keep the full card clickable and its icon aligned with the top of the title.
@@ -723,7 +755,7 @@ const server=http.createServer(async(req,res)=>{
     await cleanupHelp.click();
     await opened('#help-cleanup');
     assert((await page.locator('#help-cleanup').textContent()).includes('%SystemRoot%\\Temp\\OSDStage'));
-    assert.equal(await page.locator('#help-cleanup').getByRole('link',{name:/View cleanup policy/}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#cleanup-policy');
+    assert.equal(await page.locator('#help-cleanup').getByRole('link',{name:/View cleanup policy/}).getAttribute('href'),docsBase+'docs/runtime.md#cleanup-policy');
     assert.equal(await cleanupHelp.locator('svg').evaluate(el=>getComputedStyle(el).width),'22px');
     assert.equal(await page.locator('#help-cleanup').evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);
     await page.keyboard.press('Escape');
@@ -731,7 +763,7 @@ const server=http.createServer(async(req,res)=>{
     await opened('#help-preventSleep');
     assert.equal(await awake.isChecked(),true,'Opening help must not change the checkbox');
     assert.match(await page.locator('#help-preventSleep').textContent(),/automatic idle sleep/);
-    assert.equal(await page.locator('#help-preventSleep').getByRole('link',{name:/View sleep prevention/}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#automatic-sleep-prevention');
+    assert.equal(await page.locator('#help-preventSleep').getByRole('link',{name:/View sleep prevention/}).getAttribute('href'),docsBase+'docs/runtime.md#automatic-sleep-prevention');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#help-preventSleep').isVisible(),false);
     await page.getByRole('button',{name:'Help: USB cache volume label',exact:true}).click();
@@ -796,7 +828,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#workspace-repository').getByText('No catalog required',{exact:true}).count(),0);
     const guide=page.locator('#catalog-build-guide');
     assert.equal(await guide.isVisible(),true);
-    assert.equal(await guide.getByRole('link',{name:'Build your own repository',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md');
+    assert.equal(await guide.getByRole('link',{name:'Build your own repository',exact:true}).getAttribute('href'),docsBase+'Examples/Build-Repository-Package.md');
     const order=await page.locator('#workspace-repository').evaluate(el=>{
       const intro=el.querySelector('#catalog-intro').getBoundingClientRect(),guide=el.querySelector('#catalog-build-guide').getBoundingClientRect(),connect=el.querySelector('.workspace-catalog-options').getBoundingClientRect(),next=el.querySelector('.workspace-next').getBoundingClientRect();
       return {introBottom:intro.bottom,guideTop:guide.top,guideBottom:guide.bottom,connectTop:connect.top,connectBottom:connect.bottom,nextTop:next.top};
@@ -839,7 +871,7 @@ const server=http.createServer(async(req,res)=>{
       const link=dialog.locator('#app-documentation');
       assert.equal(await link.isVisible(),true);
       assert.equal(await link.textContent(),'Documentation');
-      assert.equal(await link.getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+file);
+      assert.equal(await link.getAttribute('href'),docsBase+'docs/'+file);
       assert.equal(await link.getAttribute('target'),'_blank');
       assert((await link.getAttribute('rel')).includes('noopener'));
       const position=await link.evaluate(el=>{const footer=el.parentElement;const r=footer.getBoundingClientRect(),a=el.getBoundingClientRect(),b=footer.querySelector('#app-save').getBoundingClientRect();return {left:Math.abs(a.left-r.left-parseFloat(getComputedStyle(footer).paddingLeft))<2,beforeSave:a.right<=b.left};});
@@ -959,7 +991,7 @@ const server=http.createServer(async(req,res)=>{
     await checkModalActions(inboxEditor.locator('[data-cancel]'),inboxEditor.locator('#commit'));
     const docsLink=inboxEditor.getByRole('link',{name:'Documentation',exact:true});
     assert.equal(await docsLink.isVisible(),true);
-    assert.equal(await docsLink.getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-inbox-cleanup.md');
+    assert.equal(await docsLink.getAttribute('href'),docsBase+'docs/windows-inbox-cleanup.md');
     assert.equal(await docsLink.getAttribute('target'),'_blank');
     assert.equal(await docsLink.getAttribute('rel'),'noopener noreferrer');
     const docsBox=await docsLink.boundingBox(),cancelBox=await inboxEditor.locator('[data-cancel]').boundingBox();
@@ -1127,7 +1159,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await disableInput.getAttribute('placeholder'),'WorkFolders-Client\nSMB1Protocol');
     assert.equal(await featuresEditor.locator('#commit').isDisabled(),true);
     assert.equal(await featuresEditor.locator('#features-input-message').textContent(),'');
-    assert.equal(await featuresEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-features.md');
+    assert.equal(await featuresEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/windows-features.md');
     await checkModalActions(featuresEditor.locator('[data-cancel]'),featuresEditor.locator('#commit'));
     for(const action of ['enable','disable']){
       const help=featuresEditor.getByRole('button',{name:'Help: Features to '+action,exact:true});
@@ -1199,7 +1231,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await capRemove.getAttribute('placeholder'),'OpenSSH.Client~~~~0.0.1.0');
     assert.equal(await capabilityEditor.locator('#commit').isDisabled(),true);
     assert.equal(await capabilityEditor.locator('#capabilities-input-message').textContent(),'');
-    assert.equal(await capabilityEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-capabilities.md');
+    assert.equal(await capabilityEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/windows-capabilities.md');
     await checkModalActions(capabilityEditor.locator('[data-cancel]'),capabilityEditor.locator('#commit'));
     for(const action of ['add','remove']){
       const help=capabilityEditor.getByRole('button',{name:'Help: Capabilities to '+action,exact:true});
@@ -1284,7 +1316,7 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await credentialWarning.textContent(),/plain text in XML files or the generated PowerShell script/);
     assert.match(await credentialWarning.textContent(),/Use with caution/);
     assert.equal(await wifiEditor.locator('#component-form').evaluate(el=>el.firstElementChild.classList.contains('wifi-credential-warning')),true);
-    assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/wifi-staging.md');
+    assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/wifi-staging.md');
     assert.equal(await wifiEditor.locator('#commit').isDisabled(),true);
     const wifiHelp=wifiEditor.getByRole('button',{name:'Help: XML file path',exact:true});
     assert.deepEqual(await wifiHelp.evaluate(iconStyle),standardHelpStyle);
@@ -1360,7 +1392,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await registryEditor.locator('#registry-0-view').inputValue(),'Registry64');
     assert.equal(await registryEditor.locator('#commit').isDisabled(),true);
     assert.equal(await registryEditor.locator('#registry-input-message').textContent(),'');
-    assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/registry-staging.md');
+    assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/registry-staging.md');
     await checkModalActions(registryEditor.locator('[data-cancel]'),registryEditor.locator('#commit'));
     const registryHelp=registryEditor.getByRole('button',{name:'Help: Registry key',exact:true});
     assert.deepEqual(await registryHelp.evaluate(iconStyle),standardHelpStyle);
@@ -1430,7 +1462,7 @@ const server=http.createServer(async(req,res)=>{
       await target.locator('[data-action="add"]').click();
       await settingsEditor.waitFor();
       assert.equal(await settingsEditor.locator('#component-title').textContent(),title);
-      assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+doc);
+      assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/'+doc);
       await checkModalActions(settingsEditor.locator('[data-cancel]'),settingsEditor.locator('#commit'));
       for(const help of await settingsEditor.locator('.field-help-toggle').all())assert.deepEqual(await help.evaluate(iconStyle),standardHelpStyle);
       assert.equal(await settingsEditor.locator('.notice').count(),0);

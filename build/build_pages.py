@@ -1,6 +1,7 @@
 """Build the static Pages site with the same revision's public metadata and icons."""
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import shutil
@@ -12,6 +13,21 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / 'site', OUT)
+    # The preview build can pin GitHub documentation links to the checked-out
+    # source commit. Production keeps canonical main links. Never rewrite
+    # package/vendor links or release URLs.
+    docs_ref = os.environ.get('OSDSTAGE_DOCS_REF', 'main')
+    if not re.fullmatch(r'main|[0-9a-f]{40}', docs_ref):
+        raise ValueError('Documentation ref must be main or a full commit SHA')
+    if docs_ref != 'main':
+        pattern = re.compile(r'(https://github\.com/roryvossepoel/OSDStage/(?:blob|tree)/)main(/)(?=(?:docs|Examples)(?:/|["\'])|["\'])')
+        for path in OUT.rglob('*'):
+            if path.suffix not in ('.html', '.js'):
+                continue
+            original = path.read_text(encoding='utf-8')
+            pinned = pattern.sub(lambda m: m[1]+docs_ref+m[2], original)
+            if pinned != original:
+                path.write_text(pinned, encoding='utf-8')
     # Version the shared header CSS and JavaScript and homepage/report CSS from their actual bytes.
     # This keeps preview updates visible without requiring a hard refresh,
     # while retaining the same relative URLs on root and nested Pages sites.
