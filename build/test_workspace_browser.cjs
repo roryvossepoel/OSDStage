@@ -319,7 +319,7 @@ const server=http.createServer(async(req,res)=>{
       const sectionLabels=await entry.locator('.home-section .eyebrow').evaluateAll(nodes=>nodes.map(node=>{
         const style=getComputedStyle(node);return {size:style.fontSize,weight:style.fontWeight,spacing:style.letterSpacing};
       }));
-      assert(sectionLabels.length===4&&sectionLabels.every(label=>JSON.stringify(label)===JSON.stringify(sectionLabels[0]))&&parseFloat(sectionLabels[0].size)>=13,'All homepage section labels share the same readable typography: '+JSON.stringify(sectionLabels));
+      assert(sectionLabels.length===3&&sectionLabels.every(label=>JSON.stringify(label)===JSON.stringify(sectionLabels[0]))&&parseFloat(sectionLabels[0].size)>=13,'All homepage section labels share the same readable typography: '+JSON.stringify(sectionLabels));
       const featureLayout=await entry.locator('.home-capabilities').evaluate(section=>{
         const cards=Array.from(section.querySelectorAll('.capability'));
         const bounds=cards.map(card=>card.getBoundingClientRect());
@@ -334,11 +334,8 @@ const server=http.createServer(async(req,res)=>{
       assert(featureLayout.iconCount===13&&featureLayout.iconsReady,'Capability cards use the bundled icons');
       if(viewport.width>850) assert(featureLayout.rowsAligned,'Capability card rows align: '+JSON.stringify(featureLayout));
       assert.equal(await entry.locator('.platform-command').count(),0,'The redundant staging example is absent from the homepage');
-      const startBand=await entry.locator('.home-start').evaluate(section=>{
-        const bg=getComputedStyle(section,'::before'),bounds=section.getBoundingClientRect();
-        return {height:parseFloat(bg.height),width:parseFloat(bg.width),sectionHeight:bounds.height,color:bg.backgroundColor,clip:bg.clipPath};
-      });
-      assert(startBand.height>=startBand.sectionHeight-1&&startBand.color!=='rgba(0, 0, 0, 0)'&&startBand.clip!=='none','The final installation section has a full-height tinted background: '+JSON.stringify(startBand));
+      assert.equal(await entry.locator('.home-start').count(),0,'The redundant installation section is absent from the homepage');
+      assert.equal(await entry.locator('main > section:last-of-type').getAttribute('aria-labelledby'),'report-title','The delivery report is the final homepage section');
       const reportLayout=await entry.locator('.report-showcase').evaluate(section=>{
         const preview=section.querySelector('.report-preview'),metrics=preview.querySelector('.report-preview-metrics');
         const font=selector=>Math.min(...Array.from(section.querySelectorAll(selector),node=>parseFloat(getComputedStyle(node).fontSize)));
@@ -442,8 +439,8 @@ const server=http.createServer(async(req,res)=>{
       await compare.setViewportSize({width,height:900});
       await reference.goto(baseAddress+'index.html');
       const expected=await bounds(reference);
-      const homeSeparation=await reference.evaluate(()=>({gap:document.querySelector('.site-footer').getBoundingClientRect().top-document.querySelector('.home-start').getBoundingClientRect().bottom,labels:[...document.querySelectorAll('.home-section .eyebrow')].map(e=>getComputedStyle(e).fontSize)}));
-      assert(homeSeparation.gap>=31,'Installation and footer need visible separation: '+JSON.stringify(homeSeparation));
+      const homeSeparation=await reference.evaluate(()=>({gap:document.querySelector('.site-footer').getBoundingClientRect().top-document.querySelector('.home-main').getBoundingClientRect().bottom,bottomSpace:parseFloat(getComputedStyle(document.querySelector('.home-page .report-showcase')).paddingBottom),labels:[...document.querySelectorAll('.home-section .eyebrow')].map(e=>getComputedStyle(e).fontSize)}));
+      assert(homeSeparation.gap>=-1&&homeSeparation.gap<=1&&homeSeparation.bottomSpace>=40,'Delivery report closes the homepage with comfortable space before the footer: '+JSON.stringify(homeSeparation));
       assert.equal(new Set(homeSeparation.labels).size,1,'Homepage section labels use the same scale');
       assert(expected.scrollWidth<=expected.width+1,'Homepage horizontal overflow');
       const footerLayout=await reference.locator('.site-footer').evaluate(footer=>{
