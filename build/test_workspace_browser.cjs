@@ -1610,9 +1610,9 @@ const server=http.createServer(async(req,res)=>{
     const teamsArchitecture=teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.architecture"]'),teamsAddin=teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.addin"]');
     assert.equal(await teamsArchitecture.inputValue(),'x64');
     assert.deepEqual(await teamsArchitecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['x64','x86','arm64']);
-    assert.equal(await teamsArchitecture.locator('option[value="arm64"]').isDisabled(),true);
+    assert.equal(await teamsArchitecture.locator('option[value="arm64"]').evaluate(el=>el.disabled),true);
     assert.match(await teamsArchitecture.locator('option[value="arm64"]').textContent(),/not compatible with x64/);
-    assert.equal(await teamsArchitecture.locator('option[value="x86"]').isEnabled(),true);
+    assert.equal(await teamsArchitecture.locator('option[value="x86"]').evaluate(el=>el.disabled),false);
     assert.equal(await teamsAddin.isChecked(),true);
     assert.equal(await teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.bootstrapper"],.appdetail,.option').count(),0);
     await checkAppDocumentation(teamsDialog,'microsoft-teams.md');
@@ -1685,7 +1685,7 @@ const server=http.createServer(async(req,res)=>{
       const architecture=dialog.locator('[data-field="appOptions.'+browser.id+'.architecture"]');
       assert.equal(await architecture.inputValue(),'x64');
       assert.deepEqual(await architecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),browser.architectures);
-      if(browser.architectures.includes('arm64'))assert.equal(await architecture.locator('option[value="arm64"]').isDisabled(),true);
+      if(browser.architectures.includes('arm64'))assert.equal(await architecture.locator('option[value="arm64"]').evaluate(el=>el.disabled),true);
       assert.equal(await dialog.locator('#appsettings [data-field]').count(),browser.fields);
       await checkAppDocumentation(dialog,browser.id==='GoogleChromeEnterprise'?'google-chrome.md':'mozilla-firefox.md');
       await checkFullWidthAppFields(dialog);
