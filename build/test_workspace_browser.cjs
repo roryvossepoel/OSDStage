@@ -1589,6 +1589,18 @@ const server=http.createServer(async(req,res)=>{
     await field('startInlineJson').fill('{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":true}');
     await saveSettings();
     assert.deepEqual((await commandsFor('startmenu')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"}}]);
+    // The apply-once default preserves compatibility with 1.0.0.
+    const legacyStart=await page.evaluate(()=>WorkspaceCode.build(project,[]));
+    assert.deepEqual(legacyStart.issues,[]);
+    assert(!legacyStart.code.includes("ContainsKey('ApplyOnce')"));
+    // Save the opt-in recurring mode before checking the combined deployment.
+    await cart.locator('li[data-selection-key="startmenu"] [data-edit]').click();
+    await settingsEditor.waitFor();
+    await field('startApplyMode').selectOption('auto');
+    await field('startInlineJson').fill('{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":false}');
+    assert.equal(await field('commit').isEnabled(),true);
+    await saveSettings();
+    assert.deepEqual((await commandsFor('startmenu')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"},ApplyOnce:false}]);
     await openSettings('Taskbar','Taskbar','desktop-settings.md');
     assert.equal(await field('taskbar-mode').inputValue(),'pins');
     assert.equal(await field('start-mode').count(),0);
