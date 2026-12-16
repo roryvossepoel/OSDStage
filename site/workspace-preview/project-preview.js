@@ -263,7 +263,7 @@ function show(scroll = true, initial = false) {
   for(const [nav,active] of [[builderNav,deploying],[catalogNav,browsing]]){
     if(active)nav.setAttribute('aria-current','page');else nav.removeAttribute('aria-current');
   }
-  document.title=(browsing?'Content Catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
+  document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+(browsing?'Content Catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
   byId('browse-create').textContent=foundationConfirmed?'Return to Builder →':'Create a deployment →';
   byId('browse-create').href=link(lastBuilderPage);
   document.body.classList.toggle('workspace-landing-page', landing);

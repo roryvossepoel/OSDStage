@@ -264,7 +264,7 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
   // The Builder and Catalog are hash routes within one in-memory workspace.
   // Refresh sharing targets when opening the menu rather than sharing the initial route.
   const shareUrl = () => location.href;
-  const shareTitle = () => (document.title.replace(/ · OSDStage$/, '') || 'OSDStage') + ' · OSDStage';
+  const shareTitle = () => (document.title.replace(/^Preview \| /, '').replace(/ · OSDStage$/, '') || 'OSDStage') + ' · OSDStage';
   const refreshShareLinks = () => {
     const encodedUrl = encodeURIComponent(shareUrl());
     const encodedText = encodeURIComponent(shareTitle() + ' ' + shareUrl());

@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import unittest
 from urllib.parse import urlsplit, unquote
-from build_pages import ROOT, OUT, build
+from build_pages import ROOT, OUT, build, preview_title
 
 class Document(HTMLParser):
     def __init__(self, text):
@@ -34,6 +34,15 @@ class PagesTests(unittest.TestCase):
     def setUpClass(cls):
         build()
         cls.docs={p:Document(p.read_text()) for p in OUT.rglob('*.html')}
+    def test_preview_tab_titles(self):
+        self.assertEqual(preview_title('<title>OSDStage</title>'), '<title>Preview | OSDStage</title>')
+        self.assertEqual(preview_title('<title>Preview | OSDStage</title>'), '<title>Preview | OSDStage</title>')
+        prefix = 'Preview | ' if os.environ.get('OSDSTAGE_DOCS_REF', 'main') != 'main' else ''
+        for page in self.docs:
+            source = (ROOT / 'site' / page.relative_to(OUT)).read_text(encoding='utf-8')
+            original = re.search(r'<title>(.*?)</title>', source, re.I | re.S).group(1)
+            generated = re.search(r'<title>(.*?)</title>', page.read_text(encoding='utf-8'), re.I | re.S).group(1)
+            self.assertEqual(generated, prefix + original, page.name)
     def test_navigation_and_local_links_under_project_subpath(self):
         self.assertEqual(len(self.docs),13)
         for p,d in self.docs.items():

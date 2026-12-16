@@ -9,6 +9,10 @@ import shutil
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist' / 'site'
 
+def preview_title(text):
+    """Label only the generated preview artifact, not source or production titles."""
+    return re.sub(r'(<title>)(?!Preview \| )', r'\1Preview | ', text, count=1, flags=re.IGNORECASE)
+
 def build():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -37,6 +41,8 @@ def build():
     for page in OUT.rglob('*.html'):
         original = page.read_text(encoding='utf-8')
         versioned = shared_asset.sub(lambda match: f'{match[1]}?v={versions[match[2]]}"', original)
+        if docs_ref != 'main':
+            versioned = preview_title(versioned)
         if versioned != original:
             page.write_text(versioned, encoding='utf-8')
     metadata = json.loads((ROOT / 'metadata/builtins.json').read_text(encoding='utf-8-sig'))
