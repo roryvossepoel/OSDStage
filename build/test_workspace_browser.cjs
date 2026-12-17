@@ -507,7 +507,7 @@ const server=http.createServer(async(req,res)=>{
         }
         // Verify expanded page panels use the content width, not the retired 960px cap.
         const panel=await compare.evaluate(()=>{
-          const el=document.querySelector('.workspace-landing,.guide-list,.faq-list,.steps,.report-showcase,.catalog-page .toolbar');
+          const el=document.querySelector('.workspace-landing,.guide-list,.faq-list,.quickstart-layout,.steps,.report-showcase,.catalog-page .toolbar');
           if(!el)return null;
           const b=el.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(document.querySelector('main'));
           return {left:b.left,right:b.right,expectedLeft:m.left+parseFloat(s.paddingLeft),expectedRight:m.right-parseFloat(s.paddingRight)};
@@ -594,6 +594,17 @@ const server=http.createServer(async(req,res)=>{
     for(const docPath of ['get-started.html','guides.html','faq.html']){
       await docsPage.goto(baseAddress+docPath);
       if(docPath==='get-started.html'){
+        const layout=await docsPage.evaluate(()=>{
+          const rail=document.querySelector('.quickstart-sidebar'), content=document.querySelector('.quickstart-content');
+          const links=[...document.querySelectorAll('.quickstart-toc a')];
+          const alignment=[...document.querySelectorAll('.instruction')].map(section=>{
+            const p=section.querySelector('p').getBoundingClientRect(),code=section.querySelector('.code-block').getBoundingClientRect();
+            return Math.abs(p.x-code.x)<=1&&Math.abs(p.width-code.width)<=1;
+          });
+          return {rail:getComputedStyle(rail).position,railRight:rail.getBoundingClientRect().right,contentLeft:content.getBoundingClientRect().left,
+            links:links.length,linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44),aligned:alignment.every(Boolean)};
+        });
+        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets&&layout.aligned,JSON.stringify(layout));
         const code=await docsPage.evaluate(async()=>{
           const raw=new DOMParser().parseFromString(await (await fetch(location.href)).text(),'text/html');
           const originals=[...raw.querySelectorAll('.code-block pre code')].map(e=>e.textContent);
@@ -625,7 +636,7 @@ const server=http.createServer(async(req,res)=>{
             const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
             const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
             const bg=e=>{for(let n=e;n;n=n.parentElement){let c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]>=.99)return c}return [255,255,255]};
-            const selectors='.page-intro .eyebrow,.instruction p,.instruction .where,.guide-body p,.guide-body li,.guide-body .where,.guide summary strong,.guide summary small,.faq-list summary,.faq-list details>p,.docs-topics a,.documentation-links strong,.documentation-links span,.quickstart-context li,.quickstart-context-aside p,.quickstart-results dt,.quickstart-results dd,.quickstart-results small,.quickstart-report p,.quickstart-next p,.code-heading span,.copy-code,.code-block pre code,.code-block pre code [class^="ps-"]';
+            const selectors='.page-intro .eyebrow,.instruction p,.instruction .where,.guide-body p,.guide-body li,.guide-body .where,.guide summary strong,.guide summary small,.faq-list summary,.faq-list details>p,.docs-topics a,.documentation-links strong,.documentation-links span,.quickstart-context li,.quickstart-context-aside p,.quickstart-requirements dt,.quickstart-requirements dd,.quickstart-toc a,.quickstart-resources a,.quickstart-note,.quickstart-section-label>span:first-child,.quickstart-section-label .where,.quickstart-results dt,.quickstart-results dd,.quickstart-results small,.quickstart-report p,.quickstart-next p,.code-heading span,.copy-code,.code-block pre code,.code-block pre code [class^="ps-"]';
             const nodes=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length);
             const failures=nodes.map(e=>{const a=lum(rgb(getComputedStyle(e).color)),b=lum(bg(e));return {text:e.textContent.trim().slice(0,100),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>x.ratio<4.5);
             const minFont=q=>Math.min(...[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).fontSize)));
