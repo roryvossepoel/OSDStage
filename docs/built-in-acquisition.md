@@ -75,7 +75,7 @@ On full Windows, the publisher-validated integrations listed below require:
 | Microsoft Teams | `teamsbootstrapper.exe` | Microsoft Corporation |
 | Google Chrome Enterprise | Vendor MSI | Google LLC |
 | Cisco Webex | Vendor MSI | Cisco Systems, Inc. |
-| Zoom Workplace | Vendor MSI | Zoom Communications, Inc. |
+| Zoom Workplace | Vendor MSI | Zoom Communications, Inc. or Zoom Video Communications, Inc. (previous legal name) |
 | Mozilla Firefox Enterprise | Vendor MSI | Mozilla Corporation |
 | Visual Studio Code | System installer EXE | Microsoft Corporation |
 | Visual C++ v14 | Redistributable EXE | Microsoft Corporation |
@@ -413,7 +413,7 @@ Verbose output shows:
 - SetupComplete integration;
 - the selected acquisition path.
 
-When OSDCloud cache media is detected, the Add cmdlet also emits a warning to keep the USB connected until OOBE is displayed.
+When app-specific USB cache content has been staged, the Add cmdlet emits one session-level warning to retain USB cache use until OOBE. Merely detecting a volume does not trigger it. A staged local fallback may remain usable without USB; runtime refresh and validation still determine the actual acquisition outcome.
 
 The same decisions are written to the CMTrace-compatible logs.
 

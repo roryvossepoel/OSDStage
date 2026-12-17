@@ -1,6 +1,6 @@
 @{
     RootModule        = 'OSDStage.psm1'
-    ModuleVersion     = '1.0.0'
+    ModuleVersion     = '1.0.1'
     GUID              = 'e06a7e0b-f50e-4cd9-821c-97723b3f1730'
     Author            = 'Rory Vossepoel'
     Copyright         = '(c) 2026 Rory Vossepoel. Licensed under the MIT License.'
@@ -79,7 +79,8 @@
             Tags = @('PowerShell','OSDCloud','OSDCloudV2','WinPE','WindowsDeployment','AppDeployment','ScriptDeployment','OOBE','Autopilot','SetupComplete','OfflineCache','AppCache','AppPackaging','Repository')
             ProjectUri = 'https://github.com/roryvossepoel/OSDStage'
             LicenseUri = 'https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE'
-            ReleaseNotes = 'OSDStage 1.0.0: first stable release. Built-in apps and repository packages, device configuration, validated USB caching, Windows Update with optional drivers/firmware, JSON/HTML delivery reports and optional final Reboot/Shutdown after successful completion. Includes repository availability preflight, cache recovery and report improvements. Physical acceptance covers x64; see the validation register for remaining variant limits.'
+            Prerelease = 'preview2'
+            ReleaseNotes = 'OSDStage 1.0.1 validation preview: console acquisition and staging summaries, optional output directories, offline report refinements, .NET 11 selection, expanded ARM64/x86 app options, opt-in recurring Start pins and WUA driver-class exclusions. Includes acquisition trust correction, staging counters, report checkpoints and update-worker diagnostics. Source build for validation; not a published release.'
             RequireLicenseAcceptance = $false
         }
     }

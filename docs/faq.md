@@ -10,14 +10,14 @@ Jump to [release differences](#does-main-match-the-gallery-module), [USB prepara
 
 ## Does main match the Gallery module?
 
-Check [release availability](release-status.md) and the loaded module path first. RC4 includes JSON/HTML delivery reports and the final Windows Update attempt after individual package failures. Earlier candidates do not contain every current feature, and newer development changes may still be separate from Gallery.
+Check [release availability](release-status.md) and the loaded module path first. Stable 1.0.0 includes JSON/HTML delivery reports, the final Windows Update attempt after individual package failures, repository availability checks and optional final reboot/shutdown. Earlier candidates do not contain every current feature; main and preview development can include changes not yet published to Gallery.
 
 ## What can OSDStage stage?
 
 Software and explicit device configuration before OOBE: vendor apps, repository
 App/Script packages, fonts, machine CA certificates, drivers, registry values,
 machine variables, services, Wi-Fi profiles, Windows optional features and
-capabilities, inbox app removal, initial file/protocol associations and Start/taskbar pins.
+capabilities, inbox app removal, initial file/protocol associations, Start/taskbar pins and explicit file/directory operations.
 Nothing is selected just because another app was installed. See [feature scope](feature-status.md)
 for supported variants and recorded acceptance. Wallpaper/lock-screen branding,
 regional defaults, time zone and language-pack injection are outside the agreed scope.
@@ -46,7 +46,7 @@ Your own catalog and repository remain under your control. Deployment results ar
 
 ### What network access does OSDStage use?
 
-OSDStage accesses external sources only when needed for the deployment you configured. Depending on the selected workflow, that can include the PowerShell Gallery, supported vendor download sources, Windows trust or revocation endpoints, and a catalog or repository that you specify.
+OSDStage accesses external sources only when needed for the deployment you configured. Depending on the selected workflow, that can include the PowerShell Gallery, supported vendor downloads, Windows Update, Windows trust or revocation endpoints, and a catalog or repository that you specify.
 
 OSDStage does not require a connection to an OSDStage-hosted service and does not send deployment or usage data back to the project. An optional USB cache can reuse previously verified content, and fully offline deployments can use content prepared in advance.
 
@@ -69,6 +69,10 @@ Use a **full Windows preparation machine** to install/save the module, build rep
 The Add cmdlets write to a selected Windows target. Do not run deployment examples against your active preparation-machine Windows drive. The [examples](../Examples/README.md) state their environment. The short online example assumes you are already in WinPE; it does not check that for you.
 
 Inspection commands read existing deployment and cache state; see [inspection and diagnostics](viewer.md).
+
+## Can OSDStage restart or shut down automatically?
+
+The default final action is `None`. Stable 1.0.0 supports an optional `Reboot` or `Shutdown` configured in WinPE before the Add commands. The finalizer waits until successful deployment and SetupComplete process completion, performs required cleanup, and records the result before requesting the power action. Failed or incomplete deployments suppress the request. This is separate from recorded component restart requirements. See [final action](runtime.md#final-action).
 
 ## Does OSDStage need to be installed in Windows?
 

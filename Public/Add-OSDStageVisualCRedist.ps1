@@ -19,10 +19,8 @@ function Add-OSDStageVisualCRedist {
         $manifest = Set-OSDStageManifestRuntimeConfiguration -Manifest $manifest
         $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
         Add-OSDStageSetupComplete -WindowsPath $target -Confirm:$false | Out-Null
+        Write-OSDStageCacheMediaWarning -Result $result -CachePath $cachePath
         $result
     }
-    if ($cachePath -and -not $WhatIfPreference -and -not $script:OSDStageCacheMediaWarningShown) {
-        Write-Warning 'Keep the OSDCloud USB flash drive connected until OOBE is displayed.'
-        $script:OSDStageCacheMediaWarningShown = $true
-    }
+
 }

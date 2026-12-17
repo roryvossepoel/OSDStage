@@ -98,6 +98,31 @@ function Test-OSDStageDeployment {
         )
 
         $failedRequired = @($checks | Where-Object { $_.Required -and -not $_.Passed })
+        # Count manifest entries, not command invocations. Legacy built-in app
+        # entries can have Type without PackageType; do not guess unknown types.
+        $appCount = 0
+        $configurationCount = 0
+        $windowsUpdateCount = 0
+        $otherPackageCount = 0
+        foreach ($entry in @($Apps | Where-Object { $null -ne $_ })) {
+            if ($entry.Source -eq 'BuiltIn' -and $entry.Type -eq 'WindowsUpdateScript' -and $entry.Id -eq 'WindowsUpdate') {
+                $windowsUpdateCount++
+            }
+            elseif ($entry.PackageType -eq 'App' -or
+                ($entry.Source -eq 'BuiltIn' -and $entry.Type -in @('OfficeDeploymentTool','MicrosoftTeamsBootstrapper','VendorMsi','AdobeAcrobatUnifiedZip','7ZipExe','VisualStudioCodeExe','PrerequisiteExe','CompanyPortalAppxBundle'))) {
+                $appCount++
+            }
+            elseif (($entry.Source -eq 'BuiltIn' -and $entry.PackageType -eq 'Script') -or
+                ($entry.Source -eq 'Repository' -and $entry.Id -eq 'RegistrySettings' -and
+                 $entry.Type -eq 'RepositoryPackage' -and $entry.PackageType -eq 'Script' -and $entry.RegistryStageSchema -eq 1)) {
+                $configurationCount++
+            }
+            else { $otherPackageCount++ }
+        }
+        $finalAction = if ($Manifest -and $Manifest.Runtime) {
+            if ($Manifest.Runtime.PSObject.Properties['FinalAction']) { [string]$Manifest.Runtime.FinalAction }
+            else { 'None' }
+        } else { $null }
         $result = [pscustomobject]@{
             PSTypeName       = 'OSDStage.DeploymentValidation'
             WindowsPath      = $target
@@ -106,6 +131,11 @@ function Test-OSDStageDeployment {
             SetupCompletePath= $setupCompletePath
             DeploymentId     = if ($Manifest -and $Manifest.DeploymentId) { [string]$Manifest.DeploymentId } else { $null }
             PackageCount = @($Apps).Count
+            AppCount = $appCount
+            ConfigurationCount = $configurationCount
+            WindowsUpdateCount = $windowsUpdateCount
+            OtherPackageCount = $otherPackageCount
+            FinalAction = $finalAction
             Packages     = @($Apps)
             RequireOfflineReady = [bool]$RequireOfflineReady
             OfflineReady     = $OfflineReady
@@ -668,6 +698,8 @@ function Test-OSDStageDeployment {
             Id              = $id
             Source          = $source
             Type            = [string]$app.Type
+            PackageType     = if ($app.PackageType) { [string]$app.PackageType } else { $null }
+            RegistryStageSchema = if ($app.PSObject.Properties['RegistryStageSchema']) { $app.RegistryStageSchema } else { $null }
             Version         = if ($app.Version) { [string]$app.Version } else { $null }
             Architecture    = if ($app.Architecture) { [string]$app.Architecture } else { $null }
             DefinitionValid = $definitionValid

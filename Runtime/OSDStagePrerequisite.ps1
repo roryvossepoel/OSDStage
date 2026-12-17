@@ -17,7 +17,8 @@ function Get-OSDStagePrerequisiteSpec {
         Assert-OSDStageDotNetChannelSupport -Channel $Channel
         $id = "DotNetRuntime-$RuntimeType-$Channel-$Architecture"
         $relative = "BuiltIn\DotNetRuntime\$RuntimeType\$Channel\$Architecture"
-        $display = ".NET $RuntimeType Runtime $Channel ($Architecture)"
+        $runtimeLabel = if ($RuntimeType -eq 'Desktop') { 'Desktop Runtime' } else { 'Runtime' }
+        $display = ".NET $runtimeLabel $Channel ($Architecture)"
     }
     [pscustomobject]@{ Id=$id; Family=$Family; Architecture=$Architecture; RuntimeType=$RuntimeType; Channel=$Channel; RelativeRoot=$relative; DisplayName=$display }
 }

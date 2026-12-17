@@ -3,6 +3,7 @@ function Add-OSDStageWindowsUpdate {
     param(
         [switch]$IncludeDrivers,
         [ValidateNotNullOrEmpty()][string[]]$DriverClass=@(),
+        [ValidateNotNullOrEmpty()][string[]]$ExcludeDriverClass=@(),
         [switch]$ScanOnly,
         [ValidateRange(5,180)][int]$TimeoutMinutes=30,
         [string]$WindowsPath
@@ -10,6 +11,9 @@ function Add-OSDStageWindowsUpdate {
 
     $ErrorActionPreference='Stop'
     if ($PSBoundParameters.ContainsKey('DriverClass') -and -not $IncludeDrivers) { throw 'DriverClass requires IncludeDrivers.' }
+    if ($PSBoundParameters.ContainsKey('ExcludeDriverClass') -and -not $IncludeDrivers) { throw 'ExcludeDriverClass requires IncludeDrivers.' }
+    if ($PSBoundParameters.ContainsKey('DriverClass') -and $PSBoundParameters.ContainsKey('ExcludeDriverClass')) { throw 'DriverClass and ExcludeDriverClass are mutually exclusive.' }
+    if ($PSBoundParameters.ContainsKey('ExcludeDriverClass') -and $ExcludeDriverClass.Count -eq 0) { throw 'ExcludeDriverClass requires at least one class.' }
     Assert-OSDStageSourceEnabled -Source BuiltIn
     if (-not (Test-OSDStageWinPE)) { throw 'Stage Windows Update in WinPE after OSDCloud, not on the preparation PC.' }
 
@@ -65,6 +69,7 @@ function Add-OSDStageWindowsUpdate {
         TimeoutMinutes=$TimeoutMinutes
     }
 
+    if ($PSBoundParameters.ContainsKey('ExcludeDriverClass')) { $config.ExcludeDriverClass=@($ExcludeDriverClass | Sort-Object -Unique) }
     Assert-OSDStageWindowsUpdateConfiguration -Configuration ([pscustomobject]$config)
 
     if (-not $PSCmdlet.ShouldProcess($payloadRoot,'Stage Windows Update as the last SetupComplete step')) { return }
@@ -112,6 +117,6 @@ function Add-OSDStageWindowsUpdate {
     [pscustomobject]@{
         PSTypeName='OSDStage.StagedApp';Name='WindowsUpdate';PackageType='Script';Source='BuiltIn'
         WindowsPath=$target;StagedPath=$payloadRoot;Version='1.0.0';IncludeDrivers=[bool]$IncludeDrivers;ScanOnly=[bool]$ScanOnly
-        DriverClass=@($DriverClass);NetworkRequired=$true;ExecutionOrder='Last'
+        DriverClass=@($DriverClass);ExcludeDriverClass=@($ExcludeDriverClass | Sort-Object -Unique);NetworkRequired=$true;ExecutionOrder='Last'
     }
 }

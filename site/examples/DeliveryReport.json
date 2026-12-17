@@ -48,7 +48,8 @@
       "AcquisitionOutcome": "CacheReused",
       "RebootRequired": false,
       "FailureType": null,
-      "ErrorPresent": false
+      "ErrorPresent": false,
+      "CacheUsed": true
     },
     {
       "Id": "7Zip",
@@ -62,7 +63,8 @@
       "AcquisitionOutcome": "CacheReused",
       "RebootRequired": false,
       "FailureType": null,
-      "ErrorPresent": false
+      "ErrorPresent": false,
+      "CacheUsed": true
     },
     {
       "Id": "ExampleBusinessApp",
@@ -155,22 +157,29 @@
         "Evidence": "Matched",
         "Note": "Illustrative file operations.",
         "Fields": [
-          "Operation",
+          "Kind",
+          "Action",
           "Path",
-          "Status"
+          "Status",
+          "Outcome"
         ],
         "Items": [
           {
-            "Operation": "CreateDirectory",
+            "Kind": "Directory",
+            "Action": "Create",
             "Path": "C:\\ProgramData\\Example",
-            "Status": "Created"
+            "Status": "Succeeded",
+            "Outcome": "Created"
           },
           {
-            "Operation": "WriteFile",
+            "Kind": "File",
+            "Action": "Create",
             "Path": "C:\\ProgramData\\Example\\Deployment.txt",
-            "Status": "Written"
+            "Status": "Succeeded",
+            "Outcome": "Written"
           }
-        ]
+        ],
+        "Kind": "FileSystem"
       }
     },
     {

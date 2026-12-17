@@ -3,8 +3,21 @@ Describe 'Release identity' {
         $script:root = Split-Path $PSScriptRoot -Parent
         $script:resolver = Join-Path $script:root 'build/Get-ReleaseVersion.ps1'
     }
-    It 'resolves the real stable release consistently' {
-        $result = & $script:resolver -ExpectedVersion '1.0.0'
+    It 'resolves the current source manifest consistently' {
+        $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $script:root 'OSDStage.psd1')
+        $numeric = [string]$manifest.ModuleVersion
+        $label = [string]$manifest.PrivateData.PSData.Prerelease
+        $expected = if ($label) { "$numeric-$label" } else { $numeric }
+        $result = & $script:resolver -ExpectedVersion $expected
+        $result.ModuleVersion | Should -Be $numeric
+        $result.Version | Should -Be $expected
+        $result.Tag | Should -Be "v$expected"
+        $result.IsPrerelease | Should -Be ([bool]$label)
+    }
+    It 'resolves stable release manifests consistently' {
+        $path = Join-Path $TestDrive 'stable.psd1'
+        Set-Content $path "@{ModuleVersion='1.0.0';PrivateData=@{PSData=@{}}}"
+        $result = & $script:resolver -ManifestPath $path -ExpectedVersion '1.0.0'
         $result.ModuleVersion | Should -Be '1.0.0'
         $result.Version | Should -Be '1.0.0'
         $result.Tag | Should -Be 'v1.0.0'
@@ -18,8 +31,11 @@ Describe 'Release identity' {
         $result.IsPrerelease | Should -BeTrue
     }
     It 'rejects the wrong channel or candidate' {
-        { & $script:resolver -ExpectedVersion '1.0.1' } | Should -Throw '*does not match*'
-        { & $script:resolver -ExpectedVersion '1.0.0-rc1' } | Should -Throw '*does not match*'
+        $path = Join-Path $TestDrive 'expected.psd1'
+        Set-Content $path "@{ModuleVersion='1.0.0';PrivateData=@{PSData=@{Prerelease='rc4'}}}"
+        { & $script:resolver -ManifestPath $path -ExpectedVersion '1.0.0' } | Should -Throw '*does not match*'
+        { & $script:resolver -ManifestPath $path -ExpectedVersion '1.0.0-rc1' } | Should -Throw '*does not match*'
+        { & $script:resolver -ManifestPath $path -ExpectedVersion '1.0.1-rc4' } | Should -Throw '*does not match*'
     }
     It 'rejects invalid prerelease manifests' -ForEach @(
         @{ Version='1.0.0.0'; Label='rc1' },

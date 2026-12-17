@@ -52,13 +52,23 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #workspace-catalog{container-type:inline-size}
 #workspace-catalog .workspace-section-head h2{margin:0;font-size:1.375rem;font-weight:650;line-height:1.3;letter-spacing:-.025em}
 #workspace-catalog .workspace-section-head p{margin:4px 0 0;font-size:1rem;line-height:1.65}
-.workspace-catalog-toolbar{display:flex;align-items:stretch;gap:10px;min-width:0;margin-top:12px}
-#workspace-source-filter{flex:0 0 auto;min-width:10rem;max-width:100%;min-height:44px;font:inherit;font-size:.95rem;padding:9px 12px;border:1px solid var(--edge);border-radius:6px;background:var(--paper);color:var(--ink)}
-#workspace-source-filter[hidden]{display:none}
-@container(max-width:480px){.workspace-catalog-toolbar{flex-wrap:wrap}.workspace-component-search{flex:1 1 100%}#workspace-source-filter{flex:1 1 100%;min-width:0}}
-.workspace-component-search{position:relative;flex:1;min-width:0}
+/* Keep the search flexible while reserving readable filter widths. Hidden filters do not occupy a grid column. */
+.workspace-catalog-toolbar{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px;min-width:0;margin-top:12px}
+.workspace-catalog-toolbar:has(> select:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(10rem,12rem)}
+.workspace-catalog-toolbar:has(> #workspace-architecture-filter:not([hidden])):has(> #workspace-source-filter:not([hidden])){grid-template-columns:minmax(0,1fr) repeat(2,minmax(10rem,12rem))}
+#workspace-source-filter,#workspace-architecture-filter{box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:48px;min-height:48px;margin:0;font:inherit;font-size:1rem;padding:9px 12px;border:1px solid var(--edge);border-radius:6px;background:var(--paper);color:var(--ink)}
+#workspace-source-filter[hidden],#workspace-architecture-filter[hidden]{display:none}
+.workspace-component-search{position:relative;min-width:0}
 .workspace-component-search svg{position:absolute;left:13px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--soft);pointer-events:none}
-#workspace-search{display:block;width:100%;margin:0;padding:9px 12px 9px 40px;font-size:1rem}
+#workspace-search{display:block;box-sizing:border-box;width:100%;min-width:0;height:48px;min-height:48px;margin:0;padding:9px 12px 9px 40px;font-size:1rem}
+@container(max-width:680px){
+  .workspace-catalog-toolbar:has(> select:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  .workspace-catalog-toolbar:has(> #workspace-architecture-filter:not([hidden])):has(> #workspace-source-filter:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace-component-search{grid-column:1/-1}
+}
+@container(max-width:480px){
+  .workspace-catalog-toolbar:has(> #workspace-architecture-filter:not([hidden])):has(> #workspace-source-filter:not([hidden])){grid-template-columns:minmax(0,1fr)}
+}
 .workspace-count{margin:12px 0 10px;font-size:.875rem}
 .workspace-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch;min-width:0}
 /* A native, full-card button and a separate information button avoid nested controls. */
@@ -141,18 +151,23 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-next{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px;padding-top:14px;border-top:1px solid var(--edge)}
 #foundation-view .workspace-next{justify-content:flex-end;border-top:0;padding-top:0}
 .workspace-next .workspace-back{margin:0}
-.workspace-catalog-guide{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:14px;padding:20px 24px;margin:6px 0 18px;border:1px solid light-dark(#cfe4d7,#315246);border-radius:12px;background:linear-gradient(120deg,light-dark(#f0f8f2,#173027),light-dark(#f5faf9,#162a2b))}
-.workspace-catalog-guide .project-action{margin-top:14px;color:var(--accent);font-size:1rem}
-.workspace-catalog-copy p{font-size:1rem;line-height:1.65;color:var(--soft);margin:4px 0 0}
-.workspace-catalog-copy strong{font-size:1rem;line-height:1.4;font-weight:650}
+.workspace-source-card{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:14px;padding:24px;border:1px solid var(--edge);border-radius:12px}
+.workspace-catalog-primary{margin:6px 0 18px;border-color:light-dark(#bdd9c9,#315246);background:linear-gradient(120deg,light-dark(#edf7f0,#173027),light-dark(#f5faf9,#162a2b))}
+.workspace-catalog-copy{min-width:0;overflow-wrap:anywhere}
+.workspace-catalog-copy p{font-size:1rem;line-height:1.65;color:var(--soft);margin:7px 0 0}
+.workspace-catalog-copy h3{margin:0;color:var(--ink);font-size:1.18rem;line-height:1.35;font-weight:700;letter-spacing:-.02em}
+.workspace-catalog-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.catalog-optional{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:999px;padding:2px 9px;color:var(--soft);font-size:.84rem;line-height:1.4;font-weight:600;background:var(--paper)}
 .workspace-catalog-icon{width:30px;height:30px;flex:none;color:var(--accent);display:grid;place-items:center}
 .workspace-catalog-icon svg{width:28px;height:28px}
 .workspace-catalog-icon.workspace-ok{color:light-dark(#11683f,#80d8a5)}
 .workspace-catalog-options{display:grid;padding:24px;border:1px solid var(--edge);border-radius:12px;background:var(--paper)}
-.workspace-catalog-options .workspace-repository-state{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:start;gap:14px;padding:0;border:0}
-.workspace-catalog-copy{min-width:0;overflow-wrap:anywhere}
-.workspace-catalog-options .project-action{align-self:center;font-size:1rem;white-space:normal}
-.workspace-catalog-options .is-connected .workspace-catalog-copy p{color:var(--soft)}
+.workspace-catalog-options .workspace-repository-state{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:14px;padding:0;border:0}
+.workspace-catalog-actions{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;margin-top:16px}
+.workspace-catalog-actions .project-action{max-width:100%;white-space:normal}
+.workspace-repository-guide-link{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:650;font-size:.95rem;text-decoration:none}
+.workspace-repository-guide-link:hover{text-decoration:underline;text-underline-offset:3px}
+.workspace-catalog-options .is-connected .workspace-catalog-copy h3{color:var(--accent)}
 #workspace-repository .workspace-next{border-top:0;padding-top:0}
 .workspace-step-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:7px 10px 7px 0;font-size:1rem;font-weight:650;color:var(--accent);border-radius:8px}
 .workspace-step-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -167,10 +182,10 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-message-heading{display:flex;align-items:center;gap:6px}
 .workspace-disconnect-dialog{width:min(480px,calc(100vw - 32px))}
 @media(max-width:680px){
-  .workspace-catalog-options{padding:18px}
+  .workspace-source-card,.workspace-catalog-options{padding:18px;gap:10px}
   .workspace-catalog-options .workspace-repository-state{grid-template-columns:30px minmax(0,1fr);gap:10px}
-  .workspace-catalog-options .project-action{grid-column:2;justify-self:start}
-  .workspace-catalog-guide{padding:18px;gap:10px}
+  .workspace-catalog-actions{gap:8px 14px}
+  .workspace-catalog-actions .project-action{max-width:100%;white-space:normal}
 }
 .workspace-cart-base{margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--edge);font-size:.875rem}
 .workspace-cart-base>div{display:flex;justify-content:space-between;gap:8px;margin:6px 0}
@@ -200,3 +215,5 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #review-code .ps-line:before{font-size:11px;line-height:1.83;padding-right:10px}
 #review-code .ps-text{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 12px 0 12px;line-height:1.55}
 @media(max-width:680px){.workspace-repository-state{align-items:flex-start;flex-wrap:wrap}.workspace-next{flex-wrap:wrap}.workspace-next button{margin-left:auto}}
+
+.catalog-validation-summary{padding:14px 16px;border:1px solid var(--edge);border-radius:9px;background:var(--paper);font-size:.95rem;color:var(--soft);overflow-wrap:anywhere}

@@ -100,7 +100,7 @@ function Stop-PreInstallProcessTree {
 
 function Write-PreInstallResult {
     param(
-        [Parameter(Mandatory)][ValidateSet('Succeeded','CompletedWithErrors','Failed')][string]$Status,
+        [Parameter(Mandatory)][ValidateSet('Running','Succeeded','CompletedWithErrors','Failed')][string]$Status,
         [string]$FailureType,
         [string]$ErrorMessage
     )
@@ -116,7 +116,7 @@ function Write-PreInstallResult {
         Phase                   = 'PreInstall'
         Status                  = $Status
         StartedAtUtc            = $preInstallStartedAtUtc
-        CompletedAtUtc          = (Get-Date).ToUniversalTime().ToString('o')
+        CompletedAtUtc          = if ($Status -eq 'Running') { $null } else { (Get-Date).ToUniversalTime().ToString('o') }
         DurationSeconds         = [math]::Round($preInstallStopwatch.Elapsed.TotalSeconds, 1)
         BuiltInPackageCount = @($builtInApps).Count
         SuccessfulBuiltInPackageCount = $successful
@@ -141,15 +141,13 @@ function Write-PreInstallResult {
         if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) {
             Remove-Item -LiteralPath $temporaryPath -Force -ErrorAction SilentlyContinue
         }
-        if ($Status -eq 'Failed') {
-            try {
-                . (Join-Path $PSScriptRoot 'OSDStageDeliveryReport.ps1')
-                Write-OSDStageDeliveryReport -Result ([pscustomobject]$record) -Manifest $manifest -Directory $directory -Phase 'PreInstall'
-            }
-            catch {
-                try { Write-PreInstallLog -Event 'DeliveryReportFailed' -Level Warning -Message 'Delivery report could not be generated; deployment status is unchanged.' }
-                catch { try { Write-Warning 'OSDStage delivery report could not be generated. Deployment status is unchanged.' } catch { } }
-            }
+        try {
+            . (Join-Path $PSScriptRoot 'OSDStageDeliveryReport.ps1')
+            Write-OSDStageDeliveryReport -Result ([pscustomobject]$record) -Manifest $manifest -Directory $directory -Phase 'PreInstall'
+        }
+        catch {
+            try { Write-PreInstallLog -Event 'DeliveryReportFailed' -Level Warning -Message 'Delivery report could not be generated; deployment status is unchanged.' }
+            catch { try { Write-Warning 'OSDStage delivery report could not be generated. Deployment status is unchanged.' } catch { } }
         }
     }
 }
@@ -468,7 +466,7 @@ function Assert-PreInstallSignedPayload {
         'MicrosoftTeams'           { 'Microsoft Corporation'; break }
         'GoogleChromeEnterprise'   { 'Google LLC'; break }
         'CiscoWebex'               { 'Cisco Systems, Inc.'; break }
-        'ZoomWorkplace'            { 'Zoom Communications, Inc.'; break }
+        'ZoomWorkplace'            { 'Zoom Communications, Inc.'; 'Zoom Video Communications, Inc.'; break }
         'MozillaFirefoxEnterprise' { 'Mozilla Corporation'; break }
         default                    { $null }
     }
@@ -493,10 +491,17 @@ function Assert-PreInstallSignedPayload {
             $orgMatch.Groups['plain'].Value.Trim()
         }
     } else { $null }
-    if (-not [string]::Equals($org,$expected,[StringComparison]::OrdinalIgnoreCase)) {
+    $publisherMatches = $false
+    foreach ($publisher in @($expected)) {
+        if ([string]::Equals($org,$publisher,[StringComparison]::OrdinalIgnoreCase)) {
+            $publisherMatches = $true
+            break
+        }
+    }
+    if (-not $publisherMatches) {
         throw [System.Security.SecurityException]::new("Built-in '$Id' publisher mismatch. Expected '$expected'; signer subject: $subject")
     }
-    Write-PreInstallLog -Event 'BuiltInSignatureVerified' -Message 'Built-in MSI/EXE Authenticode and expected publisher validated.' -Data @{Id=$Id;File=$Path;Publisher=$expected}
+    Write-PreInstallLog -Event 'BuiltInSignatureVerified' -Message 'Built-in MSI/EXE Authenticode and expected publisher validated.' -Data @{Id=$Id;File=$Path;Publisher=$org}
 }
 
 
@@ -683,6 +688,9 @@ try {
 
     $apps=if($manifest.PSObject.Properties.Name -contains 'Packages'){@($manifest.Packages)}else{@()}
     $builtInApps=@($apps | Where-Object { [string]$_.Source -eq 'BuiltIn' -and [string]$_.Type -notin @('WindowsInboxCleanupScript','WindowsFeatureScript','WindowsCapabilityScript','WindowsUpdateScript','DefaultAssociationScript','EnvironmentVariableScript','FileSystemScript','ServiceScript','DesktopSettingsScript','WiFiProfileScript','CertificateScript') })
+    # Supersede an earlier report before acquisition starts. A non-terminal
+    # checkpoint is evidence of progress only, never installation success.
+    try { Write-PreInstallResult -Status Running } catch { Write-PreInstallLog -Event 'ResultWriteFailed' -Level Warning -Message $_.Exception.Message }
     if($builtInApps.Count -eq 0){
         $preInstallStopwatch.Stop()
         Write-PreInstallLog -Event 'RefreshSkipped' -Message 'No built-in apps require acquisition. Nothing to refresh.'

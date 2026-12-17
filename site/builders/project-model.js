@@ -21,7 +21,7 @@ const Deployment = (() => {
         // Keep invalid/empty legacy configurations visible to validation.
         if(!operations.length)parts.filesystem=item;
       }else if(key==='desktop'&&!input.startmenu&&!input.taskbar){
-        if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
+        if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startApplyMode:item.startApplyMode||'auto',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
         if(item.taskbarEnabled)parts.taskbar={taskbarEnabled:true,taskbarPins:item.taskbarPins||[]};
         if(!item.startEnabled&&!item.taskbarEnabled)parts.desktop=item;
       }else parts[key]=key==='apps'?C.normalizeRuntimeSelection(item):item;
@@ -144,7 +144,7 @@ const Deployment = (() => {
     }
     delete parts[item.type];
   }
-  function build(project, catalogRows) {
+  function build(project, catalogRows, {targetArchitecture}={}) {
     const base = S.baseState(project.base || {}), apps = project.parts.apps;
     const items = executionRows(project), files = [], issues = [];
     for(const key of fileTypes)if(project.parts[key])issues.push(...B.validate(key,project.parts[key]).map(e=>title(key)+' · '+e.message));
@@ -162,14 +162,14 @@ const Deployment = (() => {
       if (base.source === 'builtin') issues.push('Enable your repository and set its catalog URL in Deployment settings.');
       else if (apps && C.repos(apps).length && apps.catalog.trim() !== base.catalog.trim()) issues.push('Choose the same catalog URL in Apps and Deployment settings.');
     }
-    const blocks = [], repositoryGroups = new Map(), packageTypes = new Map();
+    const blocks = [], commandDescriptors = [], repositoryGroups = new Map(), packageTypes = new Map();
     for (const row of catalogRows) {
       if (row.status !== 'ready') continue;
       for (const id of [row.id, ...(row.aliases || [])]) packageTypes.set(id.toLowerCase(), row.type);
     }
     files.push(...C.requiredFiles(base, []));
     for (const [key, state] of items) {
-      const errors = key === 'apps' ? S.validateApps(state, APPS) : B.validate(key, state);
+      const errors = key === 'apps' ? S.validateApps(state, APPS, targetArchitecture) : B.validate(key, state);
       issues.push(...errors.map(e => title(key) + ' · ' + e.message));
       if (errors.length) continue;
       const cfg = key === 'apps' ? state : B.state(key, state);
@@ -186,16 +186,20 @@ const Deployment = (() => {
         }
       }
       if (issues.length !== previousIssueCount) continue;
+      if (key !== 'apps') commandDescriptors.push(...B.commands(key, state));
       const block = key === 'apps' ? S.appCode(state, APPS, 'stage', scriptOptions) : B.generate(key, state, scriptOptions);
       blocks.push('# ' + title(key) + '\r\n' + block.trimEnd());
     }
+    const requiredParameters = C.requiredModuleParameters(commandDescriptors);
+    const compatibilityIssue = C.moduleCompatibilityIssue(base, requiredParameters);
+    if (compatibilityIssue) issues.push(compatibilityIssue);
     if (issues.length) return {issues, files, code:''};
-    const script = C.renderDeployment(base, blocks, compact);
+    const script = C.renderDeployment(base, blocks, compact, requiredParameters);
     const needsFilesRoot = files.some(f => !/^[a-z]:\\/i.test(f.path));
     const header = ['# WinPE · after Windows is applied, before the first reboot.', '& {', "$ErrorActionPreference = 'Stop'"];
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
-    return {issues, files, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
+    return {issues, files, requiredParameters, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
   return {types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
-    build: (project, catalogRows = []) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows))};
+    build: (project, catalogRows = [], options={}) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows, options))};
 })();

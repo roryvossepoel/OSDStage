@@ -48,9 +48,11 @@ function Add-OSDStageOnlineApp {
     $manifest.StagedAt = (Get-Date).ToUniversalTime().ToString('o')
     $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $manifestPath -Encoding UTF8 -ErrorAction Stop
     Add-OSDStageSetupComplete -WindowsPath $target -Confirm:$false | Out-Null
-    [pscustomobject]@{
+    $result = [pscustomobject]@{
         PSTypeName='OSDStage.StagedApp'; Name=$Id; Source='BuiltIn'; PackageType='App'
         Version=$(if($cached){[string]$entry.Version}else{'Current'}); Architecture=$Architecture
         WindowsPath=$target; StagedPath=$destination; CacheAvailable=$cached
     }
+    Write-OSDStageCacheMediaWarning -Result $result -CachePath $detectedCachePath
+    $result
 }

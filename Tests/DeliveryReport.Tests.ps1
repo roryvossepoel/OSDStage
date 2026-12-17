@@ -28,7 +28,35 @@ Describe 'Standalone delivery report' {
         $report.Packages[0].AcquisitionOutcome | Should -Be 'CacheReused'
         $html | Should -Match $report.ReportId
         $html | Should -Not -Match '<script|<link|<img'
+        ([regex]::Matches($html, 'viewBox="0 0 512 512"')).Count | Should -Be 3
+        foreach ($prefix in @('report-header','report-overview','report-footer')) {
+            $html | Should -Match ('id="' + $prefix + '-prompt"')
+            $html | Should -Match ('href="#' + $prefix + '-prompt"')
+            $html | Should -Match ('url\(#' + $prefix + '-mint\)')
+        }
+        $html | Should -Not -Match 'viewBox="0 0 40 40"'
         $result.Status | Should -Be 'Succeeded'
+    }
+    It 'renders status text with safe fixed tones and preserves the offline contract' {
+        $report = New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report.Packages = @(
+            [pscustomobject]@{Id='Good';Status='Succeeded';RebootRequired=$true},
+            [pscustomobject]@{Id='Bad';Status='Failed';RebootRequired=$false},
+            [pscustomobject]@{Id='Skip';Status='Skipped'},
+            [pscustomobject]@{Id='Unexpected';Status='<script>bad</script>'}
+        )
+        $report.Checks = @([pscustomobject]@{Name='Failed check';Passed=$false;Detail='Review'})
+        $html = ConvertTo-OSDStageReportHtml $report
+        $html | Should -Match '<span class="status good">Succeeded</span>'
+        $html | Should -Match '<span class="status bad">Failed</span>'
+        $html | Should -Match '<span class="status warn">Skipped</span>'
+        $html | Should -Match '<span class="status warn">Yes</span>'
+        $html | Should -Match '<span class="status bad">No</span>'
+        $html | Should -Match '<span class="status neutral">&lt;script&gt;bad&lt;/script&gt;</span>'
+        $html | Should -Not -Match '<script|<link|<img'
+        $html | Should -Match 'prefers-color-scheme:dark'
+        $ids = @([regex]::Matches($html, ' id="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+        $ids.Count | Should -Be (@($ids | Select-Object -Unique).Count)
     }
     It 'groups apps by recorded source in one card without guessing unknown sources' {
         $report = New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
@@ -155,6 +183,44 @@ Describe 'Standalone delivery report' {
         $report.Counts.Succeeded | Should -Be 0
         $report.Packages[0].Status | Should -Be 'NotRun'
     }
+    It 'replaces a failed preparation report with explicitly incomplete checkpoints and then a terminal report' {
+        $result.Status = 'Failed'
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory -Phase PreInstall
+        $result.Status = 'Running'
+        $result.CompletedAtUtc = $null
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory -Phase PreInstall
+        $report = Get-Content (Join-Path $directory 'DeliveryReport.json') -Raw | ConvertFrom-Json
+        $report.Status | Should -Be 'Attention'
+        $report.Packages[0].Status | Should -Be 'NotRun'
+        $report.Packages[0].FailureType | Should -BeNullOrEmpty
+        $result.Status = 'Succeeded'
+        $result.CompletedAtUtc = '2026-11-03T07:01:00Z'
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory -Phase PreInstall
+        Get-Content (Join-Path $directory 'DeliveryReport.html') -Raw | Should -Not -Match 'Deployment complete[.]'
+        $manifest.Packages += [pscustomobject]@{Id='SecondApp';DisplayName='Second app'}
+        $result.ExpectedPackageCount=2
+        $result.Status='Running'
+        $result.CompletedAtUtc=$null
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report = Get-Content (Join-Path $directory 'DeliveryReport.json') -Raw | ConvertFrom-Json
+        $html = Get-Content (Join-Path $directory 'DeliveryReport.html') -Raw
+        $report.Status | Should -Be 'Attention'
+        $report.ExecutionStatus | Should -Be 'Running'
+        $report.Counts.Succeeded | Should -Be 1
+        $report.Packages[1].Status | Should -Be 'Unknown'
+        $report.Packages[1].FailureType | Should -BeNullOrEmpty
+        $html | Should -Match 'Deployment completion is not confirmed'
+        $html | Should -Not -Match 'Deployment complete[.]'
+        $html | Should -Match $report.ReportId
+        $result.Packages += [pscustomobject]@{Id='SecondApp';Status='Succeeded';ExitCode=0}
+        $result.Status='Succeeded'
+        $result.CompletedAtUtc='2026-11-03T07:10:00Z'
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report = Get-Content (Join-Path $directory 'DeliveryReport.json') -Raw | ConvertFrom-Json
+        $report.Status | Should -Be 'Succeeded'
+        $report.Counts.Succeeded | Should -Be 2
+        Get-Content (Join-Path $directory 'DeliveryReport.html') -Raw | Should -Match 'Deployment complete[.]'
+    }
     It 'tolerates a missing manifest and unavailable device metadata' {
         Mock Get-OSDStageReportDevice { [pscustomobject]@{CollectionStatus='Unavailable'} }
         $result.Status = 'Failed'
@@ -182,6 +248,21 @@ Describe 'Standalone delivery report' {
             $report.WindowsUpdate.Items[1].SelectionReason | Should -Be 'ExcludedTitle'
             $report.WindowsUpdate.RebootRequested | Should -BeFalse
             $report.Status | Should -Be 'Attention'
+        }
+        It 'shows the correlated exclusion policy and safely encodes exact class names' {
+            $wu | Add-Member NoteProperty DriverClassMode 'Exclude'
+            $wu | Add-Member NoteProperty ExcludeDriverClass @('Firmware','<script>bad</script>')
+            $wu | Add-Member NoteProperty SelectionPolicy 'QualityAndDriversV6'
+            $wu.Items[1].SelectionReason='DriverClassExcluded'
+            $wu | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $directory 'WindowsUpdate-Result.json')
+            $report=New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+            $report.WindowsUpdate.DriverClassMode | Should -Be Exclude
+            $report.WindowsUpdate.ExcludeDriverClass | Should -Contain Firmware
+            $report.WindowsUpdate.SelectionPolicy | Should -Be QualityAndDriversV6
+            $html=ConvertTo-OSDStageReportHtml $report
+            $html | Should -Match 'Driver selection: Exclude \(Firmware, &lt;script&gt;bad&lt;/script&gt;\)'
+            $html | Should -Not -Match '<script'
+            $html | Should -Match 'DriverClassExcluded'
         }
         It 'rejects a previous deployment or a previous execution within the same deployment' {
             $wu.DeploymentId = [guid]::NewGuid().Guid
@@ -233,6 +314,70 @@ Describe 'Standalone delivery report' {
         # The dot-source location in this extracted function has no helper: bootstrap failure must be isolated.
         { Write-RunnerResult -Status Succeeded -WarningAction SilentlyContinue } | Should -Not -Throw
         (Get-Content $resultPath -Raw | ConvertFrom-Json).Status | Should -Be 'Succeeded'
+    }
+    It 'splits only matched known component operations without counting them as packages' {
+        $report=New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report.Packages=@(
+            [pscustomobject]@{Id='FileSystem';DisplayName='Files and directories';Status='Failed';Details=[pscustomobject]@{
+                Kind='FileSystem';Evidence='Matched';Note='Recorded facts';Fields=@('Kind','Action','Path','Status','Outcome')
+                Items=@([pscustomobject]@{Kind='File';Action='Create';Path='C:\Example<file>.txt';Status='Succeeded';Outcome='Written'},
+                         [pscustomobject]@{Kind='Directory';Action='Create';Path='C:\Example';Status='Failed';Outcome='Failed'})
+            }},
+            [pscustomobject]@{Id='EnvironmentVariables';Status='Succeeded';Details=[pscustomobject]@{
+                Kind='EnvironmentVariables';Evidence='Matched';Note='Machine environment';Fields=@('Name','Action','Status','Outcome','Changed','AddedPathEntryCount')
+                Items=@([pscustomobject]@{Name='Path';Action='Set';Status='Succeeded';Outcome='Set'},
+                         [pscustomobject]@{Name='Path';Action='AppendPath';Status='Succeeded';Outcome='Appended';AddedPathEntryCount=2})
+            }},
+            [pscustomobject]@{Id='DesktopSettings';Status='Succeeded';Details=[pscustomobject]@{
+                Kind='DesktopSettings';Evidence='Matched';Note='Rendered user layout is not verified.';Fields=@('Kind','Status','Outcome','PinCount','ApplyOnce','Mode')
+                Items=@([pscustomobject]@{Kind='StartPins';Status='Succeeded';Outcome='ConfiguredForEachSignIn';ApplyOnce=$false;Mode='ReapplyAtSignIn';PinCount=3},
+                         [pscustomobject]@{Kind='TaskbarPins';Status='Succeeded';Outcome='PreparedOffline';Mode='Replace';PinCount=2})
+            }}
+        )
+        $before=$report | ConvertTo-Json -Depth 16 -Compress
+        $html=ConvertTo-OSDStageReportHtml $report
+        foreach ($heading in @('Files','Folders','Environment variables','Extend PATH','Start menu','Taskbar')) {
+            ([regex]::Matches($html, ('<h2>' + [regex]::Escape($heading) + '</h2>'))).Count | Should -Be 1
+        }
+        $html | Should -Match 'Overall status: Failed'
+        $html | Should -Match 'Reapply at each sign-in'
+        $html | Should -Match 'Rendered user layout is not verified'
+        $html | Should -Match 'Example&lt;file&gt;'
+        $html | Should -Not -Match '<file>'
+        ($report | ConvertTo-Json -Depth 16 -Compress) | Should -Be $before
+        $report.Packages[0].Details.Items[1].Kind='FutureOperation'
+        $unknownHtml=ConvertTo-OSDStageReportHtml $report
+        $unknownHtml | Should -Not -Match '<h2>Files</h2>|<h2>Folders</h2>'
+        $unknownHtml | Should -Match 'FutureOperation'
+        $report.Packages[2].Details.Evidence='Unavailable'
+        $unavailableHtml=ConvertTo-OSDStageReportHtml $report
+        $unavailableHtml | Should -Not -Match '<h2>Start menu</h2>|<h2>Taskbar</h2>'
+    }
+    It 'distinguishes recorded USB availability from cached payload reuse' {
+        $report=New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report.Packages=@([pscustomobject]@{Id='7Zip';PackageType='App';Source='BuiltIn';Status='Succeeded';CacheUsed=$false;AcquisitionOutcome='CacheReused'})
+        $html=ConvertTo-OSDStageReportHtml $report
+        $html | Should -Match 'USB cache during PreInstall: Not detected'
+        $html | Should -Match 'Cached payload reused'
+        $html | Should -Match 'USB availability does not prove'
+        $report.Packages[0].CacheUsed=$true
+        (ConvertTo-OSDStageReportHtml $report) | Should -Match 'USB cache during PreInstall: Detected'
+        $report.Packages[0].CacheUsed=$null
+        (ConvertTo-OSDStageReportHtml $report) | Should -Match 'USB cache during PreInstall: Unknown or incomplete'
+        $report.Packages[0].AcquisitionOutcome | Should -Be 'CacheReused'
+    }
+    It 'shows scan-only totals and hides only a not-requested None final action' {
+        $report=New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report.Packages=@([pscustomobject]@{Id='WindowsUpdate';Status='Succeeded'})
+        $report.WindowsUpdate=[pscustomobject]@{ScanOnly=$true;FoundCount=12;SelectedCount=10;InstalledCount=0;SkippedCount=2;Items=@()}
+        $report.FinalAction=[pscustomobject]@{Action='None';Status='NotRequested'}
+        $html=ConvertTo-OSDStageReportHtml $report
+        $html | Should -Match 'Scan only: no update installation was requested'
+        $html | Should -Match 'Installed<strong>0</strong>'
+        $html | Should -Not -Match '<h2>Final action</h2>'
+        $report.FinalAction.Action='Reboot'
+        $report.FinalAction.Status='Pending'
+        (ConvertTo-OSDStageReportHtml $report) | Should -Match '<h2>Final action</h2>'
     }
     It 'imports recorded component rows with allowlisted fields: <Kind>' -TestCases @(
         @{Kind='Font'; Id='TestFonts'; Source='Repository'; Type='RepositoryPackage'; PackageType='Font'; File='Font-TestFonts-Result.json'; Count='FontCount'; Identity='Id'; Row=@{FileName='Example.ttf';RegistrationName='Example';Status='Installed';Outcome='Installed'}; Field='FileName'; Value='Example.ttf'}

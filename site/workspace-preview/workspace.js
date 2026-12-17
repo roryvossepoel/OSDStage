@@ -9,7 +9,7 @@ const Workspace = (() => {
   const repoTypes={Script:'scripts',Font:'fonts',Certificate:'certificates',Driver:'drivers'};
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
   const pageSize=36;
-  let catalogCategory='all', catalogSource='all', limit=pageSize, displayed=[];
+  let catalogCategory='all', catalogSource='all', catalogArchitecture='', limit=pageSize, displayed=[];
   const categoryTypes={apps:'App',settings:'Configuration',drivers:'Driver',fonts:'Font',certificates:'Certificate',scripts:'Script'};
   let scanState={catalog:'pending',manifests:'pending',connection:'pending'};
   const descriptions={
@@ -213,7 +213,7 @@ const Workspace = (() => {
         return {id:d.builderId||d.catalogId,name:d.title,source:'Built-in',type:'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon:'../metadata/icons/'+d.icon+'.svg',command:cmd,docs:BuilderComponents.documentationUrl(key),description:d.description,route:key,app:false};
       });
       const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||(route?'../metadata/icons/'+route[1].icon+'.svg':'');
-      return [{id:m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.RuntimeType?m.AddCommand+' -RuntimeType '+m.RuntimeType:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app}];
+      return [{id:m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.RuntimeType?m.AddCommand+' -RuntimeType '+m.RuntimeType:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app,acquisition:m.Acquisition,cachePath:m.CachePath,syncPhase:m.SyncPhase,syncCommand:m.SyncCommand}];
     });
   }
   function repositoryPlaceholders(){
@@ -251,10 +251,10 @@ const Workspace = (() => {
   }
   function componentHelp(item,i){
     const id='help-component-'+i;
-    const rows=[['Source',item.source],['Type',item.type==='Configuration'?'Windows configuration':item.type],['Publisher',item.vendor],['Architecture',item.arch.map(a=>a==='any'?'Any architecture':a).join(', ')],['Package ID',item.id],['Version',item.version]].filter(([,v])=>v);
+    const rows=[['Source',item.source],['Type',item.type==='Configuration'?'Windows configuration':item.type],['Publisher',item.vendor],['Architecture',item.arch.map(a=>a==='any'?'Any architecture':a).join(', ')],['Package ID',item.id],['Version',item.version],['Acquisition',item.acquisition],['Cache path',item.cachePath],['Sync phase',item.syncPhase],['Sync command',item.syncCommand]].filter(([,v])=>v);
     const metadata='<dl class="workspace-component-meta">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>';
     const command=item.command?'<div class="workspace-component-command"><span>PowerShell command</span><code>'+esc(item.command)+'</code></div>':'';
-    const variants=item.variants?'<div class="workspace-component-variants"><span>Published variants</span><ul>'+item.variants.map(r=>'<li>'+esc(r.architecture)+': '+esc(r.metadata)+(R.hasError(r)?' · '+esc(r.findings.filter(f=>f.severity==='error').map(f=>f.message).join(' ')):'')+'</li>').join('')+'</ul></div>':'';
+    const variants=item.variants?'<div class="workspace-component-variants"><span>Published variants</span><ul>'+item.variants.map(r=>'<li>'+esc(r.architecture)+': '+esc(r.metadata)+(r.version?' · '+esc(r.version):'')+(r.findings.length?' · '+esc(r.findings.map(f=>f.message).join(' ')):'')+'</li>').join('')+'</ul></div>':'';
     return '<button type="button" class="field-help-toggle" aria-label="Help: '+esc(item.name)+'" aria-expanded="false" aria-controls="'+id+'" popovertarget="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button><div class="field-help-popover" id="'+id+'" popover="auto" role="group" tabindex="-1" aria-labelledby="'+id+'-title"><div class="field-help-body"><strong id="'+id+'-title">'+esc(item.name)+'</strong><div class="field-help-copy">'+metadata+command+variants+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a></div></div></div>';
   }
   function card(item,i,selection,base,browsing){
@@ -268,13 +268,19 @@ const Workspace = (() => {
   }
   function drawCatalog(){
     const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
-    $('workspace-catalog-title').textContent=browsing?'Explore the catalog':'Choose components';
-    $('workspace-catalog-description').textContent=browsing?'Find components and their PowerShell commands.':'Select and configure the components for your deployment.';
+    $('workspace-catalog-title').textContent=browsing?'Components':'Choose components';
+    $('workspace-catalog-description').textContent=browsing?'Explore built-in integrations or connect your own repository to inspect package metadata and validation findings.':'Select and configure the components for your deployment.';
     $('browse-create').hidden=!browsing;
     $('catalog-repo-line').hidden=!browsing;
     const sourceFilter=$('workspace-source-filter');
     sourceFilter.hidden=!source;
     sourceFilter.value=catalogSource;
+    const architectureFilter=$('workspace-architecture-filter');
+    architectureFilter.hidden=!browsing;
+    architectureFilter.value=catalogArchitecture;
+    const stats=summary(rows),validation=$('catalog-validation-summary');
+    validation.hidden=!browsing||!source;
+    validation.textContent=source?stats.count+' package IDs · '+stats.valid+' / '+stats.variants+' manifests validated · '+stats.errors+' failed · '+stats.unverified+' unverified. Archive integrity is not checked in the browser.':'';
     $('workspace-arch-note').hidden=browsing;
     $('browse-repo-guide').hidden=!!source||!browsing;
     const matches=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()].filter(item=>{
@@ -282,7 +288,7 @@ const Workspace = (() => {
       const inSource=catalogSource==='all'||catalogSource==='builtin'&&item.source==='Built-in'||catalogSource==='repository'&&item.source==='Repository';
       // A component's editor title is a searchable alias for its public catalog name.
       const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
-      return inCategory&&inSource&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
+      return inCategory&&inSource&&(!browsing||!catalogArchitecture||item.arch.includes(catalogArchitecture))&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
     });
     displayed=matches.slice(0,limit);
     $('workspace-catalog-count').textContent=matches.length+' components';
@@ -306,7 +312,11 @@ const Workspace = (() => {
     $('foundation-repository-state').classList.toggle('is-connected',connected);
     $('foundation-catalog-icon').innerHTML=catalogIcon(connected?'ok':'catalog');
     $('foundation-catalog-icon').classList.toggle('workspace-ok',connected);
-    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Already have a repository? Connect your published catalog.json.';
+    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Add your own applications, scripts, fonts, certificates and drivers alongside the built-in content.';
+    $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
+    $('catalog-primary-detail').textContent=connected?'Your catalog is connected. All built-in components remain available alongside your catalog packages.':'Access built-in applications, Windows updates and device configuration without connecting your own catalog.';
+    $('repository-continue').textContent=connected?'Continue to Components':'Continue without a custom catalog';
+    $('catalog-optional').hidden=connected;
     for(const id of ['foundation-connect','catalog-connect']){
       const button=$(id);
       button.textContent=connected?'Disconnect catalog':'Connect catalog';
@@ -354,6 +364,7 @@ const Workspace = (() => {
     };
     $('workspace-search').oninput=()=>{limit=pageSize;drawCatalog();};
     $('workspace-source-filter').onchange=e=>{catalogSource=e.target.value;limit=pageSize;drawCatalog();};
+    $('workspace-architecture-filter').onchange=e=>{catalogArchitecture=e.target.value;limit=pageSize;drawCatalog();};
     document.querySelectorAll('[data-workspace-category]').forEach(b=>b.onclick=()=>{
       catalogCategory=b.dataset.workspaceCategory;limit=pageSize;
       document.querySelectorAll('[data-workspace-category]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));

@@ -7,6 +7,7 @@ const clone = data => JSON.parse(JSON.stringify(data));
 let project = {base:null, parts:{}}, appPicker, noticeTimer, previousNotice;
 let page = 'landing', category = 'home', editorTrigger, lastSelections = '', foundationConfirmed = false, repositoryConfirmed = false;
 let pendingComponentDraft=null, editorCardKey=null, pendingRemoval=null;
+let lastBuilderPage='start';
 
 function persist() { /* No persistent storage of repository URLs or project values in preview. */ }
 
@@ -255,12 +256,22 @@ function show(scroll = true, initial = false) {
     else link.removeAttribute('aria-current');
   }
   const deploying = !landing && !browsing;
+  if(deploying)lastBuilderPage=page;
+  const builderNav=document.querySelector('[data-workspace-nav="builder"]');
+  const catalogNav=document.querySelector('[data-workspace-nav="catalog"]');
+  builderNav.href=link(lastBuilderPage);
+  for(const [nav,active] of [[builderNav,deploying],[catalogNav,browsing]]){
+    if(active)nav.setAttribute('aria-current','page');else nav.removeAttribute('aria-current');
+  }
+  document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+(browsing?'Content Catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
+  byId('browse-create').textContent=foundationConfirmed?'Return to Builder →':'Create a deployment →';
+  byId('browse-create').href=link(lastBuilderPage);
   document.body.classList.toggle('workspace-landing-page', landing);
   document.body.classList.toggle('workspace-deployment-page', deploying);
   byId('workspace-landing-eyebrow').hidden = !landing;
   byId('workspace-deployment-eyebrow').hidden = !deploying;
   byId('workspace-kicker').hidden = !browsing;
-  byId('workspace-page-title').textContent = deploying ? 'Create a deployment' : 'Catalog & Builder';
+  byId('workspace-page-title').textContent = deploying ? 'Create a deployment' : browsing ? 'Content Catalog' : 'Catalog & Builder';
   byId('workspace-landing').hidden = !landing;
   byId('workspace-navigation').hidden = landing;
   byId('workspace-steps').hidden = browsing;

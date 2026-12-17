@@ -1,8 +1,8 @@
 # Delivery report
 
-> Included in release candidate 1.0.0-rc4. See [release availability](release-status.md) for installation and publication links.
+> Included in stable OSDStage 1.0.0 (introduced in RC4). See [release availability](release-status.md) for installation and publication links.
 
-OSDStage writes `DeliveryReport.json` and `DeliveryReport.html` beside the configured runtime result file when execution finishes. The default folder is `%ProgramData%\OSDStage\Results`. `Latest.json` and the existing per-component reports remain unchanged.
+OSDStage writes `DeliveryReport.json` and `DeliveryReport.html` beside the configured runtime result file at PreInstall start/outcome and after each recorded Runner checkpoint, including execution completion. The default folder is `%ProgramData%\OSDStage\Results`. `Latest.json` and the existing per-component reports remain unchanged.
 
 Open `DeliveryReport.html` locally in a browser. It is a standalone, offline document: no scripts, remote fonts, analytics or external assets. Its Gallery, GitHub and documentation links only connect when you follow them. JSON is the structured source of the HTML, with the same `ReportId` in both files.
 
@@ -19,18 +19,19 @@ $report.Checks | Format-Table Name, Passed, Detail -Wrap
 - Deployment identity, execution phase, UTC timestamps and runner duration.
 - HTML durations use minutes and seconds, rounded to the nearest whole second (for example, 2460.5 seconds becomes `41 min 01 sec`). JSON retains the numeric `DurationSeconds` values for analysis.
 - Staging module version, device name, manufacturer, model and Windows version/build when available.
-- App and configuration results, versions, exit codes, durations and recorded acquisition/cache outcomes.
+- App and configuration results, versions, exit codes, durations and recorded acquisition/cache outcomes. In the 1.0.1 validation report, **USB cache available** describes the presence of the recognized cache root during PreInstall (legacy JSON field `CacheUsed`); **Content acquisition** describes the package acquisition outcome. `CacheReused` can also mean already staged local content. It does not establish that each installer was read directly from USB. Offline/fallback outcomes still require review.
 - App tables use the recorded display name, falling back to the package ID. JSON keeps both fields. A successful entry without failure evidence displays `n/a` for Failure Type; genuinely unknown failure details remain `Unknown`.
-- In current development, the runner records MSI ProductVersion (including Chrome) and the Acrobat patch version from the executed payload. This is package-version evidence, not an independent installed-product inventory. Optional metadata failures do not fail an otherwise successful installation. Unresolved versions display `Unknown`, never the `Current` selection placeholder. Historical results without version evidence cannot be reconstructed by rendering them again.
+- The runner records supported MSI ProductVersion (including Chrome) and the Acrobat patch version from the executed payload. This is package-version evidence, not an independent installed-product inventory. Optional metadata failures do not fail an otherwise successful installation. Unresolved versions display `Unknown`, never the `Current` selection placeholder. Historical results without version evidence cannot be reconstructed by rendering them again.
 - Correlated Windows Update totals, individual selections and outcomes, restart requirements and follow-up scan indication.
+- Optional final action state when present; HTML omits the section if no final action was requested (`None / NotRequested`), while JSON preserves that state. A requested reboot or shutdown records the power request, not proof of actual restart or shutdown. See [final action](runtime.md#final-action).
 - Evidence checks for matching deployment identity, complete package results and matching component/Windows Update details.
-- Expandable component operations from the runtime reports, stored under `Packages[].Details` in JSON schema 1.1.
+- Expandable component operations from the runtime reports, stored under `Packages[].Details` in JSON schema 1.1. In the 1.0.1 validation report, matched FileSystem, EnvironmentVariables and DesktopSettings evidence is presented as Files/Folders, Environment variables/Extend PATH and Start menu/Taskbar respectively. These cards are presentation groups, not extra packages; the shared package outcome remains visible and the counts and JSON schema are unchanged. Where the operation cannot be classified reliably, the report keeps the original component card. Start and taskbar policy preparation does not establish the rendered layout.
 
 The report uses an explicit field allowlist. Registry and environment values, file contents, Wi-Fi credentials, installer command lines, raw diagnostic errors and source URLs are omitted. It retains `ErrorPresent` and failure codes; consult local runtime logs for detailed errors. Device/component names, certificate subjects and thumbprints, association identifiers and target paths remain identifying information: review files before sharing them.
 
 ## Component details
 
-The report uses the available screen width with small side margins. Short status, code and version cells stay on one line; long names, paths and update titles can wrap. Wide tables scroll within their panel on smaller screens.
+The report uses the available screen width with small side margins. Status, code, version, name and path cells retain their recorded values. Wide tables scroll within their panel on smaller screens. The development preview adds larger labels, colored status text and a system-driven dark theme; those presentation changes do not change the report schema and are not part of the already published 1.0.0 package.
 
 All apps are grouped in one **Apps** card, with separate **Built-in apps** and **Repository apps** sections based on the recorded `Source`. Empty sections are omitted; missing or unrecognized sources appear under **Apps with unknown source**. JSON retains the original `Source` value. Each configuration component has its own card with its execution result. Expand **Recorded component details** inside that card to see individual operations. Windows Update has its own card with expandable update details:
 
@@ -64,7 +65,7 @@ Component details are read only from known sibling filenames. Deployment identit
 
 Missing values are `null` in JSON and shown as **Unknown** in HTML. Old Windows Update details are excluded unless deployment identity, phase, execution timestamps and package outcome match. The fixed sibling `WindowsUpdate-Result.json` is used; paths supplied by package content are not followed.
 
-Each completed execution replaces the current report pair; these files are not a history archive. Copy both files elsewhere if you need to retain a run. Generation removes the previous pair first so a rendering failure cannot silently leave an older green report as the current output. A terminated process may not reach report generation: always check the deployment ID and timestamps against `Latest.json`.
+Each recorded checkpoint and completed execution replaces the current report pair; these files are not a history archive. Copy both files elsewhere if you need to retain a run. Generation removes the previous pair first so a rendering failure cannot silently leave an older green report as the current output. A terminated process may not reach its next checkpoint: a Running report is the last recorded state, not a live process indicator. It remains Attention and omits unconfirmed terminal component/update details. PreInstall success does not mean installation completed. Always check the deployment ID and timestamps against `Latest.json` and the runtime log.
 
 ## Limits and follow-up
 

@@ -25,6 +25,68 @@ Describe 'OSDStage configuration' {
         $result.CleanupMode | Should -Be 'Never'
     }
 
+    It 'accepts target output directories without expanding environment variables' {
+        $result = Set-OSDStageConfiguration -LogDirectory '%ProgramData%\Company Logs\' -ResultDirectory '%SystemDrive%/Deployment.v1/Results/' -PassThru
+        $result.LogPath | Should -Be '%ProgramData%\Company Logs\Runtime.log'
+        $result.ResultPath | Should -Be '%SystemDrive%\Deployment.v1\Results\Latest.json'
+        (Get-OSDStageConfiguration).ResultPath | Should -Be $result.ResultPath
+    }
+
+    It 'keeps the existing default paths and supports mixed directory and explicit file settings' {
+        $initial = Get-OSDStageConfiguration
+        $initial.LogPath | Should -Be '%ProgramData%\OSDStage\Logs\Runtime.log'
+        $initial.ResultPath | Should -Be '%ProgramData%\OSDStage\Results\Latest.json'
+        $result = Set-OSDStageConfiguration -LogDirectory 'D:\' -ResultPath 'C:\Evidence\Custom.json' -PassThru
+        $result.LogPath | Should -Be 'D:\Runtime.log'
+        $result.ResultPath | Should -Be 'C:\Evidence\Custom.json'
+        $result = Set-OSDStageConfiguration -LogPath 'C:\Evidence\Custom.log' -ResultDirectory '\\server\share\Results\' -PassThru
+        $result.LogPath | Should -Be 'C:\Evidence\Custom.log'
+        $result.ResultPath | Should -Be '\\server\share\Results\Latest.json'
+        $result = Set-OSDStageConfiguration -ResultPath 'C:\Evidence\Other.json' -PassThru
+        $result.ResultPath | Should -Be 'C:\Evidence\Other.json'
+        $result.LogPath | Should -Be 'C:\Evidence\Custom.log'
+    }
+
+    It 'rejects conflicting path and directory parameters without updating other settings' {
+        $before = Get-OSDStageConfiguration | ConvertTo-Json -Compress
+        { Set-OSDStageConfiguration -CleanupMode Never -LogPath 'C:\Custom.log' -LogDirectory 'C:\Logs' } | Should -Throw '*either LogDirectory or LogPath*'
+        { Set-OSDStageConfiguration -ResultPath 'C:\Custom.json' -ResultDirectory 'C:\Results' } | Should -Throw '*either ResultDirectory or ResultPath*'
+        (Get-OSDStageConfiguration | ConvertTo-Json -Compress) | Should -Be $before
+    }
+
+    It 'rejects invalid directory syntax without committing partial updates' {
+        $before = Get-OSDStageConfiguration | ConvertTo-Json -Compress
+        foreach ($invalid in @(' ', 'relative\folder', 'C:relative', '\relative', 'HKLM:\Software', 'C:\Logs\*', '\\server', 'C:\Bad|Path')) {
+            { Set-OSDStageConfiguration -LogDirectory 'D:\Logs' -ResultDirectory $invalid -CleanupMode Never } | Should -Throw '*fully qualified Windows output directory*'
+            (Get-OSDStageConfiguration | ConvertTo-Json -Compress) | Should -Be $before
+        }
+    }
+
+    It 'records effective file paths in the runtime manifest without creating target directories' {
+        InModuleScope OSDStage {
+            $logDirectory = Join-Path $TestDrive 'NotYetCreated\Logs'
+            $resultDirectory = Join-Path $TestDrive 'NotYetCreated\Results'
+            Set-OSDStageConfiguration -LogDirectory $logDirectory -ResultDirectory $resultDirectory
+            $manifest = Set-OSDStageManifestRuntimeConfiguration -Manifest ([pscustomobject]@{})
+            $manifest.Runtime.LogPath | Should -Be (Join-Path $logDirectory 'Runtime.log')
+            $manifest.Runtime.ResultPath | Should -Be (Join-Path $resultDirectory 'Latest.json')
+            $manifest.Runtime.PSObject.Properties.Name | Should -Not -Contain 'LogDirectory'
+            $manifest.Runtime.PSObject.Properties.Name | Should -Not -Contain 'ResultDirectory'
+            (Test-Path -LiteralPath (Join-Path $TestDrive 'NotYetCreated')) | Should -BeFalse
+        }
+    }
+
+    It 'reads a deployment result using the configured result directory' {
+        $directory = Join-Path $TestDrive 'Evidence'
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+        $path = Join-Path $directory 'Latest.json'
+        @{SchemaVersion='2.0';Status='Succeeded'} | ConvertTo-Json | Set-Content -LiteralPath $path -Encoding UTF8
+        Set-OSDStageConfiguration -ResultDirectory $directory
+        $result = Get-OSDStageDeploymentResult
+        $result.Status | Should -Be 'Succeeded'
+        $result.ResultPath | Should -Be $path
+    }
+
     It 'rejects non-http catalog schemes' {
         { Set-OSDStageConfiguration -CatalogUri 'file:///C:/catalog.json' } | Should -Throw '*HTTP or HTTPS*'
     }

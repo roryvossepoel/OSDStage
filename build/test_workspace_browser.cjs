@@ -2,6 +2,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
 const root=path.resolve(__dirname,'../dist/site');
+const docsBase='https://github.com/roryvossepoel/OSDStage/blob/'+(process.env.OSDSTAGE_DOCS_REF||'main')+'/';
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
 const server=http.createServer(async(req,res)=>{
   try{
@@ -16,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let browser;
   try{
-    browser=await chromium.launch({headless:true});
+    browser=await chromium.launch({headless:true,executablePath:process.env.OSDSTAGE_CHROMIUM||undefined});
     const page=await browser.newPage({viewport:{width:1366,height:900}});
     const errors=[],archiveRequests=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -29,6 +30,390 @@ const server=http.createServer(async(req,res)=>{
       const body=url.endsWith('catalog.json')?catalog:{SchemaVersion:2,Id:url.includes('/font/')?'FixtureFont':'FixtureApp',Architecture:url.includes('/arm64/')?'arm64':url.includes('/font/')?'any':'x64',Version:'1.0',PackageType:url.includes('/font/')?'Font':'App',SuccessCodes:[0],Payload:{FileName:'Package.zip',Sha256:hash}};
       await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)});
     });
+    const homeUrl='http://127.0.0.1:'+server.address().port+'/index.html';
+    const entry=await browser.newPage({viewport:{width:1366,height:900}});
+    await entry.goto(homeUrl);
+    // The global menu is product navigation, not a second start page.
+    const navigation=entry.locator('.site-nav');
+    const utilities=entry.locator('.header-actions');
+    const gallery=utilities.getByRole('link',{name:'OSDStage on PowerShell Gallery'});
+    assert.equal(await gallery.getAttribute('href'),'https://www.powershellgallery.com/packages/OSDStage');
+    assert.equal(await gallery.getAttribute('title'),'OSDStage on PowerShell Gallery');
+    assert.equal(await gallery.locator('svg').count(),1);
+    assert.deepEqual(await utilities.locator(':scope > .header-icon').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['Share this page','OSDStage on PowerShell Gallery','OSDStage on GitHub']);
+    assert.deepEqual(await navigation.locator(':scope > a').allTextContents(),['Get started','Builder','Catalog']);
+    const docsToggle=entry.getByRole('button',{name:'Documentation',exact:true});
+    const docsMenu=entry.locator('#documentation-menu');
+    assert.equal(await docsToggle.getAttribute('aria-expanded'),'false');
+    assert.equal(await docsMenu.isVisible(),false);
+    await docsToggle.click();
+    assert.equal(await docsToggle.getAttribute('aria-expanded'),'true');
+    assert.deepEqual(await docsMenu.locator('.documentation-menu-group h2').allTextContents(),['Guides','Reference','Support & Updates']);
+    assert.equal(await docsMenu.locator('.documentation-menu-item').count(),8);
+    assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
+    assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
+    assert.equal(await docsMenu.locator('a.documentation-menu-feature').count(),1,'The entire documentation card is one native link');
+    assert.equal(await docsMenu.locator('.documentation-menu-feature a').count(),0,'No nested links');
+    await docsMenu.locator('.documentation-menu-feature').focus();
+    assert.equal(await docsMenu.locator('.documentation-menu-feature').evaluate(el=>el===document.activeElement),true);
+    await docsMenu.getByRole('link',{name:/Release notes/}).focus();
+    await entry.keyboard.press('Escape');
+    assert.equal(await docsMenu.isVisible(),false);
+    assert.equal(await docsToggle.evaluate(el=>document.activeElement===el),true);
+    await docsToggle.click();
+    await entry.locator('.share-button').click();
+    assert.equal(await docsMenu.isVisible(),false);
+    await entry.locator('.share-button').click();
+    // Verify wide and narrow layouts, including dark mode.
+    for(const viewport of [{width:1366,height:900},{width:1100,height:850},{width:851,height:850},{width:390,height:844}]){
+      await entry.setViewportSize(viewport);
+      if(viewport.width<=850) await entry.getByRole('button',{name:'Open menu'}).click();
+      const utilityBounds=await utilities.evaluate(n=>({width:n.getBoundingClientRect().width,items:Array.from(n.querySelectorAll(':scope > .header-icon'),el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};}),navRight:n.parentElement.querySelector('.site-nav').getBoundingClientRect().right}));
+      assert.equal(utilityBounds.items.length,3);
+      assert(utilityBounds.items.every(i=>i.width===40&&i.height===40&&i.left>=0&&i.right<=viewport.width+1),'Header utilities are evenly sized and fit the viewport');
+      if(viewport.width>850){
+        assert(utilityBounds.navRight<=utilityBounds.items[0].left+1,'Primary navigation does not overlap utilities');
+        const bar=await entry.locator('.nav-wrap').boundingBox();
+        assert(Math.abs(bar.height-78)<1,'Compact desktop header retains its 78px navigation height');
+        const centers=await entry.locator('.nav-wrap > .brand, .nav-wrap .site-nav, .nav-wrap .header-actions').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return r.y+r.height/2;}));
+        assert(centers.length===3&&Math.max(...centers)-Math.min(...centers)<1,'Brand, navigation and utilities remain vertically aligned');
+      }
+      await docsToggle.click();
+      // Compare the actual rendered text boxes, not only the surrounding controls.
+      const metrics=await navigation.locator(':scope > a, .documentation-toggle').evaluateAll(nodes=>nodes.map(el=>{
+        const label=el.querySelector('.nav-label');
+        const rect=el.getBoundingClientRect(),line=label.getBoundingClientRect(),range=document.createRange();
+        range.selectNodeContents(label);
+        const text=range.getBoundingClientRect(),style=getComputedStyle(el);
+        return {height:rect.height,center:rect.y+rect.height/2,lineCenter:line.y+line.height/2,
+          textOffset:text.y+text.height/2-(rect.y+rect.height/2),lineHeight:style.lineHeight,font:style.fontFamily};
+      }));
+      assert.equal(metrics.length,4);
+      assert(metrics.every(m=>m.height===(viewport.width<=850?48:44)&&m.lineHeight==='24px'&&m.font===metrics[0].font),'Identical primary menu control metrics');
+      assert(metrics.every(m=>Math.abs(m.lineCenter-m.center+1)<.5&&Math.abs(m.textOffset-metrics[0].textOffset)<.5),'All labels are vertically centered with identical text baselines');
+      if(viewport.width>850) assert(metrics.every(m=>Math.abs(m.center-metrics[0].center)<.5),'Desktop controls share the same centerline');
+      const bounds=await docsMenu.boundingBox();
+      assert(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1,'Documentation fits viewport');
+      // Desktop mega menu is attached to the full-width header, without a
+      // rounded floating card or a layout shift in the page beneath it.
+      const header=entry.locator('.site-header');
+      assert.equal(await header.evaluate(el=>el.classList.contains('documentation-open')),true);
+      if(viewport.width>850){
+        const headerBounds=await header.boundingBox();
+        assert(Math.abs(bounds.x-headerBounds.x)<=1&&Math.abs(bounds.width-headerBounds.width)<=1,'Menu is full header width');
+        assert(Math.abs(bounds.y-(headerBounds.y+headerBounds.height))<=3,'Menu is seamlessly attached to the header');
+        assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).borderRadius),'0px');
+        assert.equal(await docsToggle.evaluate(el=>getComputedStyle(el).fontWeight),'700');
+      }
+      const iconSizes=await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width));
+      assert.equal(iconSizes.length,8);
+      assert(iconSizes.every(size=>size>=22),'Documentation glyphs are consistently legible');
+      assert.equal(await docsToggle.locator('.documentation-chevron').count(),1);
+      assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:viewport.width<1100?3:4);
+      const feature=docsMenu.locator('.documentation-menu-feature');
+      assert.equal(await feature.locator('p').evaluate(el=>getComputedStyle(el).fontWeight),'400','Documentation card description remains regular weight');
+      if(viewport.width>=1100){
+        assert(await docsMenu.locator('.documentation-menu-item').evaluateAll(nodes=>nodes.every(el=>el.getBoundingClientRect().height>=64)),'Airier desktop menu rows');
+        assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).paddingBottom),'32px');
+      }
+      const featureBounds=await feature.boundingBox(), groupBounds=await docsMenu.locator('.documentation-menu-group').first().boundingBox();
+      if(viewport.width>=1100){
+        assert(featureBounds.x+featureBounds.width<=groupBounds.x,'Hub sits to the left of the guides');
+      }else{
+        assert(featureBounds.y+featureBounds.height<=groupBounds.y,'Hub sits above the groups on narrower screens');
+      }
+      assert.equal(await docsMenu.locator('.documentation-menu-icon').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert(await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).strokeWidth==='1.9px')),'Consistent stronger icon strokes');
+      assert(await docsMenu.locator('.documentation-menu-item').evaluateAll(nodes=>nodes.every(el=>{
+        const icon=el.querySelector('.documentation-menu-icon').getBoundingClientRect();
+        const title=el.querySelector('strong').getBoundingClientRect();
+        return Math.abs(icon.y+icon.height/2-(title.y+22/2))<.5;
+      })),'Icons aligned with first title line');
+      assert.notEqual(await docsToggle.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert.equal(await entry.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No page overflow with navigation open');
+      await entry.evaluate(()=>document.documentElement.dataset.theme='dark');
+      assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(16, 27, 32)');
+      assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),await docsMenu.evaluate(el=>getComputedStyle(el).backgroundColor),'Header and menu share the same dark surface');
+      await entry.evaluate(()=>delete document.documentElement.dataset.theme);
+      await entry.keyboard.press('Escape');
+      assert.equal(await docsMenu.isVisible(),false);
+      assert.equal(await header.evaluate(el=>el.classList.contains('documentation-open')),false);
+      if(viewport.width<=850){
+        assert.equal(await entry.locator('.nav-toggle').getAttribute('aria-expanded'),'true');
+        await entry.keyboard.press('Escape');
+        assert.equal(await entry.locator('.nav-toggle').getAttribute('aria-expanded'),'false');
+      }
+    }
+    await entry.setViewportSize({width:1366,height:900});
+    // Current page, open disclosure and hover all use the same tint without underlines.
+    await docsToggle.click();
+    await docsMenu.locator('.documentation-menu-feature').click({position:{x:12,y:12}});
+    await entry.waitForURL(new URL('guides.html',homeUrl).href);
+    await docsToggle.waitFor();
+    assert.equal(await docsMenu.isVisible(),false,'Clicking the overview card outside the CTA navigates');
+    await entry.mouse.move(0,0);
+    assert.equal(await docsToggle.getAttribute('aria-current'),'page');
+    const activeStyle=async control=>control.evaluate(el=>({
+      bg:getComputedStyle(el).backgroundColor,
+      underline:getComputedStyle(el.querySelector('.nav-label'),'::after').content,
+      textDecoration:getComputedStyle(el).textDecorationLine,
+      shadow:getComputedStyle(el).boxShadow
+    }));
+    const activeTint={bg:'rgb(228, 241, 235)',underline:'none',textDecoration:'none',shadow:'none'};
+    const inactiveTint={...activeTint,bg:'rgba(0, 0, 0, 0)'};
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
+    await docsToggle.click();
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
+    await entry.keyboard.press('Escape');
+    await entry.goto(new URL('get-started.html',homeUrl).href);
+    const getStarted=navigation.getByRole('link',{name:'Get started',exact:true});
+    await entry.mouse.move(0,0);
+    assert.deepEqual(await activeStyle(getStarted),activeTint);
+    assert.deepEqual(await activeStyle(docsToggle),inactiveTint);
+    await docsToggle.click();
+    assert.deepEqual(await activeStyle(getStarted),activeTint);
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
+    await entry.evaluate(()=>document.documentElement.dataset.theme='dark');
+    const darkTint={...activeTint,bg:'rgb(26, 48, 47)'};
+    assert.deepEqual(await activeStyle(getStarted),darkTint);
+    assert.deepEqual(await activeStyle(docsToggle),darkTint);
+    await entry.evaluate(()=>delete document.documentElement.dataset.theme);
+    await entry.keyboard.press('Escape');
+    await entry.goto(homeUrl);
+    // Release notes are sourced from GitHub without treating its text as HTML.
+    const releaseApi='https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20';
+    await entry.route(releaseApi,route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify([
+      {tag_name:'v1.0.0',name:'OSDStage 1.0.0',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))\n```powershell\nGet-Item -Path C:\\Test\nWrite-Output \'example\'\n```\n```json\n{"name": "Test"}\n```'},
+      {tag_name:'v0.9.0-rc',name:'RC fixture',published_at:'2025-12-01T00:00:00Z',prerelease:true,body:'Earlier release'},
+      {tag_name:'draft',draft:true}
+    ])}));
+    await docsToggle.click();
+    await docsMenu.getByRole('link',{name:/Release notes/}).click();
+    await entry.locator('.release-card').first().waitFor();
+    assert.equal(await entry.locator('.release-card').count(),2);
+    assert.equal(await entry.locator('.release-kind').first().textContent(),'Stable release');
+    assert.equal(await entry.locator('.release-kind').last().textContent(),'Pre-release');
+    assert.equal(await entry.locator('.release-card h2').first().textContent(),'OSDStage 1.0.0');
+    assert.equal(await entry.locator('.release-card h2').last().textContent(),'RC fixture · v0.9.0-rc');
+    assert.equal(await entry.locator('.release-version').first().textContent(),'1 January 2026');
+    assert(await entry.locator('.release-card-header').evaluateAll(nodes=>nodes.every(el=>el.querySelector('.release-kind').getBoundingClientRect().right<=el.getBoundingClientRect().right+1&&el.querySelector('.release-card-title').getBoundingClientRect().right<=el.querySelector('.release-kind').getBoundingClientRect().left)),'Release status stays to the right of the title');
+    assert.equal(await entry.locator('.release-card img').count(),0);
+    assert.equal(await entry.locator('.release-powershell .code-line').count(),2);
+    assert.equal(await entry.locator('.release-powershell .ps-param').count(),1);
+    assert.equal(await entry.locator('.release-body pre:not(.release-powershell) .code-line').count(),0);
+    assert.equal(await entry.locator('.release-card a[href^="javascript:"]').count(),0);
+    assert.equal(await entry.locator('.release-card').first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.0.0/docs/README.md');
+    assert.equal(await entry.locator('.release-card details').first().getAttribute('open'),'');
+    assert.equal(await entry.locator('.release-card details').last().getAttribute('open'),null);
+    await entry.unroute(releaseApi);
+    await entry.route(releaseApi,route=>route.fulfill({status:403,headers:{'access-control-allow-origin':'*'}}));
+    await entry.reload();
+    await entry.getByText('Release notes could not be loaded.',{exact:false}).waitFor();
+    assert.equal(await entry.getByRole('link',{name:'All releases on GitHub'}).isVisible(),true);
+    await entry.goto(homeUrl);
+    const hero=entry.locator('.product-hero');
+    const kicker=hero.locator('.home-kicker');
+    assert.equal(await kicker.textContent(),'Beyond Windows deployment');
+    assert.equal(await kicker.evaluate(n=>getComputedStyle(n).textTransform),'uppercase');
+    // Keep the original public homepage's distinctive title colors and gradient.
+    const titleStyles=await hero.locator('h1').evaluate(n=>{
+      const root=document.documentElement, previous=root.getAttribute('data-theme');
+      const styles=theme=>{
+        root.dataset.theme=theme;
+        const heading=getComputedStyle(n), accent=getComputedStyle(n.querySelector('span'));
+        return {color:heading.color,gradient:accent.backgroundImage,clip:accent.backgroundClip,fill:accent.webkitTextFillColor,weight:heading.fontWeight};
+      };
+      try{return {light:styles('light'),dark:styles('dark')};}
+      finally{if(previous===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',previous);}
+    });
+    assert.equal(titleStyles.light.color,'rgb(19, 47, 44)');
+    assert.equal(titleStyles.dark.color,'rgb(220, 233, 231)');
+    assert.equal(titleStyles.light.gradient,'linear-gradient(110deg, rgb(22, 112, 78), rgb(19, 157, 136))');
+    assert.equal(titleStyles.dark.gradient,'linear-gradient(110deg, rgb(117, 205, 181), rgb(70, 215, 189))');
+    for(const style of Object.values(titleStyles)){
+      assert.equal(style.clip,'text');
+      assert.equal(style.fill,'rgba(0, 0, 0, 0)');
+      assert.equal(style.weight,'800');
+    }
+    assert.equal(await hero.locator('.button.primary').count(),1,'One primary homepage starting point');
+    assert.equal(await hero.getByRole('link',{name:'Open Builder'}).getAttribute('href'),'workspace-preview/index.html#/start');
+    assert.equal(await hero.getByRole('link',{name:'Get started'}).getAttribute('href'),'get-started.html');
+    const heroActions=hero.locator('.actions .button');
+    assert.deepEqual((await heroActions.locator('.product-action-title').allTextContents()).map(s=>s.trim()),['Open Builder','Get started']);
+    assert.equal(await heroActions.locator('.product-action-caption').count(),0);
+    assert.equal(await heroActions.first().getAttribute('aria-describedby'),null);
+    assert.equal(await heroActions.last().getAttribute('aria-describedby'),null);
+    assert.equal(await hero.locator('.product-hero-facts').count(),0);
+    assert.equal(await heroActions.locator('svg').count(),0,'Hero actions contain only centered text');
+    assert.equal(await hero.locator('.product-preview-code').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 49, 47)');
+    assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
+    const workflow=entry.locator('.workflow-panel');
+    assert.deepEqual(await workflow.locator('h3').allTextContents(),['Deploy Windows','Stage your deployment','Execute staged commands','Continue setup']);
+    assert.equal(await workflow.locator('.workflow-phase').nth(1).textContent(),'OSDStage · WinPE');
+    assert.equal(await workflow.locator('.workflow-phase').nth(2).textContent(),'Windows 11 · SetupComplete');
+    const workflowColors=await workflow.locator('.workflow-number').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor));
+    assert.equal(workflowColors[0],workflowColors[3],'Outer phases have equal neutral styling');
+    assert.notEqual(workflowColors[0],workflowColors[1],'WinPE staging is highlighted');
+    assert.notEqual(workflowColors[1],workflowColors[2],'Windows execution visually differs from module staging');
+    assert.notEqual(workflowColors[0],workflowColors[2],'Staged command execution receives a lighter accent');
+    const heroVisual=hero.locator('.product-hero-preview');
+    const panelStyles=await heroVisual.locator('.product-preview-window').evaluate(n=>{
+      const root=document.documentElement,previous=root.getAttribute('data-theme');
+      const read=theme=>{
+        root.dataset.theme=theme;
+        const style=getComputedStyle(n);
+        return {gradient:style.backgroundImage,border:style.borderStyle,shadow:style.boxShadow};
+      };
+      try{return {light:read('light'),dark:read('dark')};}
+      finally{if(previous===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',previous);}
+    });
+    for(const style of Object.values(panelStyles)){
+      assert(style.gradient.startsWith('linear-gradient(155deg,'),'Builder preview retains a subtle background gradient');
+      assert.equal(style.border,'solid');
+      assert.notEqual(style.shadow,'none');
+    }
+    assert.notEqual(panelStyles.light.gradient,panelStyles.dark.gradient,'Builder preview gradient adapts to both themes');
+    assert.deepEqual(await heroVisual.locator('.product-preview-option > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Adobe Reader','Windows Update','Start menu','File type associations']);
+    assert.deepEqual(await heroVisual.locator('.product-preview-option.selected > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Windows Update']);
+    assert.equal(await heroVisual.locator('.product-preview-check').count(),0);
+    assert(await heroVisual.locator('.product-code-line').evaluateAll(nodes=>getComputedStyle(nodes[0]).backgroundColor!==getComputedStyle(nodes[1]).backgroundColor));
+    assert.deepEqual(await heroVisual.locator('.product-code-line code').allTextContents(),['Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise','Add-OSDStageMicrosoftCompanyPortal','Add-OSDStageWindowsUpdate -IncludeDrivers']);
+    assert.deepEqual(await heroVisual.locator('.product-code-number').allTextContents(),['1','2','3']);
+    for(const viewport of [{width:1920,height:1080},{width:1366,height:900},{width:1024,height:768},{width:768,height:900},{width:390,height:844},{width:320,height:680}]){
+      await entry.setViewportSize(viewport);
+      // Wait for the resized viewport to settle, then capture all related bounds
+      // from one layout, rather than sequential measurements across reflows.
+      await entry.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const layout=await hero.evaluate(el=>{
+        const rect=selector=>{const r=el.querySelector(selector).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
+        const visual=el.querySelector('.product-hero-preview');
+        return {innerWidth:window.innerWidth,copy:rect('.product-hero-copy'),visual:rect('.product-hero-preview'),tiles:rect('.product-preview-options'),window:rect('.product-preview-window'),terminal:rect('.product-preview-code'),lastTileBottom:Math.max(...Array.from(el.querySelectorAll('.product-preview-option'),node=>node.getBoundingClientRect().bottom)),manual:rect('.actions .button.secondary'),builder:rect('.actions .button.primary'),columns:getComputedStyle(el.querySelector('.product-preview-options')).gridTemplateColumns.split(' ').length,visualFits:visual.scrollWidth<=visual.clientWidth+1,codeFits:el.querySelector('.product-preview-code').scrollWidth<=el.querySelector('.product-preview-code').clientWidth+1,tilesFit:Array.from(el.querySelectorAll('.product-preview-option'),n=>n.scrollWidth<=n.clientWidth+1).every(Boolean),actionsFit:Array.from(el.querySelectorAll('.actions .button'),n=>n.scrollWidth<=n.clientWidth+1).every(Boolean)};
+      });
+      const {copy,visual,manual,builder,terminal}=layout;
+      assert.equal(layout.innerWidth,viewport.width,'Resize applied');
+      if(viewport.width>850) assert(copy.right<=visual.x+1,'Desktop hero has two columns');
+      else assert(copy.bottom<=visual.y+1,'Narrow hero stacks the illustration below the copy');
+      assert(visual.x>=0&&visual.right<=viewport.width+1,'Hero illustration fits viewport');
+      assert(layout.visualFits&&layout.codeFits&&layout.tilesFit,'Hero tiles and code do not overflow');
+      if(viewport.width>=1366){
+        assert(await heroVisual.locator('.product-code-line code').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height<=parseFloat(getComputedStyle(n).lineHeight)+1)),'PowerShell commands remain single-line on wide desktop');
+        const heading=await hero.locator('h1').evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth,height:n.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(n).lineHeight),fontWeight:getComputedStyle(n).fontWeight,fontSize:parseFloat(getComputedStyle(n).fontSize),letterSpacing:parseFloat(getComputedStyle(n).letterSpacing)}));
+        assert.equal(heading.fontWeight,'800','Preserve the bold display typography');
+        assert(Math.abs(heading.letterSpacing+heading.fontSize*.055)<.02,'Preserve the original compact letter spacing');
+        assert(Math.abs(heading.lineHeight-heading.fontSize*1.06)<.02,'Preserve the original title line height');
+        // The large editorial headline may intentionally wrap the opening phrase.
+        assert(heading.height<=4*heading.lineHeight+1&&heading.scrollWidth<=heading.width+1,'Hero headline fits up to four lines on wide desktop: '+JSON.stringify({viewport:viewport.width,...heading}));
+      }
+      assert.equal(layout.columns,2,'Illustration retains a two-column tile grid');
+      assert(layout.lastTileBottom<=terminal.y+1&&terminal.y<layout.window.bottom,'Code panel overlaps the window without obscuring any tile');
+      if(viewport.width>350){
+        assert(builder.right<=manual.x+1,'Builder is left of Get started');
+        assert(Math.abs(manual.height-builder.height)<1,'Hero actions match height');
+      }else assert(builder.bottom<=manual.y+1,'Builder is first when hero actions stack on very narrow screens');
+      assert(layout.actionsFit,'Hero actions fit without overflow');
+      const workflowLayout=await workflow.evaluate(panel=>{
+        const grid=panel.querySelector('.workflow-steps'),hero=document.querySelector('.product-hero'),visual=hero.querySelector('.product-hero-preview'),step=grid.firstElementChild,next=step.nextElementSibling;
+        const badge=step.querySelector('.workflow-number'),nextBadge=next.querySelector('.workflow-number'),a=badge.getBoundingClientRect(),b=nextBadge.getBoundingClientRect(),s=step.getBoundingClientRect(),arrow=getComputedStyle(step,'::after');
+        const center=s.left+parseFloat(arrow.left)+parseFloat(arrow.width)/2,arrowY=s.top+parseFloat(arrow.top)+parseFloat(arrow.height)/2;
+        return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,room:panel.getBoundingClientRect().top-visual.getBoundingClientRect().bottom,stepsFit:grid.scrollWidth<=grid.clientWidth+1&&Array.from(grid.children).every(step=>Array.from(step.children).every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=step.getBoundingClientRect().right+1)),connector:arrow.content,markerSize:a.width,phaseFont:parseFloat(getComputedStyle(step.querySelector('.workflow-phase')).fontSize),bodyFont:parseFloat(getComputedStyle(step.querySelector('p:last-child')).fontSize),arrowCenterError:Math.abs(center-(a.right+b.left)/2),arrowVerticalError:Math.abs(arrowY-(a.top+a.height/2)),arrowWidth:parseFloat(arrow.width)};
+      });
+      assert.equal(workflowLayout.columns,viewport.width>1180?4:viewport.width>600?2:1,'Workflow columns adapt to the viewport');
+      assert(workflowLayout.stepsFit,'Workflow content fits without overflow at '+viewport.width+'px: '+JSON.stringify(workflowLayout));
+      assert(workflowLayout.room>=(viewport.width>850?103:55),'Workflow remains separated from the hero illustration');
+      assert(workflowLayout.markerSize>=46&&workflowLayout.phaseFont>=13.5&&workflowLayout.bodyFont>=15,'Workflow uses readable markers and supporting typography');
+      if(viewport.width>1180){
+        assert.equal(workflowLayout.connector,'""','Desktop steps are connected by a decorative arrow');
+        assert(workflowLayout.arrowCenterError<1.5&&workflowLayout.arrowVerticalError<1.5&&workflowLayout.arrowWidth>=40,'Arrows are centered between step markers: '+JSON.stringify(workflowLayout));
+      }else assert.equal(workflowLayout.connector,'none','Desktop connectors do not wrap across rows');
+      const sectionLabels=await entry.locator('.home-section .eyebrow').evaluateAll(nodes=>nodes.map(node=>{
+        const style=getComputedStyle(node);return {size:style.fontSize,weight:style.fontWeight,spacing:style.letterSpacing};
+      }));
+      assert(sectionLabels.length===3&&sectionLabels.every(label=>JSON.stringify(label)===JSON.stringify(sectionLabels[0]))&&parseFloat(sectionLabels[0].size)>=13,'All homepage section labels share the same readable typography: '+JSON.stringify(sectionLabels));
+      const featureLayout=await entry.locator('.home-capabilities').evaluate(section=>{
+        const cards=Array.from(section.querySelectorAll('.capability'));
+        const bounds=cards.map(card=>card.getBoundingClientRect());
+        const rowTops=cards.map(card=>Array.from(card.children).map(n=>n.getBoundingClientRect().top));
+        const fits=cards.every((card,i)=>Array.from(card.querySelectorAll('h3,p,.capability-sample,.capability-pills,.cache-example,.cache-source-row')).every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=bounds[i].right+1));
+        const icons=Array.from(section.querySelectorAll('.capability-pills img'));
+        const font=selector=>Math.min(...Array.from(section.querySelectorAll(selector),n=>parseFloat(getComputedStyle(n).fontSize)));
+        const pills=Array.from(section.querySelectorAll('.capability-pills>span'));
+        const balanced=pills.every(n=>{const style=getComputedStyle(n),height=n.getBoundingClientRect().height,size=parseFloat(style.fontSize);return size>=13.3&&size<=14&&height>=30&&height<=34;});
+        const readable=balanced&&font('.cache-source-row small')>=13.5&&font('.cache-state')>=12.4&&font('.capability > a')>=15.8&&icons.every(img=>img.getBoundingClientRect().width>=18&&img.getBoundingClientRect().width<=19);
+        return {readable,fits,iconCount:icons.length,iconsReady:icons.every(img=>img.complete&&img.naturalWidth>0),rowsAligned:rowTops[0].every((top,i)=>rowTops.every(row=>Math.abs(row[i]-top)<1.5))};
+      });
+      assert(featureLayout.fits&&featureLayout.readable,'Capability cards are readable and fit without overflow: '+JSON.stringify(featureLayout));
+      assert(featureLayout.iconCount===13&&featureLayout.iconsReady,'Capability cards use the bundled icons');
+      if(viewport.width>850) assert(featureLayout.rowsAligned,'Capability card rows align: '+JSON.stringify(featureLayout));
+      assert.equal(await entry.locator('.platform-command').count(),0,'The redundant staging example is absent from the homepage');
+      assert.equal(await entry.locator('.home-start').count(),0,'The redundant installation section is absent from the homepage');
+      assert.equal(await entry.locator('main > section:last-of-type').getAttribute('aria-labelledby'),'report-title','The delivery report is the final homepage section');
+      const reportLayout=await entry.locator('.report-showcase').evaluate(section=>{
+        const preview=section.querySelector('.report-preview'),metrics=preview.querySelector('.report-preview-metrics');
+        const font=selector=>Math.min(...Array.from(section.querySelectorAll(selector),node=>parseFloat(getComputedStyle(node).fontSize)));
+        const readable=font('.report-preview-row')>=15.8&&font('.report-preview-row small')>=14.3&&font('.report-preview-metrics span')>=14.3&&font('.report-pill')>=13.2&&font('.report-preview-link')>=15.6;
+        return {readable,fits:section.scrollWidth<=section.clientWidth+1&&preview.scrollWidth<=preview.clientWidth+1&&metrics.scrollWidth<=metrics.clientWidth+1,rows:Array.from(preview.querySelectorAll('.report-preview-row')).every(row=>row.scrollWidth<=row.clientWidth+1),benefits:section.querySelectorAll('.report-benefits li').length};
+      });
+      assert(reportLayout.readable&&reportLayout.fits&&reportLayout.rows&&reportLayout.benefits===3,'Homepage delivery report remains compact and readable: '+JSON.stringify(reportLayout));
+      const badge=await kicker.evaluate(n=>({visible:n.getBoundingClientRect().height>0,fits:n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=n.closest('.product-hero-copy').getBoundingClientRect().right+1,above:n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top}));
+      assert(badge.visible&&badge.fits&&badge.above,'Homepage badge is visible, fits, and stays above the headline');
+      assert(manual.height>=44&&builder.height>=44&&manual.height<=60&&builder.height<=60,'Compact, accessible hero action heights');
+      assert(await hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),'Hero uses bundled component icons');
+    }
+    await entry.setViewportSize({width:1366,height:900});
+    await navigation.getByRole('link',{name:'Catalog',exact:true}).click();
+    await entry.locator('#workspace-items .workspace-card').first().waitFor();
+    assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
+    assert.equal(await entry.locator('[data-workspace-nav="catalog"]').getAttribute('aria-current'),'page');
+    await entry.mouse.move(0,0);
+    const catalogNav=entry.locator('[data-workspace-nav="catalog"]');
+    assert.deepEqual(await activeStyle(catalogNav),activeTint);
+    await docsToggle.click();
+    assert.deepEqual(await activeStyle(catalogNav),activeTint);
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
+    await entry.keyboard.press('Escape');
+    assert.equal(await docsMenu.isVisible(),false);
+    await catalogNav.hover();
+    assert.deepEqual(await activeStyle(catalogNav),activeTint);
+    // Regression: a full-width select must never consume the search field's grid column.
+    const checkCatalogToolbar=async(p,width,expectedControls)=>{
+      await p.setViewportSize({width,height:900});
+      const geometry=await p.locator('.workspace-catalog-toolbar').evaluate(toolbar=>{
+        const area=toolbar.getBoundingClientRect();
+        const controls=[...toolbar.querySelectorAll('input,select')].filter(el=>!el.hidden&&el.getBoundingClientRect().width>0);
+        const rects=controls.map(el=>{const b=el.getBoundingClientRect();return {id:el.id,left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height};});
+        const inside=rects.every(r=>r.left>=area.left-1&&r.right<=area.right+1&&r.height>=47);
+        const overlap=rects.some((a,i)=>rects.slice(i+1).some(b=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1));
+        return {areaWidth:area.width,rects,inside,overlap,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+      });
+      assert.equal(geometry.rects.length,expectedControls,JSON.stringify(geometry));
+      assert(geometry.inside&&!geometry.overlap&&geometry.scrollWidth<=geometry.viewport+1,JSON.stringify(geometry));
+      const [search,...filters]=geometry.rects;
+      assert(search.id==='workspace-search'&&search.width>=Math.min(220,geometry.areaWidth-1),'Search must be usable: '+JSON.stringify(geometry));
+      if(geometry.areaWidth>680){
+        assert(filters.every(f=>Math.abs(f.top-search.top)<1),'Desktop search and filters align: '+JSON.stringify(geometry));
+      }else{
+        assert(Math.abs(search.width-geometry.areaWidth)<1&&filters.every(f=>f.top>=search.bottom+8),'Narrow search is full-width above filters: '+JSON.stringify(geometry));
+      }
+    };
+    for(const width of [1920,1366,1024,768,390,320])await checkCatalogToolbar(entry,width,2);
+    await entry.setViewportSize({width:1366,height:900});
+    await entry.locator('#workspace-search').fill('7-Zip');
+    assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1);
+    await entry.locator('#workspace-search').fill('');
+    await entry.locator('#workspace-architecture-filter').selectOption('x86');
+    assert.equal(await entry.locator('[data-component-key="Built-in:DotNetDesktopRuntime"]').count(),1);
+    assert.equal(await entry.locator('[data-component-key="Built-in:MicrosoftCompanyPortal"]').count(),0);
+    await entry.locator('[data-workspace-nav="builder"]').click();
+    await entry.locator('#foundation-view').waitFor({state:'visible'});
+    assert.equal(await entry.locator('[data-workspace-nav="builder"]').getAttribute('aria-current'),'page');
+    await entry.mouse.move(0,0);
+    assert.deepEqual(await activeStyle(entry.locator('[data-workspace-nav="builder"]')),activeTint);
+    assert.deepEqual(await activeStyle(catalogNav),inactiveTint);
+    assert.equal(await entry.locator('#workspace-architecture-filter').isVisible(),false);
+    await entry.goto(homeUrl);
+    await entry.locator('.product-hero').getByRole('link',{name:'Open Builder'}).click();
+    await entry.locator('#foundation-view').waitFor({state:'visible'});
+    await entry.close();
     await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/');
     await page.locator('#workspace-landing').waitFor({state:'visible'});
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
@@ -84,22 +469,53 @@ const server=http.createServer(async(req,res)=>{
         const el=document.querySelector(selector),s=getComputedStyle(el),b=el.getBoundingClientRect();
         return [b.left+parseFloat(s.paddingLeft),b.right-parseFloat(s.paddingRight)];
       };
-      return {main:inset('main'),nav:inset('.nav-wrap'),footer:inset('.footer-main'),width:innerWidth,scrollWidth:document.documentElement.scrollWidth};
+      return {main:inset('main'),nav:inset('.nav-wrap'),footer:inset('.footer-main'),utility:inset('.footer-utility'),width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth};
     });
-    for(const width of [1366,768,390]){
+    for(const width of [1920,1366,1024,768,390,320]){
       await reference.setViewportSize({width,height:900});
       await compare.setViewportSize({width,height:900});
       await reference.goto(baseAddress+'index.html');
       const expected=await bounds(reference);
-      for(const path of ['get-started.html','guides.html','faq.html','report.html','catalog/index.html','workspace-preview/']){
+      const gutter=width<=600?16:width<=850?24:32;
+      const inset=Math.max(gutter,(expected.width-1400)/2);
+      for(const section of ['main','nav','footer','utility']){
+        assert(Math.abs(expected[section][0]-inset)<1&&Math.abs(expected[section][1]-(expected.width-inset))<1,'Shared 1400px content shell and responsive gutters: '+JSON.stringify({width,inset,expected,section}));
+      }
+      const band=await reference.evaluate(()=>{
+        const section=document.querySelector('.home-capabilities').getBoundingClientRect();
+        const grid=document.querySelector('.home-capabilities .capability-grid').getBoundingClientRect();
+        return {left:section.left,right:section.right,gridLeft:grid.left,gridRight:grid.right};
+      });
+      assert(Math.abs(band.left)<1&&Math.abs(band.right-expected.width)<1&&Math.abs(band.gridLeft-inset)<1&&Math.abs(band.gridRight-(expected.width-inset))<1,'Full-bleed chapter aligned to the shared content: '+JSON.stringify({width,band,inset}));
+      const homeSeparation=await reference.evaluate(()=>({gap:document.querySelector('.site-footer').getBoundingClientRect().top-document.querySelector('.home-main').getBoundingClientRect().bottom,bottomSpace:parseFloat(getComputedStyle(document.querySelector('.home-page .report-showcase')).paddingBottom),labels:[...document.querySelectorAll('.home-section .eyebrow')].map(e=>getComputedStyle(e).fontSize)}));
+      assert(homeSeparation.gap>=-1&&homeSeparation.gap<=1&&homeSeparation.bottomSpace>=40,'Delivery report closes the homepage with comfortable space before the footer: '+JSON.stringify(homeSeparation));
+      assert.equal(new Set(homeSeparation.labels).size,1,'Homepage section labels use the same scale');
+      assert(expected.scrollWidth<=expected.width+1,'Homepage horizontal overflow');
+      const footerLayout=await reference.locator('.site-footer').evaluate(footer=>{
+        const main=footer.querySelector('.footer-main'),columns=Array.from(main.querySelectorAll('nav')),brand=main.querySelector('.footer-brand');
+        const b=brand.getBoundingClientRect(),r=columns.map(n=>n.getBoundingClientRect());
+        const links=Array.from(main.querySelectorAll('nav a'));
+        return {links:links.length,columnsAligned:Math.abs(r[0].top-r[1].top)<1.5,columnsDistinct:r[0].right<=r[1].left+1,brandStacked:b.bottom<=r[0].top+1,fit:main.scrollWidth<=main.clientWidth+1&&links.every(n=>n.scrollWidth<=n.clientWidth+1),externalIndicators:main.querySelectorAll('.link-indicator-external').length};
+      });
+      assert(footerLayout.links===11&&footerLayout.columnsAligned&&footerLayout.columnsDistinct&&footerLayout.fit&&footerLayout.externalIndicators===4,'Footer preserves every link in balanced columns: '+JSON.stringify(footerLayout));
+      if(width<=850) assert(footerLayout.brandStacked,'Mobile and tablet footer show the brand above both navigation groups');
+      for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','workspace-preview/']){
         await compare.goto(baseAddress+path);
         const actual=await bounds(compare);
-        for(const section of ['main','nav','footer']){
+        if(path==='report.html'){
+          const report=await compare.evaluate(()=>{
+            const minFont=selector=>Math.min(...[...document.querySelectorAll(selector)].map(e=>parseFloat(getComputedStyle(e).fontSize)));
+            return {rows:document.querySelectorAll('.report-preview-row').length,detail:minFont('.report-preview-row small'),metric:minFont('.report-preview-metrics span'),badge:minFont('.report-pill'),copy:minFont('.report-content article p:not(.eyebrow),.report-status-grid article p'),code:minFont('.report-access-item pre code'),cards:document.querySelectorAll('.report-content article').length,states:document.querySelectorAll('.report-status-grid article').length,access:document.querySelectorAll('.report-access-item').length,formats:document.querySelectorAll('.report-formats article').length,icons:[...document.querySelectorAll('.report-card-category img')].every(e=>e.complete&&e.naturalWidth>0)};
+          });
+          assert(report.rows===4&&report.cards===3&&report.states===3&&report.access===2&&report.formats===2&&report.icons,JSON.stringify(report));
+          assert(report.detail>=13.9&&report.metric>=13.9&&report.badge>=12.9&&report.copy>=15.9&&report.code>=14.9,JSON.stringify(report));
+        }
+        for(const section of ['main','nav','footer','utility']){
           for(let side=0;side<2;side++)assert(Math.abs(actual[section][side]-expected.main[side])<1,path+' '+width+' '+section+' '+JSON.stringify({expected,actual}));
         }
         // Verify expanded page panels use the content width, not the retired 960px cap.
         const panel=await compare.evaluate(()=>{
-          const el=document.querySelector('.workspace-landing,.guide-list,.faq-list,.steps,.report-showcase,.catalog-page .toolbar');
+          const el=document.querySelector('.workspace-landing,.guide-list,.faq-list,.quickstart-layout,.steps,.report-showcase,.catalog-page .toolbar');
           if(!el)return null;
           const b=el.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(document.querySelector('main'));
           return {left:b.left,right:b.right,expectedLeft:m.left+parseFloat(s.paddingLeft),expectedRight:m.right-parseFloat(s.paddingRight)};
@@ -109,6 +525,165 @@ const server=http.createServer(async(req,res)=>{
       }
     }
     await reference.close();await compare.close();
+    // The report page has its own accessible palette, including syntax tokens.
+    const reportPage=await browser.newPage({viewport:{width:1366,height:900}});
+    await reportPage.goto(baseAddress+'report.html');
+    for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
+      await reportPage.emulateMedia({colorScheme:scheme});
+      await reportPage.locator('[data-theme-mode="'+preference+'"]').evaluate(el=>el.click());
+      const palette=await reportPage.evaluate(()=>{
+        const rgb=value=>(value.match(/[\d.]+/g)||[]).map(Number);
+        const luminance=color=>color.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+        const background=el=>{
+          for(let node=el;node;node=node.parentElement){
+            if(node.matches('.report-status-section,.report-access'))return rgb(getComputedStyle(node,'::before').backgroundColor);
+            const c=rgb(getComputedStyle(node).backgroundColor);
+            if(c.length===3||(c.length===4&&c[3]>=.99))return c;
+          }
+          return [255,255,255];
+        };
+        const selectors=['.report-showcase-copy h1 span','.report-showcase-copy>p','.report-preview-heading>span','.report-preview-body .preview-label','.report-preview h2','.report-preview-note','.report-preview-metrics strong','.report-preview-metrics span','.report-preview-row>span','.report-preview-row small','.report-preview-link','.report-status-section>h2','.report-status-section>p','.report-status-grid h3','.report-status-grid p','.report-pill','.report-content h3','.report-content article p','.report-access-copy h3','.report-access-copy p','.report-access-item .code-heading span','.report-access-item .copy-code','.report-access-item pre code','.report-access-item pre code [class^="ps-"]','.report-context>p','.report-formats .text-link'];
+        const nodes=[...new Set(selectors.flatMap(q=>[...document.querySelectorAll(q)]))];
+        return {count:nodes.length,failures:nodes.map(el=>{const fg=rgb(getComputedStyle(el).color),bg=background(el),a=luminance(fg),b=luminance(bg);return {text:el.textContent.trim().slice(0,85),fg,bg,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>!(x.ratio>=4.5)),codeTokens:document.querySelectorAll('.report-access-item pre code [class^="ps-"]').length};
+      });
+      assert(palette.count>40&&palette.codeTokens>10&&palette.failures.length===0,preference+'/'+scheme+' contrast: '+JSON.stringify(palette));
+    }
+    for(const width of [1920,1366,1024,768,390,320]){
+      await reportPage.setViewportSize({width,height:900});
+      const layout=await reportPage.evaluate(()=>{
+        const elements=[...document.querySelectorAll('.report-preview,.report-preview-row,.report-preview-metrics,.report-preview-metrics>div,.report-features article,.report-status-grid article,.report-access-item,.report-access-item .code-block,.report-context')];
+        return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:elements.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.tagName),copyButtons:[...document.querySelectorAll('.report-access-item .copy-code')].map(e=>e.getBoundingClientRect().height),metrics:[...document.querySelectorAll('.report-preview-metrics>div')].map(e=>e.getBoundingClientRect().width),heading:getComputedStyle(document.querySelector('.report-preview h2')).fontSize};
+      });
+      assert(layout.fits&&layout.clipped.length===0&&layout.copyButtons.every(h=>h>=44),width+' report layout: '+JSON.stringify(layout));
+    }
+    assert(await reportPage.locator('.report-access-item pre code').evaluateAll(nodes=>nodes.every(code=>code.classList.contains('numbered-code')&&code.querySelectorAll('.code-line').length===code.textContent.split('\n').length&&getComputedStyle(code.querySelector('.code-line:nth-child(2)')).backgroundColor!==getComputedStyle(code.querySelector('.code-line')).backgroundColor)));
+    await reportPage.close();
+    // Validate the actual standalone report, not only the website preview card.
+    const offline=await browser.newPage({viewport:{width:1366,height:900}});
+    const exampleUrl=baseAddress+'examples/DeliveryReport.html';
+    const requests=[];
+    offline.on('request',req=>requests.push(req.url()));
+    await offline.goto(exampleUrl);
+    const exampleTables=await offline.locator('table').allTextContents();
+    const reportTargets=[exampleUrl];
+    // Preview CI renders a fictional JSON report with the runtime generator.
+    if(process.env.OSDSTAGE_REPORT_GENERATED)reportTargets.push(require('node:url').pathToFileURL(process.env.OSDSTAGE_REPORT_GENERATED).href);
+    for(const target of reportTargets){
+      requests.length=0;
+      await offline.goto(target);
+      assert.deepEqual(await offline.locator('table').allTextContents(),exampleTables,'Runtime and sample table values must match');
+      for(const scheme of ['light','dark']){
+        await offline.emulateMedia({colorScheme:scheme});
+        for(const width of [1920,1366,1024,768,390,320]){
+          await offline.setViewportSize({width,height:900});
+          const result=await offline.evaluate(()=>{
+            const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
+            const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+            const bg=e=>{for(let n=e;n;n=n.parentElement){let c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]>=.99)return c}return [255,255,255]};
+            const selectors='h1,h1 span,h2,h3,p,.eyebrow,.brand,.header-label,.badge,.status,th,td,summary,.metric,.metric strong,dt,dd,.footer-links a';
+            const failures=[];const textNodes=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length);
+            for(const e of textNodes){const a=lum(rgb(getComputedStyle(e).color)),b=lum(bg(e)),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);if(ratio<4.5)failures.push([e.textContent,ratio])}
+            const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);
+            return {fits:document.documentElement.scrollWidth<=innerWidth+1,failures,count:textNodes.length,uniqueIds:new Set(ids).size===ids.length,tableMin:Math.min(...[...document.querySelectorAll('td')].map(e=>parseFloat(getComputedStyle(e).fontSize))),summaryMin:Math.min(...[...document.querySelectorAll('summary')].map(e=>e.getBoundingClientRect().height)),clipped:[...document.querySelectorAll('.metric,.execution-card,section.panel,details')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)};
+          });
+          assert(result.fits&&result.uniqueIds&&result.count>50&&result.failures.length===0&&result.tableMin>=16&&result.summaryMin>=44&&result.clipped.length===0,JSON.stringify({target,scheme,width,result}));
+        }
+      }
+      const disclosure=offline.locator('details.component-details').first();
+      await disclosure.locator('summary').click();
+      assert(await disclosure.getAttribute('open')!==null,'Component evidence must be expandable without scripts');
+      assert(requests.every(url=>url===target),'Standalone report must not load other resources: '+JSON.stringify(requests));
+      await offline.emulateMedia({colorScheme:'dark',media:'print'});
+      assert.equal(await offline.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)','Print stays light');
+      await offline.emulateMedia({media:'screen'});
+    }
+    await offline.close();
+    // Check fully expanded documentation as well as the collapsed navigation.
+    const docsPage=await browser.newPage({viewport:{width:1366,height:900}});
+    for(const docPath of ['get-started.html','guides.html','faq.html']){
+      await docsPage.goto(baseAddress+docPath);
+      if(docPath==='get-started.html'){
+        const layout=await docsPage.evaluate(()=>{
+          const rail=document.querySelector('.quickstart-sidebar'), content=document.querySelector('.quickstart-content');
+          const links=[...document.querySelectorAll('.quickstart-toc a')];
+          const alignment=[...document.querySelectorAll('.instruction')].map(section=>{
+            const p=section.querySelector('p').getBoundingClientRect(),code=section.querySelector('.code-block').getBoundingClientRect();
+            return Math.abs(p.x-code.x)<=1&&p.width<code.width-20&&p.width<=800;
+          });
+          return {rail:getComputedStyle(rail).position,railRight:rail.getBoundingClientRect().right,contentLeft:content.getBoundingClientRect().left,
+            accentBorder:getComputedStyle(links.find(a=>a.hasAttribute('aria-current'))).borderLeftWidth,contextGap:parseFloat(getComputedStyle(document.querySelector('.quickstart-context')).marginBottom),contextBorder:getComputedStyle(document.querySelector('.quickstart-context')).borderTopWidth,stepCount:document.querySelectorAll('.instruction').length,stepGap:parseFloat(getComputedStyle(document.querySelector('.instruction:nth-child(2)')).paddingTop),codeGap:parseFloat(getComputedStyle(document.querySelector('.code-block')).marginTop),links:links.length,linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44),aligned:alignment.every(Boolean)};
+        });
+        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets&&layout.aligned&&layout.accentBorder==='0px'&&layout.contextGap>=40&&layout.contextBorder==='0px'&&layout.stepCount===3&&layout.stepGap>=32&&layout.codeGap>=18,JSON.stringify(layout));
+      }
+      if(docPath==='get-started.html'||docPath==='guides.html'){
+        const code=await docsPage.evaluate(async()=>{
+          const raw=new DOMParser().parseFromString(await (await fetch(location.href)).text(),'text/html');
+          const originals=[...raw.querySelectorAll('.code-block pre code')].map(e=>e.textContent);
+          return [...document.querySelectorAll('.code-block pre code')].map((e,i)=>({
+            unchanged:e.textContent===originals[i],lines:e.querySelectorAll('.code-line').length,
+            expected:originals[i].split('\n').length,
+            numbered:getComputedStyle(e.querySelector('.code-line'),'::before').content!=='none',
+            striped:!e.querySelector('.code-line:nth-child(2)')||getComputedStyle(e.querySelector('.code-line:nth-child(2)')).backgroundColor!==getComputedStyle(e.querySelector('.code-line')).backgroundColor,
+            highlighted:e.querySelectorAll('[class^="ps-"]').length>0
+          }));
+        });
+        assert(code.length===(docPath==='get-started.html'?5:16)&&code.every(x=>x.unchanged&&x.lines===x.expected&&x.numbered&&x.striped&&x.highlighted),JSON.stringify(code));
+      }
+      if(docPath==='get-started.html'){
+        await docsPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(docsPage.url()).origin});
+        const expected=await docsPage.locator('.code-block pre code').first().textContent();
+        await docsPage.locator('.copy-code').first().click();
+        await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,expected);
+      }
+      if(docPath==='faq.html'){
+        const search=docsPage.getByRole('searchbox',{name:'Search FAQ'});
+        await search.waitFor();
+        const all=await docsPage.locator('.faq-list details').count();
+        const first=docsPage.locator('.faq-list details').first();
+        await first.locator('summary').click();
+        await search.fill('revocation endpoints');
+        assert.equal(await docsPage.locator('.faq-list details:visible').count(),1);
+        assert.equal(await docsPage.locator('.faq-list details[open]:visible summary').textContent(),'What network access does OSDStage use?');
+        assert.equal(await docsPage.locator('.faq-search-status').textContent(),'1 matching question');
+        assert.equal(await docsPage.locator('.docs-topics a:visible').count(),1);
+        await search.fill('doesnotexistabcdef');
+        assert.equal(await docsPage.locator('.faq-list details:visible').count(),0);
+        assert(await docsPage.locator('.faq-empty').isVisible());
+        await docsPage.getByRole('button',{name:'Clear search'}).click();
+        assert.equal(await docsPage.locator('.faq-list details:visible').count(),all);
+        assert.equal(await first.getAttribute('open'),'');
+        const topic=docsPage.locator('.docs-topics a').first();
+        await topic.hover();
+        assert.equal(await topic.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
+        await first.locator('summary').click();
+      }
+      if(docPath==='guides.html'){
+        await docsPage.locator('.documentation-links a[href="#repository"]').click();
+        await docsPage.locator('#repository[open]').waitFor({state:'visible',timeout:5000});
+      }
+      await docsPage.locator('main details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
+      for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
+        await docsPage.emulateMedia({colorScheme:scheme});
+        await docsPage.locator('[data-theme-mode="'+preference+'"]').evaluate(el=>el.click());
+        for(const width of [1920,1366,1024,768,390,320]){
+          await docsPage.setViewportSize({width,height:900});
+          const result=await docsPage.evaluate(()=>{
+            const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
+            const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+            const bg=e=>{for(let n=e;n;n=n.parentElement){let c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]>=.99)return c}return [255,255,255]};
+            const selectors='.page-intro .eyebrow,.instruction p,.instruction .where,.guide-body p,.guide-body li,.guide-body .where,.guide summary strong,.guide summary small,.faq-list summary,.faq-list details>p,.docs-topics a,.documentation-links strong,.documentation-links span,.quickstart-context li,.quickstart-context-aside p,.quickstart-requirements dt,.quickstart-requirements dd,.quickstart-toc a,.quickstart-resources a,.quickstart-note,.quickstart-section-label>span:first-child,.quickstart-section-label .where,.quickstart-results dt,.quickstart-results dd,.quickstart-results small,.quickstart-report p,.quickstart-next p,.code-heading span,.copy-code,.code-block pre code,.code-block pre code [class^="ps-"]';
+            const nodes=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length);
+            const failures=nodes.map(e=>{const a=lum(rgb(getComputedStyle(e).color)),b=lum(bg(e));return {text:e.textContent.trim().slice(0,100),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>x.ratio<4.5);
+            const minFont=q=>Math.min(...[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).fontSize)));
+            const targets=[...document.querySelectorAll('main .copy-code,main .docs-topics a,main summary')];
+            const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a')];
+            return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),targets:targets.every(e=>e.getBoundingClientRect().height>=44)};
+          });
+          assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=15.9&&result.code>=(docPath==='get-started.html'?13.9:14.9)&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
+        }
+      }
+    }
+    await docsPage.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
     assert.equal(cardLayout.length,2);
     // Keep the full card clickable and its icon aligned with the top of the title.
@@ -257,7 +832,7 @@ const server=http.createServer(async(req,res)=>{
     await cleanupHelp.click();
     await opened('#help-cleanup');
     assert((await page.locator('#help-cleanup').textContent()).includes('%SystemRoot%\\Temp\\OSDStage'));
-    assert.equal(await page.locator('#help-cleanup').getByRole('link',{name:/View cleanup policy/}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#cleanup-policy');
+    assert.equal(await page.locator('#help-cleanup').getByRole('link',{name:/View cleanup policy/}).getAttribute('href'),docsBase+'docs/runtime.md#cleanup-policy');
     assert.equal(await cleanupHelp.locator('svg').evaluate(el=>getComputedStyle(el).width),'22px');
     assert.equal(await page.locator('#help-cleanup').evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);
     await page.keyboard.press('Escape');
@@ -265,7 +840,7 @@ const server=http.createServer(async(req,res)=>{
     await opened('#help-preventSleep');
     assert.equal(await awake.isChecked(),true,'Opening help must not change the checkbox');
     assert.match(await page.locator('#help-preventSleep').textContent(),/automatic idle sleep/);
-    assert.equal(await page.locator('#help-preventSleep').getByRole('link',{name:/View sleep prevention/}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#automatic-sleep-prevention');
+    assert.equal(await page.locator('#help-preventSleep').getByRole('link',{name:/View sleep prevention/}).getAttribute('href'),docsBase+'docs/runtime.md#automatic-sleep-prevention');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#help-preventSleep').isVisible(),false);
     await page.getByRole('button',{name:'Help: USB cache volume label',exact:true}).click();
@@ -324,18 +899,20 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#cart-foundation').textContent(),'Configured');
     assert.equal(await page.locator('#project-aside').isVisible(),true);
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
-    assert.equal(await page.locator('#repository-step').textContent(),'2 Your catalog');
-    assert.equal(await page.locator('#repository-continue').textContent(),'Next: Components');
-    assert.equal(await page.locator('#catalog-intro').textContent(),'A custom catalog is entirely optional. You can use all built-in applications and Windows settings without connecting your own catalog. Simply continue to the next step.');
+    assert.equal(await page.locator('#repository-step').textContent(),'2 Content sources');
+    assert.equal(await page.locator('#repository-continue').textContent(),'Continue without a custom catalog');
+    assert.equal(await page.locator('#catalog-intro').textContent(),'Choose built-in content or extend your deployment with your own catalog.');
+    assert.equal(await page.locator('#catalog-primary-title').textContent(),'Use built-in content');
+    assert.equal(await page.locator('#catalog-optional').isVisible(),true);
     assert.equal(await page.locator('#workspace-repository').getByText('No catalog required',{exact:true}).count(),0);
     const guide=page.locator('#catalog-build-guide');
     assert.equal(await guide.isVisible(),true);
-    assert.equal(await guide.getByRole('link',{name:'Build your own repository',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md');
+    assert.equal(await guide.getByRole('link',{name:'Build your own repository',exact:true}).getAttribute('href'),docsBase+'Examples/Build-Repository-Package.md');
     const order=await page.locator('#workspace-repository').evaluate(el=>{
-      const intro=el.querySelector('#catalog-intro').getBoundingClientRect(),guide=el.querySelector('#catalog-build-guide').getBoundingClientRect(),connect=el.querySelector('.workspace-catalog-options').getBoundingClientRect(),next=el.querySelector('.workspace-next').getBoundingClientRect();
-      return {introBottom:intro.bottom,guideTop:guide.top,guideBottom:guide.bottom,connectTop:connect.top,connectBottom:connect.bottom,nextTop:next.top};
+      const intro=el.querySelector('#catalog-intro').getBoundingClientRect(),primary=el.querySelector('#catalog-primary-card').getBoundingClientRect(),cta=el.querySelector('#repository-continue').getBoundingClientRect(),connect=el.querySelector('.workspace-catalog-options').getBoundingClientRect(),next=el.querySelector('.workspace-next').getBoundingClientRect();
+      return {introBottom:intro.bottom,primaryTop:primary.top,primaryBottom:primary.bottom,ctaTop:cta.top,ctaBottom:cta.bottom,connectTop:connect.top,connectBottom:connect.bottom,nextTop:next.top};
     });
-    assert(order.introBottom<order.guideTop&&order.guideBottom<order.connectTop&&order.connectBottom<order.nextTop,JSON.stringify(order));
+    assert(order.introBottom<order.primaryTop&&order.ctaTop>order.primaryTop&&order.ctaBottom<order.primaryBottom&&order.primaryBottom<order.connectTop&&order.connectBottom<order.nextTop,JSON.stringify(order));
     assert.equal(await page.locator('#workspace-repository .workspace-next').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
     assert.equal(await page.locator('#foundation-catalog').textContent(),'Connect your own catalog');
     const headingStyle=sel=>page.locator(sel).evaluate(el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing];});
@@ -373,7 +950,7 @@ const server=http.createServer(async(req,res)=>{
       const link=dialog.locator('#app-documentation');
       assert.equal(await link.isVisible(),true);
       assert.equal(await link.textContent(),'Documentation');
-      assert.equal(await link.getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+file);
+      assert.equal(await link.getAttribute('href'),docsBase+'docs/'+file);
       assert.equal(await link.getAttribute('target'),'_blank');
       assert((await link.getAttribute('rel')).includes('noopener'));
       const position=await link.evaluate(el=>{const footer=el.parentElement;const r=footer.getBoundingClientRect(),a=el.getBoundingClientRect(),b=footer.querySelector('#app-save').getBoundingClientRect();return {left:Math.abs(a.left-r.left-parseFloat(getComputedStyle(footer).paddingLeft))<2,beforeSave:a.right<=b.left};});
@@ -493,7 +1070,7 @@ const server=http.createServer(async(req,res)=>{
     await checkModalActions(inboxEditor.locator('[data-cancel]'),inboxEditor.locator('#commit'));
     const docsLink=inboxEditor.getByRole('link',{name:'Documentation',exact:true});
     assert.equal(await docsLink.isVisible(),true);
-    assert.equal(await docsLink.getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-inbox-cleanup.md');
+    assert.equal(await docsLink.getAttribute('href'),docsBase+'docs/windows-inbox-cleanup.md');
     assert.equal(await docsLink.getAttribute('target'),'_blank');
     assert.equal(await docsLink.getAttribute('rel'),'noopener noreferrer');
     const docsBox=await docsLink.boundingBox(),cancelBox=await inboxEditor.locator('[data-cancel]').boundingBox();
@@ -661,7 +1238,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await disableInput.getAttribute('placeholder'),'WorkFolders-Client\nSMB1Protocol');
     assert.equal(await featuresEditor.locator('#commit').isDisabled(),true);
     assert.equal(await featuresEditor.locator('#features-input-message').textContent(),'');
-    assert.equal(await featuresEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-features.md');
+    assert.equal(await featuresEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/windows-features.md');
     await checkModalActions(featuresEditor.locator('[data-cancel]'),featuresEditor.locator('#commit'));
     for(const action of ['enable','disable']){
       const help=featuresEditor.getByRole('button',{name:'Help: Features to '+action,exact:true});
@@ -733,7 +1310,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await capRemove.getAttribute('placeholder'),'OpenSSH.Client~~~~0.0.1.0');
     assert.equal(await capabilityEditor.locator('#commit').isDisabled(),true);
     assert.equal(await capabilityEditor.locator('#capabilities-input-message').textContent(),'');
-    assert.equal(await capabilityEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-capabilities.md');
+    assert.equal(await capabilityEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/windows-capabilities.md');
     await checkModalActions(capabilityEditor.locator('[data-cancel]'),capabilityEditor.locator('#commit'));
     for(const action of ['add','remove']){
       const help=capabilityEditor.getByRole('button',{name:'Help: Capabilities to '+action,exact:true});
@@ -818,7 +1395,7 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await credentialWarning.textContent(),/plain text in XML files or the generated PowerShell script/);
     assert.match(await credentialWarning.textContent(),/Use with caution/);
     assert.equal(await wifiEditor.locator('#component-form').evaluate(el=>el.firstElementChild.classList.contains('wifi-credential-warning')),true);
-    assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/wifi-staging.md');
+    assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/wifi-staging.md');
     assert.equal(await wifiEditor.locator('#commit').isDisabled(),true);
     const wifiHelp=wifiEditor.getByRole('button',{name:'Help: XML file path',exact:true});
     assert.deepEqual(await wifiHelp.evaluate(iconStyle),standardHelpStyle);
@@ -894,7 +1471,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await registryEditor.locator('#registry-0-view').inputValue(),'Registry64');
     assert.equal(await registryEditor.locator('#commit').isDisabled(),true);
     assert.equal(await registryEditor.locator('#registry-input-message').textContent(),'');
-    assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/registry-staging.md');
+    assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/registry-staging.md');
     await checkModalActions(registryEditor.locator('[data-cancel]'),registryEditor.locator('#commit'));
     const registryHelp=registryEditor.getByRole('button',{name:'Help: Registry key',exact:true});
     assert.deepEqual(await registryHelp.evaluate(iconStyle),standardHelpStyle);
@@ -964,7 +1541,7 @@ const server=http.createServer(async(req,res)=>{
       await target.locator('[data-action="add"]').click();
       await settingsEditor.waitFor();
       assert.equal(await settingsEditor.locator('#component-title').textContent(),title);
-      assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+doc);
+      assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/'+doc);
       await checkModalActions(settingsEditor.locator('[data-cancel]'),settingsEditor.locator('#commit'));
       for(const help of await settingsEditor.locator('.field-help-toggle').all())assert.deepEqual(await help.evaluate(iconStyle),standardHelpStyle);
       assert.equal(await settingsEditor.locator('.notice').count(),0);
@@ -1072,11 +1649,26 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await field('commit').isEnabled(),true);
     await field('start-mode').selectOption('inline');
     await field('startInlineJson').fill('{"pinnedList":[],"applyOnce":false}');
-    assert.match(await field('settings-input-message').textContent(),/applyOnce must be omitted or set to true/);
+    assert.equal(await field('commit').isEnabled(),true);
+    await field('startApplyMode').selectOption('once');
+    assert.match(await field('settings-input-message').textContent(),/conflicts/);
     assert.equal(await field('commit').isDisabled(),true);
+    await field('startApplyMode').selectOption('auto');
     await field('startInlineJson').fill('{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":true}');
     await saveSettings();
     assert.deepEqual((await commandsFor('startmenu')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"}}]);
+    // The apply-once default preserves compatibility with 1.0.0.
+    const legacyStart=await page.evaluate(()=>WorkspaceCode.build(project,[]));
+    assert.deepEqual(legacyStart.issues,[]);
+    assert(!legacyStart.code.includes("ContainsKey('ApplyOnce')"));
+    // Save the opt-in recurring mode before checking the combined deployment.
+    await cart.locator('li[data-selection-key="startmenu"] [data-edit]').click();
+    await settingsEditor.waitFor();
+    await field('startApplyMode').selectOption('auto');
+    await field('startInlineJson').fill('{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":false}');
+    assert.equal(await field('commit').isEnabled(),true);
+    await saveSettings();
+    assert.deepEqual((await commandsFor('startmenu')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"},ApplyOnce:false}]);
     await openSettings('Taskbar','Taskbar','desktop-settings.md');
     assert.equal(await field('taskbar-mode').inputValue(),'pins');
     assert.equal(await field('start-mode').count(),0);
@@ -1127,13 +1719,27 @@ const server=http.createServer(async(req,res)=>{
     await field('driver-custom').fill('FutureClass');
     await saveSettings();
     assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,DriverClass:['Networking','FutureClass'],ScanOnly:true,TimeoutMinutes:30});
+    await cart.locator('li[data-selection-key="updates"] [data-edit]').click();
+    await settingsEditor.waitFor();
+    await field('driverClassMode').selectOption('exclude');
+    assert.equal(await field('commit').isDisabled(),true);
+    await settingsEditor.locator('[data-driver-class="Firmware"]').check();
+    await saveSettings();
+    assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,ExcludeDriverClass:['Firmware'],ScanOnly:true,TimeoutMinutes:30});
     // Validate the combined generated deployment, including required external files.
     const combinedSettings=await page.evaluate(()=>WorkspaceCode.build(project,[]));
     assert.deepEqual(combinedSettings.issues,[]);
     assert(combinedSettings.files.some(f=>f.path==='Files\\config.ini'));
-    for(const name of ['EnvironmentVariable','Directory','File','Service','StartPins','TaskbarPins','DefaultAssociation','WindowsUpdate'])assert.match(combinedSettings.code,new RegExp('Add-OSDStage'+name+'\\b'));
-    assert(combinedSettings.code.indexOf('Add-OSDStageDirectory')<combinedSettings.code.indexOf('Add-OSDStageFile'));
-    assert(combinedSettings.code.indexOf('Add-OSDStageDefaultAssociation')<combinedSettings.code.indexOf('Add-OSDStageWindowsUpdate'));
+    // Match actual staged command lines, not cmdlet names in the compatibility guard.
+    const stagedNames=Array.from(combinedSettings.code.matchAll(/^[ \t]*Add-OSDStage([A-Za-z]+)\b/gm),m=>m[1]);
+    for(const name of ['EnvironmentVariable','Directory','File','Service','StartPins','TaskbarPins','DefaultAssociation','WindowsUpdate'])assert(stagedNames.includes(name),name);
+    assert(stagedNames.indexOf('Directory')<stagedNames.indexOf('File'));
+    assert(stagedNames.indexOf('DefaultAssociation')<stagedNames.indexOf('WindowsUpdate'));
+    const configAt=combinedSettings.code.search(/^[ \t]*Set-OSDStageConfiguration\b/m);
+    for(const parameter of ['ApplyOnce','ExcludeDriverClass']){
+      const guardAt=combinedSettings.code.indexOf("ContainsKey('"+parameter+"')");
+      assert(guardAt>=0&&guardAt<configAt,parameter+' compatibility guard must precede configuration');
+    }
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageWindowsUpdate/);
@@ -1216,6 +1822,9 @@ const server=http.createServer(async(req,res)=>{
     const teamsArchitecture=teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.architecture"]'),teamsAddin=teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.addin"]');
     assert.equal(await teamsArchitecture.inputValue(),'x64');
     assert.deepEqual(await teamsArchitecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['x64','x86','arm64']);
+    assert.equal(await teamsArchitecture.locator('option[value="arm64"]').evaluate(el=>el.disabled),true);
+    assert.match(await teamsArchitecture.locator('option[value="arm64"]').textContent(),/not compatible with x64/);
+    assert.equal(await teamsArchitecture.locator('option[value="x86"]').evaluate(el=>el.disabled),false);
     assert.equal(await teamsAddin.isChecked(),true);
     assert.equal(await teamsDialog.locator('[data-field="appOptions.MicrosoftTeams.bootstrapper"],.appdetail,.option').count(),0);
     await checkAppDocumentation(teamsDialog,'microsoft-teams.md');
@@ -1241,15 +1850,20 @@ const server=http.createServer(async(req,res)=>{
     assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'stage').find(c=>c.name==='Add-OSDStageMicrosoftTeams').params),{Architecture:'x86',InstallMeetingAddin:false});
     await teamsCard.locator('[data-action="edit"]').click();
     await teamsDialog.waitFor();
-    await teamsArchitecture.selectOption('arm64');
+    await teamsArchitecture.selectOption('x64');
     await teamsAddin.check();
     await teamsDialog.locator('#app-save').click();
     await teamsDialog.waitFor({state:'hidden'});
-    assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'stage').find(c=>c.name==='Add-OSDStageMicrosoftTeams').params),{Architecture:'arm64',InstallMeetingAddin:true});
-    assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'prepare').find(c=>c.name==='Sync-OSDStageMicrosoftTeams').params),{Architecture:'arm64'});
+    assert.deepEqual(await page.evaluate(()=>BuilderCore.commands(BuilderScopes.appState(project.parts.apps),APPS,'stage').find(c=>c.name==='Add-OSDStageMicrosoftTeams').params),{Architecture:'x64',InstallMeetingAddin:true});
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
-    assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageMicrosoftTeams -Architecture 'arm64' -InstallMeetingAddin:\$true/);
+    assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageMicrosoftTeams -InstallMeetingAddin:\$true/);
+    // Previously saved configurations must not silently export an incompatible script.
+    await page.evaluate(()=>{project.parts.apps.appOptions.MicrosoftTeams.architecture='arm64';renderReview();});
+    assert.equal(await page.locator('#review-output').isVisible(),false);
+    assert.match(await page.locator('#review-help').textContent(),/Microsoft Teams: ARM64 is not compatible with this x64 deployment/);
+    await page.evaluate(()=>{project.parts.apps.appOptions.MicrosoftTeams.architecture='x64';renderReview();});
+    await page.locator('#review-output').waitFor({state:'visible'});
     await page.locator('#choose-step').click();
     const teamsRow=cart.locator('li[data-selection-key="builtin:MicrosoftTeams"]');
     await teamsRow.locator('[data-remove-item]').click();
@@ -1283,6 +1897,7 @@ const server=http.createServer(async(req,res)=>{
       const architecture=dialog.locator('[data-field="appOptions.'+browser.id+'.architecture"]');
       assert.equal(await architecture.inputValue(),'x64');
       assert.deepEqual(await architecture.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),browser.architectures);
+      if(browser.architectures.includes('arm64'))assert.equal(await architecture.locator('option[value="arm64"]').evaluate(el=>el.disabled),true);
       assert.equal(await dialog.locator('#appsettings [data-field]').count(),browser.fields);
       await checkAppDocumentation(dialog,browser.id==='GoogleChromeEnterprise'?'google-chrome.md':'mozilla-firefox.md');
       await checkFullWidthAppFields(dialog);
@@ -1377,6 +1992,8 @@ const server=http.createServer(async(req,res)=>{
       await dialog.waitFor();
       const choices=dialog.locator('[data-architecture-choice]');
       assert.deepEqual(await choices.evaluateAll(nodes=>nodes.map(el=>el.value)),['x86','x64','arm64']);
+      assert.equal(await dialog.locator('[data-architecture-choice][value="arm64"]').isDisabled(),true);
+      assert.equal(await dialog.locator('[data-architecture-choice][value="x86"]').isEnabled(),true);
       assert.deepEqual(await choices.evaluateAll(nodes=>nodes.filter(el=>el.checked).map(el=>el.value)),['x64']);
       await dialog.locator('[data-architecture-choice][value="x64"]').uncheck();
       assert.equal(await dialog.locator('#app-save').isDisabled(),true);
@@ -1474,7 +2091,9 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await page.locator('#cart-repository').textContent(),'2 packages available');
       assert.equal(await connect.textContent(),'Disconnect catalog');
       assert.equal(await page.locator('#workspace-url').isVisible(),false);
-      assert.equal(await page.locator('#repository-continue').textContent(),'Next: Components');
+      assert.equal(await page.locator('#repository-continue').textContent(),'Continue to Components');
+      assert.equal(await page.locator('#catalog-primary-title').textContent(),'Use built-in and custom content');
+      assert.equal(await page.locator('#catalog-optional').isVisible(),false);
     };
     // Technical help uses the Foundation popover, including inside the dialog.
     await page.setViewportSize({width:390,height:844});
@@ -1502,6 +2121,8 @@ const server=http.createServer(async(req,res)=>{
     // With no own packages selected, disconnect immediately, without a modal.
     await connect.click();
     assert.equal(await guide.isVisible(),true);
+    assert.equal(await page.locator('#repository-continue').textContent(),'Continue without a custom catalog');
+    assert.equal(await page.locator('#catalog-optional').isVisible(),true);
     assert.equal(await connect.textContent(),'Connect catalog');
     assert.equal(await page.locator('#workspace-disconnect-confirm').isVisible(),false);
     assert.equal(await page.locator('#cart-repository').textContent(),'Built-in only');
@@ -1607,6 +2228,7 @@ const server=http.createServer(async(req,res)=>{
     const metrics=await page.locator('#review-code').evaluate(el=>({whiteSpace:getComputedStyle(el).whiteSpace,heights:[...el.querySelectorAll('.ps-line')].slice(0,5).map(x=>x.getBoundingClientRect().height),gap:el.querySelectorAll('.ps-line')[1].getBoundingClientRect().top-el.querySelectorAll('.ps-line')[0].getBoundingClientRect().top}));
     assert.equal(metrics.whiteSpace,'normal');assert(metrics.gap<30,JSON.stringify(metrics));
     // The preview has one numbered row for every physical script line, including empty lines.
+    assert(await page.locator('#review-code .ps-line').evaluateAll(nodes=>getComputedStyle(nodes[0]).backgroundColor!==getComputedStyle(nodes[1]).backgroundColor));
     const numbered=await page.locator('#review-code').evaluate(el=>[...el.querySelectorAll('.ps-line')].map(row=>({number:Number(row.dataset.line),text:row.querySelector('.ps-text').textContent,height:row.getBoundingClientRect().height,marker:getComputedStyle(row,'::before').content})));
     const generated=await page.evaluate(()=>WorkspaceCode.build(project,appPicker?.catalogRows).code);
     const scriptLines=generated.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n');
@@ -1653,6 +2275,17 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
+    // Switching the top-level workspace modes does not clear a connected repository or rescan manifests.
+    await page.locator('[data-workspace-nav="catalog"]').click();
+    await page.locator('#catalog-validation-summary').waitFor({state:'visible'});
+    assert.match(await page.locator('#catalog-validation-summary').textContent(),/3 \/ 3 manifests validated/);
+    for(const width of [1366,768,390,320])await checkCatalogToolbar(page,width,3);
+    await page.setViewportSize({width:1366,height:900});
+    await page.locator('#workspace-source-filter').selectOption('repository');
+    assert.equal(await page.locator('[data-component-key="Repository:FixtureApp"]').count(),1);
+    await page.locator('[data-workspace-nav="builder"]').click();
+    await page.locator('#workspace-repository').waitFor({state:'visible'});
+    assert.match(await page.locator('#cart-repository').textContent(),/available/);
     // Verify the catalog and project are kept in memory, not browser storage.
     const storage=await page.evaluate(()=>({local:Object.keys(localStorage),session:Object.keys(sessionStorage)}));
     assert.deepEqual(storage.local.filter(k=>k!=='osdstage.theme'),[]);

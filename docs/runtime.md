@@ -72,6 +72,19 @@ Set-OSDStageConfiguration `
     -ResultPath '%ProgramData%\OSDStage\Results\Latest.json'
 ```
 
+Instead of complete file paths, the 1.0.1 development build accepts output directories:
+
+```powershell
+Set-OSDStageConfiguration `
+    -LogDirectory '%ProgramData%\OSDStage\Logs' `
+    -ResultDirectory '%ProgramData%\OSDStage\Results'
+```
+
+- `LogDirectory` appends `Runtime.log` (the runtime keeps the usual numbered log rotations).
+- `ResultDirectory` appends `Latest.json`. `PreInstall.json` and `DeliveryReport.json` / `DeliveryReport.html` are written beside the final result. Component-specific evidence continues to follow the existing component output-path rules.
+- Use a fully qualified Windows directory or a directory rooted at an environment variable, such as `%ProgramData%`. Environment variables are not expanded on the preparation machine and no directories are created by this command. Use persistent locations outside the staging cleanup tree, writable by SYSTEM during SetupComplete. Network paths also depend on runtime connectivity and permissions.
+- `LogPath` and `ResultPath` remain supported for custom file names. Do not specify both the directory and file-path parameter for the same output in a single call. The effective file paths returned by `Get-OSDStageConfiguration` and written into the device manifest are unchanged in structure. A later configuration call can replace an earlier path before staging.
+
 Configure a real `CatalogUri` in the same session when staging online repository apps. It is not needed for built-ins-only deployment.
 
 The session's `CleanupMode`, `FinalAction`, `PreventSleep`, `CacheVolumeLabel`, `LogPath` and `ResultPath` are written into the device manifest by the Add commands. A unique `DeploymentId` is also added when the manifest is first staged. SetupComplete therefore does not depend on the preparation machine's session or on importing the module. Changing session configuration alone does not retroactively rewrite an existing device manifest.
@@ -347,7 +360,7 @@ The [validation matrix](testing.md) and [performance history](performance.md) di
 
 ## Delivery report
 
-Runner completion writes `DeliveryReport.json` and `DeliveryReport.html` beside `Latest.json`; terminal PreInstall failure also produces a report. These files remain outside staging with the default result path, so normal successful staging cleanup preserves them. No additional Add command or module installation in the target Windows system is required.
+PreInstall writes `DeliveryReport.json` and `DeliveryReport.html` at phase start and at its recorded outcome, beside the configured result file. Runner replaces the pair at each recorded checkpoint and at completion. A Running checkpoint is not proof that the process is still active; it indicates that completion has not been confirmed. An interrupted PreInstall with a matching Running record cannot start installation. The Windows Update worker is observed directly and writes periodic `WindowsUpdateProgress` events to the main runtime log while it runs; final success requires an accepted exit code and fresh, correlated terminal evidence. Heartbeats never initiate retries, terminate servicing or request restart. These files remain outside staging with the default result path, so normal successful staging cleanup preserves them. No additional Add command or module installation in the target Windows system is required.
 
 The [delivery report](delivery-report.md) includes module/device information, one Apps card split into built-in and repository sources, separate configuration cards, matched component operations and correlated Windows Update outcomes. HTML displays minutes and seconds; JSON retains numeric durations. Its `Status` describes evidence and follow-up needs separately from `ExecutionStatus`: a successful run can correctly show `Attention` for a restart or later scan. Reporting errors do not replace the original runtime exit code.
 

@@ -102,6 +102,51 @@ function Write-RunnerLog {
     Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8
 }
 
+function Read-RunnerWindowsUpdateEvidence {
+    param([string]$ResultPath, [string]$DeploymentId, [datetime]$StartedAtUtc, [switch]$RequireTerminal)
+    try {
+        $record = Get-Content -LiteralPath $ResultPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if ($record.SchemaVersion -ne 2 -or [string]$record.DeploymentId -ne $DeploymentId -or
+            $record.Phase -ne 'LastWithinSetupComplete' -or -not $record.StartedAtUtc -or
+            ([datetime]$record.StartedAtUtc).ToUniversalTime() -lt $StartedAtUtc.ToUniversalTime()) { return $null }
+        if ($RequireTerminal -and ($record.Status -notin @('Succeeded','Deferred','Failed') -or
+            -not $record.CompletedAtUtc -or
+            ([datetime]$record.CompletedAtUtc).ToUniversalTime() -lt ([datetime]$record.StartedAtUtc).ToUniversalTime())) { return $null }
+        return $record
+    }
+    catch { return $null }
+}
+
+function Get-RunnerWindowsUpdateProgress {
+    param($Record)
+    if (-not $Record) { return @{ Phase='WaitingForEvidence' } }
+    $phase = if ($Record.Status -in @('Succeeded','Deferred','Failed')) { 'AwaitingWorkerExit' }
+        elseif ($null -eq $Record.SearchResultCode) { 'Searching' }
+        elseif (@($Record.Items | Where-Object Status -eq 'Downloading').Count -gt 0) { 'Downloading' }
+        elseif (@($Record.Items | Where-Object Status -in @('Installing','Downloaded','Installed')).Count -gt 0) { 'Installing' }
+        else { 'Selecting' }
+    return @{ Phase=$phase; FoundCount=$Record.FoundCount; SelectedCount=$Record.SelectedCount; InstalledCount=$Record.InstalledCount }
+}
+
+function Wait-RunnerWindowsUpdateProcess {
+    param($Process, [string]$ResultPath, [string]$DeploymentId, [datetime]$StartedAtUtc, [string]$LogPath)
+    try {
+        Write-RunnerLog -LogPath $LogPath -Event 'WindowsUpdateWorkerStarted' -Message 'Waiting for the Windows Update worker.' -Data @{ Id='WindowsUpdate'; ProcessId=$Process.Id; ResultPath=$ResultPath }
+    }
+    catch { } # Diagnostics must not interrupt servicing.
+    while (-not $Process.WaitForExit(15000)) {
+        $record = Read-RunnerWindowsUpdateEvidence -ResultPath $ResultPath -DeploymentId $DeploymentId -StartedAtUtc $StartedAtUtc
+        $data = Get-RunnerWindowsUpdateProgress -Record $record
+        $data.Id = 'WindowsUpdate'
+        $data.ProcessId = $Process.Id
+        $data.ElapsedSeconds = [math]::Round(([datetime]::UtcNow - $StartedAtUtc.ToUniversalTime()).TotalSeconds)
+        try { Write-RunnerLog -LogPath $LogPath -Event 'WindowsUpdateProgress' -Message 'Windows Update worker is still running.' -Data $data }
+        catch { } # Log/report access is best effort; never kill active WUA work.
+    }
+    if ($null -eq $Process.ExitCode) { throw 'Windows Update worker exited without a readable exit code.' }
+    return [int]$Process.ExitCode
+}
+
 function Start-RunnerCleanup {
     param(
         [Parameter(Mandatory)]
@@ -363,15 +408,13 @@ function Write-RunnerResult {
         if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) {
             Remove-Item -LiteralPath $temporaryPath -Force -ErrorAction SilentlyContinue
         }
-        if ($Status -ne 'Running') {
-            try {
-                . (Join-Path $PSScriptRoot 'OSDStageDeliveryReport.ps1')
-                Write-OSDStageDeliveryReport -Result ([pscustomobject]$record) -Manifest $manifest -Directory $directory -Phase 'SetupComplete'
-            }
-            catch {
-                try { Write-RunnerLog -LogPath $logPath -Event 'DeliveryReportFailed' -Level Warning -Message 'Delivery report could not be generated; deployment status is unchanged.' }
-                catch { try { Write-Warning 'OSDStage delivery report could not be generated. Deployment status is unchanged.' } catch { } }
-            }
+        try {
+            . (Join-Path $PSScriptRoot 'OSDStageDeliveryReport.ps1')
+            Write-OSDStageDeliveryReport -Result ([pscustomobject]$record) -Manifest $manifest -Directory $directory -Phase 'SetupComplete'
+        }
+        catch {
+            try { Write-RunnerLog -LogPath $logPath -Event 'DeliveryReportFailed' -Level Warning -Message 'Delivery report could not be generated; deployment status is unchanged.' }
+            catch { try { Write-Warning 'OSDStage delivery report could not be generated. Deployment status is unchanged.' } catch { } }
         }
     }
 }
@@ -442,7 +485,7 @@ try {
             Write-RunnerLog -LogPath $logPath -Event 'PreInstallResultReadFailed' -Level Warning -Message $_.Exception.Message -Data @{ Path=$preInstallResultPath }
         }
     }
-    Write-RunnerLog -LogPath $logPath -Event 'InstallStart' -Message 'OSDStage Runner started.' -Data @{ StagedPath = $StagedPath }
+    Write-RunnerLog -LogPath $logPath -Event 'InstallStart' -Message 'OSDStage Runner started.' -Data @{ StagedPath=$StagedPath; ProcessId=$PID; PowerShellVersion=$PSVersionTable.PSVersion.ToString() }
 
     $apps = if ($manifest.PSObject.Properties.Name -contains 'Packages') { @($manifest.Packages) } else { @() }
     if ($Name) { $apps = @($apps | Where-Object { $_.Id -in $Name }) }
@@ -621,6 +664,9 @@ try {
         }
     }
 
+    if ($preInstallResult -and [string]$preInstallResult.Status -eq 'Running') {
+        throw (New-RunnerFailureException -Message 'PreInstall has no confirmed terminal outcome. Runner will not start the installation queue.' -FailureType 'PreInstallFailed' -Fatal)
+    }
     if ($preInstallResult -and [string]$preInstallResult.Status -eq 'Failed') {
         $failedPreInstallApp = @($preInstallResult.Packages | Where-Object { [string]$_.Status -eq 'Failed' } | Select-Object -First 1)
         $message = if ($preInstallResult.Error) {
@@ -980,15 +1026,23 @@ try {
                 $updateConfig=Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ([string]$updateConfig.DeploymentId -ne [string]$manifest.DeploymentId) { throw 'Windows Update configuration belongs to another deployment.' }
                 Write-RunnerLog -LogPath $logPath -Event 'BuiltInScriptStart' -Message 'Running the final Windows Update pass.' -Data @{ Id=$app.Id }
-                $process = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $scriptFile),'-ConfigPath',('"{0}"' -f $configFile)) -WorkingDirectory $root -Wait -PassThru
-                if ($process.ExitCode -notin @(0,3010)) {
-                    throw ('Windows Update failed with exit code {0}.' -f $process.ExitCode)
+                $workerStartedAtUtc = [datetime]::UtcNow
+                $updateResultPath = [Environment]::ExpandEnvironmentVariables([string]$updateConfig.ResultPath)
+                $process = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $scriptFile),'-ConfigPath',('"{0}"' -f $configFile)) -WorkingDirectory $root -PassThru
+                try {
+                    # The child owns WUA cancellation and waits for each operation.
+                    # Observe the actual child handle, not unrelated descendants;
+                    # never terminate servicing on a heartbeat or reporting failure.
+                    $updateExitCode = Wait-RunnerWindowsUpdateProcess -Process $process -ResultPath $updateResultPath -DeploymentId $manifest.DeploymentId -StartedAtUtc $workerStartedAtUtc -LogPath $logPath
                 }
-                Write-RunnerLog -LogPath $logPath -Event 'BuiltInScriptComplete' -Message 'Windows Update completed.' -Data @{ Id=$app.Id; ExitCode=$process.ExitCode }
-                $updateConfig=Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
-                $updateReport=Get-Content -LiteralPath ([Environment]::ExpandEnvironmentVariables([string]$updateConfig.ResultPath)) -Raw -Encoding UTF8 | ConvertFrom-Json
-                if ([string]$updateReport.DeploymentId -ne [string]$manifest.DeploymentId -or [string]$updateReport.Status -notin @('Succeeded','Deferred')) { throw 'Windows Update result is missing, failed or belongs to another deployment.' }
-                [pscustomobject]@{ ExitCode=$process.ExitCode; Integrity='Sha256Validated'; RebootRequired=[bool]$updateReport.RebootRequired; WindowsUpdateStatus=[string]$updateReport.Status; WindowsUpdateOutcome=[string]$updateReport.Outcome; WindowsUpdateResultPath=[string]$updateConfig.ResultPath }
+                finally { $process.Dispose() }
+                if ($updateExitCode -notin @(0,3010)) {
+                    throw ('Windows Update failed with exit code {0}.' -f $updateExitCode)
+                }
+                $updateReport = Read-RunnerWindowsUpdateEvidence -ResultPath $updateResultPath -DeploymentId $manifest.DeploymentId -StartedAtUtc $workerStartedAtUtc -RequireTerminal
+                if (-not $updateReport -or [string]$updateReport.Status -notin @('Succeeded','Deferred')) { throw 'Windows Update result is missing, failed, stale or belongs to another deployment.' }
+                Write-RunnerLog -LogPath $logPath -Event 'BuiltInScriptComplete' -Message 'Windows Update completed.' -Data @{ Id=$app.Id; ExitCode=$updateExitCode; InstalledCount=$updateReport.InstalledCount; SelectedCount=$updateReport.SelectedCount; RebootRequired=$updateReport.RebootRequired }
+                [pscustomobject]@{ ExitCode=$updateExitCode; Integrity='Sha256Validated'; RebootRequired=[bool]$updateReport.RebootRequired; WindowsUpdateStatus=[string]$updateReport.Status; WindowsUpdateOutcome=[string]$updateReport.Outcome; WindowsUpdateResultPath=[string]$updateConfig.ResultPath }
             }
             'DefaultAssociationScript' {
                 $root = Join-Path $StagedPath 'BuiltIn\DefaultAssociations'

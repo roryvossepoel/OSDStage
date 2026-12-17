@@ -1,19 +1,16 @@
-# Windows Update (experimental)
+# Windows Update
 
 [Documentation](README.md) · [Investigation and acceptance #109](https://github.com/roryvossepoel/OSDStage/issues/109)
 
-Windows Update staging is included from **1.0.0-rc3**. RC4 also attempts the final
-update pass after an earlier individual package fails or is skipped.
+Windows Update staging is included in stable **1.0.0**. It was introduced in RC3; RC4 added the final update attempt after an earlier individual package failed or was skipped.
 See [release availability](release-status.md) for the exact package and publication links.
 Published RC4 [Gallery acceptance on Dell and Surface](rc4-gallery-acceptance.md)
 passed on 3 November 2026. Both x64 devices completed the final Windows Update
 pass; the maintainer subsequently confirmed normal OOBE and first sign-in, with
 Autopilot/Intune proceeding normally where applicable. That operator confirmation
-is separate from the OSDStage execution reports. Monthly cumulative Windows/.NET
-servicing, cancellation and other hardware/architecture variants retain their
-explicit field-coverage limits.
+is separate from the OSDStage execution reports. The later x64 source-build acceptance records include Windows cumulative servicing and post-restart BIOS evidence. Separate .NET cumulative servicing, cancellation and other hardware/architecture variants retain explicit field-coverage limits. See [release availability](release-status.md#acceptance-and-limits).
 
-For a current deployment, use the [published release candidate](release-status.md).
+For a current deployment, use the [stable release](release-status.md).
 The [pinned source procedure](windows-update-acceptance.md) is retained to reproduce
 the earlier development test.
 
@@ -42,7 +39,11 @@ Add-OSDStageWindowsUpdate
 Add-OSDStageWindowsUpdate -IncludeDrivers
 # Or include only these WUA driver classes:
 Add-OSDStageWindowsUpdate -IncludeDrivers -DriverClass Networking,Sound,Video
+# Or exclude only explicitly named WUA classes (1.0.1):
+Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware
 ```
+
+The deployment Builder blocks `-ExcludeDriverClass` with a pinned Gallery version older than 1.0.1 and checks that the imported module exposes the parameter before staging. For source-build testing, choose the local 1.0.1 manifest.
 
 These are alternatives, not multiple update passes. Staging never updates the WinPE or
 preparation computer. Full Windows 11 25H2+ and native 64-bit SYSTEM are required
@@ -83,7 +84,7 @@ $result | Format-List Status, Outcome, InstalledCount, RebootRequired, RebootReq
 $result.Items | Format-Table Title, DriverClass, Status, InstallResultCode -Wrap
 ```
 
-Both invocations accept `-DriverClass Networking,Sound,Video` to narrow driver
+Both invocations and the read-only selection diagnostic accept `-DriverClass Networking,Sound,Video` or `-ExcludeDriverClass Firmware` to narrow driver
 selection. Use the same filter for scan and installation. Reports and adjacent
 logs use unique paths under `%ProgramData%\OSDStage\Tests`; deployment results
 are preserved. The phase is `ManualOobeTest`, distinct from SetupComplete. The
@@ -92,7 +93,7 @@ restart. Firmware installation can take effect at a later restart.
 
 ## Selection policy
 
-`QualityAndDriversV5` uses the following rules:
+`QualityAndDriversV5` (existing modes) and `QualityAndDriversV6` (when exclusions are active) use the following rules:
 
 | Candidate | Behavior |
 | --- | --- |
@@ -102,12 +103,16 @@ restart. Firmware installation can take effect at a later restart.
 | Drivers without `-IncludeDrivers` | Excluded |
 | Drivers with `-IncludeDrivers` | All WUA classes eligible, including Firmware, System, Extension and OtherHardware; no hardware-prefix allowlist |
 | Drivers with an explicit `-DriverClass` list | Only exact WUA class-name matches are eligible (case-insensitive); no wildcard or title inference |
+| Drivers with an explicit `-ExcludeDriverClass` list | Exact WUA class-name matches are skipped (case-insensitive, including members of bundles); other eligible classes, including future classes, remain eligible |
 | Missing driver class/classification, unreadable bundles or unknown installation behavior | Skipped with a recorded reason |
 
-`-DriverClass` requires `-IncludeDrivers`. These are WUA classes, not INF setup
+Both filters require `-IncludeDrivers`, are mutually exclusive and require nonempty exact names. These are WUA classes, not INF setup
 classes: for example, WUA may report chipset, Bluetooth or HID drivers as
-`OtherHardware`. Inspect the scan before choosing a list. An explicit list is
-an inclusion filter, not a separate exclusion parameter.
+`OtherHardware`. Inspect the scan before choosing a list. An exclusion is not a
+closed list of allowed classes. Excluding Firmware does not guarantee that another
+driver lacks embedded firmware logic. Scan and installation share selection logic; results
+record `DriverClassMode`, the filter, policy identity and `DriverClassExcluded` for direct
+matching candidates. The new exclusion mode still requires physical acceptance before release.
 
 Driver opt-in permits optional and nonautomatic driver offers; neither
 `IsAssigned` nor `AutoSelectOnWebSites` is used to reject them. Raw flags remain

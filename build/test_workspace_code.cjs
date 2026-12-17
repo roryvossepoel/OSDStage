@@ -65,6 +65,83 @@ test('both deployment generators include inline Wi-Fi credentials only in the st
  assert.match(evaluate('WorkspaceCode.build(Deployment.storageProject(wifiFixture))').issues.join(' '),/8–63 printable ASCII/);
  assert.equal(wifi.files.length,0);
 });
+test('complete x64 deployment rejects incompatible saved installer selections without changing them',()=>{
+ for(const id of ['7Zip','MicrosoftTeams','VisualCRedist','DotNetStandaloneRuntime','DotNetDesktopRuntime']){
+  context.archFixture={base:{},parts:{apps:evaluate('BuilderScopes.appState({selected:['+JSON.stringify(id)+']})')}};
+  for(const arch of ['x64','x86','arm64']){
+   context.archFixture.parts.apps.appOptions[id].architecture=arch;
+   const built=evaluate('WorkspaceCode.build(archFixture)');
+   if(arch==='arm64'){
+    assert.equal(built.code,'',id);
+    assert.match(built.issues.join(' '),/ARM64 is not compatible with this x64 deployment/);
+    assert.equal(context.archFixture.parts.apps.appOptions[id].architecture,'arm64');
+   }else{
+    assert.deepEqual(Array.from(built.issues),[],id+' '+arch);
+    assert(built.code.includes('Add-OSDStage'),id);
+    if(arch==='x86')assert.match(built.code,/-Architecture 'x86'/);
+   }
+  }
+ }
+ context.archFixture={base:{},parts:{apps:evaluate("BuilderScopes.appState({selected:['VisualCRedist'],appOptions:{VisualCRedist:{architecture:'x86+x64+arm64'}}})")}};
+ const mixed=evaluate('WorkspaceCode.build(archFixture)');
+ assert.equal(mixed.code,'');
+ assert.match(mixed.issues.join(' '),/ARM64 is not compatible/);
+ context.archFixture.parts.apps.appOptions.VisualCRedist.architecture='x86+x64';
+ const native=evaluate('WorkspaceCode.build(archFixture)');
+ assert.deepEqual(Array.from(native.issues),[]);
+ assert.match(native.code,/-Architecture 'x86'/);
+ // The architecture contract of standalone cmdlet snippets remains unchanged.
+ context.archFixture.parts.apps.appOptions.VisualCRedist.architecture='arm64';
+ assert.match(evaluate("BuilderScopes.appCode(archFixture.parts.apps,APPS,'stage')"),/-Architecture 'arm64'/);
+});
 const out=path.join(root,'dist','workspace-code-tests');
 fs.mkdirSync(out,{recursive:true});
 for(const [name,code] of [['office.ps1',result.code],['mixed.ps1',mixed.code],['long.ps1',long],['wifi.ps1',wifi.code]])if(code)fs.writeFileSync(path.join(out,name),'\ufeff'+code);
+const featureParts={startmenu:{startMode:'pins',startPins:[],startApplyMode:'recurring'},updates:{drivers:true,driverClassMode:'exclude',driverClasses:'Firmware',scanOnly:true}};
+context.featureProject={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:featureParts};
+test('new module parameters cannot be exported with a pinned incompatible Gallery version',()=>{
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const incompatible=evaluate(build+'(featureProject)');
+  assert.equal(incompatible.code,'');
+  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.0\.1 or later/);
+ }
+ // Existing defaults and inclusion filters continue to work with 1.0.0.
+ context.legacyProject={base:context.featureProject.base,parts:{startmenu:{startMode:'pins',startPins:[]},updates:{drivers:true,driverClassMode:'include',driverClasses:'Sound'}}};
+ assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(legacyProject)').issues),[]);
+ assert.doesNotMatch(evaluate('WorkspaceCode.build(legacyProject)').code,/Verify module compatibility|ContainsKey\('ApplyOnce'\)|ContainsKey\('ExcludeDriverClass'\)/);
+});
+test('both deployment exporters guard the actual imported module before staging preview-only features',()=>{
+ for(const base of [{moduleSource:'gallery',moduleVersion:'current'},{moduleSource:'gallery',moduleVersion:'1.0.1-preview1'},{moduleSource:'gallery',moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+  context.compatibleProject={base,parts:context.featureProject.parts};
+  for(const build of ['Deployment.build','WorkspaceCode.build']){
+   const got=evaluate(build+'(compatibleProject)');
+   assert.deepEqual(Array.from(got.issues),[]);
+   const first=got.code.indexOf("ContainsKey('ApplyOnce')");
+   const second=got.code.indexOf("ContainsKey('ExcludeDriverClass')");
+   assert(first>got.code.indexOf('Import-Module'));
+   assert(second>got.code.indexOf('Import-Module'));
+   assert(first<got.code.indexOf('Set-OSDStageConfiguration'));
+   assert(second<got.code.indexOf('Set-OSDStageConfiguration'));
+   assert.match(got.code,/-ApplyOnce:\$false/);
+   assert.match(got.code,/-ExcludeDriverClass @\('Firmware'\)/);
+   assert.match(got.code,/Get-Command -Name 'OSDStage\\Add-OSDStageStartPins'/);
+  }
+  const fixture=evaluate('WorkspaceCode.build(compatibleProject)').code;
+  fs.writeFileSync(path.join(out,'module-compatibility.ps1'),'\ufeff'+fixture);
+ }
+});
+test('explicit external Start mode requires a compatible module even when applying once',()=>{
+ context.externalStart={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:{startmenu:{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'once'}}};
+ assert.match(evaluate('WorkspaceCode.build(externalStart)').issues.join(' '),/require OSDStage 1\.0\.1/);
+ context.externalStart.parts.startmenu.startApplyMode='auto';
+ assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(externalStart)').issues),[]);
+});
+test('the full legacy script generator also checks feature compatibility before staging',()=>{
+ const settings={...context.featureProject.parts.startmenu,...context.featureProject.parts.updates,startEnabled:true,updates:true,moduleVersion:'1.0.0'};
+ context.legacySettings=settings;
+ assert.throws(()=>evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")'),/require OSDStage 1\.0\.1/);
+ context.legacySettings.moduleVersion='1.0.1';
+ const script=evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")');
+ assert(script.indexOf("ContainsKey('ApplyOnce')")<script.indexOf('Set-OSDStageConfiguration'));
+ assert(script.indexOf("ContainsKey('ExcludeDriverClass')")<script.indexOf('Set-OSDStageConfiguration'));
+});
