@@ -312,7 +312,11 @@ const Workspace = (() => {
     $('foundation-repository-state').classList.toggle('is-connected',connected);
     $('foundation-catalog-icon').innerHTML=catalogIcon(connected?'ok':'catalog');
     $('foundation-catalog-icon').classList.toggle('workspace-ok',connected);
-    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Already have a repository? Connect your published catalog.json.';
+    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Add your own applications, scripts, fonts, certificates and drivers alongside the built-in content.';
+    $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
+    $('catalog-primary-detail').textContent=connected?'Your catalog is connected. All built-in components remain available alongside your catalog packages.':'Access built-in applications, Windows updates and device configuration without connecting your own catalog.';
+    $('repository-continue').textContent=connected?'Continue to Components':'Continue without a custom catalog';
+    $('catalog-optional').hidden=connected;
     for(const id of ['foundation-connect','catalog-connect']){
       const button=$(id);
       button.textContent=connected?'Disconnect catalog':'Connect catalog';

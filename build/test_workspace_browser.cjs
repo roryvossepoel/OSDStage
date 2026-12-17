@@ -833,18 +833,20 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#cart-foundation').textContent(),'Configured');
     assert.equal(await page.locator('#project-aside').isVisible(),true);
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
-    assert.equal(await page.locator('#repository-step').textContent(),'2 Your catalog');
-    assert.equal(await page.locator('#repository-continue').textContent(),'Next: Components');
-    assert.equal(await page.locator('#catalog-intro').textContent(),'A custom catalog is entirely optional. You can use all built-in applications and Windows settings without connecting your own catalog. Simply continue to the next step.');
+    assert.equal(await page.locator('#repository-step').textContent(),'2 Content sources');
+    assert.equal(await page.locator('#repository-continue').textContent(),'Continue without a custom catalog');
+    assert.equal(await page.locator('#catalog-intro').textContent(),'Choose built-in content or extend your deployment with your own catalog.');
+    assert.equal(await page.locator('#catalog-primary-title').textContent(),'Use built-in content');
+    assert.equal(await page.locator('#catalog-optional').isVisible(),true);
     assert.equal(await page.locator('#workspace-repository').getByText('No catalog required',{exact:true}).count(),0);
     const guide=page.locator('#catalog-build-guide');
     assert.equal(await guide.isVisible(),true);
     assert.equal(await guide.getByRole('link',{name:'Build your own repository',exact:true}).getAttribute('href'),docsBase+'Examples/Build-Repository-Package.md');
     const order=await page.locator('#workspace-repository').evaluate(el=>{
-      const intro=el.querySelector('#catalog-intro').getBoundingClientRect(),guide=el.querySelector('#catalog-build-guide').getBoundingClientRect(),connect=el.querySelector('.workspace-catalog-options').getBoundingClientRect(),next=el.querySelector('.workspace-next').getBoundingClientRect();
-      return {introBottom:intro.bottom,guideTop:guide.top,guideBottom:guide.bottom,connectTop:connect.top,connectBottom:connect.bottom,nextTop:next.top};
+      const intro=el.querySelector('#catalog-intro').getBoundingClientRect(),primary=el.querySelector('#catalog-primary-card').getBoundingClientRect(),cta=el.querySelector('#repository-continue').getBoundingClientRect(),connect=el.querySelector('.workspace-catalog-options').getBoundingClientRect(),next=el.querySelector('.workspace-next').getBoundingClientRect();
+      return {introBottom:intro.bottom,primaryTop:primary.top,primaryBottom:primary.bottom,ctaTop:cta.top,ctaBottom:cta.bottom,connectTop:connect.top,connectBottom:connect.bottom,nextTop:next.top};
     });
-    assert(order.introBottom<order.guideTop&&order.guideBottom<order.connectTop&&order.connectBottom<order.nextTop,JSON.stringify(order));
+    assert(order.introBottom<order.primaryTop&&order.ctaTop>order.primaryTop&&order.ctaBottom<order.primaryBottom&&order.primaryBottom<order.connectTop&&order.connectBottom<order.nextTop,JSON.stringify(order));
     assert.equal(await page.locator('#workspace-repository .workspace-next').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
     assert.equal(await page.locator('#foundation-catalog').textContent(),'Connect your own catalog');
     const headingStyle=sel=>page.locator(sel).evaluate(el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing];});
@@ -1994,7 +1996,9 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await page.locator('#cart-repository').textContent(),'2 packages available');
       assert.equal(await connect.textContent(),'Disconnect catalog');
       assert.equal(await page.locator('#workspace-url').isVisible(),false);
-      assert.equal(await page.locator('#repository-continue').textContent(),'Next: Components');
+      assert.equal(await page.locator('#repository-continue').textContent(),'Continue to Components');
+      assert.equal(await page.locator('#catalog-primary-title').textContent(),'Use built-in and custom content');
+      assert.equal(await page.locator('#catalog-optional').isVisible(),false);
     };
     // Technical help uses the Foundation popover, including inside the dialog.
     await page.setViewportSize({width:390,height:844});
@@ -2022,6 +2026,8 @@ const server=http.createServer(async(req,res)=>{
     // With no own packages selected, disconnect immediately, without a modal.
     await connect.click();
     assert.equal(await guide.isVisible(),true);
+    assert.equal(await page.locator('#repository-continue').textContent(),'Continue without a custom catalog');
+    assert.equal(await page.locator('#catalog-optional').isVisible(),true);
     assert.equal(await connect.textContent(),'Connect catalog');
     assert.equal(await page.locator('#workspace-disconnect-confirm').isVisible(),false);
     assert.equal(await page.locator('#cart-repository').textContent(),'Built-in only');
