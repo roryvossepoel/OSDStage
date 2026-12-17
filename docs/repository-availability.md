@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Online staging](../Examples/WinPE-Online.md)
 
-Available in current development; this command is not in the published RC4 package.
+Included in stable OSDStage 1.0.0. This command was not included in the published RC4 package. See [release availability](release-status.md).
 
 For a launcher, use [Stage-OSDStage.ps1](../Examples/Stage-OSDStage.ps1) with
 `-RepositoryApp` and `-CatalogUri`. It automatically runs this check before its
@@ -13,7 +13,7 @@ The direct API below is for custom runners.
 
 Run `Test-OSDStageRepositoryAvailability` **before the first Add command**, including built-in Add commands. It checks all requested repository IDs and declared aliases, selected package manifests and host-compatible architecture. It does not download installers, refresh cache, stage content or alter SetupComplete.
 
-In a WinPE launcher after OSDCloud, import the tested development module and use the same repository selection for both checks and staging:
+In a WinPE launcher after OSDCloud, import the stable module (or a pinned test build) and use the same repository selection for both checks and staging:
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -46,4 +46,4 @@ catalog transport and staging commands are isolated fixtures. A missing final
 of the five built-ins or repository staging runs, and preserve the target file
 hashes, including existing SetupComplete and deployment manifests. Further cases
 cover online metadata, valid offline cache, corrupted cache and cached-only mode.
-Physical WinPE acceptance remains necessary before release.
+The isolated tests do not establish physical acceptance for every repository, device or architecture. See [release availability](release-status.md) for the recorded acceptance and remaining limits.

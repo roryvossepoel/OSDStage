@@ -65,6 +65,35 @@ test('both deployment generators include inline Wi-Fi credentials only in the st
  assert.match(evaluate('WorkspaceCode.build(Deployment.storageProject(wifiFixture))').issues.join(' '),/8–63 printable ASCII/);
  assert.equal(wifi.files.length,0);
 });
+test('complete x64 deployment rejects incompatible saved installer selections without changing them',()=>{
+ for(const id of ['7Zip','MicrosoftTeams','VisualCRedist','DotNetStandaloneRuntime','DotNetDesktopRuntime']){
+  context.archFixture={base:{},parts:{apps:evaluate('BuilderScopes.appState({selected:['+JSON.stringify(id)+']})')}};
+  for(const arch of ['x64','x86','arm64']){
+   context.archFixture.parts.apps.appOptions[id].architecture=arch;
+   const built=evaluate('WorkspaceCode.build(archFixture)');
+   if(arch==='arm64'){
+    assert.equal(built.code,'',id);
+    assert.match(built.issues.join(' '),/ARM64 is not compatible with this x64 deployment/);
+    assert.equal(context.archFixture.parts.apps.appOptions[id].architecture,'arm64');
+   }else{
+    assert.deepEqual(Array.from(built.issues),[],id+' '+arch);
+    assert(built.code.includes('Add-OSDStage'),id);
+    if(arch==='x86')assert.match(built.code,/-Architecture 'x86'/);
+   }
+  }
+ }
+ context.archFixture={base:{},parts:{apps:evaluate("BuilderScopes.appState({selected:['VisualCRedist'],appOptions:{VisualCRedist:{architecture:'x86+x64+arm64'}}})")}};
+ const mixed=evaluate('WorkspaceCode.build(archFixture)');
+ assert.equal(mixed.code,'');
+ assert.match(mixed.issues.join(' '),/ARM64 is not compatible/);
+ context.archFixture.parts.apps.appOptions.VisualCRedist.architecture='x86+x64';
+ const native=evaluate('WorkspaceCode.build(archFixture)');
+ assert.deepEqual(Array.from(native.issues),[]);
+ assert.match(native.code,/-Architecture 'x86'/);
+ // The architecture contract of standalone cmdlet snippets remains unchanged.
+ context.archFixture.parts.apps.appOptions.VisualCRedist.architecture='arm64';
+ assert.match(evaluate("BuilderScopes.appCode(archFixture.parts.apps,APPS,'stage')"),/-Architecture 'arm64'/);
+});
 const out=path.join(root,'dist','workspace-code-tests');
 fs.mkdirSync(out,{recursive:true});
 for(const [name,code] of [['office.ps1',result.code],['mixed.ps1',mixed.code],['long.ps1',long],['wifi.ps1',wifi.code]])if(code)fs.writeFileSync(path.join(out,name),'\ufeff'+code);

@@ -1,19 +1,16 @@
-# Windows Update (experimental)
+# Windows Update
 
 [Documentation](README.md) · [Investigation and acceptance #109](https://github.com/roryvossepoel/OSDStage/issues/109)
 
-Windows Update staging is included from **1.0.0-rc3**. RC4 also attempts the final
-update pass after an earlier individual package fails or is skipped.
+Windows Update staging is included in stable **1.0.0**. It was introduced in RC3; RC4 added the final update attempt after an earlier individual package failed or was skipped.
 See [release availability](release-status.md) for the exact package and publication links.
 Published RC4 [Gallery acceptance on Dell and Surface](rc4-gallery-acceptance.md)
 passed on 3 November 2026. Both x64 devices completed the final Windows Update
 pass; the maintainer subsequently confirmed normal OOBE and first sign-in, with
 Autopilot/Intune proceeding normally where applicable. That operator confirmation
-is separate from the OSDStage execution reports. Monthly cumulative Windows/.NET
-servicing, cancellation and other hardware/architecture variants retain their
-explicit field-coverage limits.
+is separate from the OSDStage execution reports. The later x64 source-build acceptance records include Windows cumulative servicing and post-restart BIOS evidence. Separate .NET cumulative servicing, cancellation and other hardware/architecture variants retain explicit field-coverage limits. See [release availability](release-status.md#acceptance-and-limits).
 
-For a current deployment, use the [published release candidate](release-status.md).
+For a current deployment, use the [stable release](release-status.md).
 The [pinned source procedure](windows-update-acceptance.md) is retained to reproduce
 the earlier development test.
 

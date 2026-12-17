@@ -17,7 +17,7 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
      delete project.parts.apps;
    }
    const unknown = s.selected.filter(id=>!APPS.some(a=>a.Id===id));
-   const errors = chosen ? S.validateApps(project.parts.apps, APPS) : [];
+   const errors = chosen ? S.validateApps(project.parts.apps, APPS, 'x64') : [];
    $('app-errors').innerHTML = errors.map(e => '<p class="validation">'+esc(e.message)+'</p>').join('');
    for (const id of unknown) {
      const button = document.createElement('button');
@@ -100,7 +100,7 @@ const descriptions={Microsoft365Apps:'Office applications',MicrosoftTeams:'Work 
    const icon=$('dialog-app-icon'); icon.hidden=!builtin;
    if (builtin) {
      icon.src=item.IconData;
-     activeApp.options=editAppOptions(item,s,validateDialog);
+     activeApp.options=editAppOptions(item,s,validateDialog,'x64');
    } else {
      const lines=[['Package ID',item.id],['Version',item.version],['Architecture',item.architecture]];
      $('appsettings').innerHTML='<p>Installation settings come from your repository package.</p><dl class="repo-details">'+
