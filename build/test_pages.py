@@ -1,3 +1,4 @@
+import re
 from html.parser import HTMLParser
 import hashlib
 import json
@@ -198,7 +199,10 @@ class PagesTests(unittest.TestCase):
         start=(OUT/'get-started.html').read_text()
         guide=(OUT/'guides.html').read_text()
         faq=(OUT/'faq.html').read_text()
-        self.assertIn('Target PC in WinPE',start)
+        self.assertIn('target PC in WinPE',start)
+        self.assertIn('Three steps. One normal deployment.',start)
+        self.assertNotIn('Step 4',start)
+        self.assertNotIn('Step 5',start)
         self.assertIn('module is not installed or imported',start)
         self.assertIn('Windows 11 x64',start)
         self.assertEqual(start.count('class="instruction"'),3)

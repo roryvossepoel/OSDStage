@@ -949,20 +949,20 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
 
 /* Documentation-only reading surfaces. Keep the shared intro and report-callout
    metrics unchanged so the Builder landing page remains aligned. */
-.docs-surface{
+:is(.docs-surface,.release-page){
   --doc-ink:#193f34;--doc-muted:#4f6269;--doc-accent:#126854;--doc-card:#fff;
   --doc-panel:#edf5f1;--doc-border:#d8e5df;--doc-code:#f8fbf9;--doc-code-head:#e6f0eb;
   --doc-blue:#075e9a;--doc-purple:#704294;--doc-orange:#85410f;
   --doc-comment:#526a60;--doc-pink:#8f365b;--doc-keyword:#5b43a2;
 }
-html[data-theme="dark"] .docs-surface{
+html[data-theme="dark"] :is(.docs-surface,.release-page){
   --doc-ink:#e0f3ec;--doc-muted:#b1c6c8;--doc-accent:#8cdbc3;--doc-card:#17282d;
   --doc-panel:#203731;--doc-border:#36534f;--doc-code:#142328;--doc-code-head:#203731;
   --doc-blue:#82c8ff;--doc-purple:#d7b2fc;--doc-orange:#ffd09a;
   --doc-comment:#aac6bb;--doc-pink:#f2a9ce;--doc-keyword:#d3befd;
 }
 @media(prefers-color-scheme:dark){
-  html:not([data-theme]) .docs-surface{
+  html:not([data-theme]) :is(.docs-surface,.release-page){
     --doc-ink:#e0f3ec;--doc-muted:#b1c6c8;--doc-accent:#8cdbc3;--doc-card:#17282d;
     --doc-panel:#203731;--doc-border:#36534f;--doc-code:#142328;--doc-code-head:#203731;
     --doc-blue:#82c8ff;--doc-purple:#d7b2fc;--doc-orange:#ffd09a;
@@ -1110,13 +1110,13 @@ html[data-theme="dark"] .docs-surface .guide-list .guide[open]{background:var(--
 
 /* Quick start documentation: anchored steps, one reading column, compact examples. */
 .quickstart-page{
-  --quickstart-code-base:#f8fafb;--quickstart-code-head:#eef2f4;--quickstart-code-stripe:#f0f4f6
+  --quickstart-code-base:#f8fafb;--quickstart-code-head:#eef2f4;--quickstart-code-stripe:#f5f7f8
 }
 html[data-theme="dark"] .quickstart-page{
-  --quickstart-code-base:#142328;--quickstart-code-head:#203039;--quickstart-code-stripe:#1b2c33
+  --quickstart-code-base:#142328;--quickstart-code-head:#203039;--quickstart-code-stripe:#19282e
 }
 @media(prefers-color-scheme:dark){html:not([data-theme]) .quickstart-page{
-  --quickstart-code-base:#142328;--quickstart-code-head:#203039;--quickstart-code-stripe:#1b2c33
+  --quickstart-code-base:#142328;--quickstart-code-head:#203039;--quickstart-code-stripe:#19282e
 }}
 .quickstart-page main .page-intro{padding:44px 0 32px}
 .quickstart-page main .page-intro h1{font-size:clamp(2rem,3vw,2.7rem);line-height:1.13}
@@ -1214,12 +1214,28 @@ html[data-theme="dark"] .quickstart-page{
 .quickstart-page .code-block .copy-code{font-size:.8125rem;padding:5px 12px;min-height:44px}
 .quickstart-page .code-block pre{font-size:.875rem;line-height:1.65;padding:12px 0}
 .quickstart-page .code-block pre:not(:has(.numbered-code)){padding-inline:12px}
-.quickstart-page .numbered-code{display:grid;min-width:max-content;counter-reset:source-line}
-.quickstart-page .code-line{display:grid;grid-template-columns:2.7rem minmax(0,1fr);counter-increment:source-line;min-height:1.65em}
+/* Every PowerShell example uses the same numbered, syntax-highlighted rows. */
+.numbered-code{display:grid;min-width:max-content;counter-reset:source-line}
+.code-line{display:grid;grid-template-columns:2.7rem minmax(0,1fr);counter-increment:source-line;min-height:1.65em}
+.code-line:nth-child(even){background:color-mix(in srgb,currentColor 3%,transparent)}
+.code-line::before{content:counter(source-line);text-align:right;padding-right:10px;border-right:1px solid color-mix(in srgb,currentColor 13%,transparent);color:inherit;opacity:.72;user-select:none;font-variant-numeric:tabular-nums}
+.code-line-source{padding:0 12px;white-space:pre}
+:is(.code-block,.preview-code) pre:has(.numbered-code){padding-inline:0;overflow-x:auto}
+.docs-surface .code-line::before{color:var(--doc-muted);opacity:1;border-color:var(--doc-border)}
+.docs-surface .code-block .ps-value{color:var(--doc-accent)}
 .quickstart-page .code-line:nth-child(even){background:var(--quickstart-code-stripe)}
-.quickstart-page .code-line::before{content:counter(source-line);text-align:right;padding-right:10px;border-right:1px solid var(--doc-border);color:var(--doc-muted);user-select:none;font-variant-numeric:tabular-nums}
-.quickstart-page .code-line-source{padding:0 12px;white-space:pre}
-.quickstart-page .code-block .ps-value{color:var(--doc-accent)}
+.report-page .report-access-item pre:has(.numbered-code){padding-inline:0;overflow:auto}
+.report-page .code-block .ps-value{color:var(--report-code-operator)}
+.report-page .code-line::before{color:var(--report-muted);border-color:var(--report-border);opacity:1}
+.release-card .release-body pre.release-powershell{padding:12px 0;overflow:auto;white-space:pre;background:var(--doc-code);color:var(--doc-ink)}
+.release-powershell .code-line::before{color:var(--doc-muted);opacity:1;border-color:var(--doc-border)}
+.release-powershell .ps-cmdlet{color:var(--doc-blue);font-weight:650}
+.release-powershell .ps-param{color:var(--doc-purple)}
+.release-powershell .ps-string{color:var(--doc-orange)}
+.release-powershell .ps-comment{color:var(--doc-comment)}
+.release-powershell .ps-variable{color:var(--doc-pink)}
+.release-powershell .ps-keyword{color:var(--doc-keyword)}
+.release-powershell :is(.ps-value,.ps-operator){color:var(--doc-accent)}
 @media(max-width:900px){
   .quickstart-layout{grid-template-columns:minmax(0,1fr);gap:26px;padding-top:22px}
   .quickstart-sidebar{position:static;padding:0}
@@ -1314,4 +1330,29 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 @media(max-width:600px){
   :is(.guides-page,.faq-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro{padding:30px 0 24px}
   .guides-page .documentation-links a{padding:14px 16px;min-height:76px}
+}
+
+/* Calm quick start: three commands-first steps, then normal deployment and results. */
+.quickstart-page main .page-intro .lead{max-width:76ch}
+.quickstart-page .quickstart-context{padding:0;border:0;border-radius:0;background:none;margin:0 0 42px}
+.quickstart-release{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:11px 15px;border-radius:8px;background:var(--doc-panel);border:1px solid var(--doc-border);color:var(--doc-muted);font-size:.875rem;line-height:1.55}
+.quickstart-release strong{color:var(--doc-ink);font-weight:650}
+.quickstart-release-dot{width:7px;height:7px;border-radius:50%;background:var(--doc-accent);flex:none}
+.quickstart-page .quickstart-context p{margin:18px 0 0}
+.quickstart-page .quickstart-context .quickstart-context-foot{font-size:.9375rem;margin-top:8px}
+.quickstart-page main .quickstart-toc a{font-weight:450}
+.quickstart-page main .quickstart-toc a[aria-current="location"]{font-weight:650}
+.quickstart-page main :is(.instruction,.quickstart-next,.quickstart-report) h2{color:var(--ink)}
+.quickstart-page main :is(.instruction p,.quickstart-context p,.quickstart-next p,.quickstart-report p:not(.eyebrow),.quickstart-more p){max-width:78ch;line-height:1.7}
+.quickstart-page :is(.instruction,.quickstart-next,.quickstart-report){padding:40px 0 44px}
+.quickstart-page .instruction:first-child{padding-top:0}
+.quickstart-page .quickstart-section-label .where:only-child::before{content:none}
+.quickstart-page .quickstart-section-label .where:only-child{color:var(--doc-accent);font-weight:650}
+.quickstart-page .quickstart-more{background:none;border:0;border-radius:0;padding:0;margin-top:36px}
+@media(max-width:600px){
+  .quickstart-page .quickstart-context{padding:0;margin-bottom:32px}
+  .quickstart-page :is(.instruction,.quickstart-next,.quickstart-report){padding:28px 0 32px}
+  .quickstart-page .instruction:first-child{padding-top:0}
+  .code-line{grid-template-columns:2.2rem minmax(0,1fr)}
+  .code-line-source{padding:0 8px}
 }

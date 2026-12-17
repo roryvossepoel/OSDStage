@@ -183,7 +183,7 @@ const server=http.createServer(async(req,res)=>{
     // Release notes are sourced from GitHub without treating its text as HTML.
     const releaseApi='https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20';
     await entry.route(releaseApi,route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify([
-      {tag_name:'v1.0.0',name:'OSDStage 1.0.0',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))'},
+      {tag_name:'v1.0.0',name:'OSDStage 1.0.0',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))\n```powershell\nGet-Item -Path C:\\Test\nWrite-Output \'example\'\n```\n```json\n{"name": "Test"}\n```'},
       {tag_name:'v0.9.0-rc',name:'RC fixture',published_at:'2025-12-01T00:00:00Z',prerelease:true,body:'Earlier release'},
       {tag_name:'draft',draft:true}
     ])}));
@@ -198,6 +198,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await entry.locator('.release-version').first().textContent(),'1 January 2026');
     assert(await entry.locator('.release-card-header').evaluateAll(nodes=>nodes.every(el=>el.querySelector('.release-kind').getBoundingClientRect().right<=el.getBoundingClientRect().right+1&&el.querySelector('.release-card-title').getBoundingClientRect().right<=el.querySelector('.release-kind').getBoundingClientRect().left)),'Release status stays to the right of the title');
     assert.equal(await entry.locator('.release-card img').count(),0);
+    assert.equal(await entry.locator('.release-powershell .code-line').count(),2);
+    assert.equal(await entry.locator('.release-powershell .ps-param').count(),1);
+    assert.equal(await entry.locator('.release-body pre:not(.release-powershell) .code-line').count(),0);
     assert.equal(await entry.locator('.release-card a[href^="javascript:"]').count(),0);
     assert.equal(await entry.locator('.release-card').first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.0.0/docs/README.md');
     assert.equal(await entry.locator('.release-card details').first().getAttribute('open'),'');
@@ -273,6 +276,7 @@ const server=http.createServer(async(req,res)=>{
     assert.deepEqual(await heroVisual.locator('.product-preview-option > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Adobe Reader','Windows Update','Start menu','File type associations']);
     assert.deepEqual(await heroVisual.locator('.product-preview-option.selected > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Windows Update']);
     assert.equal(await heroVisual.locator('.product-preview-check').count(),0);
+    assert(await heroVisual.locator('.product-code-line').evaluateAll(nodes=>getComputedStyle(nodes[0]).backgroundColor!==getComputedStyle(nodes[1]).backgroundColor));
     assert.deepEqual(await heroVisual.locator('.product-code-line code').allTextContents(),['Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise','Add-OSDStageMicrosoftCompanyPortal','Add-OSDStageWindowsUpdate -IncludeDrivers']);
     assert.deepEqual(await heroVisual.locator('.product-code-number').allTextContents(),['1','2','3']);
     for(const viewport of [{width:1920,height:1080},{width:1366,height:900},{width:1024,height:768},{width:768,height:900},{width:390,height:844},{width:320,height:680}]){
@@ -552,6 +556,7 @@ const server=http.createServer(async(req,res)=>{
       });
       assert(layout.fits&&layout.clipped.length===0&&layout.copyButtons.every(h=>h>=44),width+' report layout: '+JSON.stringify(layout));
     }
+    assert(await reportPage.locator('.report-access-item pre code').evaluateAll(nodes=>nodes.every(code=>code.classList.contains('numbered-code')&&code.querySelectorAll('.code-line').length===code.textContent.split('\n').length&&getComputedStyle(code.querySelector('.code-line:nth-child(2)')).backgroundColor!==getComputedStyle(code.querySelector('.code-line')).backgroundColor)));
     await reportPage.close();
     // Validate the actual standalone report, not only the website preview card.
     const offline=await browser.newPage({viewport:{width:1366,height:900}});
@@ -603,12 +608,14 @@ const server=http.createServer(async(req,res)=>{
           const links=[...document.querySelectorAll('.quickstart-toc a')];
           const alignment=[...document.querySelectorAll('.instruction')].map(section=>{
             const p=section.querySelector('p').getBoundingClientRect(),code=section.querySelector('.code-block').getBoundingClientRect();
-            return Math.abs(p.x-code.x)<=1&&Math.abs(p.width-code.width)<=1;
+            return Math.abs(p.x-code.x)<=1&&p.width<code.width-20&&p.width<=800;
           });
           return {rail:getComputedStyle(rail).position,railRight:rail.getBoundingClientRect().right,contentLeft:content.getBoundingClientRect().left,
-            accentBorder:getComputedStyle(links.find(a=>a.hasAttribute('aria-current'))).borderLeftWidth,contextGap:parseFloat(getComputedStyle(document.querySelector('.quickstart-context')).marginBottom),stepGap:parseFloat(getComputedStyle(document.querySelector('.instruction:nth-child(2)')).paddingTop),codeGap:parseFloat(getComputedStyle(document.querySelector('.code-block')).marginTop),links:links.length,linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44),aligned:alignment.every(Boolean)};
+            accentBorder:getComputedStyle(links.find(a=>a.hasAttribute('aria-current'))).borderLeftWidth,contextGap:parseFloat(getComputedStyle(document.querySelector('.quickstart-context')).marginBottom),contextBorder:getComputedStyle(document.querySelector('.quickstart-context')).borderTopWidth,stepCount:document.querySelectorAll('.instruction').length,stepGap:parseFloat(getComputedStyle(document.querySelector('.instruction:nth-child(2)')).paddingTop),codeGap:parseFloat(getComputedStyle(document.querySelector('.code-block')).marginTop),links:links.length,linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44),aligned:alignment.every(Boolean)};
         });
-        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets&&layout.aligned&&layout.accentBorder==='0px'&&layout.contextGap>=40&&layout.stepGap>=32&&layout.codeGap>=18,JSON.stringify(layout));
+        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets&&layout.aligned&&layout.accentBorder==='0px'&&layout.contextGap>=40&&layout.contextBorder==='0px'&&layout.stepCount===3&&layout.stepGap>=32&&layout.codeGap>=18,JSON.stringify(layout));
+      }
+      if(docPath==='get-started.html'||docPath==='guides.html'){
         const code=await docsPage.evaluate(async()=>{
           const raw=new DOMParser().parseFromString(await (await fetch(location.href)).text(),'text/html');
           const originals=[...raw.querySelectorAll('.code-block pre code')].map(e=>e.textContent);
@@ -616,11 +623,13 @@ const server=http.createServer(async(req,res)=>{
             unchanged:e.textContent===originals[i],lines:e.querySelectorAll('.code-line').length,
             expected:originals[i].split('\n').length,
             numbered:getComputedStyle(e.querySelector('.code-line'),'::before').content!=='none',
-            striped:getComputedStyle(e.querySelector('.code-line:nth-child(2)')).backgroundColor!==getComputedStyle(e.querySelector('.code-line')).backgroundColor,
+            striped:!e.querySelector('.code-line:nth-child(2)')||getComputedStyle(e.querySelector('.code-line:nth-child(2)')).backgroundColor!==getComputedStyle(e.querySelector('.code-line')).backgroundColor,
             highlighted:e.querySelectorAll('[class^="ps-"]').length>0
           }));
         });
-        assert(code.length>=5&&code.every(x=>x.unchanged&&x.lines===x.expected&&x.numbered&&x.striped&&x.highlighted),JSON.stringify(code));
+        assert(code.length===(docPath==='get-started.html'?5:16)&&code.every(x=>x.unchanged&&x.lines===x.expected&&x.numbered&&x.striped&&x.highlighted),JSON.stringify(code));
+      }
+      if(docPath==='get-started.html'){
         await docsPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(docsPage.url()).origin});
         const expected=await docsPage.locator('.code-block pre code').first().textContent();
         await docsPage.locator('.copy-code').first().click();
@@ -2190,6 +2199,7 @@ const server=http.createServer(async(req,res)=>{
     const metrics=await page.locator('#review-code').evaluate(el=>({whiteSpace:getComputedStyle(el).whiteSpace,heights:[...el.querySelectorAll('.ps-line')].slice(0,5).map(x=>x.getBoundingClientRect().height),gap:el.querySelectorAll('.ps-line')[1].getBoundingClientRect().top-el.querySelectorAll('.ps-line')[0].getBoundingClientRect().top}));
     assert.equal(metrics.whiteSpace,'normal');assert(metrics.gap<30,JSON.stringify(metrics));
     // The preview has one numbered row for every physical script line, including empty lines.
+    assert(await page.locator('#review-code .ps-line').evaluateAll(nodes=>getComputedStyle(nodes[0]).backgroundColor!==getComputedStyle(nodes[1]).backgroundColor));
     const numbered=await page.locator('#review-code').evaluate(el=>[...el.querySelectorAll('.ps-line')].map(row=>({number:Number(row.dataset.line),text:row.querySelector('.ps-text').textContent,height:row.getBoundingClientRect().height,marker:getComputedStyle(row,'::before').content})));
     const generated=await page.evaluate(()=>WorkspaceCode.build(project,appPicker?.catalogRows).code);
     const scriptLines=generated.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n');
