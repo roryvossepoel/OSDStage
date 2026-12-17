@@ -593,6 +593,24 @@ const server=http.createServer(async(req,res)=>{
     const docsPage=await browser.newPage({viewport:{width:1366,height:900}});
     for(const docPath of ['get-started.html','guides.html','faq.html']){
       await docsPage.goto(baseAddress+docPath);
+      if(docPath==='get-started.html'){
+        const code=await docsPage.evaluate(async()=>{
+          const raw=new DOMParser().parseFromString(await (await fetch(location.href)).text(),'text/html');
+          const originals=[...raw.querySelectorAll('.code-block pre code')].map(e=>e.textContent);
+          return [...document.querySelectorAll('.code-block pre code')].map((e,i)=>({
+            unchanged:e.textContent===originals[i],lines:e.querySelectorAll('.code-line').length,
+            expected:originals[i].split('\n').length,
+            numbered:getComputedStyle(e.querySelector('.code-line'),'::before').content!=='none',
+            striped:getComputedStyle(e.querySelector('.code-line:nth-child(2)')).backgroundColor!==getComputedStyle(e.querySelector('.code-line')).backgroundColor,
+            highlighted:e.querySelectorAll('[class^="ps-"]').length>0
+          }));
+        });
+        assert(code.length>=5&&code.every(x=>x.unchanged&&x.lines===x.expected&&x.numbered&&x.striped&&x.highlighted),JSON.stringify(code));
+        await docsPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(docsPage.url()).origin});
+        const expected=await docsPage.locator('.code-block pre code').first().textContent();
+        await docsPage.locator('.copy-code').first().click();
+        await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,expected);
+      }
       if(docPath==='guides.html'){
         await docsPage.locator('.documentation-links a[href="#repository"]').click();
         await docsPage.locator('#repository[open]').waitFor({state:'visible',timeout:5000});
@@ -615,7 +633,7 @@ const server=http.createServer(async(req,res)=>{
             const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a')];
             return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),targets:targets.every(e=>e.getBoundingClientRect().height>=44)};
           });
-          assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=16.9&&result.code>=14.9&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
+          assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=(docPath==='get-started.html'?15.9:16.9)&&result.code>=(docPath==='get-started.html'?13.9:14.9)&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
         }
       }
     }

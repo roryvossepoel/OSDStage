@@ -433,10 +433,8 @@ document.querySelectorAll('.text-link, .home-gallery, .home-install-links a, .fo
 });
 
 // Small dependency-free PowerShell highlighter for the site's short examples.
-function highlightPowerShell(code) {
-  if (code.dataset.highlighted === 'true') return;
-  const source = code.textContent;
-  const tokenPattern = /(#.*$)|('(?:''|[^'])*'|"(?:`.|[^"])*")|(\$[A-Za-z_][\w:]*)|(\b(?:Add|Get|Set|Test|Sync|Install|Import|Format|Convert|Start|Remove|Join|Where|Select|New)-[A-Za-z0-9-]+\b)|(-[A-Za-z][A-Za-z0-9-]*)|(\b(?:True|False|null)\b)|([|`])/gmi;
+function powerShellTokens(source) {
+  const tokenPattern = /(#.*$)|('(?:''|[^'])*'|"(?:`.|[^"])*")|(\$[A-Za-z_][\w:]*)|(\b(?:Add|Get|Set|Test|Sync|Install|Import|Format|Convert|Start|Remove|Join|Where|Select|New)-[A-Za-z0-9-]+\b)|((?<![\w-])-[A-Za-z][A-Za-z0-9-]*)|(\b(?:True|False|null)\b)|([|`])|(\b(?:x64|x86|ARM64|en-us|MonthlyEnterprise|PSGallery|Stop)\b)/gmi;
   let last = 0;
   const fragment = document.createDocumentFragment();
   for (const match of source.matchAll(tokenPattern)) {
@@ -447,13 +445,35 @@ function highlightPowerShell(code) {
       match[3] ? 'ps-variable' :
       match[4] ? 'ps-cmdlet' :
       match[5] ? 'ps-param' :
-      match[6] ? 'ps-keyword' : 'ps-operator';
+      match[6] ? 'ps-keyword' :
+      match[7] ? 'ps-operator' : 'ps-value';
     span.textContent = match[0];
     fragment.append(span);
     last = match.index + match[0].length;
   }
   if (last < source.length) fragment.append(document.createTextNode(source.slice(last)));
-  code.replaceChildren(fragment);
+  return fragment;
+}
+function highlightPowerShell(code) {
+  if (code.dataset.highlighted === 'true') return;
+  const source = code.textContent;
+  if (code.closest('.quickstart-page')) {
+    const fragment = document.createDocumentFragment();
+    source.split('\n').forEach((line, index) => {
+      if (index) fragment.append(document.createTextNode('\n'));
+      const row = document.createElement('span');
+      row.className = 'code-line';
+      const content = document.createElement('span');
+      content.className = 'code-line-source';
+      content.append(powerShellTokens(line));
+      row.append(content);
+      fragment.append(row);
+    });
+    code.classList.add('numbered-code');
+    code.replaceChildren(fragment);
+  } else {
+    code.replaceChildren(powerShellTokens(source));
+  }
   code.dataset.highlighted = 'true';
 }
 document.querySelectorAll('.code-block pre code, .preview-code pre code').forEach(highlightPowerShell);
