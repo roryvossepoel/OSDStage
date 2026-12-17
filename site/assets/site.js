@@ -434,7 +434,7 @@ document.querySelectorAll('.text-link, .home-gallery, .home-install-links a, .fo
 
 // Small dependency-free PowerShell highlighter for the site's short examples.
 function powerShellTokens(source) {
-  const tokenPattern = /(#.*$)|('(?:''|[^'])*'|"(?:`.|[^"])*")|(\$[A-Za-z_][\w:]*)|(\b(?:Add|Get|Set|Test|Sync|Install|Import|Format|Convert|Start|Remove|Join|Where|Select|New)-[A-Za-z0-9-]+\b)|((?<![\w-])-[A-Za-z][A-Za-z0-9-]*)|(\b(?:True|False|null)\b)|([|`])|(\b(?:x64|x86|ARM64|en-us|MonthlyEnterprise|PSGallery|Stop)\b)/gmi;
+  const tokenPattern = /(#.*$)|('(?:''|[^'])*'|"(?:`.|[^"])*")|(\$[A-Za-z_][\w:]*)|(\b(?:Add|Get|Set|Test|Sync|Install|Import|Format|Convert|ConvertFrom|ConvertTo|Start|Remove|Join|Where|Select|New|Write|Read|Enable|Disable|Invoke|Clear|Copy|Move|Restart|Stop|Out|Export|Update|Uninstall|Compare|Measure|Split|Resolve|Register|Unregister|Find|Save|Publish|Wait|Initialize|Confirm)-[A-Za-z0-9-]+\b)|((?<![\w-])-[A-Za-z][A-Za-z0-9-]*)|(\b(?:True|False|null)\b)|([|`])|(\b(?:x64|x86|ARM64|en-us|MonthlyEnterprise|PSGallery|Stop)\b)/gmi;
   let last = 0;
   const fragment = document.createDocumentFragment();
   for (const match of source.matchAll(tokenPattern)) {
@@ -457,23 +457,19 @@ function powerShellTokens(source) {
 function highlightPowerShell(code) {
   if (code.dataset.highlighted === 'true') return;
   const source = code.textContent;
-  if (code.closest('.quickstart-page')) {
-    const fragment = document.createDocumentFragment();
-    source.split('\n').forEach((line, index) => {
-      if (index) fragment.append(document.createTextNode('\n'));
-      const row = document.createElement('span');
-      row.className = 'code-line';
-      const content = document.createElement('span');
-      content.className = 'code-line-source';
-      content.append(powerShellTokens(line));
-      row.append(content);
-      fragment.append(row);
-    });
-    code.classList.add('numbered-code');
-    code.replaceChildren(fragment);
-  } else {
-    code.replaceChildren(powerShellTokens(source));
-  }
+  const fragment = document.createDocumentFragment();
+  source.split('\n').forEach((line, index) => {
+    if (index) fragment.append(document.createTextNode('\n'));
+    const row = document.createElement('span');
+    row.className = 'code-line';
+    const content = document.createElement('span');
+    content.className = 'code-line-source';
+    content.append(powerShellTokens(line));
+    row.append(content);
+    fragment.append(row);
+  });
+  code.classList.add('numbered-code');
+  code.replaceChildren(fragment);
   code.dataset.highlighted = 'true';
 }
 document.querySelectorAll('.code-block pre code, .preview-code pre code').forEach(highlightPowerShell);
@@ -590,14 +586,25 @@ if (releaseList) {
   };
   const releaseBody = (text, tag) => {
     const body = element('div','','release-body');
-    let list=null, code=null;
+    let list=null, code=null, language='', codeLines=[];
+    function finishCode() {
+      if (!code) return;
+      code.textContent = codeLines.join('\n');
+      if (/^(powershell|pwsh|ps1|ps)$/i.test(language) ||
+          (!language && /\b(?:Add|Get|Set|Test|Sync|Install|Import)-OSDStage[\w-]*\b|\b(?:Install|Import)-Module\b/i.test(code.textContent))) {
+        code.parentElement.classList.add('release-powershell');
+        highlightPowerShell(code);
+      }
+      code=null; language=''; codeLines=[];
+    }
     for (const line of String(text||'').split(/\r?\n/)) {
-      if (/^\x60{3}/.test(line)) {
-        if (code) code=null;
-        else { code=element('pre');body.append(code); }
+      const fence = /^\x60{3,}\s*([\w-]*)\s*$/.exec(line);
+      if (fence) {
+        if (code) finishCode();
+        else { language=fence[1]; const pre=element('pre');code=element('code');pre.append(code);body.append(pre); }
         list=null;continue;
       }
-      if (code) { code.append(document.createTextNode(line+'\n'));continue; }
+      if (code) { codeLines.push(line);continue; }
       if (!line.trim()) { list=null;continue; }
       const heading = /^(#{1,6})\s+(.+)$/.exec(line);
       const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
@@ -612,6 +619,7 @@ if (releaseList) {
         list=null;const p=element('p');appendInline(p,line,tag);body.append(p);
       }
     }
+    finishCode();
     if (!body.hasChildNodes()) body.append(element('p','No release description was supplied.'));
     return body;
   };

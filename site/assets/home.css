@@ -989,3 +989,7 @@ html[data-theme="dark"] .home-capabilities :is(.cache-selector-title,.capability
 
 /* Keep full-bleed homepage sections within the viewport, including desktop scrollbars. */
 html:has(body.home-page),body.home-page{overflow-x:clip}
+
+/* Keep the small hero script consistent with the website PowerShell examples. */
+.product-code-line:nth-child(even){background:rgba(255,255,255,.035)}
+.product-code-line code{color:#b5e0f6}
