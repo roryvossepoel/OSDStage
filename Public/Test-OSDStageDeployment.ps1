@@ -112,7 +112,9 @@ function Test-OSDStageDeployment {
                 ($entry.Source -eq 'BuiltIn' -and $entry.Type -in @('OfficeDeploymentTool','MicrosoftTeamsBootstrapper','VendorMsi','AdobeAcrobatUnifiedZip','7ZipExe','VisualStudioCodeExe','PrerequisiteExe','CompanyPortalAppxBundle'))) {
                 $appCount++
             }
-            elseif ($entry.Source -eq 'BuiltIn' -and $entry.PackageType -eq 'Script') {
+            elseif (($entry.Source -eq 'BuiltIn' -and $entry.PackageType -eq 'Script') -or
+                ($entry.Source -eq 'Repository' -and $entry.Id -eq 'RegistrySettings' -and
+                 $entry.Type -eq 'RepositoryPackage' -and $entry.PackageType -eq 'Script' -and $entry.RegistryStageSchema -eq 1)) {
                 $configurationCount++
             }
             else { $otherPackageCount++ }
@@ -696,6 +698,8 @@ function Test-OSDStageDeployment {
             Id              = $id
             Source          = $source
             Type            = [string]$app.Type
+            PackageType     = if ($app.PackageType) { [string]$app.PackageType } else { $null }
+            RegistryStageSchema = if ($app.PSObject.Properties['RegistryStageSchema']) { $app.RegistryStageSchema } else { $null }
             Version         = if ($app.Version) { [string]$app.Version } else { $null }
             Architecture    = if ($app.Architecture) { [string]$app.Architecture } else { $null }
             DefinitionValid = $definitionValid

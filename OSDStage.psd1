@@ -79,8 +79,8 @@
             Tags = @('PowerShell','OSDCloud','OSDCloudV2','WinPE','WindowsDeployment','AppDeployment','ScriptDeployment','OOBE','Autopilot','SetupComplete','OfflineCache','AppCache','AppPackaging','Repository')
             ProjectUri = 'https://github.com/roryvossepoel/OSDStage'
             LicenseUri = 'https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE'
-            Prerelease = 'preview1'
-            ReleaseNotes = 'OSDStage 1.0.1 validation preview: console acquisition and staging summaries, optional output directories, offline report refinements, .NET 11 selection, expanded ARM64/x86 app options, opt-in recurring Start pins and WUA driver-class exclusions. Source build for validation; not a published release.'
+            Prerelease = 'preview2'
+            ReleaseNotes = 'OSDStage 1.0.1 validation preview: console acquisition and staging summaries, optional output directories, offline report refinements, .NET 11 selection, expanded ARM64/x86 app options, opt-in recurring Start pins and WUA driver-class exclusions. Includes acquisition trust correction, staging counters, report checkpoints and update-worker diagnostics. Source build for validation; not a published release.'
             RequireLicenseAcceptance = $false
         }
     }

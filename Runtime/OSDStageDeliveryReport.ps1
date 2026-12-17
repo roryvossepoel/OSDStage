@@ -161,7 +161,7 @@ function New-OSDStageDeliveryReport {
     $checks.Add([pscustomobject]@{ Name='DeploymentIdentity'; Passed=$identityValid; Detail='Result and staged manifest identify the same deployment.' })
     if ($Phase -eq 'PreInstall') {
         $packages = @(foreach ($app in $expected) {
-            [pscustomobject]@{ Id=(ConvertTo-OSDStageReportText $app.Id); DisplayName=(ConvertTo-OSDStageReportText $app.DisplayName); Status='NotRun'; FailureType='PreInstallFailed' }
+            [pscustomobject]@{ Id=(ConvertTo-OSDStageReportText $app.Id); DisplayName=(ConvertTo-OSDStageReportText $app.DisplayName); Status='NotRun'; FailureType=if ($Result.Status -eq 'Failed') { 'PreInstallFailed' } else { $null } }
         })
     }
     else {
@@ -172,7 +172,7 @@ function New-OSDStageDeliveryReport {
         })
         foreach ($app in $expected) {
             if (@($actual | Where-Object Id -eq $app.Id).Count -eq 0) {
-                $packages += [pscustomobject]@{ Id=(ConvertTo-OSDStageReportText $app.Id); DisplayName=(ConvertTo-OSDStageReportText $app.DisplayName); Status='Unknown'; FailureType='MissingResult' }
+                $packages += [pscustomobject]@{ Id=(ConvertTo-OSDStageReportText $app.Id); DisplayName=(ConvertTo-OSDStageReportText $app.DisplayName); Status='Unknown'; FailureType=if ($Result.Status -eq 'Running') { $null } else { 'MissingResult' } }
             }
         }
     }
@@ -180,7 +180,9 @@ function New-OSDStageDeliveryReport {
         $actual.Count -eq $expected.Count -and $Result.ExpectedPackageCount -eq $expected.Count -and
         @($expected | Where-Object { $id=$_.Id; @($actual | Where-Object Id -eq $id).Count -ne 1 }).Count -eq 0
     $checks.Add([pscustomobject]@{ Name='PackageResultsComplete'; Passed=$complete; Detail='Exactly one result is present for every staged package.' })
-    if ($Phase -eq 'SetupComplete' -and $identityValid) {
+    # Terminal component detail validation requires a completion timestamp.
+    # Checkpoints show the recorded runner outcomes, not unverified child files.
+    if ($Phase -eq 'SetupComplete' -and $identityValid -and $Result.Status -ne 'Running') {
         foreach ($package in $packages) {
             $definitions = @($expected | Where-Object Id -eq $package.Id)
             if ($definitions.Count -ne 1 -or @($actual | Where-Object Id -eq $package.Id).Count -ne 1) { continue }
@@ -197,7 +199,7 @@ function New-OSDStageDeliveryReport {
     $checks.Add([pscustomobject]@{ Name='PackageStatesKnown'; Passed=$knownStates; Detail='Every execution result has a recognized terminal state.' })
     $wu = $null
     $wuPackages = @($actual | Where-Object Id -eq 'WindowsUpdate')
-    if ($Phase -eq 'SetupComplete' -and @($expected | Where-Object Id -eq 'WindowsUpdate').Count -gt 0) {
+    if ($Phase -eq 'SetupComplete' -and $Result.Status -ne 'Running' -and @($expected | Where-Object Id -eq 'WindowsUpdate').Count -gt 0) {
         $wuValid = $false
         try {
             # Only the fixed sibling file is read, never a package-supplied path or URL.
@@ -229,7 +231,7 @@ function New-OSDStageDeliveryReport {
     $failed = @($packages | Where-Object Status -eq 'Failed').Count
     $succeeded = @($packages | Where-Object Status -eq 'Succeeded').Count
     $skipped = @($packages | Where-Object Status -eq 'Skipped').Count
-    $reboot = $Result.RebootRequired
+    $reboot = if (($Phase -eq 'PreInstall' -or $Result.Status -eq 'Running') -and $Result.RebootRequired -ne $true) { $null } else { $Result.RebootRequired }
     if ($null -ne $wu) {
         $checks.Add([pscustomobject]@{ Name='RestartEvidence'; Passed=($wu.RebootRequired -ne $true -or $Result.RebootRequired -eq $true); Detail='A restart required by Windows Update is reflected in the deployment result.' })
         if ($wu.RebootRequired -eq $true) { $reboot = $true }
@@ -237,7 +239,8 @@ function New-OSDStageDeliveryReport {
     $checks.Add([pscustomobject]@{ Name='ModuleMetadata'; Passed=(-not [string]::IsNullOrWhiteSpace([string]$Manifest.Runtime.ModuleVersion)); Detail='The staging module version was recorded in the manifest.' })
     $checks.Add([pscustomobject]@{ Name='CacheCurrency'; Passed=(@($packages | Where-Object { $_.AcquisitionOutcome -in @('FallbackCacheUsed','OfflineCacheUsed') }).Count -eq 0); Detail='Fallback/offline cache use requires review; successful installation alone does not confirm current content.' })
     $state = 'Attention'
-    if ($Result.Status -eq 'Failed' -or $failed -gt 0) { $state = 'Failed' }
+    if ($Result.Status -eq 'Running') { $state = 'Attention' }
+    elseif ($Result.Status -eq 'Failed' -or $failed -gt 0) { $state = 'Failed' }
     elseif ($Result.Status -eq 'Succeeded' -and $complete -and $knownStates -and $skipped -eq 0 -and
         @($checks | Where-Object Passed -eq $false).Count -eq 0 -and $reboot -eq $false -and
         ($null -eq $wu -or ($wu.FurtherScanRequired -eq $false -and $wu.ScanOnly -eq $false))) { $state = 'Succeeded' }
@@ -246,7 +249,12 @@ function New-OSDStageDeliveryReport {
         $finalAction = ConvertTo-OSDStageReportFinalAction -State $Result.FinalAction
     }
     elseif ($Phase -eq 'PreInstall' -and $Manifest -and $Manifest.Runtime -and $Manifest.Runtime.PSObject.Properties['FinalAction'] -and $Manifest.Runtime.FinalAction -in @('Reboot','Shutdown')) {
-        $finalAction = [pscustomobject]@{ Action=$Manifest.Runtime.FinalAction; Status='Skipped'; Reason='PreInstall failed; no final action was armed.'; RequestedAtUtc=$null }
+        $finalAction = [pscustomobject]@{
+            Action=$Manifest.Runtime.FinalAction
+            Status=if ($Result.Status -eq 'Failed') { 'Skipped' } else { 'Pending' }
+            Reason=if ($Result.Status -eq 'Failed') { 'PreInstall failed; no final action was armed.' } else { 'Installation is not complete; no final action was armed.' }
+            RequestedAtUtc=$null
+        }
     }
     if ($null -ne $finalAction -and $finalAction.Action -ne 'None' -and $finalAction.Status -in @('Skipped','Failed') -and $state -eq 'Succeeded') { $state = 'Attention' }
     $device = Get-OSDStageReportDevice
@@ -273,6 +281,9 @@ function New-OSDStageDeliveryReport {
 
 function Get-OSDStageReportSummary {
     param([Parameter(Mandatory)]$Report)
+    if ($Report.ExecutionStatus -eq 'Running') { return 'Last recorded checkpoint. Deployment completion is not confirmed; this snapshot does not indicate whether execution is still active. Review the current result and runtime log.' }
+    if ($Report.Phase -eq 'PreInstall' -and $Report.ExecutionStatus -eq 'Succeeded') { return 'Content preparation succeeded. Installation has not been confirmed; wait for the Runner result.' }
+    if ($Report.Phase -eq 'PreInstall' -and $Report.ExecutionStatus -eq 'CompletedWithErrors') { return 'Content preparation completed with errors. Installation has not been confirmed; review the Runner result.' }
     if ($Report.Status -eq 'Failed') { return 'Deployment failed. Review package results and the local runtime log.' }
     if ($Report.Status -eq 'Succeeded') { return 'Recorded deployment execution succeeded.' }
     if ($Report.ExecutionStatus -ne 'Succeeded' -or @($Report.Checks | Where-Object Passed -eq $false).Count -gt 0 -or
@@ -390,7 +401,7 @@ function ConvertTo-OSDStageReportHtml {
         }
         '</section>'
     })) -join '')
-    $headline = if ($Report.ExecutionStatus -eq 'Succeeded') { 'Deployment complete.' } else { 'Deployment report.' }
+    $headline = if ($Report.Phase -eq 'SetupComplete' -and $Report.ExecutionStatus -eq 'Succeeded') { 'Deployment complete.' } else { 'Deployment report.' }
     $state = Format-ReportValue $Report.Status
     # Approved website mark, embedded for offline reporting. Separate SVG IDs
     # prevent references in one instance from resolving to another instance.

@@ -183,6 +183,44 @@ Describe 'Standalone delivery report' {
         $report.Counts.Succeeded | Should -Be 0
         $report.Packages[0].Status | Should -Be 'NotRun'
     }
+    It 'replaces a failed preparation report with explicitly incomplete checkpoints and then a terminal report' {
+        $result.Status = 'Failed'
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory -Phase PreInstall
+        $result.Status = 'Running'
+        $result.CompletedAtUtc = $null
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory -Phase PreInstall
+        $report = Get-Content (Join-Path $directory 'DeliveryReport.json') -Raw | ConvertFrom-Json
+        $report.Status | Should -Be 'Attention'
+        $report.Packages[0].Status | Should -Be 'NotRun'
+        $report.Packages[0].FailureType | Should -BeNullOrEmpty
+        $result.Status = 'Succeeded'
+        $result.CompletedAtUtc = '2026-11-03T07:01:00Z'
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory -Phase PreInstall
+        Get-Content (Join-Path $directory 'DeliveryReport.html') -Raw | Should -Not -Match 'Deployment complete[.]'
+        $manifest.Packages += [pscustomobject]@{Id='SecondApp';DisplayName='Second app'}
+        $result.ExpectedPackageCount=2
+        $result.Status='Running'
+        $result.CompletedAtUtc=$null
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report = Get-Content (Join-Path $directory 'DeliveryReport.json') -Raw | ConvertFrom-Json
+        $html = Get-Content (Join-Path $directory 'DeliveryReport.html') -Raw
+        $report.Status | Should -Be 'Attention'
+        $report.ExecutionStatus | Should -Be 'Running'
+        $report.Counts.Succeeded | Should -Be 1
+        $report.Packages[1].Status | Should -Be 'Unknown'
+        $report.Packages[1].FailureType | Should -BeNullOrEmpty
+        $html | Should -Match 'Deployment completion is not confirmed'
+        $html | Should -Not -Match 'Deployment complete[.]'
+        $html | Should -Match $report.ReportId
+        $result.Packages += [pscustomobject]@{Id='SecondApp';Status='Succeeded';ExitCode=0}
+        $result.Status='Succeeded'
+        $result.CompletedAtUtc='2026-11-03T07:10:00Z'
+        Write-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report = Get-Content (Join-Path $directory 'DeliveryReport.json') -Raw | ConvertFrom-Json
+        $report.Status | Should -Be 'Succeeded'
+        $report.Counts.Succeeded | Should -Be 2
+        Get-Content (Join-Path $directory 'DeliveryReport.html') -Raw | Should -Match 'Deployment complete[.]'
+    }
     It 'tolerates a missing manifest and unavailable device metadata' {
         Mock Get-OSDStageReportDevice { [pscustomobject]@{CollectionStatus='Unavailable'} }
         $result.Status = 'Failed'

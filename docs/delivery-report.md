@@ -2,7 +2,7 @@
 
 > Included in stable OSDStage 1.0.0 (introduced in RC4). See [release availability](release-status.md) for installation and publication links.
 
-OSDStage writes `DeliveryReport.json` and `DeliveryReport.html` beside the configured runtime result file when execution finishes. The default folder is `%ProgramData%\OSDStage\Results`. `Latest.json` and the existing per-component reports remain unchanged.
+OSDStage writes `DeliveryReport.json` and `DeliveryReport.html` beside the configured runtime result file at PreInstall start/outcome and after each recorded Runner checkpoint, including execution completion. The default folder is `%ProgramData%\OSDStage\Results`. `Latest.json` and the existing per-component reports remain unchanged.
 
 Open `DeliveryReport.html` locally in a browser. It is a standalone, offline document: no scripts, remote fonts, analytics or external assets. Its Gallery, GitHub and documentation links only connect when you follow them. JSON is the structured source of the HTML, with the same `ReportId` in both files.
 
@@ -65,7 +65,7 @@ Component details are read only from known sibling filenames. Deployment identit
 
 Missing values are `null` in JSON and shown as **Unknown** in HTML. Old Windows Update details are excluded unless deployment identity, phase, execution timestamps and package outcome match. The fixed sibling `WindowsUpdate-Result.json` is used; paths supplied by package content are not followed.
 
-Each completed execution replaces the current report pair; these files are not a history archive. Copy both files elsewhere if you need to retain a run. Generation removes the previous pair first so a rendering failure cannot silently leave an older green report as the current output. A terminated process may not reach report generation: always check the deployment ID and timestamps against `Latest.json`.
+Each recorded checkpoint and completed execution replaces the current report pair; these files are not a history archive. Copy both files elsewhere if you need to retain a run. Generation removes the previous pair first so a rendering failure cannot silently leave an older green report as the current output. A terminated process may not reach its next checkpoint: a Running report is the last recorded state, not a live process indicator. It remains Attention and omits unconfirmed terminal component/update details. PreInstall success does not mean installation completed. Always check the deployment ID and timestamps against `Latest.json` and the runtime log.
 
 ## Limits and follow-up
 
