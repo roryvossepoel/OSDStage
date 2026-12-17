@@ -328,7 +328,9 @@ const server=http.createServer(async(req,res)=>{
         const fits=cards.every((card,i)=>Array.from(card.querySelectorAll('h3,p,.capability-sample,.capability-pills,.cache-example,.cache-source-row')).every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=bounds[i].right+1));
         const icons=Array.from(section.querySelectorAll('.capability-pills img'));
         const font=selector=>Math.min(...Array.from(section.querySelectorAll(selector),n=>parseFloat(getComputedStyle(n).fontSize)));
-        const readable=font('.capability-pills>span')>=14.5&&font('.cache-source-row small')>=13.5&&font('.cache-state')>=12.4&&font('.capability > a')>=15.8&&icons.every(img=>img.getBoundingClientRect().width>=20);
+        const pills=Array.from(section.querySelectorAll('.capability-pills>span'));
+        const balanced=pills.every(n=>{const style=getComputedStyle(n),height=n.getBoundingClientRect().height,size=parseFloat(style.fontSize);return size>=13.3&&size<=14&&height>=30&&height<=34;});
+        const readable=balanced&&font('.cache-source-row small')>=13.5&&font('.cache-state')>=12.4&&font('.capability > a')>=15.8&&icons.every(img=>img.getBoundingClientRect().width>=18&&img.getBoundingClientRect().width<=19);
         return {readable,fits,iconCount:icons.length,iconsReady:icons.every(img=>img.complete&&img.naturalWidth>0),rowsAligned:rowTops[0].every((top,i)=>rowTops.every(row=>Math.abs(row[i]-top)<1.5))};
       });
       assert(featureLayout.fits&&featureLayout.readable,'Capability cards are readable and fit without overflow: '+JSON.stringify(featureLayout));
