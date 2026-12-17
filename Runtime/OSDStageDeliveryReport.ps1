@@ -313,7 +313,7 @@ function ConvertTo-OSDStageReportHtml {
     function Format-ReportTable {
         param([object[]]$Rows, [string[]]$Fields)
         $header = ($Fields | ForEach-Object {
-            $label = if ($_ -eq 'DisplayName') { 'App' } elseif ($_ -eq 'DurationSeconds') { 'Duration' } else { $_ -creplace '([a-z])([A-Z])', '$1 $2' }
+            $label = if ($_ -eq 'DisplayName') { 'App' } elseif ($_ -eq 'DurationSeconds') { 'Duration' } elseif ($_ -eq 'AcquisitionOutcome') { 'Content acquisition' } elseif ($_ -eq 'CacheUsed') { 'USB cache available' } elseif ($_ -eq 'ApplyOnce') { 'Apply once' } else { $_ -creplace '([a-z])([A-Z])', '$1 $2' }
             '<th scope="col">' + (Format-ReportValue $label) + '</th>'
         }) -join ''
         $body = ($Rows | ForEach-Object {
@@ -327,6 +327,17 @@ function ConvertTo-OSDStageReportHtml {
                 elseif ($_ -eq 'FailureType' -and [string]::IsNullOrWhiteSpace([string]$row.FailureType) -and
                     $row.Status -eq 'Succeeded' -and $row.ErrorPresent -ne $true) { 'n/a' }
                 elseif ($_ -eq 'Version' -and $row.Version -eq 'Current') { 'Unknown' }
+                elseif ($_ -eq 'AcquisitionOutcome') {
+                    switch ($row.AcquisitionOutcome) {
+                        'CacheReused' { 'Cached payload reused' }
+                        'OfflineCacheUsed' { 'Offline cache reused' }
+                        'FallbackCacheUsed' { 'Fallback cache reused' }
+                        'NotApplicable' { 'Not applicable' }
+                        default { Format-ReportValue $row.AcquisitionOutcome }
+                    }
+                }
+                elseif ($_ -eq 'Mode' -and $row.Mode -eq 'ReapplyAtSignIn') { 'Reapply at each sign-in' }
+                elseif ($_ -eq 'Mode' -and $row.Mode -eq 'ApplyOnce') { 'Apply once' }
                 else { Format-ReportValue $row.$_ }
                 $statusTone = if ($_ -eq 'Status') {
                     if ($row.Status -in @('Succeeded','Installed','Matched','AlreadyPresent','Imported','Created','Written')) { 'good' }
@@ -365,7 +376,15 @@ function ConvertTo-OSDStageReportHtml {
             $filterClasses = if ($Report.WindowsUpdate.DriverClassMode -eq 'Include') { $Report.WindowsUpdate.DriverClass -join ', ' } elseif ($Report.WindowsUpdate.DriverClassMode -eq 'Exclude') { $Report.WindowsUpdate.ExcludeDriverClass -join ', ' }
             $filterDetail = '<p class="muted">Driver selection: ' + (Format-ReportValue $Report.WindowsUpdate.DriverClassMode) + $(if ($filterClasses) { ' (' + (Format-ReportValue $filterClasses) + ')' }) + '</p>'
         }
-        $updateContent = $filterDetail + (Format-ReportTable @($Report.WindowsUpdate) @('Status','Outcome','FoundCount','SelectedCount','InstalledCount','SkippedCount','RebootRequired','RebootRequested','InstallationBlockedByReboot','FurtherScanRequired')) +
+        $updateMetrics = foreach ($metric in @(
+            @{Label='Found';Field='FoundCount'}, @{Label='Selected';Field='SelectedCount'},
+            @{Label='Installed';Field='InstalledCount'}, @{Label='Skipped / excluded';Field='SkippedCount'}
+        )) {
+            '<div class="metric">' + $metric.Label + '<strong>' + (Format-ReportValue $Report.WindowsUpdate.($metric.Field)) + '</strong></div>'
+        }
+        $scanNote = if ($Report.WindowsUpdate.ScanOnly -eq $true) { '<p class="muted">Scan only: no update installation was requested. Selection does not mean installation.</p>' } else { '' }
+        $updateContent = '<div class="update-metrics">' + ($updateMetrics -join '') + '</div>' + $scanNote + $filterDetail +
+            (Format-ReportTable @($Report.WindowsUpdate) @('Status','Outcome','RebootRequired','RebootRequested','InstallationBlockedByReboot','FurtherScanRequired')) +
             (Format-ReportTable @($Report.WindowsUpdate.Items) @('Title','DriverClass','Selected','SelectionReason','Status','InstallResultCode','InstallHResult'))
     }
     $appPackages = @($Report.Packages | Where-Object { $_.PackageType -eq 'App' -and $_.Id -ne 'WindowsUpdate' -and $null -eq $_.Details })
@@ -381,13 +400,63 @@ function ConvertTo-OSDStageReportHtml {
             })
             if ($rows.Count -gt 0) {
                 '<h3>' + $group.Title + '</h3>' +
-                    (Format-ReportTable $rows @('DisplayName','Status','Version','ExitCode','DurationSeconds','AcquisitionOutcome','RebootRequired','FailureType','ErrorPresent'))
+                    (Format-ReportTable $rows @('DisplayName','Status','Version','ExitCode','DurationSeconds','AcquisitionOutcome','CacheUsed','RebootRequired','FailureType','ErrorPresent'))
             }
         }
-        '<section class="panel apps-card"><h2>Apps</h2>' + ($appGroups -join '') + '</section>'
+        $cacheRows = @($appPackages | Where-Object { $_.Source -eq 'BuiltIn' -and $_.AcquisitionOutcome -ne 'NotApplicable' })
+        $cacheNote = ''
+        if ($cacheRows.Count -gt 0) {
+            $available = @($cacheRows | Where-Object { $_.CacheUsed -is [bool] -and $_.CacheUsed -eq $true }).Count
+            $unavailable = @($cacheRows | Where-Object { $_.CacheUsed -is [bool] -and $_.CacheUsed -eq $false }).Count
+            $availability = if ($available -eq $cacheRows.Count) { 'Detected' } elseif ($unavailable -eq $cacheRows.Count) { 'Not detected' } elseif ($available -gt 0 -and $unavailable -gt 0) { 'Mixed recorded availability' } else { 'Unknown or incomplete' }
+            $cacheNote = '<p class="cache-note"><strong>USB cache during PreInstall: ' + $availability + '</strong><span>Cached payloads can also be reused from local staging. USB availability does not prove which source supplied each installer.</span></p>'
+        }
+        '<section class="panel apps-card"><h2>Apps</h2>' + $cacheNote + ($appGroups -join '') + '</section>'
     } else { '' }
     $packageCards = $appCard + ((@(foreach ($package in @($Report.Packages | Where-Object { $_ -notin $appPackages })) {
         $name = if ([string]::IsNullOrWhiteSpace([string]$package.DisplayName)) { $package.Id } else { $package.DisplayName }
+        $details = $package.Details
+        if ($null -ne $details -and $details.Evidence -eq 'Matched' -and @($details.Items).Count -gt 0) {
+            $groups = switch ($details.Kind) {
+                'FileSystem' {
+                    if (@($details.Items | Where-Object { $_.Kind -notin @('File','Directory') }).Count -eq 0) {
+                        @{Title='Files';Key='File';Field='Kind';Fields=@('Action','Path','Status','Outcome')}
+                        @{Title='Folders';Key='Directory';Field='Kind';Fields=@('Action','Path','Status','Outcome')}
+                    }
+                }
+                'EnvironmentVariables' {
+                    if (@($details.Items | Where-Object { $_.Action -notin @('Set','Remove','AppendPath') }).Count -eq 0) {
+                        @{Title='Environment variables';Key='Set','Remove';Field='Action';Fields=@('Name','Action','Status','Outcome','Changed')}
+                        @{Title='Extend PATH';Key='AppendPath';Field='Action';Fields=@('Name','Status','Outcome','Changed','AddedPathEntryCount')}
+                    }
+                }
+                'DesktopSettings' {
+                    if (@($details.Items | Where-Object { $_.Kind -notin @('StartPins','TaskbarPins') }).Count -eq 0) {
+                        @{Title='Start menu';Key='StartPins';Field='Kind';Fields=@('Status','Outcome','PinCount','ApplyOnce','Mode')}
+                        @{Title='Taskbar';Key='TaskbarPins';Field='Kind';Fields=@('Status','Outcome','PinCount','Mode')}
+                    }
+                }
+            }
+            if ($groups) {
+                $populatedGroups = @($groups | Where-Object {
+                    $candidate = $_
+                    @($details.Items | Where-Object { $_.($candidate.Field) -in @($candidate.Key) }).Count -gt 0
+                })
+                for ($groupIndex = 0; $groupIndex -lt $populatedGroups.Count; $groupIndex++) {
+                    $displayGroup = $populatedGroups[$groupIndex]
+                    $rows = @($details.Items | Where-Object { $_.($displayGroup.Field) -in @($displayGroup.Key) })
+                    '<section class="panel package-card"><h2>' + $displayGroup.Title + '</h2><p class="muted">' +
+                        (Format-ReportValue $details.Note) + '</p>' + (Format-ReportTable $rows $displayGroup.Fields) +
+                        '<p class="shared-package">Shared package: ' + (Format-ReportValue $name) + ' &middot; Overall status: ' + (Format-ReportValue $package.Status) + '</p>'
+                    if ($groupIndex -eq $populatedGroups.Count - 1) {
+                        '<details class="component-details"><summary>' + (Format-ReportValue $name) + ' &ndash; shared package / component details</summary>' +
+                            (Format-ReportTable @($package) @('Status','Version','ExitCode','DurationSeconds','RebootRequired','FailureType','ErrorPresent')) + '</details>'
+                    }
+                    '</section>'
+                }
+                continue
+            }
+        }
         '<section class="panel package-card"><h2>' + (Format-ReportValue $name) + '</h2>' +
             (Format-ReportTable @($package) @('Status','Version','ExitCode','DurationSeconds','AcquisitionOutcome','RebootRequired','FailureType','ErrorPresent'))
         if ($null -ne $package.Details) {
@@ -542,6 +611,14 @@ tbody tr:last-child td { border-bottom:0 }
 tbody tr:hover { background:var(--hover) }
 code { font-family:ui-monospace,Consolas,monospace; font-size:.94em; overflow-wrap:anywhere }
 .muted { font-size:1rem; color:var(--soft) }
+.cache-note { max-width:none; padding:14px 16px; background:var(--wash); border:1px solid var(--edge); border-radius:12px; margin:16px 0 }
+.cache-note strong,.cache-note span { display:block }
+.cache-note strong { color:var(--heading) }
+.cache-note span { margin-top:4px }
+.shared-package { font-size:.94rem; margin-bottom:0 }
+.update-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; margin:12px 0 16px }
+.update-metrics .metric { padding:12px 14px; box-shadow:none }
+.update-metrics .metric strong { font-size:1.75rem }
 .deployment-meta { padding:8px 0 0; font-size:.94rem; color:var(--soft) }
 .deployment-meta p { margin:5px 0; max-width:none }
 .site-footer { background:var(--footer) }
@@ -611,7 +688,7 @@ $(if ($Report.ErrorPresent -or $Report.FailureType) { '<p class="muted">Failure 
 <div class="metrics"><div class="metric">Expected<strong>$(Format-ReportValue $Report.Counts.Expected)</strong></div><div class="metric">Succeeded<strong>$(Format-ReportValue $Report.Counts.Succeeded)</strong></div><div class="metric">Failed<strong>$(Format-ReportValue $Report.Counts.Failed)</strong></div><div class="metric">Skipped<strong>$(Format-ReportValue $Report.Counts.Skipped)</strong></div><div class="metric">Unknown / not run<strong>$(Format-ReportValue $Report.Counts.UnknownOrNotRun)</strong></div></div>
 <section class="panel"><h2>Device</h2>$deviceTable</section>
 $packageCards
-$(if ($Report.PSObject.Properties['FinalAction'] -and $null -ne $Report.FinalAction) { '<section class="panel"><h2>Final action</h2>' + (Format-ReportTable @($Report.FinalAction) @('Action','Status','RequestedAtUtc')) + '<p class="muted">' + (Format-ReportValue $Report.FinalAction.Reason) + '</p>' + '<p class="muted">Requested records submission of the power request; it does not verify that the computer restarted or shut down.</p></section>' })
+$(if ($Report.PSObject.Properties['FinalAction'] -and $null -ne $Report.FinalAction -and -not ($Report.FinalAction.Action -eq 'None' -and $Report.FinalAction.Status -eq 'NotRequested')) { '<section class="panel"><h2>Final action</h2>' + (Format-ReportTable @($Report.FinalAction) @('Action','Status','RequestedAtUtc')) + '<p class="muted">' + (Format-ReportValue $Report.FinalAction.Reason) + '</p>' + '<p class="muted">Requested records submission of the power request; it does not verify that the computer restarted or shut down.</p></section>' })
 <p class="muted">Missing values are shown as Unknown; Failure Type is n/a for successful entries without an error. Versions describe the recorded package payload. Raw error messages are retained in local runtime logs.</p>
 <details open><summary>Evidence checks</summary>$checkTable</details>
 <section class="panel"><h2>Scope and follow-up</h2><p>$(Format-ReportValue $Report.Scope)</p><p>$(Format-ReportValue $Report.Privacy)</p></section>

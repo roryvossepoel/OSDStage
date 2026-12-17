@@ -894,12 +894,12 @@ html[data-theme="dark"] .repository-copy{
 .home-capabilities .section-intro{max-width:900px;margin-bottom:36px}
 .home-capabilities .section-intro>p:last-child:not(.eyebrow){max-width:660px}
 .home-capabilities .capability>p:not(.capability-number){font-size:.94rem;line-height:1.65;margin:14px 0 24px;max-width:none}
-.home-capabilities .capability-pills{gap:8px}
+.home-capabilities .capability-pills{gap:6px}
 .home-capabilities .capability-pills>span{
-  gap:7px;min-height:38px;padding:7px 10px;font-size:.92rem;font-weight:600;
+  gap:6px;min-height:32px;padding:5px 9px;font-size:.84rem;font-weight:600;line-height:1.35;
 }
-.home-capabilities .capability-pills>span img{width:21px;height:21px;object-fit:contain;flex:0 0 21px}
-.home-capabilities .capability-pills .more{padding-inline:12px}
+.home-capabilities .capability-pills>span img{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
+.home-capabilities .capability-pills .more{padding-inline:10px}
 .home-capabilities .capability>a{font-size:1rem;font-weight:700;line-height:1.45}
 .home-capabilities .capability>a .link-indicator{width:.9em;height:.9em}
 .home-capabilities .capability-sample{display:flex;flex-direction:column;gap:0;align-items:flex-start}

@@ -6,6 +6,7 @@
 - Add explicit `-ExcludeDriverClass` for Windows Update and diagnostics. Exact case-insensitive filtering retains other eligible and future classes; preserves safety checks, records exclusion decisions and does not guarantee absence of embedded firmware logic (#237). Both new modes require physical acceptance.
 
 - Validation source build (1.0.1-preview2); not published to PowerShell Gallery. Physical WinPE/SetupComplete acceptance for the new variants remains pending.
+- Align report presentation with Builder components, distinguish USB availability from cached-payload reuse, show clear Windows Update totals and suppress the unused final-action panel. The runtime evidence schema and USB detection logic are unchanged.
 - Accept the exact legacy and current Zoom publisher names while retaining mandatory valid Authenticode validation.
 - Preserve package type metadata in staging validation, distinguish configuration from other packages, and correct .NET runtime labels.
 - Write offline delivery report checkpoints before installation and during Runner execution; unfinished execution remains Attention and never proves liveness or completion. Observe the Windows Update worker directly, record periodic progress and require a correlated terminal result. Physical acceptance of these changes remains pending.

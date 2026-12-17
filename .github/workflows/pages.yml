@@ -55,6 +55,14 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps chromium
+      - name: Render fictional report with runtime generator
+        shell: pwsh
+        run: |
+          . ./Runtime/OSDStageDeliveryReport.ps1
+          $report = Get-Content site/examples/DeliveryReport.json -Raw | ConvertFrom-Json
+          $path = Join-Path $env:RUNNER_TEMP 'OSDStage-GeneratedReport.html'
+          ConvertTo-OSDStageReportHtml -Report $report | Set-Content -LiteralPath $path -Encoding utf8
+          "OSDSTAGE_REPORT_GENERATED=$path" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Check unified workspace in Chromium
         run: node build/test_workspace_browser.cjs
       - name: Upload review artifact

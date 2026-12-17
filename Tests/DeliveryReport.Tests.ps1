@@ -315,6 +315,70 @@ Describe 'Standalone delivery report' {
         { Write-RunnerResult -Status Succeeded -WarningAction SilentlyContinue } | Should -Not -Throw
         (Get-Content $resultPath -Raw | ConvertFrom-Json).Status | Should -Be 'Succeeded'
     }
+    It 'splits only matched known component operations without counting them as packages' {
+        $report=New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report.Packages=@(
+            [pscustomobject]@{Id='FileSystem';DisplayName='Files and directories';Status='Failed';Details=[pscustomobject]@{
+                Kind='FileSystem';Evidence='Matched';Note='Recorded facts';Fields=@('Kind','Action','Path','Status','Outcome')
+                Items=@([pscustomobject]@{Kind='File';Action='Create';Path='C:\Example<file>.txt';Status='Succeeded';Outcome='Written'},
+                         [pscustomobject]@{Kind='Directory';Action='Create';Path='C:\Example';Status='Failed';Outcome='Failed'})
+            }},
+            [pscustomobject]@{Id='EnvironmentVariables';Status='Succeeded';Details=[pscustomobject]@{
+                Kind='EnvironmentVariables';Evidence='Matched';Note='Machine environment';Fields=@('Name','Action','Status','Outcome','Changed','AddedPathEntryCount')
+                Items=@([pscustomobject]@{Name='Path';Action='Set';Status='Succeeded';Outcome='Set'},
+                         [pscustomobject]@{Name='Path';Action='AppendPath';Status='Succeeded';Outcome='Appended';AddedPathEntryCount=2})
+            }},
+            [pscustomobject]@{Id='DesktopSettings';Status='Succeeded';Details=[pscustomobject]@{
+                Kind='DesktopSettings';Evidence='Matched';Note='Rendered user layout is not verified.';Fields=@('Kind','Status','Outcome','PinCount','ApplyOnce','Mode')
+                Items=@([pscustomobject]@{Kind='StartPins';Status='Succeeded';Outcome='ConfiguredForEachSignIn';ApplyOnce=$false;Mode='ReapplyAtSignIn';PinCount=3},
+                         [pscustomobject]@{Kind='TaskbarPins';Status='Succeeded';Outcome='PreparedOffline';Mode='Replace';PinCount=2})
+            }}
+        )
+        $before=$report | ConvertTo-Json -Depth 16 -Compress
+        $html=ConvertTo-OSDStageReportHtml $report
+        foreach ($heading in @('Files','Folders','Environment variables','Extend PATH','Start menu','Taskbar')) {
+            ([regex]::Matches($html, ('<h2>' + [regex]::Escape($heading) + '</h2>'))).Count | Should -Be 1
+        }
+        $html | Should -Match 'Overall status: Failed'
+        $html | Should -Match 'Reapply at each sign-in'
+        $html | Should -Match 'Rendered user layout is not verified'
+        $html | Should -Match 'Example&lt;file&gt;'
+        $html | Should -Not -Match '<file>'
+        ($report | ConvertTo-Json -Depth 16 -Compress) | Should -Be $before
+        $report.Packages[0].Details.Items[1].Kind='FutureOperation'
+        $unknownHtml=ConvertTo-OSDStageReportHtml $report
+        $unknownHtml | Should -Not -Match '<h2>Files</h2>|<h2>Folders</h2>'
+        $unknownHtml | Should -Match 'FutureOperation'
+        $report.Packages[2].Details.Evidence='Unavailable'
+        $unavailableHtml=ConvertTo-OSDStageReportHtml $report
+        $unavailableHtml | Should -Not -Match '<h2>Start menu</h2>|<h2>Taskbar</h2>'
+    }
+    It 'distinguishes recorded USB availability from cached payload reuse' {
+        $report=New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report.Packages=@([pscustomobject]@{Id='7Zip';PackageType='App';Source='BuiltIn';Status='Succeeded';CacheUsed=$false;AcquisitionOutcome='CacheReused'})
+        $html=ConvertTo-OSDStageReportHtml $report
+        $html | Should -Match 'USB cache during PreInstall: Not detected'
+        $html | Should -Match 'Cached payload reused'
+        $html | Should -Match 'USB availability does not prove'
+        $report.Packages[0].CacheUsed=$true
+        (ConvertTo-OSDStageReportHtml $report) | Should -Match 'USB cache during PreInstall: Detected'
+        $report.Packages[0].CacheUsed=$null
+        (ConvertTo-OSDStageReportHtml $report) | Should -Match 'USB cache during PreInstall: Unknown or incomplete'
+        $report.Packages[0].AcquisitionOutcome | Should -Be 'CacheReused'
+    }
+    It 'shows scan-only totals and hides only a not-requested None final action' {
+        $report=New-OSDStageDeliveryReport -Result $result -Manifest $manifest -Directory $directory
+        $report.Packages=@([pscustomobject]@{Id='WindowsUpdate';Status='Succeeded'})
+        $report.WindowsUpdate=[pscustomobject]@{ScanOnly=$true;FoundCount=12;SelectedCount=10;InstalledCount=0;SkippedCount=2;Items=@()}
+        $report.FinalAction=[pscustomobject]@{Action='None';Status='NotRequested'}
+        $html=ConvertTo-OSDStageReportHtml $report
+        $html | Should -Match 'Scan only: no update installation was requested'
+        $html | Should -Match 'Installed<strong>0</strong>'
+        $html | Should -Not -Match '<h2>Final action</h2>'
+        $report.FinalAction.Action='Reboot'
+        $report.FinalAction.Status='Pending'
+        (ConvertTo-OSDStageReportHtml $report) | Should -Match '<h2>Final action</h2>'
+    }
     It 'imports recorded component rows with allowlisted fields: <Kind>' -TestCases @(
         @{Kind='Font'; Id='TestFonts'; Source='Repository'; Type='RepositoryPackage'; PackageType='Font'; File='Font-TestFonts-Result.json'; Count='FontCount'; Identity='Id'; Row=@{FileName='Example.ttf';RegistrationName='Example';Status='Installed';Outcome='Installed'}; Field='FileName'; Value='Example.ttf'}
         @{Kind='Certificate'; Id='TestCA'; Source='Repository'; Type='RepositoryPackage'; PackageType='Certificate'; File='Certificate-TestCA-Result.json'; Count='OperationCount'; Identity='PackageId'; Row=@{Subject='CN=Example CA';Thumbprint='ABCD';Store='LocalMachine\Root';Status='Succeeded';Outcome='Imported'}; Field='Store'; Value='LocalMachine\Root'}

@@ -861,6 +861,8 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
 @media(min-width:851px){
   .nav-wrap{min-height:78px}
   .site-nav{gap:clamp(10px,1.8vw,28px)}
+  /* Keep the disclosure button out of the inline baseline/descender line box. */
+  .site-nav .documentation-disclosure{display:flex;align-items:center}
 }
 @media(min-width:851px) and (max-width:1099px){
   .site-nav{gap:8px}
