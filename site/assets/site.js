@@ -505,6 +505,57 @@ if (quickstartToc) {
 }
 
 
+// Local FAQ search works across questions and the full answer text.
+const faqSearch = document.querySelector('.faq-search');
+if (faqSearch) {
+  const input = faqSearch.querySelector('input');
+  const clear = faqSearch.querySelector('button');
+  const status = faqSearch.querySelector('[role="status"]');
+  const topics = document.querySelector('.faq-page .docs-topics');
+  const empty = document.querySelector('.faq-empty');
+  const groups = [...document.querySelectorAll('.faq-page .faq-list .docs-group')].map(section => ({
+    section,
+    link: [...topics.querySelectorAll('a')].find(a => a.hash === '#' + section.querySelector('h2').id),
+    items: [...section.querySelectorAll('details')].map(node => ({
+      node,
+      text: (section.querySelector('h2').textContent + ' ' + node.textContent).toLocaleLowerCase(),
+      wasOpen: false
+    }))
+  }));
+  let searching = false;
+  function filterFaq() {
+    const terms = input.value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+    const active = terms.length > 0;
+    let count = 0;
+    for (const group of groups) {
+      let visible = 0;
+      for (const item of group.items) {
+        if (active && !searching) item.wasOpen = item.node.open;
+        const matches = !active || terms.every(term => item.text.includes(term));
+        item.node.hidden = !matches;
+        if (active) item.node.open = matches;
+        else if (searching) item.node.open = item.wasOpen;
+        if (matches) visible++;
+      }
+      group.section.hidden = visible === 0;
+      group.link.hidden = visible === 0;
+      count += visible;
+    }
+    searching = active;
+    topics.hidden = count === 0;
+    empty.hidden = count !== 0;
+    clear.hidden = input.value.length === 0;
+    status.textContent = active ? count + (count === 1 ? ' matching question' : ' matching questions') : '';
+  }
+  input.addEventListener('input', filterFaq);
+  clear.addEventListener('click', () => { input.value = ''; filterFaq(); input.focus(); });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && input.value) { event.preventDefault(); input.value = ''; filterFaq(); }
+  });
+  faqSearch.hidden = false;
+  filterFaq();
+}
+
 // Release notes use published GitHub releases directly, with no second
 // changelog to maintain. Render a small safe Markdown subset with DOM nodes;
 // never interpret release content as HTML or allow non-HTTPS links.
@@ -581,11 +632,19 @@ if (releaseList) {
       releases.forEach((release,index)=>{
         const card=element('article','','release-card');
         const tag=release.tag_name;
-        card.append(element('span',release.prerelease?'Pre-release':'Stable release','release-kind'),
-          element('h2',release.name || tag));
+
         const published=new Date(release.published_at);
         const date=Number.isFinite(published.getTime()) ? published.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}) : '';
-        card.append(element('p',[tag,date].filter(Boolean).join(' · '),'release-version'));
+        const header = element('header','','release-card-header');
+        const title = element('div','','release-card-title');
+        const name = String(release.name || '').trim();
+        // Keep descriptive release names, but never repeat a version already in the title.
+        const version = tag.replace(/^v(?=\d)/i,'');
+        const titleText = !name ? tag : name.toLowerCase().includes(version.toLowerCase()) ? name : name + ' · ' + tag;
+        title.append(element('h2',titleText));
+        if (date) title.append(element('p',date,'release-version'));
+        header.append(title,element('span',release.prerelease?'Pre-release':'Stable release','release-kind'));
+        card.append(header);
         const details=element('details');
         details.open=index===0;
         details.append(element('summary','Release details'),releaseBody(release.body,tag));
