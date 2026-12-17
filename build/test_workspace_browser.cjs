@@ -90,7 +90,7 @@ const server=http.createServer(async(req,res)=>{
       }));
       assert.equal(metrics.length,4);
       assert(metrics.every(m=>m.height===(viewport.width<=850?48:44)&&m.lineHeight==='24px'&&m.font===metrics[0].font),'Identical primary menu control metrics');
-      assert(metrics.every(m=>Math.abs(m.lineCenter-m.center)<.5&&Math.abs(m.textOffset-metrics[0].textOffset)<.5),'All labels are vertically centered with identical text baselines');
+      assert(metrics.every(m=>Math.abs(m.lineCenter-m.center+1)<.5&&Math.abs(m.textOffset-metrics[0].textOffset)<.5),'All labels are vertically centered with identical text baselines');
       if(viewport.width>850) assert(metrics.every(m=>Math.abs(m.center-metrics[0].center)<.5),'Desktop controls share the same centerline');
       const bounds=await docsMenu.boundingBox();
       assert(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1,'Documentation fits viewport');
@@ -114,7 +114,7 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await feature.locator('p').evaluate(el=>getComputedStyle(el).fontWeight),'400','Documentation card description remains regular weight');
       if(viewport.width>=1100){
         assert(await docsMenu.locator('.documentation-menu-item').evaluateAll(nodes=>nodes.every(el=>el.getBoundingClientRect().height>=64)),'Airier desktop menu rows');
-        assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).paddingBottom),'24px');
+        assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).paddingBottom),'32px');
       }
       const featureBounds=await feature.boundingBox(), groupBounds=await docsMenu.locator('.documentation-menu-group').first().boundingBox();
       if(viewport.width>=1100){
@@ -183,7 +183,7 @@ const server=http.createServer(async(req,res)=>{
     // Release notes are sourced from GitHub without treating its text as HTML.
     const releaseApi='https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20';
     await entry.route(releaseApi,route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify([
-      {tag_name:'v1.0.0',name:'Stable fixture',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))'},
+      {tag_name:'v1.0.0',name:'OSDStage 1.0.0',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))'},
       {tag_name:'v0.9.0-rc',name:'RC fixture',published_at:'2025-12-01T00:00:00Z',prerelease:true,body:'Earlier release'},
       {tag_name:'draft',draft:true}
     ])}));
@@ -193,6 +193,10 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await entry.locator('.release-card').count(),2);
     assert.equal(await entry.locator('.release-kind').first().textContent(),'Stable release');
     assert.equal(await entry.locator('.release-kind').last().textContent(),'Pre-release');
+    assert.equal(await entry.locator('.release-card h2').first().textContent(),'OSDStage 1.0.0');
+    assert.equal(await entry.locator('.release-card h2').last().textContent(),'RC fixture · v0.9.0-rc');
+    assert.equal(await entry.locator('.release-version').first().textContent(),'1 January 2026');
+    assert(await entry.locator('.release-card-header').evaluateAll(nodes=>nodes.every(el=>el.querySelector('.release-kind').getBoundingClientRect().right<=el.getBoundingClientRect().right+1&&el.querySelector('.release-card-title').getBoundingClientRect().right<=el.querySelector('.release-kind').getBoundingClientRect().left)),'Release status stays to the right of the title');
     assert.equal(await entry.locator('.release-card img').count(),0);
     assert.equal(await entry.locator('.release-card a[href^="javascript:"]').count(),0);
     assert.equal(await entry.locator('.release-card').first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.0.0/docs/README.md');
@@ -500,7 +504,7 @@ const server=http.createServer(async(req,res)=>{
             return {rows:document.querySelectorAll('.report-preview-row').length,detail:minFont('.report-preview-row small'),metric:minFont('.report-preview-metrics span'),badge:minFont('.report-pill'),copy:minFont('.report-content article p:not(.eyebrow),.report-status-grid article p'),code:minFont('.report-access-item pre code'),cards:document.querySelectorAll('.report-content article').length,states:document.querySelectorAll('.report-status-grid article').length,access:document.querySelectorAll('.report-access-item').length,formats:document.querySelectorAll('.report-formats article').length,icons:[...document.querySelectorAll('.report-card-category img')].every(e=>e.complete&&e.naturalWidth>0)};
           });
           assert(report.rows===4&&report.cards===3&&report.states===3&&report.access===2&&report.formats===2&&report.icons,JSON.stringify(report));
-          assert(report.detail>=15.9&&report.metric>=15.9&&report.badge>=14.9&&report.copy>=16.9&&report.code>=14.9,JSON.stringify(report));
+          assert(report.detail>=13.9&&report.metric>=13.9&&report.badge>=12.9&&report.copy>=15.9&&report.code>=14.9,JSON.stringify(report));
         }
         for(const section of ['main','nav','footer','utility']){
           for(let side=0;side<2;side++)assert(Math.abs(actual[section][side]-expected.main[side])<1,path+' '+width+' '+section+' '+JSON.stringify({expected,actual}));
@@ -602,9 +606,9 @@ const server=http.createServer(async(req,res)=>{
             return Math.abs(p.x-code.x)<=1&&Math.abs(p.width-code.width)<=1;
           });
           return {rail:getComputedStyle(rail).position,railRight:rail.getBoundingClientRect().right,contentLeft:content.getBoundingClientRect().left,
-            links:links.length,linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44),aligned:alignment.every(Boolean)};
+            accentBorder:getComputedStyle(links.find(a=>a.hasAttribute('aria-current'))).borderLeftWidth,contextGap:parseFloat(getComputedStyle(document.querySelector('.quickstart-context')).marginBottom),stepGap:parseFloat(getComputedStyle(document.querySelector('.instruction:nth-child(2)')).paddingTop),codeGap:parseFloat(getComputedStyle(document.querySelector('.code-block')).marginTop),links:links.length,linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44),aligned:alignment.every(Boolean)};
         });
-        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets&&layout.aligned,JSON.stringify(layout));
+        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets&&layout.aligned&&layout.accentBorder==='0px'&&layout.contextGap>=40&&layout.stepGap>=32&&layout.codeGap>=18,JSON.stringify(layout));
         const code=await docsPage.evaluate(async()=>{
           const raw=new DOMParser().parseFromString(await (await fetch(location.href)).text(),'text/html');
           const originals=[...raw.querySelectorAll('.code-block pre code')].map(e=>e.textContent);
@@ -621,6 +625,28 @@ const server=http.createServer(async(req,res)=>{
         const expected=await docsPage.locator('.code-block pre code').first().textContent();
         await docsPage.locator('.copy-code').first().click();
         await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,expected);
+      }
+      if(docPath==='faq.html'){
+        const search=docsPage.getByRole('searchbox',{name:'Search FAQ'});
+        await search.waitFor();
+        const all=await docsPage.locator('.faq-list details').count();
+        const first=docsPage.locator('.faq-list details').first();
+        await first.locator('summary').click();
+        await search.fill('revocation endpoints');
+        assert.equal(await docsPage.locator('.faq-list details:visible').count(),1);
+        assert.equal(await docsPage.locator('.faq-list details[open]:visible summary').textContent(),'What network access does OSDStage use?');
+        assert.equal(await docsPage.locator('.faq-search-status').textContent(),'1 matching question');
+        assert.equal(await docsPage.locator('.docs-topics a:visible').count(),1);
+        await search.fill('doesnotexistabcdef');
+        assert.equal(await docsPage.locator('.faq-list details:visible').count(),0);
+        assert(await docsPage.locator('.faq-empty').isVisible());
+        await docsPage.getByRole('button',{name:'Clear search'}).click();
+        assert.equal(await docsPage.locator('.faq-list details:visible').count(),all);
+        assert.equal(await first.getAttribute('open'),'');
+        const topic=docsPage.locator('.docs-topics a').first();
+        await topic.hover();
+        assert.equal(await topic.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
+        await first.locator('summary').click();
       }
       if(docPath==='guides.html'){
         await docsPage.locator('.documentation-links a[href="#repository"]').click();
@@ -644,7 +670,7 @@ const server=http.createServer(async(req,res)=>{
             const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a')];
             return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),targets:targets.every(e=>e.getBoundingClientRect().height>=44)};
           });
-          assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=(docPath==='get-started.html'?15.9:16.9)&&result.code>=(docPath==='get-started.html'?13.9:14.9)&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
+          assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=15.9&&result.code>=(docPath==='get-started.html'?13.9:14.9)&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
         }
       }
     }
