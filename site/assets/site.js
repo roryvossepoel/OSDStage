@@ -477,6 +477,33 @@ function highlightPowerShell(code) {
   code.dataset.highlighted = 'true';
 }
 document.querySelectorAll('.code-block pre code, .preview-code pre code').forEach(highlightPowerShell);
+const quickstartToc = document.querySelector('.quickstart-toc');
+if (quickstartToc) {
+  const links = [...quickstartToc.querySelectorAll('a[href^="#"]')];
+  const sections = links.map(link => document.getElementById(link.hash.slice(1)));
+  function markQuickstart(index) {
+    links.forEach((link, i) => {
+      if (i === index) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  let pending = false;
+  function updateQuickstart() {
+    pending = false;
+    let active = 0;
+    for (let i = 0; i < sections.length; i++) {
+      if (sections[i].getBoundingClientRect().top <= 130) active = i;
+    }
+    markQuickstart(active);
+  }
+  window.addEventListener('scroll', () => {
+    if (!pending) { pending = true; requestAnimationFrame(updateQuickstart); }
+  }, {passive: true});
+  window.addEventListener('resize', updateQuickstart);
+  links.forEach((link, i) => link.addEventListener('click', () => markQuickstart(i)));
+  updateQuickstart();
+}
+
 
 // Release notes use published GitHub releases directly, with no second
 // changelog to maintain. Render a small safe Markdown subset with DOM nodes;

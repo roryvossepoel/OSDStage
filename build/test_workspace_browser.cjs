@@ -594,6 +594,17 @@ const server=http.createServer(async(req,res)=>{
     for(const docPath of ['get-started.html','guides.html','faq.html']){
       await docsPage.goto(baseAddress+docPath);
       if(docPath==='get-started.html'){
+        const layout=await docsPage.evaluate(()=>{
+          const rail=document.querySelector('.quickstart-sidebar'), content=document.querySelector('.quickstart-content');
+          const links=[...document.querySelectorAll('.quickstart-toc a')];
+          const alignment=[...document.querySelectorAll('.instruction')].map(section=>{
+            const p=section.querySelector('p').getBoundingClientRect(),code=section.querySelector('.code-block').getBoundingClientRect();
+            return Math.abs(p.x-code.x)<=1&&Math.abs(p.width-code.width)<=1;
+          });
+          return {rail:getComputedStyle(rail).position,railRight:rail.getBoundingClientRect().right,contentLeft:content.getBoundingClientRect().left,
+            links:links.length,linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44),aligned:alignment.every(Boolean)};
+        });
+        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets&&layout.aligned,JSON.stringify(layout));
         const code=await docsPage.evaluate(async()=>{
           const raw=new DOMParser().parseFromString(await (await fetch(location.href)).text(),'text/html');
           const originals=[...raw.querySelectorAll('.code-block pre code')].map(e=>e.textContent);
