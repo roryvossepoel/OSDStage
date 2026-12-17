@@ -242,7 +242,8 @@ Describe 'One-shot fault-tolerant runtime' {
 param($ConfigPath)
 $c=Get-Content $ConfigPath -Raw | ConvertFrom-Json
 Add-Content -LiteralPath $c.OrderPath -Value 'WindowsUpdate'
-@{DeploymentId=$c.DeploymentId;Status='Deferred';Outcome='RebootRequired';RebootRequired=$true;StartedAtUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json | Set-Content -LiteralPath $c.ResultPath
+$started=[DateTime]::UtcNow.ToString('o')
+@{SchemaVersion=2;DeploymentId=$c.DeploymentId;Phase='LastWithinSetupComplete';Status='Deferred';Outcome='RebootRequired';RebootRequired=$true;StartedAtUtc=$started;CompletedAtUtc=[DateTime]::UtcNow.ToString('o');FoundCount=1;SelectedCount=1;InstalledCount=0} | ConvertTo-Json | Set-Content -LiteralPath $c.ResultPath
 exit 3010
 '@
         $scriptFile=Join-Path $updateRoot 'Install.ps1'
