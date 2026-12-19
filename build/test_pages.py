@@ -201,6 +201,11 @@ class PagesTests(unittest.TestCase):
         self.assertIs(data['SampleData'],True)
         self.assertEqual(data['Device']['ComputerName'],'EXAMPLE-PC')
         self.assertIn('Fictional example',html)
+        from datetime import datetime
+        started, completed, generated = [datetime.fromisoformat(data[field].replace('Z','+00:00')) for field in ('StartedAtUtc','CompletedAtUtc','GeneratedAtUtc')]
+        self.assertEqual((completed - started).total_seconds(), data['DurationSeconds'])
+        self.assertGreaterEqual(generated, completed)
+        self.assertIn(completed.strftime('%Y-%m-%d %H:%M:%S UTC'),html)
         runtime=(ROOT/'Runtime/OSDStageDeliveryReport.ps1').read_text(encoding='utf-8-sig')
         def styles(text):
             return text.split('<style>',1)[1].split('</style>',1)[0].strip()
@@ -242,7 +247,7 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('No. Staging and SetupComplete do not force',faq)
         ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
         prefix=f'https://github.com/roryvossepoel/OSDStage/blob/{ref}/'
-        for name in ['get-started.html','guides.html','faq.html']:
+        for name in ['get-started.html','guides.html','faq.html','release-notes.html']:
             for link in self.docs[OUT/name].links:
                 if not link.startswith(prefix):
                     continue
@@ -255,6 +260,19 @@ class PagesTests(unittest.TestCase):
                              for line in re.findall(r'^#{1,6}\s+(.+)$',text,re.M)}
                     anchors.update(re.findall(r'<a\s+id="([^"]+)"',text))
                     self.assertIn(unquote(parsed.fragment),anchors,link)
+
+    def test_upcoming_release_is_distinct_from_stable_gallery(self):
+        ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
+        releases=(OUT/'release-notes.html').read_text()
+        draft=releases.split('id="upcoming"',1)[1].split('</details>',1)[0]
+        self.assertIn('In development',draft)
+        self.assertIn('OSDStage 1.1.0',draft)
+        self.assertIn(f'/blob/{ref}/CHANGELOG.md#110-unreleased',draft)
+        self.assertIn(f'/blob/{ref}/docs/release-status.md',draft)
+        self.assertNotIn('/releases/tag/',draft)
+        self.assertIn("const stableVersion = '1.0.0';",(OUT/'assets/site.js').read_text())
+        self.assertIn("docs+'commands.md'",(OUT/'assets/site.js').read_text())
+        self.assertTrue((ROOT/'docs/commands.md').is_file())
 
     def test_manual_recovery_is_scoped_to_the_preview_and_linked(self):
         faq=(OUT/'faq.html').read_text()

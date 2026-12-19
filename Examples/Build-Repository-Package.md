@@ -36,8 +36,8 @@ upload anything to your hosting.
 ```powershell
 $ErrorActionPreference = 'Stop'
 
-Install-Module OSDStage -Force -SkipPublisherCheck
-Import-Module OSDStage -Force
+Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
+Import-Module OSDStage -Force -ErrorAction Stop
 
 $Id = 'YourPackage'
 $Version = '1.0.0'
@@ -123,19 +123,21 @@ updated contents, not a replacement catalog containing only the new package.
 
 ## 4. Stage on a deployment PC
 
-In WinPE after OSDCloud has applied Windows, load OSDStage and use the actual URL
-and ID from your repository:
+In WinPE after applying Windows and before its first boot, load OSDStage,
+verify the repository selection and then stage the package.
 
 ```powershell
-Install-Module OSDStage -Force -SkipPublisherCheck
-Import-Module OSDStage -Force
+Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
+Import-Module OSDStage -Force -ErrorAction Stop
 
+$RepositoryIds = @('YourPackage')
 Set-OSDStageConfiguration -CatalogUri 'https://packages.example.com/osdstage/catalog.json'
-Add-OSDStage -Name 'YourPackage'
+Test-OSDStageRepositoryAvailability -Name $RepositoryIds -ThrowOnFailure
+Add-OSDStage -Name $RepositoryIds
 Test-OSDStageDeployment -ThrowOnFailure
 ```
 
-Replace the placeholder URL. Repository packages are acquired, hash-checked and
+Replace the placeholder URL and ID. Check all required repository IDs before the first Add command. Repository packages are acquired, hash-checked and
 staged in WinPE. After the normal reboot, SetupComplete runs the selected local
 package. Check the [recorded results](../docs/getting-started.md#5-check-the-outcome)
 for its outcome; a valid archive does not establish that the installer works.

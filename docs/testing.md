@@ -4,13 +4,31 @@
 
 > Older OSDApps entries on this page predate the rename. Their recorded commit IDs and deployment IDs refer to those original tests, not acceptance of a current OSDStage candidate. Newer OSDStage evidence is identified separately.
 
-For the published OSDStage candidate, see the [RC4 Gallery acceptance on Dell and Surface](rc4-gallery-acceptance.md).
-The earlier [broad delivery-report test](delivery-report.md#broad-component-acceptance-3-november-2026)
-records the separate 19-package component scenario.
+This page separates the build used in each test, the recorded execution result and observations after sign-in. For current operating instructions, use [Choose the right check](maintenance.md#choose-the-right-check) and the [online WinPE example](../Examples/WinPE-Online.md).
 
-This page records version-specific maintenance checks and real OSDStage deployment scenarios after OSDCloud applies Windows. **Staging success alone is not an installation success**: the Windows `SetupComplete.cmd` phases must finish and the individual app results must be checked.
+## December preview checks
 
-For current operating instructions, use [Choose the right check](maintenance.md#choose-the-right-check) and the [online WinPE example](../Examples/WinPE-Online.md). The [0.45.0 all-app cold procedure](all-apps-cold-validation.md) is retained as a historical, version-pinned test; it is not the next required test or a current-release quick start.
+On 19 December 2026 two x64 PCs completed a Builder-generated deployment with **`1.0.1-preview5`**, a local test build. Both ran Windows 11 build 26300. These results describe that build and selection. See [release availability](release-status.md) for the published module and the planned 1.1.0 release.
+
+| Recorded result | Desktop | Laptop |
+| --- | --- | --- |
+| SetupComplete packages | 41 of 41 succeeded | 41 of 41 succeeded |
+| Failed or skipped packages | 0 | 0 |
+| Delivery report checks | 18 of 18 passed | 18 of 18 passed |
+| Built-in downloads | 21 | 21 |
+| Windows Update offers installed | 26 of 29 | 48 of 50 |
+| Firmware offers skipped by `DriverClassExcluded` | 3 | 2 |
+| Restart and follow-up scan required at completion | Yes | Yes |
+
+Both reports showed `ExecutionStatus=Succeeded` and `Status=Attention`. The update counts refer to individual offers within a successful Windows Update package. Each queue included Visual C++ x86/x64, .NET Runtime and Desktop Runtime 10.0 and 11.0 for x86/x64, built-in apps, repository content and device settings. The Wi-Fi profile was present in the subsequent user checks. Profile presence alone does not demonstrate connectivity.
+
+Both runs recorded three Start pins with `ApplyOnce=false` and two taskbar pins with `Mode=Replace`. After enrollment, successful Start exports on the laptop matched the requested list. Two additional laptop exports could not be read. The desktop exports showed a different layout. These observations do not identify the cause of the difference or verify what happens after removing pins and signing in again.
+
+A separate controlled x64 recovery exercise preserved four successful packages. One manual attempt failed while the test failure was still active. A second attempt recovered the remaining package after the cause was removed. The control app ran only once. This checks package selection and reporting for that scenario.
+
+**Focused test pending.** The **`1.0.1-preview6`** x64 test combines recurring Start pins, **Enforced** taskbar pins and Windows Update with the Firmware class excluded. The two desktop settings share one package, so this test expects two package results. Verify the visible pins after first sign-in and again after signing out and back in. The earlier `Replace` result alone cannot verify the new taskbar mode.
+
+For prior evidence, see the [RC4 Gallery acceptance](rc4-gallery-acceptance.md), the [19-package report test](delivery-report.md#broad-component-acceptance-3-november-2026) and the historical [0.45.0 cold procedure](all-apps-cold-validation.md).
 
 ## Combined 1.0 preparation acceptance — 12 November 2026
 

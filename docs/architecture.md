@@ -12,7 +12,7 @@ OSDStage separates content ownership, acquisition, device staging, installation 
 Full Windows preparation (optional)
     save module and prepare reusable USB content
 
-WinPE after OSDCloud applies Windows
+WinPE after Windows has been applied, before first boot
     synchronize selected repository packages when online
     stage built-in intent and available fallback content
     write one ordered device queue and standalone runtime
@@ -21,9 +21,10 @@ First Windows boot / SetupComplete
     PreInstall prepares built-ins and enforces applicable installer trust checks
     Runner validates all selected repository hashes before installer execution
     each independent app is attempted once; ordinary app failures do not block the rest
-    write persistent result; apply cleanup policy; retain logs
+    run the optional Windows Update pass last
+    save the result and delivery report, then apply the cleanup policy
 
-OOBE / Autopilot continues
+OOBE and optional enrollment
 ```
 
 PowerShell inspection commands read an existing deployment or cache without performing acquisition, staging, installation or cleanup. See [inspection and diagnostics](viewer.md).
@@ -34,7 +35,7 @@ PowerShell inspection commands read an existing deployment or cache without perf
 
 A repository is owner-managed static content: `catalog.json`, per-app manifests and package archives. During WinPE staging the module resolves a compatible variant, downloads or reuses its `Package.zip`, checks the manifest SHA-256 and copies it to local device staging.
 
-Runner checks every available selected staged archive before starting the first installer, then extracts it for `Package/Install.ps1` execution. A hash mismatch is a queue-blocking trust failure. Runner does not contact the repository to refresh packages during SetupComplete.
+Runner checks the selected staged archives before starting the first installer. App and Script packages run `Package/Install.ps1`. Font, Certificate and Driver packages use dedicated handlers. A hash mismatch is a queue-blocking trust failure. Runner does not contact the repository to refresh packages during SetupComplete.
 
 Full-Windows `Sync-OSDStageRepository` can also prepare media ahead of deployment. Repository variants default to the synchronization host's architecture. From 0.43.0, use `-Architecture x64` or `-Architecture arm64` to prepare another target, and use the same parameter on desired-state cache-health checks. The cache still holds one variant per Id; see [repository target selection](repository.md#preparing-content-for-another-architecture). Repository content, licensing and hosting remain the repository owner's responsibility.
 
@@ -157,7 +158,7 @@ Typical local staging contains `DeviceManifest.json`, `Invoke-OSDStagePreInstall
 
 `CleanupMode OnSuccess` schedules removal of temporary device source only after every selected app succeeded; `Never` retains it. A failed or skipped app retains source for investigation. The persistent log, result and reusable USB cache are separate from that staging directory.
 
-SetupComplete is a one-shot Windows Setup phase. OSDStage deliberately creates no scheduled task, RunOnce value, service or other retry persistence. PreInstall and Runner therefore isolate ordinary app-local failures and continue independent entries during that one execution. Manifest, hash and supported-publisher trust failures remain blocking safety boundaries.
+SetupComplete runs once. PreInstall and Runner record ordinary package failures and continue with independent entries. Invalid manifests, hash mismatches and publisher trust failures stop execution. A restart does not trigger a retry. With [manual recovery](manual-recovery.md) support, an operator can review and retry pending packages before first sign-in.
 
 ## Source resolution rules
 
@@ -186,7 +187,7 @@ Repository packages can be `App`, `Script`, `Font`, `Certificate` or `Driver`. A
 
 The manifest has a stable per-staging `DeploymentId` and one ordered `Packages` array containing `Source=BuiltIn` or `Source=Repository` entries. PreInstall filters the built-ins for preparation; Runner processes the full array from top to bottom and uses the identity to correlate phase results.
 
-Adding a new Id appends it. Re-adding an existing Id replaces its entry and moves it to the end, rather than creating a duplicate. Inspection commands do not reorder the manifest.
+Adding an existing ID updates its entry. Some configuration commands group multiple operations in one package. [Runtime prerequisites](runtime-prerequisites.md) precede apps and the optional [Windows Update](windows-update.md) pass runs last. Inspect the final manifest for the selected package order.
 
 `Set-OSDStageConfiguration` is session-scoped. Add commands capture runtime settings in the manifest so SetupComplete does not need the module or the original PowerShell session.
 

@@ -2,16 +2,29 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Changelog](../CHANGELOG.md)
 
-**OSDStage 1.0.0 — stable release.** The module and website Configuration Builders
-have separate release scopes. Builders remain a preview and are not included in
-the PowerShell module package.
+| Version | Availability | How to use it |
+| --- | --- | --- |
+| **1.0.0** | Stable on [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage/1.0.0) and [GitHub](https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0) | Choose **PowerShell Gallery** in the Builder for the [quick start](../README.md#quick-start). |
+| **1.0.1-preview6** | Local validation build | If you have this build, choose **Local module** in Foundation and supply the path to its `OSDStage.psd1`. Keep the entire module folder together. |
+| **1.1.0** | Planned release | Read the [draft changelog](../CHANGELOG.md#110-unreleased). The Gallery does not offer this version yet. |
 
-Exact version links: [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage/1.0.0) ·
-[GitHub release](https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0).
-Publication is performed by the [release workflow](https://github.com/roryvossepoel/OSDStage/actions/workflows/release.yml)
-and [Gallery publish/verification workflow](https://github.com/roryvossepoel/OSDStage/actions/workflows/publish.yml).
-A merge alone does not publish a package; the publish workflow verifies the
-exact downloaded Gallery package against the tagged build using SHA-256.
+The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start) generates a PowerShell script. It runs separately from the module. **Current** resolves to the latest stable Gallery package when the script runs. It cannot retrieve a local validation build. Check the module before staging on the target PC.
+
+## What's coming in 1.1.0
+
+| Use case | Existing behavior | New choice in the validation build |
+| --- | --- | --- |
+| [Start menu](desktop-settings.md#start-mode) | Apply once per user | Apply at each sign-in with `-ApplyOnce:$false` |
+| [Taskbar](desktop-settings.md#taskbar-mode) | Initial pins | Apply the enforced layout with `-Mode Enforced` |
+| [Windows Update](windows-update.md) | Drivers are opt-in. An inclusion list limits driver classes. | Keep eligible drivers except named classes with `-IncludeDrivers -ExcludeDriverClass Firmware` |
+| [Apps](built-in-apps.md) | Existing app versions and architectures remain available | .NET 11, ARM64 variants of Chrome Enterprise, Visual C++ and .NET, and Zoom x86 |
+| [Output locations](runtime.md#logging) | Full file paths | Choose a folder with `-LogDirectory` or `-ResultDirectory` and keep the standard filenames |
+| [Delivery report](delivery-report.md) | HTML and JSON after execution | Progress snapshots, clearer restart, scan and cache explanations, and recovery history |
+| [Recovery](manual-recovery.md) | Review results and retained logs | On a compatible failed deployment, review the plan before first sign-in and confirm a single retry |
+
+The defaults for existing projects remain unchanged. Omitting the pin commands leaves those layouts alone. Firmware filtering uses the driver class returned by Windows Update. A recorded mode confirms the configuration applied by OSDStage. Verify the visible pins in the signed-in session.
+
+Use the [command reference](commands.md) for all parameters and [validation register](feature-status.md) for the evidence behind each feature. Results recorded against a preview build retain that build number.
 
 ## Included in 1.0.0
 
@@ -57,7 +70,7 @@ records November Windows cumulative servicing and post-restart BIOS evidence.
 These records retain their original tested version/commit; they are not relabeled
 as deployments of the final Gallery package.
 
-ARM64, separate .NET cumulative servicing and the additional variants in the
+For 1.0.0, ARM64, separate .NET cumulative servicing and the additional variants in the
 [validation register](feature-status.md) remain outside recorded physical coverage.
 A completed update pass does not guarantee that a later scan offers no more updates.
 Reports captured before reboot can show the previous active Windows revision.

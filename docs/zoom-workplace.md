@@ -5,7 +5,7 @@
 **Stage in WinPE after OSDCloud; install during SetupComplete.** Sync examples are optional cache preparation on full Windows.
 
 Zoom uses the standard **machine-wide Workplace MSI**, not Zoom Rooms, the Outlook
-plugin or a VDI package. The default architecture is x64; x86 and ARM64 are opt-in.
+plugin or a VDI package. The default architecture is x64. ARM64 and x86 are opt-in. The x86 variant requires a [compatible preview module](release-status.md).
 
 ```powershell
 # WinPE after OSDCloud, before the first Windows boot.
@@ -24,6 +24,7 @@ Run on full Windows with the OSDCloud cache volume connected. Choose the archite
 ```powershell
 Sync-OSDStageZoomWorkplace
 Sync-OSDStageZoomWorkplace -Architecture arm64
+Sync-OSDStageZoomWorkplace -Architecture x86
 ```
 
 Downloads use Zoom's latest MSI endpoints:
@@ -60,7 +61,6 @@ single Zoom queue entry.
 
 Sources: [Zoom mass deployment and configuration](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0064484)
 and [Zoom administrator downloads](https://zoom.us/download/admin).
-Physical SYSTEM/pre-OOBE installation and ARM64 device validation remain separate
-from automated tests; see [the Zoom test procedure](zoom-validation.md).
+The [December x64 runs](testing.md#december-preview-checks) recorded successful x64 installation. The [Zoom test helper](zoom-validation.md) covers x64 and ARM64. Validate x86 separately.
 
 [Cache and validation details](built-in-acquisition.md) · [Troubleshooting](faq.md)

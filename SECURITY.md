@@ -8,7 +8,7 @@ Security fixes are provided for the current supported OSDStage release line.
 
 | Version | Supported |
 | --- | --- |
-| Current 1.0 release candidate / 1.x release line | Yes |
+| Current supported 1.x release line | Yes |
 | Older preview or development releases | No |
 | Unreleased commits on `main` | Best effort; not a published support boundary |
 

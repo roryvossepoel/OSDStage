@@ -1,6 +1,6 @@
 # Sources and design references
 
-[Documentation](README.md) · [GitHub Pages](https://roryvossepoel.github.io/OSDStage/)
+[Documentation](README.md) · [OSDStage website](https://osdstage.com/)
 
 This register records external documentation and upstream implementations used to
 inform OSDStage. It is not a list of required services or a claim that an upstream

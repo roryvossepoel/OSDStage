@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Online staging](../Examples/WinPE-Online.md)
 
-Included in stable OSDStage 1.0.0. This command was not included in the published RC4 package. See [release availability](release-status.md).
+The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start) includes this check in the generated script for a selection with repository packages. It checks all requested repository IDs together before staging. Browser metadata validation and WinPE availability are separate checks. See [release availability](release-status.md).
 
 For a launcher, use [Stage-OSDStage.ps1](../Examples/Stage-OSDStage.ps1) with
 `-RepositoryApp` and `-CatalogUri`. It automatically runs this check before its
@@ -13,7 +13,7 @@ The direct API below is for custom runners.
 
 Run `Test-OSDStageRepositoryAvailability` **before the first Add command**, including built-in Add commands. It checks all requested repository IDs and declared aliases, selected package manifests and host-compatible architecture. It does not download installers, refresh cache, stage content or alter SetupComplete.
 
-In a WinPE launcher after OSDCloud, import the stable module (or a pinned test build) and use the same repository selection for both checks and staging:
+In WinPE after applying Windows, import the intended module. Replace the sample catalog URL, IDs and Windows drive below. Use the same selection for checking and staging.
 
 ```powershell
 $ErrorActionPreference = 'Stop'

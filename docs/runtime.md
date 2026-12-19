@@ -15,6 +15,9 @@ The public Add cmdlets prepare the selected offline Windows target. Runtime sour
     DeviceManifest.json
     Invoke-OSDStagePreInstall.ps1
     Invoke-OSDStageRunner.ps1
+    OSDStageDeliveryReport.ps1
+    OSDStageRecovery.ps1
+    Retry-OSDStage.ps1
     Restore-OSDStageCacheGeneration.ps1
     Assert-OSDStageTransactionSpace.ps1
     Enter-OSDStageCacheLock.ps1
@@ -25,7 +28,7 @@ The public Add cmdlets prepare the selected offline Windows target. Runtime sour
     Work\
 ```
 
-This is **device staging**, separate from the optional `\OSDStage` USB cache. `DeviceManifest.json` contains one ordered `Packages` array. PreInstall processes its built-ins; Runner processes the full queue in order.
+The two recovery scripts are included in [builds with manual recovery support](release-status.md). This is **device staging**, separate from the optional `\OSDStage` USB cache. `DeviceManifest.json` contains one ordered `Packages` array. PreInstall processes its built-ins; Runner processes the full queue in order.
 
 ## SetupComplete order
 
@@ -37,7 +40,7 @@ This is **device staging**, separate from the optional `\OSDStage` USB cache. `D
 
 The CLI stages these scripts and updates its owned SetupComplete blocks. Do not replace the whole SetupComplete file to change OSDStage settings; other deployment tooling may have its own commands there.
 
-This is a **one-shot execution path**. Windows Setup does not resume `SetupComplete.cmd` after a reboot, and OSDStage does not create a scheduled task, RunOnce value, service or other persistence mechanism to retry it. A retained staging directory is diagnostic/recovery evidence, not a pending automatic run.
+Windows Setup runs SetupComplete once. A restart does not trigger another attempt. The [manual recovery procedure](#manual-recovery) uses the retained runtime and previous results. It requires operator confirmation.
 
 ### PreInstall
 
@@ -72,18 +75,20 @@ Set-OSDStageConfiguration `
     -ResultPath '%ProgramData%\OSDStage\Results\Latest.json'
 ```
 
-Instead of complete file paths, the 1.0.1 development build accepts output directories:
+The [preview module](release-status.md) accepts directory parameters. In WinPE, use these when you want the default file names in another directory.
 
 ```powershell
 Set-OSDStageConfiguration `
-    -LogDirectory '%ProgramData%\OSDStage\Logs' `
-    -ResultDirectory '%ProgramData%\OSDStage\Results'
+    -LogDirectory '%ProgramData%\Contoso\OSDStage\Logs' `
+    -ResultDirectory '%ProgramData%\Contoso\OSDStage\Results'
 ```
 
 - `LogDirectory` appends `Runtime.log` (the runtime keeps the usual numbered log rotations).
 - `ResultDirectory` appends `Latest.json`. `PreInstall.json` and `DeliveryReport.json` / `DeliveryReport.html` are written beside the final result. Component-specific evidence continues to follow the existing component output-path rules.
 - Use a fully qualified Windows directory or a directory rooted at an environment variable, such as `%ProgramData%`. Environment variables are not expanded on the preparation machine and no directories are created by this command. Use persistent locations outside the staging cleanup tree, writable by SYSTEM during SetupComplete. Network paths also depend on runtime connectivity and permissions.
 - `LogPath` and `ResultPath` remain supported for custom file names. Do not specify both the directory and file-path parameter for the same output in a single call. The effective file paths returned by `Get-OSDStageConfiguration` and written into the device manifest are unchanged in structure. A later configuration call can replace an earlier path before staging.
+
+The Builder's advanced settings accept full file paths. Set **Log file path** and **Result file path** there to use custom destinations.
 
 Configure a real `CatalogUri` in the same session when staging online repository apps. It is not needed for built-ins-only deployment.
 
@@ -94,7 +99,7 @@ The session's `CleanupMode`, `FinalAction`, `PreventSleep`, `CacheVolumeLabel`, 
 | `OnSuccess` | Schedule removal of temporary runtime source after a successful complete run. |
 | `Never` | Retain staging, payloads and Work for troubleshooting. |
 
-On failure, source is retained automatically.
+On failure, OSDStage retains staging for diagnosis. The [Wi-Fi handler](wifi-staging.md) can still remove a credential-bearing configuration after an import attempt.
 
 ## Final action
 
@@ -277,9 +282,11 @@ Result writing is best effort so an evidence-path problem does not convert an ot
 
 ## Manual recovery
 
-When the original deployment staged recovery support, an operator can [review and retry pending packages](manual-recovery.md) before first sign-in. This runs the staged preparation and installation scripts for a single attempt. SetupComplete itself runs only once. An elevated administrator can start a temporary SYSTEM task without triggers. Recovery never requests a power action and retains staging after completion.
+In [builds with recovery support](release-status.md), staging sets `Runtime.ManualRecovery` to `true` and includes `Retry-OSDStage.ps1` automatically. Before first sign-in, an operator can [review and retry pending packages](manual-recovery.md). A confirmed attempt uses the staged PreInstall and Runner scripts, preserves successful results and retains staging even on success. Recovery never requests a restart or shutdown.
 
 ## Cleanup policy
+
+The following rules apply to the original SetupComplete run. Manual recovery always retains staging.
 
 With `FinalAction None` and `OnSuccess`, Runner writes its final events, starts a cleanup helper and exits only after every selected app succeeded; the helper removes the staging directory and itself. With `Never`, cleanup is skipped. A failed or skipped app also produces `CleanupSkipped` and retains staging regardless of the configured mode.
 

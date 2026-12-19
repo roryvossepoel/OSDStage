@@ -67,7 +67,7 @@ if (documentationLink) {
       ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'cache']
     ]],
     ['Reference', [
-      ['Command reference', 'Cmdlets and parameters.', docs+'README.md#user-guides', 'terminal'],
+      ['Command reference', 'Cmdlets and parameters.', docs+'commands.md', 'terminal'],
       ['Catalog', 'Browse apps and settings.', new URL(workspaceLink+'#/browse',document.baseURI).href, 'catalog'],
       ['Delivery Report', 'Explore deployment results.', 'report.html', 'report']
     ]],
@@ -655,8 +655,8 @@ if (document.querySelector('.guides-page .docs-search, .faq-page .docs-search'))
   initDocsSearch(document.body.classList.contains('guides-page') ? 'guide' : 'question');
 }
 
-// Release notes use published GitHub releases directly, with no second
-// changelog to maintain. Render a small safe Markdown subset with DOM nodes;
+// Published releases come from GitHub. Keep the static upcoming summary separate.
+// Render a small safe Markdown subset with DOM nodes and text content,
 // never interpret release content as HTML or allow non-HTTPS links.
 const releaseList = document.getElementById('release-list');
 if (releaseList) {
@@ -769,7 +769,7 @@ if (releaseList) {
         const card=element('details','','release-card');
         card.id='release-'+tag;
         card.dataset.tag=tag;
-        card.open=index===0;
+        card.open=index===0 && location.hash!=='#upcoming';
         const summary=element('summary');
         const header=element('span','','release-card-header');
         const title=element('span','','release-card-title');

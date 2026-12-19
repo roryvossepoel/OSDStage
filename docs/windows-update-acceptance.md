@@ -8,8 +8,7 @@ not as the current-release installation path. The module source is pinned to
 `c714ceba585eeb26ddad8ad5c8324f1b4595fc8a`; its Windows Update runtime is identical
 to the successfully tested `433f6d1` runtime.
 
-For current use, see the [published release candidate](release-status.md) and the
-later [RC4 Gallery acceptance on Dell and Surface](rc4-gallery-acceptance.md).
+For current use, see [release availability](release-status.md) and the [Windows Update guide](windows-update.md). For later test results, see [RC4 Gallery acceptance on Dell and Surface](rc4-gallery-acceptance.md) and the [December preview checks](testing.md#december-preview-checks).
 Running the pinned source block below validates that source revision, not a
 package downloaded from the Gallery.
 

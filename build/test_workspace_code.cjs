@@ -110,7 +110,7 @@ test('taskbar enforcement checks the imported module before either exporter stag
    assert.equal(blocked.code,'');
    assert.match(blocked.issues.join(' '),/taskbar/i);
   }
-  for(const base of [{moduleVersion:'current'},{moduleVersion:'1.0.1-preview6'},{moduleVersion:'1.0.1-preview.6'},{moduleVersion:'1.0.1.0-Preview-10'},{moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+  for(const base of [{moduleVersion:'current'},{moduleVersion:'1.1.0'},{moduleVersion:'1.0.1-preview6'},{moduleVersion:'1.0.1-preview.6'},{moduleVersion:'1.0.1.0-Preview-10'},{moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
    const result=render(base,'Enforced');
    assert.deepEqual(Array.from(result.issues),[]);
    const guard=result.code.indexOf("ContainsKey('Mode')");
@@ -129,7 +129,7 @@ test('new module parameters cannot be exported with a pinned incompatible Galler
  for(const build of ['Deployment.build','WorkspaceCode.build']){
   const incompatible=evaluate(build+'(featureProject)');
   assert.equal(incompatible.code,'');
-  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.0\.1 or later/);
+  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.1\.0 or a compatible preview/);
  }
  // Existing defaults and inclusion filters continue to work with 1.0.0.
  context.legacyProject={base:context.featureProject.base,parts:{startmenu:{startMode:'pins',startPins:[]},updates:{drivers:true,driverClassMode:'include',driverClasses:'Sound'}}};
@@ -137,7 +137,7 @@ test('new module parameters cannot be exported with a pinned incompatible Galler
  assert.doesNotMatch(evaluate('WorkspaceCode.build(legacyProject)').code,/Verify module compatibility|ContainsKey\('ApplyOnce'\)|ContainsKey\('ExcludeDriverClass'\)/);
 });
 test('both deployment exporters guard the actual imported module before staging preview-only features',()=>{
- for(const base of [{moduleSource:'gallery',moduleVersion:'current'},{moduleSource:'gallery',moduleVersion:'1.0.1-preview1'},{moduleSource:'gallery',moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+ for(const base of [{moduleSource:'gallery',moduleVersion:'current'},{moduleSource:'gallery',moduleVersion:'1.1.0'},{moduleSource:'gallery',moduleVersion:'1.0.1-preview1'},{moduleSource:'gallery',moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
   context.compatibleProject={base,parts:context.featureProject.parts};
   for(const build of ['Deployment.build','WorkspaceCode.build']){
    const got=evaluate(build+'(compatibleProject)');
@@ -158,7 +158,7 @@ test('both deployment exporters guard the actual imported module before staging 
 });
 test('explicit external Start mode requires a compatible module even when applying once',()=>{
  context.externalStart={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:{startmenu:{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'once'}}};
- assert.match(evaluate('WorkspaceCode.build(externalStart)').issues.join(' '),/require OSDStage 1\.0\.1/);
+ assert.match(evaluate('WorkspaceCode.build(externalStart)').issues.join(' '),/require OSDStage 1\.1\.0/);
  context.externalStart.parts.startmenu.startApplyMode='auto';
  assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(externalStart)').issues),[]);
 });
@@ -218,14 +218,14 @@ test('one incompatible mode by itself blocks export, including inferred inline S
   for(const build of ['Deployment.build','WorkspaceCode.build']){
    const got=evaluate(build+'(oldVersion)');
    assert.equal(got.code,'');
-   assert.match(got.issues.join(' '),/require OSDStage 1\.0\.1/);
+   assert.match(got.issues.join(' '),/require OSDStage 1\.1\.0/);
   }
  }
 });
 test('the full legacy script generator also checks feature compatibility before staging',()=>{
  const settings={...context.featureProject.parts.startmenu,...context.featureProject.parts.updates,startEnabled:true,updates:true,moduleVersion:'1.0.0'};
  context.legacySettings=settings;
- assert.throws(()=>evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")'),/require OSDStage 1\.0\.1/);
+ assert.throws(()=>evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")'),/require OSDStage 1\.1\.0/);
  context.legacySettings.moduleVersion='1.0.1';
  const script=evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")');
  assert(script.indexOf("ContainsKey('ApplyOnce')")<script.indexOf('Set-OSDStageConfiguration'));

@@ -2,21 +2,13 @@
 
 [Documentation](README.md) · [Investigation and acceptance #109](https://github.com/roryvossepoel/OSDStage/issues/109)
 
-Windows Update staging is included in stable **1.0.0**. It was introduced in RC3; RC4 added the final update attempt after an earlier individual package failed or was skipped.
-See [release availability](release-status.md) for the exact package and publication links.
-Published RC4 [Gallery acceptance on Dell and Surface](rc4-gallery-acceptance.md)
-passed on 3 November 2026. Both x64 devices completed the final Windows Update
-pass; the maintainer subsequently confirmed normal OOBE and first sign-in, with
-Autopilot/Intune proceeding normally where applicable. That operator confirmation
-is separate from the OSDStage execution reports. The later x64 source-build acceptance records include Windows cumulative servicing and post-restart BIOS evidence. Separate .NET cumulative servicing, cancellation and other hardware/architecture variants retain explicit field-coverage limits. See [release availability](release-status.md#acceptance-and-limits).
+Add one optional Windows Update pass at the end of SetupComplete. Choose a scan or an installation. Drivers are off by default. Windows Update needs the configured update source and network access on the deployed PC, even with a complete app cache.
 
-For a current deployment, use the [stable release](release-status.md).
-The [pinned source procedure](windows-update-acceptance.md) is retained to reproduce
-the earlier development test.
+[Release availability](release-status.md) distinguishes stable features from the planned driver class exclusions. See [test evidence](windows-update-acceptance.md) and [Gallery acceptance](rc4-gallery-acceptance.md) for earlier hardware runs.
 
 ## Stage in WinPE
 
-After OSDCloud applies Windows, add the step alongside your other OSDStage calls:
+After applying Windows, choose one update configuration in WinPE before first boot. For a scan without installation, use the following commands.
 
 ```powershell
 Add-OSDStageWindowsUpdate -ScanOnly
@@ -31,26 +23,27 @@ restart checks still apply; fatal deployment validation errors still stop the
 runner before installation. Partial `-Name` runner selections cannot bypass the full queue.
 A later call replaces the Windows Update options rather than adding a second pass.
 
-After inspecting the scan report, test installation on the disposable target:
+For installation, use one of the following alternatives in place of `-ScanOnly`. Run `Test-OSDStageDeployment -ThrowOnFailure` after the last staging command.
+
+| Installation choice | WinPE command |
+| --- | --- |
+| Eligible software updates only | `Add-OSDStageWindowsUpdate` |
+| Also include all eligible driver classes, including firmware | `Add-OSDStageWindowsUpdate -IncludeDrivers` |
+| Also include drivers from three named classes | `Add-OSDStageWindowsUpdate -IncludeDrivers -DriverClass Networking,Sound,Video` |
+| Also include drivers except the Firmware class (preview) | `Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware` |
+
+For a scan that applies the same exclusion without installing updates, use the [preview build](release-status.md).
 
 ```powershell
-Add-OSDStageWindowsUpdate
-# Or explicitly include all driver classes (including firmware):
-Add-OSDStageWindowsUpdate -IncludeDrivers
-# Or include only these WUA driver classes:
-Add-OSDStageWindowsUpdate -IncludeDrivers -DriverClass Networking,Sound,Video
-# Or exclude only explicitly named WUA classes (1.0.1):
-Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware
+Add-OSDStageWindowsUpdate -ScanOnly -IncludeDrivers -ExcludeDriverClass Firmware
+Test-OSDStageDeployment -ThrowOnFailure
 ```
 
-The deployment Builder blocks `-ExcludeDriverClass` with a pinned Gallery version older than 1.0.1 and checks that the imported module exposes the parameter before staging. For source-build testing, choose the local 1.0.1 manifest.
+In the Builder, choose **Scan only** or **Install updates**. Enable **Include drivers and firmware** and choose **Exclude selected classes** under **Driver selection**. Select **Firmware** to reproduce the last example. In **Foundation**, select **Local module** and supply a [compatible build](release-status.md). The generated deployment script checks that the imported module exposes `-ExcludeDriverClass` before staging.
 
-These are alternatives, not multiple update passes. Staging never updates the WinPE or
-preparation computer. Full Windows 11 25H2+ and native 64-bit SYSTEM are required
-at execution time. The existing launcher controls the first Windows boot.
+The pass runs as native 64-bit SYSTEM on Windows 11 25H2 or later. Installation mode applies selected updates to the target PC during SetupComplete.
 
-To check the corrected selection on an already installed test PC before another
-deployment, run the test build's read-only diagnostic:
+To check the selection on an installed test PC before another deployment, run the read-only diagnostic from the source checkout.
 
 ```powershell
 $selection = .\tools\Test-OSDStageWindowsUpdateSelection.ps1
@@ -77,8 +70,11 @@ it is a manual runtime test, not proof of SetupComplete execution.
 $scan = .\tools\Invoke-OSDStageWindowsUpdateOobeTest.ps1 -IncludeDrivers
 $scan | Format-List Status, Outcome, SelectionPolicy, FoundCount, SelectedCount, ResultPath
 $scan.Items | Format-Table Title, DriverClass, Selected, SelectionReason -Wrap
+```
 
-# Explicit installation. Performs a fresh scan, so available offers can change.
+Run the following command separately to install eligible offers. It performs a fresh scan, so available offers can change.
+
+```powershell
 $result = .\tools\Invoke-OSDStageWindowsUpdateOobeTest.ps1 -IncludeDrivers -Install
 $result | Format-List Status, Outcome, InstalledCount, RebootRequired, RebootRequested, Error, ResultPath
 $result.Items | Format-Table Title, DriverClass, Status, InstallResultCode -Wrap
@@ -112,7 +108,7 @@ classes: for example, WUA may report chipset, Bluetooth or HID drivers as
 closed list of allowed classes. Excluding Firmware does not guarantee that another
 driver lacks embedded firmware logic. Scan and installation share selection logic; results
 record `DriverClassMode`, the filter, policy identity and `DriverClassExcluded` for direct
-matching candidates. The new exclusion mode still requires physical acceptance before release.
+matching candidates. The [December x64 checks](testing.md#december-preview-checks) recorded five firmware offers skipped across two PCs. Check `WindowsUpdate-Result.json` for `DriverClassMode=Exclude` and `ExcludeDriverClass`. If no matching class was offered, the filter is configured but its effect on that class remains unverified.
 
 Driver opt-in permits optional and nonautomatic driver offers; neither
 `IsAssigned` nor `AutoSelectOnWebSites` is used to reject them. Raw flags remain
@@ -178,8 +174,7 @@ or unreadable prerequisite metadata fails the run instead of attempting an insta
 `ExecutionPolicy=ContinueUntilRebootPrerequisiteV1` identifies this behavior.
 There is no reboot call, OOBE task, background retry or restart loop. Pending
 restart flags are never cleared or suppressed to continue servicing.
-The outer deployment wrapper remains responsible for reboot decisions at a valid
-lifecycle point. SetupComplete must not be restarted expecting it to resume.
+The deployment-wide [final action](runtime.md#final-action) is a separate setting and defaults to `None`. A reboot does not resume SetupComplete.
 
 `-TimeoutMinutes` defaults to 30 per operation (scan, download batch, individual
 installation). Progress appears every 15 seconds. On expiry, OSDStage requests

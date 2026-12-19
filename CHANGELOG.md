@@ -1,28 +1,28 @@
 # Changelog
 
-## 1.0.1 (unreleased)
+## 1.1.0 (unreleased)
 
-- Private preview6 adds an optional `-Mode Enforced` to `Add-OSDStageTaskbarPins` and the matching Builder choice. Initial stays the default for existing projects and scripts. The delivery report records the selected mode.
+### Start, taskbar and updates
 
-- Private preview5: clarify all independent Attention reasons (including offline/fallback cache currency, recorded restart and further scan); label the report as a historical snapshot; show successful recovery and preserved outcomes distinctly; display UTC dates with seconds; distinguish Recovery runner duration from total deployment duration. Keep JSON schema, state computation, installer, SYSTEM recovery, cleanup and Windows Update policy unchanged. Preview4 physically passed ARM64 mixed-architecture warm-cache deployment, 14 preserved + 1 Windows Update recovered, restart and Windows first sign-in. Preview5 report smoke test and physical validation remain pending.
+- [Start pins](docs/desktop-settings.md) apply once by default. Choose every sign-in with `-ApplyOnce:$false` or a Boolean `applyOnce: false` in the imported JSON (#236).
+- [Taskbar pins](docs/desktop-settings.md#taskbar-mode) now support `-Mode Enforced`. Existing scripts and projects keep `Initial`. The report records the configured mode.
+- [Windows Update](docs/windows-update.md) can skip specific driver classes. Use `-IncludeDrivers -ExcludeDriverClass Firmware` to exclude drivers classified as Firmware while keeping other eligible drivers. This filter uses the class reported by Windows Update (#237).
 
-- Private preview4: integrate physically exercised OOBE elevated-administrator to demand-only SYSTEM hand-off and two-phase manifest verification. Add per-attempt live preparation/installation/update feedback, terminal attempt records, original-to-current package comparisons, and failed/aborted attempt history. Confirmed preview3 ARM64 mixed-architecture recovery and user readback; preview4 and offline warm-cache physical acceptance remain pending. No automatic retries or reboot.
+### Apps and configuration
 
-- Private preview3: add explicit, operator-confirmed manual recovery after a failed deployment. Reuse acquisition and installation runtimes; preserve successful package results and prior attempt evidence; never schedule another attempt or request a power action. The recovery preview retains staging after a successful recovery for physical acceptance. ARM64 and x64 acceptance pending.
+- Choose .NET 11 for the .NET Runtime or Desktop Runtime. Additional installer options include ARM64 for Chrome Enterprise, Visual C++ Redistributable and .NET, plus x86 for Zoom Workplace.
+- Accept both known Zoom publisher names while continuing to require a valid Authenticode signature.
+- Set `-LogDirectory` or `-ResultDirectory` to keep the default filenames in another folder. Existing file paths still work. Choose either a directory or a full path for each output.
 
-- Add opt-in recurring Start pins via `-ApplyOnce:$false` or Boolean `applyOnce: false` in imported JSON. Preserve one-time defaults and existing staged configurations; record policy mode without claiming a verified rendered layout (#236).
-- Add explicit `-ExcludeDriverClass` for Windows Update and diagnostics. Exact case-insensitive filtering retains other eligible and future classes; preserves safety checks, records exclusion decisions and does not guarantee absence of embedded firmware logic (#237). Both new modes require physical acceptance.
+### Deployment results and recovery
 
-- Validation source build (1.0.1-preview2); not published to PowerShell Gallery. Physical WinPE/SetupComplete acceptance for the new variants remains pending.
-- Align report presentation with Builder components, distinguish USB availability from cached-payload reuse, show clear Windows Update totals and suppress the unused final-action panel. The runtime evidence schema and USB detection logic are unchanged.
-- Accept the exact legacy and current Zoom publisher names while retaining mandatory valid Authenticode validation.
-- Preserve package type metadata in staging validation, distinguish configuration from other packages, and correct .NET runtime labels.
-- Write offline delivery report checkpoints before installation and during Runner execution; unfinished execution remains Attention and never proves liveness or completion. Observe the Windows Update worker directly, record periodic progress and require a correlated terminal result. Physical acceptance of these changes remains pending.
-- Present consistent built-in acquisition outcomes, warn about optional cache media, and show a readable staging validation summary.
-- Update the generated offline HTML delivery report with the current OSDStage mark, improved typography, responsive/light/dark/print styling, accessible navigation and escaped status indicators. Structured JSON and offline operation are unchanged.
-- Include the already integrated ARM64 options for Chrome, Visual C++ Redistributable and .NET Runtime, x86 for Zoom Workplace and .NET 11 channel selection. Explicit package architecture remains independent of the host architecture.
+- [Delivery reports](docs/delivery-report.md) show progress snapshots during execution, distinct restart and follow-up scan reasons, cache fallback and UTC timestamps. A checkpoint alone cannot establish whether the runner is still active.
+- Staging summaries preserve package types, distinguish configuration from other packages and display the selected .NET runtime correctly. Windows Update progress and final results are tied to the same execution.
+- [Manual recovery](docs/manual-recovery.md) lets an operator review the plan after a failure, preserve successful packages and explicitly retry pending work before first sign-in. The report retains the original results and attempt history. Recovery never schedules another retry or restarts the PC.
 
-- Add optional `-LogDirectory` and `-ResultDirectory` parameters to `Set-OSDStageConfiguration`. Automatically append `Runtime.log` and `Latest.json`, preserve target environment variables, and retain the existing file-path parameters and runtime manifest contract. Reject conflicting arguments for the same output. Default locations remain unchanged.
+### Builder
+
+- The separate web Builder exposes the new options, shows the selected pin modes and driver filters in the deployment summary and checks module compatibility for new parameters before staging. See [release availability](docs/release-status.md) for the corresponding module.
 
 ## 1.0.0
 

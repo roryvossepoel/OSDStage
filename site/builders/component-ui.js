@@ -316,7 +316,7 @@ function render(){
  FoundationHelp.close();
  $('component-form').innerHTML=form()+(['variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
  if(['desktop','startmenu','taskbar','updates'].includes(type)&&project.base?.moduleSource!=='local'&&(!project.base?.moduleVersion||project.base.moduleVersion==='current')){
-  $('component-form').insertAdjacentHTML('beforeend','<p id="component-module-note" class="component-caption" hidden>For this preview, select Local module in Foundation and use OSDStage 1.0.1-preview6.</p>');
+  $('component-form').insertAdjacentHTML('beforeend','<p id="component-module-note" class="component-caption" hidden>Planned for 1.1.0. To test this option, choose Local module in Foundation and use OSDStage 1.0.1-preview6.</p>');
  }
  if(type==='wifi'){
   if($('wifiPassword'))$('wifiPassword').value=state.wifiPassword||'';

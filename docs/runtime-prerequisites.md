@@ -23,8 +23,10 @@ Desktop already includes the ordinary runtime. Different .NET channels and
 architectures may coexist. `-Channel` defaults to `10.0`; `-RuntimeType` defaults
 to `Desktop`. All four runtime Add/Sync cmdlets require an explicit `-Architecture`
 value: `x86`, `x64` or `arm64`. There is no default or combined architecture selection.
-Separate explicit calls remain separate deployment items. The Builder can select both supported .NET major versions, generating separate commands; expired channels remain blocked. .NET 10 (LTS) and 11 (STS) are supported through November 14, 2028. Native ARM64 runtimes use
-Microsoft's official installers and still require physical deployment validation.
+Use separate calls for distinct variants. The Builder emits a command for each selected runtime type, channel and architecture.
+
+**Preview options.** Native ARM64 for Visual C++ and .NET and channel `11.0` for .NET require a [compatible module](release-status.md). See the [x64 test evidence](testing.md#december-preview-checks) for the x86 and x64 variants tested on Windows x64.
+
 Legacy .NET Framework, ASP.NET Core, SDKs, Java and older
 Visual C++ runtime families such as 2013 are separate products and are not installed.
 
@@ -70,8 +72,7 @@ and [latest supported downloads](https://learn.microsoft.com/en-us/cpp/windows/l
 - .NET uses Microsoft's `builds.dotnet.microsoft.com/dotnet/release-metadata/<channel>/releases.json`.
   It selects the latest published stable patch within the requested channel and
   the exact Windows Runtime or Desktop EXE. Preview channels are rejected.
-  Only channels `8.0`, `9.0`, `10.0` and `11.0` are offered, and only during their
-  support lifecycle. Microsoft metadata must report active or maintenance support
+  The cmdlets recognize `8.0`, `9.0`, `10.0` and `11.0`. Only unexpired channels can be used. Microsoft metadata must report active or maintenance support
   for online acquisition. EOL and preview status blocks acquisition and fallback.
   The requested channel is never silently upgraded to another major version.
   The official SHA-512 and Microsoft
@@ -95,8 +96,7 @@ and [latest supported downloads](https://learn.microsoft.com/en-us/cpp/windows/l
 
 ## Supported .NET channels
 
-The bundled offline policy permits .NET 8.0 and 9.0 through November 10, 2026,
-and .NET 10.0 through November 14, 2028 (UTC dates). Staging, acquisition, cache
+The bundled offline policy allows channels `10.0` and `11.0` through 14 November 2028 UTC. Channels `8.0` and `9.0` expired after 10 November 2026 UTC. Staging, acquisition, cache
 validation and execution reject these channels after their deadline, even without
 internet access. The computer clock must be correct. Expired cache files and
 existing installations are not deleted automatically. Microsoft release metadata
@@ -117,7 +117,7 @@ the preparation computer. Run Add in WinPE. Cache paths are
 `BuiltIn/VisualCRedist/<architecture>` and
 `BuiltIn/DotNetRuntime/<runtime-type>/<channel>/<architecture>`.
 Only the active patch is retained per variant; a different channel or architecture
-uses a different generation. Deployment IDs include the variant, for example
+uses a different generation. Package IDs include the variant, for example
 `VisualCRedist-x86` and `DotNetRuntime-Desktop-10.0-x64`.
 `Get-OSDStageCache` exposes `VariantId` and `RuntimeType` to distinguish them.
 The app list summarizes x64 Visual C++ and Desktop 10.0 x64; inspect the cache

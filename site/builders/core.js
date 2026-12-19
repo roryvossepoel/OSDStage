@@ -358,10 +358,10 @@ const BuilderCore = (() => {
   const taskbar=requirements.some(x=>x.command==='Add-OSDStageTaskbarPins');
   const preview=base.moduleVersion.match(/^1\.0\.1(?:\.0)?-preview[.-]?(\d+)$/i);
   if(taskbar&&((preview&&Number(preview[1])<6)||major<1||(major===1&&minor===0&&patch===0))){
-   return 'Enforced taskbar pins require OSDStage 1.0.1-preview6 or later. Choose a compatible module in Deployment settings.';
+   return 'Enforced taskbar pins are planned for OSDStage 1.1.0. For testing, choose Local module in Foundation and use 1.0.1-preview6.';
   }
   if(major>1||(major===1&&(minor>0||patch>=1)))return '';
-  return 'Selected Start pins or driver exclusion settings require OSDStage 1.0.1 or later. Choose a compatible Gallery version or a local 1.0.1 module in Deployment settings.';
+  return 'These Start pins or driver class exclusions require OSDStage 1.1.0 or a compatible preview. For testing, choose Local module in Foundation and use 1.0.1-preview6.';
  }
  function moduleCompatibilityChecks(requirements) {
   return requirements.map(({command,parameter})=>{

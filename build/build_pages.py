@@ -33,7 +33,7 @@ def build():
     if not re.fullmatch(r'main|[0-9a-f]{40}', docs_ref):
         raise ValueError('Documentation ref must be main or a full commit SHA')
     if docs_ref != 'main':
-        pattern = re.compile(r'(https://github\.com/roryvossepoel/OSDStage/(?:blob|tree)/)main(/)(?=(?:docs|Examples)(?:/|["\'])|["\'])')
+        pattern = re.compile(r'(https://github\.com/roryvossepoel/OSDStage/(?:blob|tree)/)main(/)(?=CHANGELOG\.md|(?:docs|Examples)(?:/|["\'])|["\'])')
         for path in OUT.rglob('*'):
             if path.suffix not in ('.html', '.js'):
                 continue

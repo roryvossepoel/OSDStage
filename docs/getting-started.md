@@ -2,15 +2,15 @@
 
 [Documentation](README.md) · [Examples](../Examples/README.md) · [Troubleshooting](faq.md)
 
-Run the Add commands in WinPE after Windows has been applied. The documented examples use OSDCloud because OSDStage was designed around that workflow, but OSDCloud is not a technical dependency. OSDStage prepares the queue; SetupComplete installs it before OOBE. A separate preparation PC is optional for online deployments.
+Use the PowerShell module on the target PC in WinPE. After OSDCloud or another deployment tool applies Windows, stage the apps and settings **before the first Windows boot**. On first boot, Windows runs the staged scripts during SetupComplete, before the out-of-box experience (OOBE).
 
 ## Before you start
 
-Run OSDStage after the Windows image has been applied and before the first Windows boot. OSDStage does not replace Windows image deployment, Microsoft Entra join, Intune enrollment or Autopilot. OSDCloud is the primary documented companion workflow, but another deployment method can be used when it leaves a supported offline Windows target available for staging before first boot.
+The example below uses the [stable Gallery module](release-status.md). Online staging needs Windows PowerShell 5.1, PowerShellGet and Gallery access unless the launcher has already loaded OSDStage. A separate preparation PC is optional.
 
-OSDStage 1.0.0 is the stable release. Check [release availability](release-status.md) when upgrading from a release candidate. Stable installation does not require `-AllowPrerelease`.
+To generate a script with the [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start), choose the module in **Foundation**, set **Content sources**, select **Components** and open **Review & Download**. Keep the script and its required files together. For preview-only options, choose **Local module** and supply the full module folder at the specified path. Run the downloaded script in WinPE in place of the manual Add commands below.
 
-The examples select x64 installer variants. Individual built-ins have different architecture options; consult [Built-in apps](built-in-apps.md) before changing them. Installer architecture is not necessarily the same as the device architecture; recorded end-to-end physical acceptance is currently x64. The documented WinPE flow uses Windows PowerShell 5.1.
+These examples select x64 installers. See [Built-in apps](built-in-apps.md) for other variants and [testing](testing.md) for hardware coverage.
 
 Decide which source types you need:
 
@@ -22,7 +22,7 @@ Decide which source types you need:
 
 For an online deployment, vendor/repository access must be available when acquisition occurs. Built-in app integrations are evergreen at deployment time: OSDStage resolves supported vendor content when acquisition runs rather than maintaining a fixed app version in the deployment workflow. A fully offline deployment requires complete content for the selected app variants **before** reboot; supported MSI/EXE files must still pass Windows signature and expected-publisher validation.
 
-If the same app is also managed by Intune or another MDM/app-management platform, keep it assigned there for lifecycle, reset and redeployment scenarios. Align that platform's detection logic with the version OSDStage can install; an exact-version rule pinned to an older release can incorrectly report a newer evergreen OSDStage app installation as missing. OSDStage is designed and tested primarily around OSDCloud, Windows Autopilot and Microsoft Intune, but those products are not hard dependencies of the staging model.
+If another tool manages the same apps, check its detection rules against the versions staged by OSDStage. An exact match on an older version can cause a second installation.
 
 ## Choose your route
 
@@ -92,10 +92,10 @@ Both sources are enabled by default. Restrict one deployment session when needed
 
 ```powershell
 # Built-ins only
-Set-OSDStageConfiguration -EnableRepository $false
+Set-OSDStageConfiguration -EnableBuiltIns $true -EnableRepository $false
 
-# Repository/catalog packages only
-Set-OSDStageConfiguration -EnableBuiltIns $false
+# For repository packages only, use this command instead
+# Set-OSDStageConfiguration -EnableBuiltIns $false -EnableRepository $true
 ```
 
 At least one source must remain enabled. Explicit Add commands fail clearly when their source is disabled, while `Get-OSDStage` omits disabled sources. Sync commands remain available for cache preparation: source selection controls deployment/discovery, not whether an operator may prepare cache content. Registry staging is an OSDStage-owned built-in feature and therefore follows `EnableBuiltIns`.
@@ -108,14 +108,14 @@ The final deployment preflight still checks the staged queue. `-SkipCacheRefresh
 
 ## 3. Inspect before reboot
 
-**Environment: the same WinPE session.** Optionally run the deployment preflight after the last Add command:
+**Environment: the same WinPE session.** Check the staged queue after the last Add command. Resolve any errors before rebooting.
 
 ```powershell
 Test-OSDStageDeployment -ThrowOnFailure |
-    Format-List Valid, OfflineReady, NetworkRequired, PackageCount
+    Format-List Valid, WindowsPath, OfflineReady, NetworkRequired, PackageCount
 ```
 
-`Valid=True` means the manifest, queue, SetupComplete integration, staged runtime and required repository packages passed. `OfflineReady=False` is allowed for an online cold deployment: it means content acquisition is needed. Most built-ins acquire content in PreInstall; Windows capability additions can require Windows Update during SetupComplete. For a deliberately disconnected deployment, make that a hard requirement:
+`Valid=True` means the manifest, queue, SetupComplete integration, staged runtime and required repository packages passed. `OfflineReady=False` can be expected for an online deployment. Built-in apps can acquire content during PreInstall. Windows Update and capability additions can also need a network connection. For a deliberately disconnected deployment, make that a hard requirement:
 
 ```powershell
 Test-OSDStageDeployment -RequireOfflineReady -ThrowOnFailure
@@ -147,7 +147,7 @@ Keep the USB flash drive attached until OOBE is reached when it is part of the w
 
 PreInstall prepares the built-in content, validates supported installer signatures/publishers and uses a usable local fallback when refresh is unavailable. Runner then processes the full built-in/repository queue from local staging. A normal app-local acquisition or installer failure is recorded and does not prevent independent apps from being attempted. Integrity, trust and invalid-manifest failures remain blocking. The module does not need to be installed in this Windows installation.
 
-A successful staging command is not a successful installation. SetupComplete is a one-shot execution: OSDStage does not automatically retry after a reboot or leave a scheduled task, RunOnce entry or service behind. A failed installer will normally leave a final `Failed` result and retained staging even when later queue entries succeeded.
+SetupComplete runs once. A failed installer normally leaves a `Failed` result and retains staging even if the remaining packages succeed. A reboot never retries the queue automatically.
 
 ## 5. Check the outcome
 
@@ -162,7 +162,7 @@ The offline HTML groups built-in and repository apps separately, with individual
 
 Check both execution and follow-up status. `Attention` can mean a required restart or later update scan even when execution succeeded. The report records this run and does not refresh automatically after restart. Review identifying fields before sharing it.
 
-For the original runtime result and acquisition details:
+For the latest Runner result and acquisition details, inspect the default JSON file. If PreInstall stopped before Runner started, check `PreInstall.json` and the runtime log instead.
 
 ```powershell
 $Result = Get-Content -LiteralPath "$env:ProgramData\OSDStage\Results\Latest.json" -Raw | ConvertFrom-Json
@@ -215,7 +215,7 @@ Get-Content -LiteralPath $Log |
 
 Look for individual install/provisioning outcomes and exactly one final `InstallComplete`, `InstallCompletedWithErrors` or `InstallFailed` outcome. In an intentionally offline deployment, `BuiltInRefreshSkipped` reports use of existing staged content; it is recorded as a warning, not an installer failure.
 
-With `CleanupMode OnSuccess`, the runtime schedules removal of temporary staging after a successful run; persistent logs remain at the configured log path. `CleanupMode Never` retains staging for troubleshooting. A failed run retains its source. See [Runtime and cleanup](runtime.md).
+With `CleanupMode OnSuccess`, the runtime schedules removal of temporary staging after a successful run; persistent logs remain at the configured log path. `CleanupMode Never` retains staging for troubleshooting. After a failure, keep the staged files and review the logs. Deployments with recovery support offer [manual recovery](manual-recovery.md) before first sign-in. See [Runtime and cleanup](runtime.md) for retention rules.
 
 ## Next steps
 

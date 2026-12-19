@@ -81,6 +81,7 @@ const server=http.createServer(async(req,res)=>{
     assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Command reference','Catalog','Delivery Report']);
     assert.deepEqual(await docsMenu.locator('.documentation-menu-item strong:has(> .link-indicator-external[aria-hidden="true"])').allTextContents(),
       ['Deployment workflow','Command reference','Troubleshooting']);
+    assert.match(await docsMenu.getByRole('link',{name:/Command reference/}).getAttribute('href'),/\/docs\/commands\.md$/);
     assert.equal(await docsMenu.locator('.link-indicator').count(),3,'Only GitHub destinations get an arrow');
     assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
     assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
@@ -255,21 +256,29 @@ const server=http.createServer(async(req,res)=>{
     await docsToggle.click();
     await docsMenu.getByRole('link',{name:/Release notes/}).click();
     const releaseList=entry.locator('#release-list.docs-list');
-    const releaseCards=releaseList.locator('details.release-card');
+    const releaseCards=releaseList.locator('details.release-card:not(#upcoming)');
+    const upcoming=releaseList.locator('#upcoming');
     const releaseTopics=entry.locator('.docs-layout .docs-sidebar .docs-topics');
     const releaseSearch=entry.getByRole('searchbox',{name:'Search release notes'});
-    const releaseMonths=releaseList.locator('.docs-group');
+    const releaseMonths=releaseList.locator('.docs-group:not([aria-labelledby="next-release"])');
     const allReleases=entry.getByRole('link',{name:'All releases on GitHub'});
     await releaseCards.first().waitFor();
+    assert.equal(await upcoming.locator('strong').first().textContent(),'OSDStage 1.1.0');
+    assert.equal(await upcoming.locator('.release-kind').textContent(),'In development');
+    assert.equal(await upcoming.locator('a[href*="/releases/tag/"]').count(),0);
+    await releaseSearch.fill('1.1.0');
+    assert.equal(await releaseCards.locator('summary:visible').count(),0);
+    assert(await upcoming.locator('.release-body').isVisible());
+    await entry.locator('.docs-search-clear').click();
     assert.equal(await releaseCards.count(),3,'Draft releases are excluded');
     assert.deepEqual(await releaseMonths.locator('.docs-group-heading h2').allTextContents(),['January 2026','December 2025']);
-    assert.deepEqual(await releaseTopics.locator('a .docs-topic-count').allTextContents(),['1','2']);
+    assert.deepEqual(await releaseTopics.locator('a .docs-topic-count').allTextContents(),['1','1','2']);
     assert(await releaseTopics.locator('a').evaluateAll(nodes=>nodes.every(a=>document.getElementById(a.hash.slice(1)))),'Every month links to its section');
     assert.equal(await releaseMonths.first().locator('.docs-group-toggle').isVisible(),false);
     assert(await allReleases.isVisible());
-    assert.equal(await entry.locator('.release-kind').first().textContent(),'Stable release');
+    assert.equal(await releaseCards.locator('.release-kind').first().textContent(),'Stable release');
     assert.equal(await entry.locator('.release-kind').last().textContent(),'Pre-release');
-    assert.equal(await entry.locator('.release-card-title strong').first().textContent(),'OSDStage 1.0.0');
+    assert.equal(await releaseCards.locator('.release-card-title strong').first().textContent(),'OSDStage 1.0.0');
     assert.equal(await entry.locator('.release-card-title strong').last().textContent(),'RC fixture · v0.9.0-rc');
     assert.equal(await entry.locator('.release-version').first().textContent(),'1 January 2026');
     assert(await entry.locator('.release-card-header').evaluateAll(nodes=>nodes.every(el=>el.querySelector('.release-kind').getBoundingClientRect().right<=el.getBoundingClientRect().right+1&&el.querySelector('.release-card-title').getBoundingClientRect().right<=el.querySelector('.release-kind').getBoundingClientRect().left)),'Release status stays to the right of the title');
@@ -326,7 +335,7 @@ const server=http.createServer(async(req,res)=>{
     assert(await entry.locator('.docs-empty').isVisible());
     assert.equal(await releaseCards.locator('summary:visible').count(),0);
     await entry.locator('.docs-search-clear').click();
-    assert.equal(await releaseList.locator('details:visible').count(),3);
+    assert.equal(await releaseList.locator('details:visible').count(),4);
     assert.deepEqual(await releaseCards.evaluateAll(nodes=>nodes.map(el=>el.open)),[true,false,false],'Clear search restores the previous release selection');
     await entry.unroute(releaseApi);
     await entry.route(releaseApi,route=>route.fulfill({status:403,headers:{'access-control-allow-origin':'*'}}));
@@ -334,6 +343,9 @@ const server=http.createServer(async(req,res)=>{
     await entry.getByText('Release notes could not be loaded.',{exact:false}).waitFor();
     assert(await allReleases.isVisible());
     assert.equal(await releaseSearch.isVisible(),false);
+    assert(await upcoming.isVisible(),'The local draft remains available when the GitHub feed is unavailable');
+    await entry.evaluate(()=>location.hash='upcoming');
+    await upcoming.locator('.release-body').waitFor();
     assert.equal(await releaseTopics.isVisible(),false);
     await entry.goto(homeUrl);
     const hero=entry.locator('.product-hero');
@@ -402,7 +414,7 @@ const server=http.createServer(async(req,res)=>{
       assert.notEqual(style.shadow,'none');
     }
     assert.notEqual(panelStyles.light.gradient,panelStyles.dark.gradient,'Builder preview gradient adapts to both themes');
-    assert.deepEqual(await heroVisual.locator('.product-preview-option > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Adobe Reader','Windows Update','Start menu','File type associations']);
+    assert.deepEqual(await heroVisual.locator('.product-preview-option > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Adobe Acrobat Unified','Windows Update','Start menu','File type associations']);
     assert.deepEqual(await heroVisual.locator('.product-preview-option.selected > span:first-of-type').allTextContents(),['Microsoft 365 Apps','Company Portal','Windows Update']);
     assert.equal(await heroVisual.locator('.product-preview-check').count(),0);
     assert(await heroVisual.locator('.product-code-line').evaluateAll(nodes=>getComputedStyle(nodes[0]).backgroundColor!==getComputedStyle(nodes[1]).backgroundColor));
@@ -2417,7 +2429,13 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await dialog.locator('[data-field="dotnetRuntime"],[data-field="dotnetDesktop"]').count(),0);
         const versions=dialog.locator('[data-field="appOptions.'+entry.id+'.channel"]');
         assert.equal(await versions.inputValue(),'10.0');
+        const requirement=dialog.locator('[data-app-module-note]');
+        assert.equal(await requirement.isVisible(),false);
         await versions.selectOption('10.0+11.0');
+        assert(await requirement.isVisible());
+        assert.match(await requirement.textContent(),/1\.1\.0.*Local module/);
+        await versions.selectOption('10.0');
+        assert.equal(await requirement.isVisible(),false);
         assert.equal(await dialog.locator('#app-save').isEnabled(),true);
       }
       await dialog.locator('#app-cancel').click();

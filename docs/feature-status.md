@@ -2,27 +2,18 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Release availability](release-status.md)
 
-**Status baseline: 12 November 2026.** OSDStage `1.0.0` is the stable release line. It includes Windows Update, JSON/HTML delivery reports, repository availability preflight, cache recovery and optional final power actions. See [release availability](release-status.md) for exact package links and [combined source-build acceptance](testing.md#combined-10-preparation-acceptance--12-november-2026) for the accepted deployment evidence.
-
-The combined, repository-only, renamed empty-cache and published RC4 deployments have recorded acceptance within their stated limits. Identify development test modules by commit and published packages by release version and tag. No migration or old-command aliases are planned.
+**Reviewed 19 December 2026.** See [release availability](release-status.md) for the stable module and [test evidence](testing.md#december-preview-checks) for the builds used to prepare **1.1.0**. The Builder generates PowerShell and ships separately from the module.
 
 ## Current work order
 
-1. Preserve the accepted deployment evidence and technical contracts; investigate
-   changed behavior or a specific remaining coverage gap.
-2. Preserve the recorded November Windows cumulative-update results and final
-   power-action acceptance. Separate .NET servicing remains unrecorded.
-3. Maintain the stable `1.0.0` scope using the [release procedure](releasing.md);
-   keep website builder development independent of the module.
+| Feature | What is covered | Remaining check |
+| --- | --- | --- |
+| [Start and taskbar pins](desktop-settings.md) | The December x64 runs recorded recurring Start configuration and an initial taskbar layout. | Confirm recurring Start and Enforced taskbar behavior after user changes and another sign-in. |
+| [Windows Update](windows-update.md) | Two x64 reports recorded five firmware offers excluded by class. | Recheck the filter on the focused build and distinguish a matching offer from a scan with no firmware offers. |
+| [Manual recovery](manual-recovery.md) | The controlled x64 run preserved four successes across two attempts and recovered the fifth package. | Package-specific effects still require review before a retry. |
+| [Apps and runtime variants](built-in-apps.md) | The two x64 deployments exercised .NET 10 and 11, including x86 and x64 runtimes. | Each architecture, app and channel combination has its own coverage. |
 
-The Windows Viewer and deployment-profile experiments have been withdrawn from the 1.0 scope. Configuration and staging use PowerShell; the web catalog remains a read-only metadata browser. See [inspection and diagnostics](viewer.md).
-
-The OSDStage name and public GitHub Pages site at [osdstage.com](https://osdstage.com/)
-are delivered, including the mobile navigation in
-[PR #124](https://github.com/roryvossepoel/OSDStage/pull/124). Website Configuration Builders are available as an independent preview; they are not packaged in the module.
-
-The tables retain earlier device evidence with its original commit and deployment
-IDs. Earlier test completion does not establish every architecture or variant.
+The sections below preserve earlier records with their original source revisions and limits. The Windows Viewer and deployment-profile experiments were withdrawn from 1.0. Use [PowerShell inspection](viewer.md) for local state and the web catalog for metadata.
 
 ## RC4 acceptance — 3 November 2026
 
@@ -46,16 +37,11 @@ limits below remain outside the recorded physical coverage.
 
 ## Deployment contract
 
-- Prepare content on full Windows; stage against the applied Windows image in
-  WinPE after OSDCloud. Discover USB media by label `OSDCloud`, never a fixed letter.
+- Optionally prepare content on full Windows. Stage in WinPE after applying the Windows image and before first boot. Discover the cache by its configured volume label (default `OSDCloud`).
 - Repository payloads use `Package.zip` with the existing catalog, version,
   cache and SHA-256 checks. Use WinPE-compatible ZIP handling, not a dependency
   on `Expand-Archive` being loadable there.
-- Execute once during the normal deployment flow. The optional [final action](runtime.md#final-action)
-  runs after successful completion and cleanup; it defaults to no power action.
-  No scheduled retry, post-sign-in correction or recurring enforcement is added.
-  Report a Windows restart requirement; only an explicitly selected final action
-  requests a restart or shutdown.
+- SetupComplete runs once. The optional [final action](runtime.md#final-action) defaults to no power action. Manual recovery requires confirmation and never requests a restart. Windows applies the selected Start and taskbar settings. OSDStage runs no post-sign-in repair.
 - Manual observation during a test is evidence collection, not a new automated
   deployment step. Do not introduce post-reboot repair to make a test pass.
 - Keep the module international: no implicit regional defaults, organization
@@ -121,7 +107,7 @@ guide define the supported parameters; this table records the practical state.
 | Inbox app removal: `Add-OSDStageWindowsInboxCleanup` | Explicit selection or Tested13 preset, optional diagnosis. [Built-in guide](built-in-apps.md). | **Recorded pass:** 13 selected packages removed and reported absent after Autopilot; separate three-package run also recorded in [testing](testing.md). No blanket claim for every inbox package/build. |
 | Windows capabilities: `Add-OSDStageWindowsCapability` | Explicit Add/Remove by full capability identity; Windows 11 client 25H2+ at runtime; online servicing sources under existing policy. No custom source/repository integration, reboot or follow-up correction. [Contract](windows-capabilities.md). | **Log-backed, 30 October:** actual XPS `NotPresent` to `Installed` and OpenSSH Client `Installed` to `NotPresent`; both exit 0, no restart required/requested. One successful SetupComplete Script, zero failures, 328.2 seconds; independent OOBE query confirms final states. DISM target is build **26300.9711 x64**, not a separate build-26200/25H2 test. [Evidence and limits](windows-capabilities.md#physical-acceptance-on-30-october-2026). **Recorded pass, 3 November:** published Gallery RC4 installed XPS Viewer from `NotPresent` to `Installed` on both Dell and Surface with exit 0 and no restart requested; see [RC4 acceptance](rc4-gallery-acceptance.md). These passes do not diagnose or establish a fix for the earlier Surface `0x800f0831` failure. ARM64 and other capabilities remain unvalidated in practice. |
 | Initial file/protocol associations: `Add-OSDStageDefaultAssociation` | Explicit identifier/ProgId/app-name parameters or XML input. Install apps first, then select associations; installing an app does not implicitly select it. One-shot DISM baseline export/merge/import during SetupComplete; user-editable initial defaults, no enforcement. [Contract](default-associations.md), [PR #91](https://github.com/roryvossepoel/OSDStage/pull/91). | **Operator-confirmed on PC1, 30 October:** corrected test revision `2b9dfd303c186302414d52b94f306215883904d4` opens `.pdf` in Adobe Acrobat and HTTP/HTTPS in Chrome. Changing PDF and both protocol defaults through Windows Settings also worked. No new runtime logs were supplied for this run. Separate HTML opening, XML-input deployment and ARM64 are not physically confirmed. |
-| Start pins: `Add-OSDStageStartPins` | Supplied ordered pin list or JSON; once by default, recurring sign-in mode opt-in in 1.0.1 validation; supported Windows build/ADMX required. [Contract](desktop-settings.md). | **Operator-confirmed:** Edge/Explorer/Settings pins correct. Continued user editability not separately confirmed. Recurring mode requires physical validation at later sign-ins, including policy handoff. |
+| Start pins: `Add-OSDStageStartPins` | Ordered pin list or JSON. Applies once by default with an optional recurring mode in preview. Requires a supported Windows build and ADMX. [Contract](desktop-settings.md). | **Operator-confirmed:** Edge/Explorer/Settings pins correct. Continued user editability not separately confirmed. Recurring mode requires physical validation at later sign-ins, including policy handoff. |
 | Taskbar pins: `Add-OSDStageTaskbarPins` | Ordered app pins. Initial by default, Enforced in preview. [Modes](desktop-settings.md#taskbar-mode). | Initial tested with Settings and Explorer. Outlook also appeared. Enforced awaits hardware validation. |
 
 ### Wi-Fi credential acceptance
@@ -208,24 +194,9 @@ coverage limits, not reasons to repeat these completed installations.
 
 ## Next closeout work
 
-1. Preserve the published RC4 Gallery acceptance, broad 19-package report
-   acceptance and earlier operator confirmations. No additional installation is
-   required solely to repeat those completed scenarios.
-2. Preserve the [12 November combined acceptance](testing.md#combined-10-preparation-acceptance--12-november-2026):
-   November Windows cumulative servicing, both final power actions, warm-cache
-   reuse, report improvements and cleanup. Separate .NET servicing and independent
-   post-startup build verification remain outside that record.
-3. Keep parameter-generated Wi-Fi and Start/taskbar editability marked as
-   unconfirmed in practice, alongside the architecture and variant limits in
-   this register. If separately selected, collect only the relevant observation;
-   do not introduce a follow-up task or force a reboot.
-4. The accepted legacy-cache helper test remains limited to the tested isolated
-   full-Windows refresh. The accepted deployments used valid cache generations
-   and do not broaden legacy-cache recovery evidence to new failure scenarios.
-5. Make an explicit stable `1.0.0` release decision against this scope and its
-   recorded limits, then follow the [release procedure](releasing.md). This
-   documentation closeout does not publish or change RC4. Language packs,
-   branding, regional settings and time zone remain outside scope.
+1. Record the [focused x64 result](testing.md#december-preview-checks), including sign-in observations and any unavailable evidence.
+2. Keep the [November acceptance](testing.md#combined-10-preparation-acceptance--12-november-2026) for cumulative servicing, final power actions, warm-cache reuse, reports and cleanup. Separate .NET cumulative servicing remains outside that record.
+3. Preserve the limits of the isolated legacy-cache recovery test and the earlier device-specific observations. Review the [release procedure](releasing.md) separately from technical validation.
 
 For each accepted scenario record: feature, source commit, Windows build/edition
 and architecture, input excluding secrets, expected change, observed change,

@@ -1,18 +1,16 @@
 # OSDStage documentation
 
-![OSDStage documentation — deploy, configure and verify before OOBE](images/osdstage-docs-banner.svg)
+![OSDStage documentation — stage components and verify the results before OOBE](images/osdstage-docs-banner.svg)
 
-Choose the task you want to complete. Start with the online WinPE workflow; cache preparation is optional unless the deployment must work offline. PowerShell inspection commands read deployment and cache state without changing it.
+OSDStage is a PowerShell module. In WinPE, run the staging commands **after the Windows image has been applied and before its first boot**. On first boot, Windows runs the staged scripts during SetupComplete. Review the delivery report before the first user signs in.
 
-**OSDStage 1.0.0 — stable module.** Check [release availability](release-status.md) when upgrading from a release candidate. The web Configuration Builders remain a separate preview.
-
-See the [JSON/HTML delivery report](delivery-report.md) for deployment results, component evidence and acceptance checks.
+The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start) turns selections into a PowerShell script. You can also use the commands directly. See [release availability](release-status.md) for the published module and the changes planned for **1.1.0**. Preview features require a compatible local module.
 
 ## Start here
 
 | I want to... | Guide | Where it runs |
 | --- | --- | --- |
-| Start an online deployment | [Getting started](getting-started.md) | WinPE → SetupComplete → OOBE |
+| Stage built-in apps online | [Getting started](getting-started.md) | WinPE → SetupComplete → OOBE |
 | Put the module and reusable app content on USB | [Prepare a USB cache](../Examples/Prepare-UsbCache.md) | Full Windows preparation machine |
 | Stage apps after OSDCloud has applied Windows | [Online WinPE deployment](../Examples/WinPE-Online.md) | WinPE, before the first Windows boot |
 | Integrate staging with OSDT or another launcher | [Launcher integration](../Examples/Launcher-Integration.md) | WinPE; exit-code gate before the launcher reboots |
@@ -28,6 +26,7 @@ See the [JSON/HTML delivery report](delivery-report.md) for deployment results, 
 
 | Topic | Contents |
 | --- | --- |
+| [Command reference](commands.md) | Find commands by task and inspect full syntax, defaults and examples in PowerShell |
 | [Console output](console-output.md) | Compact summaries, full result objects and diagnostic details |
 | [Built-in apps](built-in-apps.md) | Complete app chooser with separate configuration guides |
 | [Acquisition and validation](built-in-acquisition.md) | Vendor sources, cache freshness, fallback and signature scope |
@@ -38,11 +37,11 @@ See the [JSON/HTML delivery report](delivery-report.md) for deployment results, 
 | [Files and directories](file-system.md) | Create directories, write or copy files, and explicitly remove selected paths |
 | [Certificates](certificate-staging.md), [drivers](driver-packages.md), [fonts](repository.md) | Typed repository payloads and machine-wide installation |
 | [Wi-Fi](wifi-staging.md) | WLAN XML or parameters, profile import and credential cleanup |
-| [Start/taskbar pins](desktop-settings.md) | Explicit pin lists and documented limitations |
-| [Windows Update](windows-update.md) | Final quality-update pass, optional drivers, reboot boundaries and test procedure |
+| [Start and taskbar pins](desktop-settings.md) | Set the initial layout, reapply Start pins at sign-in or enforce selected taskbar pins |
+| [Windows Update](windows-update.md) | Scan or install updates, include or exclude driver classes and interpret restart requirements |
 | [Windows features](windows-features.md), [capabilities](windows-capabilities.md), [inbox cleanup](windows-inbox-cleanup.md) | Enable/disable features, add/remove FoDs and remove explicitly selected inbox apps |
 | [Delivery report](delivery-report.md) | Offline HTML and JSON results, built-in/repository app groups and component evidence |
-| [Manual recovery](manual-recovery.md) | Review pending packages, run one retry and verify the outcome |
+| [Manual recovery](manual-recovery.md) | Review pending packages and verify one operator-confirmed retry on a deployment with recovery support |
 | [Runtime and cleanup](runtime.md) | SetupComplete, PreInstall, Runner, machine-readable results, configuration, logs and failure handling |
 | [Final action](runtime.md#final-action) | Default None or an optional successful-completion reboot/shutdown |
 | [Repository availability](repository-availability.md) | Validate the complete repository selection before the first Add command |
@@ -55,7 +54,7 @@ See the [JSON/HTML delivery report](delivery-report.md) for deployment results, 
 | [Architecture](architecture.md) | Acquisition, cache, local staging and the ordered device manifest |
 | [Feature scope and validation](feature-status.md) | Implemented features, practical evidence, outstanding decisions and deferred work |
 | [Sources and design references](sources.md) | Consulted documentation, upstream code, purposes and validation boundaries |
-| [GitHub Pages](github-pages.md) | Static website, web catalog, local checks and publication |
+| [Website and Builder](github-pages.md) | Site structure, Builder output, catalog validation and local checks |
 | [Public metadata](public-metadata.md) | `metadata/builtins.json`, icons and external Viewer consumers |
 | [Contributing](../CONTRIBUTING.md) | Contribution and built-in app request policy |
 | [Maintenance](maintenance.md) | Source metadata, USB, release and saved-result checks; diagnostic bundle collection and their limits |
@@ -63,6 +62,8 @@ See the [JSON/HTML delivery report](delivery-report.md) for deployment results, 
 | [Releasing](releasing.md) | CI, module build, release tags and verified PowerShell Gallery publication |
 
 ## Evidence and history
+
+The [December preview checks](testing.md#december-preview-checks) cover two x64 deployments and a separate controlled recovery test. They also identify the remaining taskbar and Start checks.
 
 [Published RC4 acceptance](rc4-gallery-acceptance.md) records the Gallery-to-WinPE
 and SetupComplete tests on Dell and Surface, the maintainer's subsequent OOBE and

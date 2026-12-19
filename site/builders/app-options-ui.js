@@ -24,6 +24,7 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
          if(!el.checked&&!BuilderScopes.architectureCompatible(el.value,targetArchitecture))el.disabled=true;
        }else set(key, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value);
        if(app.Id==='Microsoft365Apps'&&['officeVisio','officeProject'].includes(key)&&s.officeAddonLanguage)renderOfficeField('[data-field="'+key+'"]');
+       updateModuleNote();
        validateConferenceFields();
        validate();
      };
@@ -201,6 +202,17 @@ function firefoxHelpField(label,path,control,hint){
    return `<section class="app-preferences app-stacked-fields">${appArchitecture()}${plainCheck(path+'autoStart','Start with Windows')}${outlook}${plainCheck(path+'eula','Accept licence terms','The organization must have approved Cisco’s licence terms before accepting on behalf of users.')}${plainCheck(path+'preventUpdates','Prevent pre-login updates','Suppress updates before sign-in. Updates after sign-in remain managed by Webex or Control Hub.')}${theme}${email}${msi}</section>`;
  }
  function validateConferenceFields(){const zoom=app.Id==='ZoomWorkplace';if(!zoom&&app.Id!=='CiscoWebex')return;for(const key of (zoom?['sso','config','recommend']:['email','msi'])){const control=root.querySelector('#app-'+key),message=root.querySelector('#app-'+key+'-error');if(!control||!message)continue;const error=(zoom?C.zoomOptionError:C.webexOptionError)(key,get('appOptions.'+app.Id+'.'+key));control.setAttribute('aria-invalid',error?'true':'false');message.textContent=error;}}
+function updateModuleNote(){
+ const note=root.querySelector('[data-app-module-note]');
+ if(!note)return;
+ const options=s.appOptions[app.Id]||{};
+ const arch=String(options.architecture||'').toLowerCase().split('+');
+ const dotnet=C.isRuntimeApp(app.Id);
+ const needsPreview=(arch.includes('arm64')&&(dotnet||['GoogleChromeEnterprise','VisualCRedist'].includes(app.Id)))||
+   (app.Id==='ZoomWorkplace'&&arch.includes('x86'))||
+   (dotnet&&String(options.channel).split('+').includes('11.0'));
+ note.hidden=!needsPreview;
+}
 function renderAppSettings(){let h='';
  if(app.Id==='Microsoft365Apps')h+=officeSettings();
  if(app.Id==='MicrosoftTeams')h+=teamsSettings();
@@ -222,7 +234,11 @@ function renderAppSettings(){let h='';
    h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${select('.NET version','appOptions.'+app.Id+'.channel',options)}</section>`;
  }
  if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetStandaloneRuntime','DotNetDesktopRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
+ if(C.isRuntimeApp(app.Id)||['GoogleChromeEnterprise','VisualCRedist','ZoomWorkplace'].includes(app.Id)){
+   h+='<p class="component-caption" data-app-module-note role="status" hidden>This option is planned for 1.1.0. To test it, choose Local module in Foundation and use OSDStage 1.0.1-preview6.</p>';
+ }
  root.innerHTML=h;
+ updateModuleNote();
  bind(root);
  FoundationHelp.mount(root);
  validateConferenceFields();

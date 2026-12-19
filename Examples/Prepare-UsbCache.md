@@ -61,9 +61,9 @@ At this point an **online** target can use the saved module even when the app ca
 **Run in the same full-Windows PowerShell session.** These commands download or refresh the USB cache; they do not install Office, Adobe or Chrome on the preparation machine.
 
 ```powershell
-Sync-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us
-Sync-OSDStageAdobeAcrobatUnified
-Sync-OSDStageGoogleChromeEnterprise
+Sync-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us -Architecture x64
+Sync-OSDStageAdobeAcrobatUnified -Architecture x64
+Sync-OSDStageGoogleChromeEnterprise -Architecture x64
 
 Get-OSDStageCache -Name Microsoft365Apps,AdobeAcrobatUnified,GoogleChromeEnterprise -ResolveVersions -VerifySignatures |
     Select-Object Id, Version, Architecture, Channel, Language, Valid, SignatureStatus
@@ -103,7 +103,7 @@ Sync-OSDStageRepository -Architecture x64 -Prune -WhatIf
 Sync-OSDStageRepository -Architecture x64 -Prune -Confirm
 ```
 
-From 0.43.0, `-Architecture x64` explicitly prepares repository packages for the x64 target, including from an ARM64 preparation machine. Use `arm64` for an ARM64 target. Without the parameter, synchronization and desired-state health checks use the host architecture. An exact variant is preferred over an architecture-neutral `any` package.
+Use `-Architecture x64` to prepare repository packages for the x64 target, including from an ARM64 preparation machine. Use `arm64` for an ARM64 target. Without the parameter, synchronization and desired-state health checks use the host architecture. An exact variant is preferred over an architecture-neutral `any` package.
 
 The cache stores **one variant per repository Id**. Synchronizing the same Id for another architecture can replace its existing variant; use separately prepared media when both variants must remain available. Keep the same architecture on health, WhatIf and actual synchronization commands. This choice does not change built-in parameters or the target selected later in WinPE.
 

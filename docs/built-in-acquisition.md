@@ -114,7 +114,7 @@ The freshness mechanism is product-specific:
 | Google Chrome Enterprise | HTTP metadata for the official Enterprise MSI: `ETag` preferred, otherwise `Last-Modified + Content-Length` | The vendor MSI is downloaded only when the remote metadata changed or no cached MSI exists. |
 | Mozilla Firefox Enterprise | HTTP metadata for the Mozilla latest MSI endpoint: `ETag` preferred, otherwise `Last-Modified + Content-Length` | The vendor MSI is downloaded only when the remote metadata changed or no cached MSI exists. Channel, architecture, and language are cached separately. |
 | Cisco Webex | Cisco MSI HTTP metadata, `ETag` preferred, otherwise `Last-Modified + Content-Length` | Reuse the MSI when unchanged; download when missing or changed. Separate x64/ARM64 cache folders. |
-| Zoom Workplace | Official MSI HTTP metadata | Reuse unchanged validated content; separate x64/ARM64 generations. |
+| Zoom Workplace | Official MSI HTTP metadata | Reuse unchanged validated content in separate x64, x86 and ARM64 generations. See [Zoom variants](zoom-workplace.md) for version requirements. |
 | 7-Zip | Official release version and SHA-256 | Reuse matching verified content; download and validate a changed release. |
 | Visual Studio Code | Microsoft stable system-installer metadata and SHA-256 | Reuse matching content after hash and publisher validation. |
 | Visual C++ v14 | Microsoft evergreen endpoint HTTP metadata | Verify a Microsoft-signed v14 installer before reuse or replacement. |

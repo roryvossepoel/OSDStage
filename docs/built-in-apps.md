@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Release availability](release-status.md)
 
-Choose an app, run its Add command in WinPE after OSDCloud, and let SetupComplete install it before OOBE. Built-ins obtain installers from the vendor; no custom repository is needed.
+Choose an app, run its Add command in WinPE after applying Windows, and let SetupComplete install it before OOBE. Built-ins obtain installers from the vendor; no custom repository is needed.
 
 ## Start with two apps
 
@@ -16,11 +16,13 @@ Test-OSDStageDeployment -ThrowOnFailure
 
 Keep the target online for first-boot acquisition. An attached volume labeled `OSDCloud` is detected and used as an optional cache. You do not need a drive-letter detection script or a Sync call for a normal online deployment.
 
-Company Portal and CMTrace Open use the same automatic online acquisition flow in stable 1.0.0 (introduced in RC2). RC1 users must upgrade or prepare those two caches first; see [release availability](release-status.md).
+Company Portal and CMTrace Open also support automatic online acquisition during PreInstall.
 
 ## Choose an app
 
-App installers default to x64. Visual C++ and .NET require an explicit architecture. Listed options describe the command interface; [physical validation](testing.md#validated-built-ins-and-remaining-variants) is narrower.
+App installers default to x64. Visual C++ and .NET require an explicit architecture. See [physical validation](testing.md) for tested selections.
+
+**New for 1.1.0.** The table includes ARM64 for Chrome, Visual C++ and .NET, x86 for Zoom Workplace and .NET channel `11.0`. These options require a [compatible preview module](release-status.md). Choose **Local module** in Builder → Foundation to use them before publication.
 
 | App | Architectures | Configuration guide |
 | --- | --- | --- |

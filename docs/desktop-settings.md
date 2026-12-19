@@ -14,7 +14,20 @@ Add-OSDStageTaskbarPins -Pins @(
     @{desktopAppId='MSEdge'}
     @{desktopAppId='Microsoft.Windows.Explorer'}
 )
-Test-OSDStageDeployment -RequireOfflineReady -ThrowOnFailure
+Test-OSDStageDeployment -ThrowOnFailure
+```
+
+## Start mode
+
+Under **Components → Start menu**, choose **Apply once** (default) or **Reapply at every sign-in**. For JSON input, **Use JSON setting** respects `applyOnce` and defaults to once when omitted.
+
+For recurring Start pins, replace the Start command above with the following command and run preflight after the last Add command. The new Start and taskbar modes require a [compatible preview module](release-status.md). In **Foundation**, choose **Local module** and supply the complete module folder.
+
+```powershell
+Add-OSDStageStartPins -ApplyOnce:$false -Pins @(
+    @{desktopAppId='MSEdge'}
+    @{packagedAppId='Microsoft.WindowsCalculator_8wekyb3d8bbwe!App'}
+)
 ```
 
 ## Taskbar mode
@@ -26,7 +39,7 @@ In the Builder, select **Taskbar** and choose how to apply the selected pins.
 | **Initial** (default) | Sets the starting layout. Users can remove pins. |
 | **Enforced** | Sets the layout and restores removed pins. |
 
-Existing scripts and projects use **Initial**. For **Enforced**, select at least one app and use the local OSDStage 1.0.1-preview6 module. For example, to enforce the Explorer and Edge pins, use this command in place of the taskbar command above.
+Scripts and projects without a mode use **Initial**. **Enforced** requires at least one app. To enforce Explorer and Edge, replace the taskbar command above with this one.
 
 ```powershell
 Add-OSDStageTaskbarPins -Mode Enforced -Pins @(
@@ -39,8 +52,7 @@ Add-OSDStageTaskbarPins -Mode Enforced -Pins @(
 
 - `Add-OSDStageStartPins -Pins` accepts ordered objects with exactly one `desktopAppId`, `packagedAppId` or `desktopAppLink`. IDs identify installed Windows apps, not OSDStage repository packages. Prefer IDs for international deployments. Literal local .lnk paths with supported Windows environment variables are also accepted. No new shortcuts are created.
 - `Add-OSDStageStartPins -JsonPath` accepts exported JSON with `pinnedList` and optional Boolean `applyOnce`. Omission defaults to once unless explicitly overridden with `-ApplyOnce:$false`. An explicit conflicting JSON value and cmdlet argument are rejected. Unknown keys and secondary tiles remain unsupported. The staged data is normalized; the source file is no longer needed at execution.
-- Recurring Start pins are an explicit opt-in in 1.0.1. Use `-ApplyOnce:$false` on structured pins, or supply `applyOnce: false` in JSON. Existing scripts and staged operations with no mode retain one-time behavior.
-- The deployment Builder blocks explicit Start mode parameters with a Gallery version older than 1.0.1 and checks the actual imported module before staging. For source-build testing, choose the local 1.0.1 manifest. Standalone component snippets require the same compatible module; when external JSON is used in automatic mode, its contents are validated by the module.
+- The generated deployment script checks whether the loaded module supports any explicit `-ApplyOnce` or `-Mode` parameter it needs. For an external JSON file, the module validates the file contents in WinPE.
 - `Add-OSDStageTaskbarPins -Pins` accepts the same ordered pin objects. The list replaces the default app pins. Start, Search and Widgets stay unchanged.
 - An empty array requests no app pins. For the taskbar this requires **Initial**.
 - Calling a command again replaces that entire setting, preserving the other desktop settings. Both share one `DesktopSettings` bundled Script queue entry, with SHA-256-validated script and configuration. No repository, cache synchronization, download or `Expand-Archive` is used.
@@ -63,9 +75,9 @@ Use a freshly applied image. OSDStage checks ownership before replacing the layo
 
 ## Results and validation
 
-`DesktopSettings-Result.json` records the preparation result and pin count. The preview module records the taskbar choice in `PinMode` and the layout operation in `Mode` (`Replace`). `PreparedOffline` confirms that the image was configured. Check the visible layout after sign-in.
+`DesktopSettings-Result.json` records the preparation result and pin count. The [delivery report](delivery-report.md#component-details) shows separate Start menu and Taskbar cards for this single package. For Start, inspect `Mode` (`ApplyOnce` or `ReapplyAtSignIn`) and `ApplyOnce`. For the taskbar, inspect `PinMode` (`Initial` or `Enforced`) and `Mode` (`Replace`). `PreparedOffline` confirms that the image was configured. Check the visible layout after sign-in.
 
-Physical acceptance of recurring Start mode (including an empty list, user changes, subsequent sign-ins and management-policy handoff) remains pending. SetupComplete evidence records the chosen mode and configured policy, not the user-rendered Start menu.
+The [December x64 checks](testing.md#december-preview-checks) recorded recurring Start configuration on two PCs. A user export matched the selected pins on one PC and differed on the other. The return of removed pins at a later sign-in still needs a focused test.
 
 The existing deployment preflight validates script/configuration integrity and the generated taskbar XML. SetupComplete runs once; no restart is forced and no follow-up correction is scheduled.
 
@@ -73,7 +85,7 @@ Automated coverage uses disposable files/registry hives and mocks for unavailabl
 
 The initial layout was tested on hardware with Settings and Explorer. Outlook also appeared. Enforced mode still needs a hardware test.
 
-The example requests Settings/Explorer only on the taskbar, making unexpected pins visible. Normal first sign-in is sufficient for the initial visual test; no extra reboot is required.
+The [combined test script](../Examples/Stage-OSDStageDesktopTest.ps1) requests Settings and Explorer on the taskbar, making unexpected pins visible. Normal first sign-in is sufficient for the initial visual test; no extra reboot is required.
 
 ## Reproducing the development test
 
@@ -86,7 +98,3 @@ In WinPE, import `OSDStage.psd1` from that exact test folder and run its `Exampl
 - [Configure Start layout and applyOnce](https://learn.microsoft.com/windows/configuration/start/layout)
 - [Start CSP and Group Policy mapping](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-start#configurestartpins)
 - [Taskbar app IDs and replacement layout](https://learn.microsoft.com/windows/configuration/taskbar/pinned-apps)
-
-## Review the recorded result
-
-The automatic [delivery report](delivery-report.md#component-details) gives this component its own card with matching recorded operations when supported evidence is available. Open the offline HTML after SetupComplete, or inspect `Packages[].Details` in JSON. Consult the original component result and runtime log for diagnostics; a successful recorded operation is not proof of later interactive behavior.

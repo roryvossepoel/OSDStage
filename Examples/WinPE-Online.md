@@ -4,7 +4,7 @@
 
 [Examples](README.md) · [USB preparation](Prepare-UsbCache.md) · [Offline alternative](WinPE-Offline.md)
 
-**Run on the target PC in WinPE after OSDCloud has applied Windows, before its first Windows boot.** Do not run this on the full-Windows preparation machine.
+**Run on the target PC in WinPE after applying Windows and before its first boot.** OSDCloud or another deployment tool applies the Windows image.
 
 This example uses the current PowerShell Gallery release and three x64 built-ins. WinPE needs PowerShellGet and Gallery access. Keep the PC online until OOBE appears. A USB flash drive is optional; no module copy on the USB flash drive is required.
 
@@ -13,6 +13,7 @@ This example uses the current PowerShell Gallery release and three x64 built-ins
 ## 1. Import the module
 
 ```powershell
+$ErrorActionPreference = 'Stop'
 Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
 Import-Module OSDStage -Force -ErrorAction Stop
 ```
@@ -72,13 +73,13 @@ include your own App or Script packages. Use IDs from your actual catalog.
 
 For an automated launcher, use the [launcher integration example](Launcher-Integration.md), which requires preflight success and a zero process exit code before continuing to reboot.
 
-Optionally run the preflight after the last Add command:
+Run the preflight after the last Add command.
 
 ```powershell
 Test-OSDStageDeployment -ThrowOnFailure
 ```
 
-If you run this check, resolve any reported failure before rebooting. For a fresh built-in deployment without cache, `OfflineReady=False` and `NetworkRequired=True` are expected; `Valid=True` means staging passed, not that installation has happened.
+Resolve any reported failure before rebooting. For a fresh built-in deployment without cache, `OfflineReady=False` and `NetworkRequired=True` are expected; `Valid=True` means staging passed, not that installation has happened.
 
 For the fresh built-in-only example, expect Microsoft 365 Apps, Google Chrome
 Enterprise and Adobe Acrobat Unified, followed by any optional repository entries
@@ -96,4 +97,4 @@ SetupComplete runs the queue during the first Windows boot. Do not rerun staging
 
 After SetupComplete, open `%ProgramData%\OSDStage\Results\DeliveryReport.html` on the deployed PC, or copy it to a preparation PC with a browser. The matching JSON report is in the same folder. Review app, configuration and update outcomes and any restart/evidence attention items. See the [delivery report guide](../docs/delivery-report.md).
 
-For the original runtime results, use the [Getting started log check](../docs/getting-started.md#5-check-the-outcome). Review individual installer results, acquisition outcomes and `InstallComplete`, not just the WinPE staging output.
+For the original runtime results, use the [Getting started log check](../docs/getting-started.md#5-check-the-outcome). Review individual installer results, acquisition outcomes and `InstallComplete`. If a deployment staged recovery and execution failed, [review the retry plan](../docs/manual-recovery.md) before the first user signs in.
