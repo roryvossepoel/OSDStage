@@ -1,7 +1,6 @@
 .builders-home-page {
   --builder-selection: light-dark(#e1f3eb, #193931);
   --builder-border: light-dark(#b6d6c9, #42675d);
-  background: var(--paper);
   font-size: 1rem;
 }
 .builders-home-page:not(.workspace-landing-page) main { max-width: var(--site-width); }

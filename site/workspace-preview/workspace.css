@@ -5,9 +5,7 @@
    The wider editor layout is retained for subsequent routes. */
 .builders-home-page:not(.workspace-landing-page):not(.workspace-deployment-page) .page-intro{padding-block:1.75rem 1rem}
 .builders-home-page:not(.workspace-landing-page):not(.workspace-deployment-page) .page-intro h1{font-size:var(--type-page)}
-/* Restore the shared light background overridden by the Builder's solid surface.
-   The more specific dark-theme selectors in site.css retain their existing background. */
-body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse 850px 540px at 85% 0%,#eaf4fa 0%,transparent 75%),radial-gradient(ellipse 650px 500px at 0% 300px,#eef8f4 0%,transparent 80%),#fff}
+body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 .workspace-preview-page>main{flex:1 0 auto;width:100%;margin-block:0;min-width:0}
 .workspace-preview-page>.site-header,.workspace-preview-page>.site-footer{flex-shrink:0}
 .workspace-landing{max-width:none;padding:0}

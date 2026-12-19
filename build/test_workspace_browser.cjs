@@ -520,13 +520,15 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(landingStyle[key][field],guideStyle[key][field],key+' '+field);
       }
     }
-    // Both Builder and the mint reading surface follow explicit and system themes.
+    // Builder and Guides share the light surface while keeping their own dark backgrounds.
     const themePage=await browser.newPage({viewport:{width:1366,height:900}});
     await themePage.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/#/start');
     await themePage.locator('#foundation-view').waitFor({state:'visible'});
     const background=p=>p.evaluate(()=>{
       const body=getComputedStyle(document.body),main=getComputedStyle(document.querySelector('main'));
-      return {image:body.backgroundImage,color:body.backgroundColor,mainColor:main.backgroundColor,mainImage:main.backgroundImage};
+      const dots=getComputedStyle(document.body,'::before');
+      const pattern=dots.content==='none'?'none':dots.backgroundImage;
+      return {image:body.backgroundImage,color:body.backgroundColor,pattern,mainColor:main.backgroundColor,mainImage:main.backgroundImage};
     });
     for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
       await Promise.all([themePage,guides].map(async p=>{
@@ -535,14 +537,24 @@ const server=http.createServer(async(req,res)=>{
       }));
       const expected=await background(guides),actual=await background(themePage);
       const effective=preference==='system'?scheme:preference;
-      assert(expected.image.startsWith('linear-gradient(135deg, '+(effective==='dark'?'rgb(17, 43, 37)':'rgb(225, 243, 234)')),preference+'/'+scheme+' Guides gradient');
-      assert.equal(expected.color,effective==='dark'?'rgb(16, 27, 32)':'rgb(242, 248, 245)','Guides background');
-      assert.equal(actual.color,effective==='dark'?'rgb(16, 27, 32)':'rgb(255, 255, 255)');
-      assert.equal((actual.image.match(/radial-gradient/g)||[]).length,2);
+      if(effective==='dark'){
+        assert(expected.image.startsWith('linear-gradient(135deg, rgb(17, 43, 37)'),preference+'/'+scheme+' Guides gradient');
+        assert.equal((actual.image.match(/radial-gradient/g)||[]).length,2);
+        assert.equal(actual.color,'rgb(16, 27, 32)');
+        assert.equal(actual.pattern,'none');
+      }else{
+        assert.equal(actual.image,expected.image,'Builder shares the Guides background');
+        assert.equal((actual.image.match(/radial-gradient/g)||[]).length,3);
+        assert(actual.image.includes('linear-gradient'));
+        assert.equal(actual.color,'rgb(245, 250, 247)');
+        assert(actual.pattern.includes('radial-gradient'));
+      }
+      assert.equal(actual.color,expected.color);
+      assert.equal(actual.pattern,expected.pattern);
       assert.equal(actual.mainColor,'rgba(0, 0, 0, 0)','Main must not cover the background');
       assert.equal(actual.mainImage,'none');
       const fieldColor=await themePage.locator('#base-moduleSource').evaluate(el=>getComputedStyle(el).backgroundColor);
-      assert.equal(fieldColor,actual.color,'Form controls retain a solid theme surface');
+      assert.equal(fieldColor,effective==='dark'?'rgb(16, 27, 32)':'rgb(255, 255, 255)','Form controls retain a solid theme surface');
     }
     await themePage.close();
     await guides.close();
@@ -563,6 +575,8 @@ const server=http.createServer(async(req,res)=>{
       await compare.setViewportSize({width,height:900});
       await reference.goto(baseAddress+'index.html');
       const expected=await bounds(reference);
+      const surface=await background(reference);
+      assert.equal(surface.pattern!=='none',width>=1024,'Wide screens only show the edge pattern');
       const gutter=width<=600?16:width<=850?24:32;
       const inset=Math.max(gutter,(expected.width-1400)/2);
       for(const section of ['main','nav','footer','utility']){
@@ -589,6 +603,8 @@ const server=http.createServer(async(req,res)=>{
       for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','workspace-preview/']){
         await compare.goto(baseAddress+path);
         if(width===1366)await checkSiteLinks(compare);
+        const pageSurface=await background(compare);
+        for(const key of ['image','color','pattern'])assert.equal(pageSurface[key],surface[key],path+' shared light surface '+key+' at '+width);
         const actual=await bounds(compare);
         if(path==='report.html'){
           const report=await compare.evaluate(()=>{
