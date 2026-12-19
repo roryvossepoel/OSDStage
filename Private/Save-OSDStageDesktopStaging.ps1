@@ -103,7 +103,7 @@ function Save-OSDStageDesktopStaging {
             }
         }
         if ($Operation.Kind -eq 'TaskbarPins') {
-            Set-OSDStageOfflineTaskbar -WindowsPath $target -Pins @($Operation.Pins) -Commit $commitFiles
+            Set-OSDStageOfflineTaskbar -WindowsPath $target -Pins @($Operation.Pins) -PinMode (Get-OSDStageTaskbarPinMode $Operation) -Commit $commitFiles
         }
         else { & $commitFiles }
         $committed=$true

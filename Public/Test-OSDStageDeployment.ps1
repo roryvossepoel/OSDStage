@@ -98,6 +98,31 @@ function Test-OSDStageDeployment {
         )
 
         $failedRequired = @($checks | Where-Object { $_.Required -and -not $_.Passed })
+        # Count manifest entries, not command invocations. Legacy built-in app
+        # entries can have Type without PackageType; do not guess unknown types.
+        $appCount = 0
+        $configurationCount = 0
+        $windowsUpdateCount = 0
+        $otherPackageCount = 0
+        foreach ($entry in @($Apps | Where-Object { $null -ne $_ })) {
+            if ($entry.Source -eq 'BuiltIn' -and $entry.Type -eq 'WindowsUpdateScript' -and $entry.Id -eq 'WindowsUpdate') {
+                $windowsUpdateCount++
+            }
+            elseif ($entry.PackageType -eq 'App' -or
+                ($entry.Source -eq 'BuiltIn' -and $entry.Type -in @('OfficeDeploymentTool','MicrosoftTeamsBootstrapper','VendorMsi','AdobeAcrobatUnifiedZip','7ZipExe','VisualStudioCodeExe','PrerequisiteExe','CompanyPortalAppxBundle'))) {
+                $appCount++
+            }
+            elseif (($entry.Source -eq 'BuiltIn' -and $entry.PackageType -eq 'Script') -or
+                ($entry.Source -eq 'Repository' -and $entry.Id -eq 'RegistrySettings' -and
+                 $entry.Type -eq 'RepositoryPackage' -and $entry.PackageType -eq 'Script' -and $entry.RegistryStageSchema -eq 1)) {
+                $configurationCount++
+            }
+            else { $otherPackageCount++ }
+        }
+        $finalAction = if ($Manifest -and $Manifest.Runtime) {
+            if ($Manifest.Runtime.PSObject.Properties['FinalAction']) { [string]$Manifest.Runtime.FinalAction }
+            else { 'None' }
+        } else { $null }
         $result = [pscustomobject]@{
             PSTypeName       = 'OSDStage.DeploymentValidation'
             WindowsPath      = $target
@@ -106,6 +131,11 @@ function Test-OSDStageDeployment {
             SetupCompletePath= $setupCompletePath
             DeploymentId     = if ($Manifest -and $Manifest.DeploymentId) { [string]$Manifest.DeploymentId } else { $null }
             PackageCount = @($Apps).Count
+            AppCount = $appCount
+            ConfigurationCount = $configurationCount
+            WindowsUpdateCount = $windowsUpdateCount
+            OtherPackageCount = $otherPackageCount
+            FinalAction = $finalAction
             Packages     = @($Apps)
             RequireOfflineReady = [bool]$RequireOfflineReady
             OfflineReady     = $OfflineReady
@@ -177,7 +207,7 @@ function Test-OSDStageDeployment {
         if ($queueValid) { "App queue contains $($apps.Count) unique valid entries." } else { 'App queue is empty, contains duplicate IDs, or contains an invalid ID.' }
     )
 
-    $runtimeFiles = @('OSDStageFinalAction.ps1', 'Invoke-OSDStageFinalAction.ps1', 'OSDStageOnlineApps.ps1', 'Invoke-OSDStagePreInstall.ps1', 'Invoke-OSDStageRunner.ps1', 'Restore-OSDStageCacheGeneration.ps1', 'Assert-OSDStageTransactionSpace.ps1', 'Enter-OSDStageCacheLock.ps1', 'Test-OSDStageOfficeCacheCompatibility.ps1', 'OSDStageSleepPrevention.ps1', 'OSDStagePayloadFile.ps1','OSDStage7Zip.ps1','OSDStageVisualStudioCode.ps1','OSDStagePrerequisite.ps1','OSDStageFont.ps1','OSDStageCertificate.ps1','OSDStageDriver.ps1', 'Invoke-OSDStageBuiltInCacheTransaction.ps1')
+    $runtimeFiles = @('OSDStageRecovery.ps1','Retry-OSDStage.ps1','OSDStageFinalAction.ps1', 'Invoke-OSDStageFinalAction.ps1', 'OSDStageOnlineApps.ps1', 'Invoke-OSDStagePreInstall.ps1', 'Invoke-OSDStageRunner.ps1', 'Restore-OSDStageCacheGeneration.ps1', 'Assert-OSDStageTransactionSpace.ps1', 'Enter-OSDStageCacheLock.ps1', 'Test-OSDStageOfficeCacheCompatibility.ps1', 'OSDStageSleepPrevention.ps1', 'OSDStagePayloadFile.ps1','OSDStage7Zip.ps1','OSDStageVisualStudioCode.ps1','OSDStagePrerequisite.ps1','OSDStageFont.ps1','OSDStageCertificate.ps1','OSDStageDriver.ps1', 'Invoke-OSDStageBuiltInCacheTransaction.ps1')
     $runtimeMissing = @($runtimeFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $stageRoot $_) -PathType Leaf) })
     Add-DeploymentCheck -Name 'RuntimeScripts' -Passed ($runtimeMissing.Count -eq 0) -Required $true -Message $(
         if ($runtimeMissing.Count -eq 0) { 'Standalone runtime scripts and shared cache helpers are staged.' } else { "Missing runtime script(s): $($runtimeMissing -join ', ')." }
@@ -536,8 +566,9 @@ function Test-OSDStageDeployment {
                             $integrityValid = ([string]$featureConfig.DeploymentId -eq [string]$manifest.DeploymentId)
                             foreach ($op in @($featureConfig.Operations | Where-Object Kind -eq 'TaskbarPins')) {
                                 $layoutFile=Join-Path $target 'Windows\OEM\OSDStage\TaskbarLayoutModification.xml'
+                                $pinMode=Get-OSDStageTaskbarPinMode $op
                                 if (-not (Test-Path -LiteralPath $layoutFile -PathType Leaf) -or
-                                    [IO.File]::ReadAllText($layoutFile) -cne (ConvertTo-OSDStageTaskbarXml -Pins @($op.Pins))) { $integrityValid=$false }
+                                    [IO.File]::ReadAllText($layoutFile) -cne (ConvertTo-OSDStageTaskbarXml -Pins @($op.Pins) -PinMode $pinMode)) { $integrityValid=$false }
                             }
                         }
                         catch { $integrityValid = $false }
@@ -668,6 +699,8 @@ function Test-OSDStageDeployment {
             Id              = $id
             Source          = $source
             Type            = [string]$app.Type
+            PackageType     = if ($app.PackageType) { [string]$app.PackageType } else { $null }
+            RegistryStageSchema = if ($app.PSObject.Properties['RegistryStageSchema']) { $app.RegistryStageSchema } else { $null }
             Version         = if ($app.Version) { [string]$app.Version } else { $null }
             Architecture    = if ($app.Architecture) { [string]$app.Architecture } else { $null }
             DefinitionValid = $definitionValid

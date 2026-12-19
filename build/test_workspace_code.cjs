@@ -105,12 +105,12 @@ test('taskbar enforcement checks the imported module before either exporter stag
   assert.deepEqual(Array.from(initial.issues),[]);
   assert.match(initial.code,/Add-OSDStageTaskbarPins -Pins /);
   assert.doesNotMatch(initial.code,/ContainsKey\('Mode'\)| -Mode /);
-  for(const moduleVersion of ['1.0.0','1.0.1-preview1','1.0.1-preview5']){
+  for(const moduleVersion of ['1.0.0','1.0.1-preview1','1.0.1-preview5','1.0.1-preview.5','1.0.1.0-Preview-5']){
    const blocked=render({moduleVersion},'Enforced');
    assert.equal(blocked.code,'');
    assert.match(blocked.issues.join(' '),/taskbar/i);
   }
-  for(const base of [{moduleVersion:'current'},{moduleVersion:'1.0.1-preview6'},{moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+  for(const base of [{moduleVersion:'current'},{moduleVersion:'1.0.1-preview6'},{moduleVersion:'1.0.1-preview.6'},{moduleVersion:'1.0.1.0-Preview-10'},{moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
    const result=render(base,'Enforced');
    assert.deepEqual(Array.from(result.issues),[]);
    const guard=result.code.indexOf("ContainsKey('Mode')");
@@ -123,3 +123,111 @@ test('taskbar enforcement checks the imported module before either exporter stag
 const out=path.join(root,'dist','workspace-code-tests');
 fs.mkdirSync(out,{recursive:true});
 for(const [name,code] of [['office.ps1',result.code],['mixed.ps1',mixed.code],['long.ps1',long],['wifi.ps1',wifi.code]])if(code)fs.writeFileSync(path.join(out,name),'\ufeff'+code);
+const featureParts={startmenu:{startMode:'pins',startPins:[],startApplyMode:'recurring'},updates:{drivers:true,driverClassMode:'exclude',driverClasses:'Firmware',scanOnly:true}};
+context.featureProject={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:featureParts};
+test('new module parameters cannot be exported with a pinned incompatible Gallery version',()=>{
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const incompatible=evaluate(build+'(featureProject)');
+  assert.equal(incompatible.code,'');
+  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.0\.1 or later/);
+ }
+ // Existing defaults and inclusion filters continue to work with 1.0.0.
+ context.legacyProject={base:context.featureProject.base,parts:{startmenu:{startMode:'pins',startPins:[]},updates:{drivers:true,driverClassMode:'include',driverClasses:'Sound'}}};
+ assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(legacyProject)').issues),[]);
+ assert.doesNotMatch(evaluate('WorkspaceCode.build(legacyProject)').code,/Verify module compatibility|ContainsKey\('ApplyOnce'\)|ContainsKey\('ExcludeDriverClass'\)/);
+});
+test('both deployment exporters guard the actual imported module before staging preview-only features',()=>{
+ for(const base of [{moduleSource:'gallery',moduleVersion:'current'},{moduleSource:'gallery',moduleVersion:'1.0.1-preview1'},{moduleSource:'gallery',moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+  context.compatibleProject={base,parts:context.featureProject.parts};
+  for(const build of ['Deployment.build','WorkspaceCode.build']){
+   const got=evaluate(build+'(compatibleProject)');
+   assert.deepEqual(Array.from(got.issues),[]);
+   const first=got.code.indexOf("ContainsKey('ApplyOnce')");
+   const second=got.code.indexOf("ContainsKey('ExcludeDriverClass')");
+   assert(first>got.code.indexOf('Import-Module'));
+   assert(second>got.code.indexOf('Import-Module'));
+   assert(first<got.code.indexOf('Set-OSDStageConfiguration'));
+   assert(second<got.code.indexOf('Set-OSDStageConfiguration'));
+   assert.match(got.code,/-ApplyOnce:\$false/);
+   assert.match(got.code,/-ExcludeDriverClass @\('Firmware'\)/);
+   assert.match(got.code,/Get-Command -Name 'OSDStage\\Add-OSDStageStartPins'/);
+  }
+  const fixture=evaluate('WorkspaceCode.build(compatibleProject)').code;
+  fs.writeFileSync(path.join(out,'module-compatibility.ps1'),'\ufeff'+fixture);
+ }
+});
+test('explicit external Start mode requires a compatible module even when applying once',()=>{
+ context.externalStart={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:{startmenu:{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'once'}}};
+ assert.match(evaluate('WorkspaceCode.build(externalStart)').issues.join(' '),/require OSDStage 1\.0\.1/);
+ context.externalStart.parts.startmenu.startApplyMode='auto';
+ assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(externalStart)').issues),[]);
+});
+test('JSON project round-trip preserves all three modes, upgrades legacy desktop parts and guards both exporters',()=>{
+ const pins=[{kind:'desktopAppId',value:'MSEdge'}];
+ const startmenu={startEnabled:true,startMode:'pins',startPins:pins,startApplyMode:'recurring'};
+ const taskbar={taskbarEnabled:true,taskbarPins:pins,taskbarPinMode:'Enforced'};
+ const updates={drivers:true,driverClasses:'Firmware\nfirmware\nVendor Audio',driverClassMode:'exclude'};
+ const base={moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'};
+ for(const parts of [{startmenu,taskbar,updates},{desktop:{...startmenu,...taskbar},updates}]){
+  context.inputProject={base,parts};
+  context.roundTrip=evaluate('Deployment.onlineProject(JSON.parse(JSON.stringify(Deployment.storageProject(inputProject))))');
+  assert.equal(context.roundTrip.parts.startmenu.startApplyMode,'recurring');
+  assert.equal(context.roundTrip.parts.taskbar.taskbarPinMode,'Enforced');
+  assert.equal(context.roundTrip.parts.updates.driverClassMode,'exclude');
+  for(const build of ['Deployment.build','WorkspaceCode.build']){
+   const result=evaluate(build+'(roundTrip)');
+   assert.deepEqual(Array.from(result.issues),[]);
+   assert.equal(result.code,evaluate(build+'(inputProject)').code);
+   const script=result.code.replace(/\x60\r\n\s*/g,'');
+   for(const param of ['ApplyOnce','Mode','ExcludeDriverClass']){
+    const guard="ContainsKey('"+param+"')";
+    assert.equal(script.split(guard).length,2);
+    assert(script.indexOf(guard)>script.indexOf('Import-Module'));
+    assert(script.indexOf(guard)<script.indexOf('Set-OSDStageConfiguration'));
+   }
+   assert.match(script,/Add-OSDStageStartPins -Pins .* -ApplyOnce:\$false/);
+   assert.match(script,/Add-OSDStageTaskbarPins -Pins .* -Mode 'Enforced'/);
+   assert.match(script,/Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass @\('Firmware',\s*'Vendor Audio'\)/);
+   assert.doesNotMatch(script,/ -DriverClass /);
+   if(build==='WorkspaceCode.build')fs.writeFileSync(path.join(out,'combined-preview.ps1'),'\ufeff'+result.code);
+  }
+ }
+});
+test('saved projects without mode fields keep initial pins and the legacy inclusive driver filter on 1.0.0',()=>{
+ const pins=[{kind:'desktopAppId',value:'MSEdge'}];
+ context.oldProject={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:{
+  desktop:{startEnabled:true,startPins:pins,taskbarEnabled:true,taskbarPins:pins},
+  updates:{drivers:true,driverClasses:'Sound'}
+ }};
+ context.restoredProject=evaluate('Deployment.onlineProject(JSON.parse(JSON.stringify(Deployment.storageProject(oldProject))))');
+ assert.equal(context.restoredProject.parts.startmenu.startApplyMode,'auto');
+ assert.equal(context.restoredProject.parts.taskbar.taskbarPinMode,'Initial');
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const got=evaluate(build+'(restoredProject)');
+  assert.deepEqual(Array.from(got.issues),[]);
+  assert.match(got.code,/Add-OSDStageStartPins -Pins /);
+  assert.match(got.code,/Add-OSDStageTaskbarPins -Pins /);
+  assert.match(got.code,/ -DriverClass @\('Sound'\)/);
+  assert.doesNotMatch(got.code,/ContainsKey\(| -ApplyOnce| -Mode | -ExcludeDriverClass/);
+ }
+});
+test('one incompatible mode by itself blocks export, including inferred inline Start JSON',()=>{
+ for(const parts of [{startmenu:featureParts.startmenu},{updates:featureParts.updates},
+  {startmenu:{startMode:'inline',startInlineJson:'{"pinnedList":[],"applyOnce":false}'}}]){
+  context.oldVersion={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts};
+  for(const build of ['Deployment.build','WorkspaceCode.build']){
+   const got=evaluate(build+'(oldVersion)');
+   assert.equal(got.code,'');
+   assert.match(got.issues.join(' '),/require OSDStage 1\.0\.1/);
+  }
+ }
+});
+test('the full legacy script generator also checks feature compatibility before staging',()=>{
+ const settings={...context.featureProject.parts.startmenu,...context.featureProject.parts.updates,startEnabled:true,updates:true,moduleVersion:'1.0.0'};
+ context.legacySettings=settings;
+ assert.throws(()=>evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")'),/require OSDStage 1\.0\.1/);
+ context.legacySettings.moduleVersion='1.0.1';
+ const script=evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")');
+ assert(script.indexOf("ContainsKey('ApplyOnce')")<script.indexOf('Set-OSDStageConfiguration'));
+ assert(script.indexOf("ContainsKey('ExcludeDriverClass')")<script.indexOf('Set-OSDStageConfiguration'));
+});

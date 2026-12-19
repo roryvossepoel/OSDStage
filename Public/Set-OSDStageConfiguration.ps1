@@ -24,8 +24,23 @@ function Set-OSDStageConfiguration {
         [ValidateNotNullOrEmpty()]
         [string]$ResultPath,
 
-        [switch]$PassThru
+        [switch]$PassThru,
+
+        [ValidateNotNullOrEmpty()]
+        [string]$LogDirectory,
+
+        [ValidateNotNullOrEmpty()]
+        [string]$ResultDirectory
     )
+
+    # Resolve directory intent before changing any session settings. Preserve
+    # environment variables for the target Windows installation, not WinPE.
+    if ($PSBoundParameters.ContainsKey('LogDirectory') -and $PSBoundParameters.ContainsKey('LogPath')) {
+        throw 'Specify either LogDirectory or LogPath, not both.'
+    }
+    if ($PSBoundParameters.ContainsKey('ResultDirectory') -and $PSBoundParameters.ContainsKey('ResultPath')) {
+        throw 'Specify either ResultDirectory or ResultPath, not both.'
+    }
 
     $current = Get-OSDStageConfiguration
 
@@ -70,6 +85,14 @@ function Set-OSDStageConfiguration {
 
     if ($PSBoundParameters.ContainsKey('ResultPath')) {
         $current.ResultPath = $ResultPath
+    }
+
+    if ($PSBoundParameters.ContainsKey('LogDirectory')) {
+        $current.LogPath = Join-OSDStageOutputDirectory -Directory $LogDirectory -FileName 'Runtime.log'
+    }
+
+    if ($PSBoundParameters.ContainsKey('ResultDirectory')) {
+        $current.ResultPath = Join-OSDStageOutputDirectory -Directory $ResultDirectory -FileName 'Latest.json'
     }
 
     $script:OSDStageConfiguration = [pscustomobject]@{

@@ -76,10 +76,7 @@ function Add-OSDStageMicrosoft365Apps {
     if ($VerbosePreference -ne 'SilentlyContinue') { Write-OSDStageConsole -Level Success -Component 'Microsoft365Apps' -Message 'Device manifest updated and SetupComplete integration verified' }
     if ($VerbosePreference -ne 'SilentlyContinue') { Write-OSDStageConsole -Level Info -Component 'Summary' -Message ("App=Microsoft365Apps; Windows={0}; USB cache={1}; Acquisition=SetupComplete" -f $resolvedWindowsPath, $(if ($cachePath) { $cachePath } else { 'Not available' })) }
 
-    if ($cachePath -and -not $script:OSDStageCacheMediaWarningShown) {
-        Write-Warning 'OSDCloud cache media detected. Keep the USB flash drive connected until OOBE is displayed.'
-        $script:OSDStageCacheMediaWarningShown = $true
-    }
+    Write-OSDStageCacheMediaWarning -Result $result -CachePath $cachePath
 
     $result
 }

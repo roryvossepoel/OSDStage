@@ -13,6 +13,7 @@ function Set-OSDStageManifestRuntimeConfiguration {
     }
     $runtime = [pscustomobject]@{
         ModuleVersion    = $moduleVersion
+        ManualRecovery   = $true
         EnableBuiltIns   = Test-OSDStageSourceEnabled -Source BuiltIn -Configuration $configuration
         EnableRepository = Test-OSDStageSourceEnabled -Source Repository -Configuration $configuration
         CleanupMode      = $configuration.CleanupMode

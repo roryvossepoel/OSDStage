@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)]
     [string]$StagedPath,
-    [string[]]$Name
+    [string[]]$Name,
+    [string]$RecoveryAttemptPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,6 +27,18 @@ $cleanupMode = $null
 $logPath = $null
 $appResults = [System.Collections.Generic.List[object]]::new()
 $validatedRepositoryHashes = @{}
+$recoveryPlan = $null
+$updateEvidencePhase = 'LastWithinSetupComplete'
+if ($RecoveryAttemptPath) {
+    if ($Name) { throw 'Manual recovery cannot be combined with a Name filter.' }
+    . (Join-Path $PSScriptRoot 'OSDStageRecovery.ps1')
+    $recoveryPlan = Get-OSDStageRecoverySnapshotPlan -StagedPath $StagedPath -AttemptPath $RecoveryAttemptPath -Prepared
+    foreach ($row in $recoveryPlan.PreservedRows) { $appResults.Add($row) }
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $apps = @($manifest.Packages)
+    if ($manifest.Runtime.ResultPath) { $resultPath = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables([string]$manifest.Runtime.ResultPath)) }
+    $updateEvidencePhase = 'ManualRecovery'
+}
 
 function Initialize-RunnerLog {
     param(
@@ -100,6 +113,54 @@ function Write-RunnerLog {
 
     $line = '<![LOG[{0}]LOG]!><time="{1}" date="{2}" component="Install" context="" type="{3}" thread="{4}" file="">' -f $logMessage, $time, $date, $type, $thread
     Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8
+}
+
+function Read-RunnerWindowsUpdateEvidence {
+    param([string]$ResultPath, [string]$DeploymentId, [datetime]$StartedAtUtc, [switch]$RequireTerminal)
+    try {
+        $record = Get-Content -LiteralPath $ResultPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if ($record.SchemaVersion -ne 2 -or [string]$record.DeploymentId -ne $DeploymentId -or
+            $record.Phase -ne $(if ($updateEvidencePhase) { $updateEvidencePhase } else { 'LastWithinSetupComplete' }) -or -not $record.StartedAtUtc -or
+            ([datetime]$record.StartedAtUtc).ToUniversalTime() -lt $StartedAtUtc.ToUniversalTime()) { return $null }
+        if ($RequireTerminal -and ($record.Status -notin @('Succeeded','Deferred','Failed') -or
+            -not $record.CompletedAtUtc -or
+            ([datetime]$record.CompletedAtUtc).ToUniversalTime() -lt ([datetime]$record.StartedAtUtc).ToUniversalTime())) { return $null }
+        return $record
+    }
+    catch { return $null }
+}
+
+function Get-RunnerWindowsUpdateProgress {
+    param($Record)
+    if (-not $Record) { return @{ Phase='WaitingForEvidence' } }
+    $phase = if ($Record.Status -in @('Succeeded','Deferred','Failed')) { 'AwaitingWorkerExit' }
+        elseif ($null -eq $Record.SearchResultCode) { 'Searching' }
+        elseif (@($Record.Items | Where-Object Status -eq 'Downloading').Count -gt 0) { 'Downloading' }
+        elseif (@($Record.Items | Where-Object Status -in @('Installing','Downloaded','Installed')).Count -gt 0) { 'Installing' }
+        else { 'Selecting' }
+    return @{ Phase=$phase; FoundCount=$Record.FoundCount; SelectedCount=$Record.SelectedCount; InstalledCount=$Record.InstalledCount }
+}
+
+function Wait-RunnerWindowsUpdateProcess {
+    param($Process, [string]$ResultPath, [string]$DeploymentId, [datetime]$StartedAtUtc, [string]$LogPath)
+    try {
+        Write-RunnerLog -LogPath $LogPath -Event 'WindowsUpdateWorkerStarted' -Message 'Waiting for the Windows Update worker.' -Data @{ Id='WindowsUpdate'; ProcessId=$Process.Id; ResultPath=$ResultPath }
+    }
+    catch { } # Diagnostics must not interrupt servicing.
+    while (-not $Process.WaitForExit(15000)) {
+        $record = Read-RunnerWindowsUpdateEvidence -ResultPath $ResultPath -DeploymentId $DeploymentId -StartedAtUtc $StartedAtUtc
+        $data = Get-RunnerWindowsUpdateProgress -Record $record
+        $data.Id = 'WindowsUpdate'
+        $data.ProcessId = $Process.Id
+        $data.ElapsedSeconds = [math]::Round(([datetime]::UtcNow - $StartedAtUtc.ToUniversalTime()).TotalSeconds)
+        try { Write-RunnerLog -LogPath $LogPath -Event 'WindowsUpdateProgress' -Message 'Windows Update worker is still running.' -Data $data }
+        catch { } # Log/report access is best effort; never kill active WUA work.
+        if ($recoveryPlan) {
+            Write-OSDStageRecoveryProgress -AttemptPath $RecoveryAttemptPath -Phase WindowsUpdate -Package 'Windows Update' -State $data.Phase -DurationSeconds $data.ElapsedSeconds -Installed $data.InstalledCount -Selected $data.SelectedCount
+        }
+    }
+    if ($null -eq $Process.ExitCode) { throw 'Windows Update worker exited without a readable exit code.' }
+    return [int]$Process.ExitCode
 }
 
 function Start-RunnerCleanup {
@@ -273,6 +334,7 @@ function New-RunnerAppResult {
         Version         = $version
         Architecture    = if ($App.Architecture) { [string]$App.Architecture } elseif ($cacheInfo -and $cacheInfo.Architecture) { [string]$cacheInfo.Architecture } else { $null }
         Status          = $Status
+        RecoveryDisposition = if ($recoveryPlan) { 'Retried' } else { $null }
         ExitCode        = if ($Execution -and $null -ne $Execution.ExitCode) { [int]$Execution.ExitCode } else { $null }
         RebootRequired  = ($Execution -and (($Execution.PSObject.Properties.Name -contains 'RebootRequired' -and $Execution.RebootRequired) -or $Execution.ExitCode -eq 3010))
         WindowsUpdateStatus = if ($Execution -and $Execution.PSObject.Properties.Name -contains 'WindowsUpdateStatus') { $Execution.WindowsUpdateStatus } else { $null }
@@ -342,6 +404,17 @@ function Write-RunnerResult {
             New-OSDStageFinalActionState -Action $finalActionState.Action -Status Skipped -Reason 'Deployment did not complete successfully.'
         } else { $finalActionState }
         CleanupMode               = $cleanupMode
+        Recovery                  = if ($recoveryPlan) {
+            [ordered]@{
+                Attempt=(Split-Path $RecoveryAttemptPath -Leaf)
+                InitialStatus=$recoveryPlan.InitialStatus
+                PreviousStatus=$recoveryPlan.PreviousStatus
+                InitialSucceededCount=$recoveryPlan.InitialSucceededCount
+                PreservedCount=$recoveryPlan.PreservedIds.Count
+                RetryCount=$recoveryPlan.PendingIds.Count
+                RecoveredCount=@($appResults | Where-Object { $_.Id -in $recoveryPlan.PendingIds -and $_.Status -eq 'Succeeded' -and $_.WindowsUpdateStatus -ne 'Deferred' }).Count
+            }
+        } else { $null }
         ExpectedPackageCount  = @($apps).Count
         SuccessfulPackageCount= $completed
         FailedPackageCount    = $failed
@@ -363,15 +436,13 @@ function Write-RunnerResult {
         if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) {
             Remove-Item -LiteralPath $temporaryPath -Force -ErrorAction SilentlyContinue
         }
-        if ($Status -ne 'Running') {
-            try {
-                . (Join-Path $PSScriptRoot 'OSDStageDeliveryReport.ps1')
-                Write-OSDStageDeliveryReport -Result ([pscustomobject]$record) -Manifest $manifest -Directory $directory -Phase 'SetupComplete'
-            }
-            catch {
-                try { Write-RunnerLog -LogPath $logPath -Event 'DeliveryReportFailed' -Level Warning -Message 'Delivery report could not be generated; deployment status is unchanged.' }
-                catch { try { Write-Warning 'OSDStage delivery report could not be generated. Deployment status is unchanged.' } catch { } }
-            }
+        try {
+            . (Join-Path $PSScriptRoot 'OSDStageDeliveryReport.ps1')
+            Write-OSDStageDeliveryReport -Result ([pscustomobject]$record) -Manifest $manifest -Directory $directory -Phase $(if ($recoveryPlan) { 'ManualRecovery' } else { 'SetupComplete' })
+        }
+        catch {
+            try { Write-RunnerLog -LogPath $logPath -Event 'DeliveryReportFailed' -Level Warning -Message 'Delivery report could not be generated; deployment status is unchanged.' }
+            catch { try { Write-Warning 'OSDStage delivery report could not be generated. Deployment status is unchanged.' } catch { } }
         }
     }
 }
@@ -387,6 +458,7 @@ function Save-RunnerResult {
         Write-RunnerResult -Status $Status -FailureType $FailureType -ErrorMessage $ErrorMessage
     }
     catch {
+        if ($recoveryPlan) { throw }
         if ($logPath) {
             Write-RunnerLog -LogPath $logPath -Event 'ResultWriteFailed' -Level Warning -Message $_.Exception.Message -Data @{ ResultPath=$resultPath; Status=$Status }
         }
@@ -411,6 +483,9 @@ try {
 
     $finalAction = Get-OSDStageFinalAction -Runtime $manifest.Runtime
     $finalActionState = New-OSDStageFinalActionState -Action $finalAction -Status $(if ($finalAction -eq 'None') { 'NotRequested' } else { 'Pending' })
+    if ($recoveryPlan -and $finalAction -ne 'None') {
+        $finalActionState = New-OSDStageFinalActionState -Action $finalAction -Status Skipped -Reason 'Manual recovery never requests a restart or shutdown.'
+    }
     $cleanupMode = [string]$manifest.Runtime.CleanupMode
     if ($cleanupMode -notin @('OnSuccess','Never')) {
         throw "Unsupported CleanupMode '$cleanupMode'."
@@ -442,7 +517,7 @@ try {
             Write-RunnerLog -LogPath $logPath -Event 'PreInstallResultReadFailed' -Level Warning -Message $_.Exception.Message -Data @{ Path=$preInstallResultPath }
         }
     }
-    Write-RunnerLog -LogPath $logPath -Event 'InstallStart' -Message 'OSDStage Runner started.' -Data @{ StagedPath = $StagedPath }
+    Write-RunnerLog -LogPath $logPath -Event 'InstallStart' -Message 'OSDStage Runner started.' -Data @{ StagedPath=$StagedPath; ProcessId=$PID; PowerShellVersion=$PSVersionTable.PSVersion.ToString() }
 
     $apps = if ($manifest.PSObject.Properties.Name -contains 'Packages') { @($manifest.Packages) } else { @() }
     if ($Name) { $apps = @($apps | Where-Object { $_.Id -in $Name }) }
@@ -464,6 +539,11 @@ try {
         throw (New-RunnerFailureException -Message 'Device manifest contains an invalid or duplicate app Id.' -FailureType 'ManifestInvalid' -Fatal)
     }
 
+    if ($recoveryPlan) {
+        if (-not $preInstallResult -or $preInstallResult.RecoveryAttempt -ne (Split-Path $RecoveryAttemptPath -Leaf) -or $preInstallResult.Status -notin @('Succeeded','CompletedWithErrors')) {
+            throw (New-RunnerFailureException -Message 'Recovery requires matching terminal PreInstall evidence.' -FailureType 'PreInstallFailed' -Fatal)
+        }
+    }
     $preInstallFailures = @{}
     if ($preInstallResult) {
         foreach ($record in @($preInstallResult.Packages)) {
@@ -621,6 +701,9 @@ try {
         }
     }
 
+    if ($preInstallResult -and [string]$preInstallResult.Status -eq 'Running') {
+        throw (New-RunnerFailureException -Message 'PreInstall has no confirmed terminal outcome. Runner will not start the installation queue.' -FailureType 'PreInstallFailed' -Fatal)
+    }
     if ($preInstallResult -and [string]$preInstallResult.Status -eq 'Failed') {
         $failedPreInstallApp = @($preInstallResult.Packages | Where-Object { [string]$_.Status -eq 'Failed' } | Select-Object -First 1)
         $message = if ($preInstallResult.Error) {
@@ -980,15 +1063,25 @@ try {
                 $updateConfig=Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ([string]$updateConfig.DeploymentId -ne [string]$manifest.DeploymentId) { throw 'Windows Update configuration belongs to another deployment.' }
                 Write-RunnerLog -LogPath $logPath -Event 'BuiltInScriptStart' -Message 'Running the final Windows Update pass.' -Data @{ Id=$app.Id }
-                $process = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $scriptFile),'-ConfigPath',('"{0}"' -f $configFile)) -WorkingDirectory $root -Wait -PassThru
-                if ($process.ExitCode -notin @(0,3010)) {
-                    throw ('Windows Update failed with exit code {0}.' -f $process.ExitCode)
+                $workerStartedAtUtc = [datetime]::UtcNow
+                $updateResultPath = [Environment]::ExpandEnvironmentVariables([string]$updateConfig.ResultPath)
+                $updateArguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $scriptFile),'-ConfigPath',('"{0}"' -f $configFile))
+                if ($recoveryPlan) { $updateArguments += '-ManualRecovery' }
+                $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $updateArguments -WorkingDirectory $root -PassThru
+                try {
+                    # The child owns WUA cancellation and waits for each operation.
+                    # Observe the actual child handle, not unrelated descendants;
+                    # never terminate servicing on a heartbeat or reporting failure.
+                    $updateExitCode = Wait-RunnerWindowsUpdateProcess -Process $process -ResultPath $updateResultPath -DeploymentId $manifest.DeploymentId -StartedAtUtc $workerStartedAtUtc -LogPath $logPath
                 }
-                Write-RunnerLog -LogPath $logPath -Event 'BuiltInScriptComplete' -Message 'Windows Update completed.' -Data @{ Id=$app.Id; ExitCode=$process.ExitCode }
-                $updateConfig=Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
-                $updateReport=Get-Content -LiteralPath ([Environment]::ExpandEnvironmentVariables([string]$updateConfig.ResultPath)) -Raw -Encoding UTF8 | ConvertFrom-Json
-                if ([string]$updateReport.DeploymentId -ne [string]$manifest.DeploymentId -or [string]$updateReport.Status -notin @('Succeeded','Deferred')) { throw 'Windows Update result is missing, failed or belongs to another deployment.' }
-                [pscustomobject]@{ ExitCode=$process.ExitCode; Integrity='Sha256Validated'; RebootRequired=[bool]$updateReport.RebootRequired; WindowsUpdateStatus=[string]$updateReport.Status; WindowsUpdateOutcome=[string]$updateReport.Outcome; WindowsUpdateResultPath=[string]$updateConfig.ResultPath }
+                finally { $process.Dispose() }
+                if ($updateExitCode -notin @(0,3010)) {
+                    throw ('Windows Update failed with exit code {0}.' -f $updateExitCode)
+                }
+                $updateReport = Read-RunnerWindowsUpdateEvidence -ResultPath $updateResultPath -DeploymentId $manifest.DeploymentId -StartedAtUtc $workerStartedAtUtc -RequireTerminal
+                if (-not $updateReport -or [string]$updateReport.Status -notin @('Succeeded','Deferred')) { throw 'Windows Update result is missing, failed, stale or belongs to another deployment.' }
+                Write-RunnerLog -LogPath $logPath -Event 'BuiltInScriptComplete' -Message 'Windows Update completed.' -Data @{ Id=$app.Id; ExitCode=$updateExitCode; InstalledCount=$updateReport.InstalledCount; SelectedCount=$updateReport.SelectedCount; RebootRequired=$updateReport.RebootRequired }
+                [pscustomobject]@{ ExitCode=$updateExitCode; Integrity='Sha256Validated'; RebootRequired=[bool]$updateReport.RebootRequired; WindowsUpdateStatus=[string]$updateReport.Status; WindowsUpdateOutcome=[string]$updateReport.Outcome; WindowsUpdateResultPath=[string]$updateConfig.ResultPath }
             }
             'DefaultAssociationScript' {
                 $root = Join-Path $StagedPath 'BuiltIn\DefaultAssociations'
@@ -1432,8 +1525,14 @@ try {
         }
     }
 
+    $recoveryInstallIndex=0
     foreach ($app in $apps) {
         $id = [string]$app.Id
+        if ($recoveryPlan -and $id -in $recoveryPlan.PreservedIds) { continue }
+        $recoveryInstallIndex++
+        if ($recoveryPlan) {
+            Write-OSDStageRecoveryProgress -AttemptPath $RecoveryAttemptPath -Phase Installation -Package $app.DisplayName -State 'Installing / applying' -Index $recoveryInstallIndex -Total $recoveryPlan.PendingIds.Count
+        }
         if ([string]$app.Type -eq 'WindowsUpdateScript' -and @($appResults | Where-Object Status -ne 'Succeeded').Count -gt 0) {
             Write-RunnerLog -LogPath $logPath -Event 'WindowsUpdateAfterPackageFailure' -Level Warning -Message 'Attempting Windows Update after an earlier package failed or was skipped. Earlier failures remain in the deployment result.' -Data @{ Id=$id }
         }
@@ -1447,6 +1546,9 @@ try {
             }
             $failureType = if ($preInstallFailure.FailureType) { [string]$preInstallFailure.FailureType } else { 'PreInstallFailed' }
             $appResults.Add((New-RunnerAppResult -App $app -Status 'Skipped' -FailureType $failureType -ErrorMessage $message))
+            if ($recoveryPlan) {
+                Write-OSDStageRecoveryProgress -AttemptPath $RecoveryAttemptPath -Phase Installation -Package $app.DisplayName -State Skipped -Index $recoveryInstallIndex -Total $recoveryPlan.PendingIds.Count -FailureType $failureType
+            }
             Write-RunnerLog -LogPath $logPath -Event 'AppInstallSkipped' -Level 'Error' -Message $message -Data @{ Id=$id; Source=$app.Source; FailureType=$failureType }
             Save-RunnerResult -Status Running
             continue
@@ -1468,6 +1570,11 @@ try {
 
             $appStopwatch.Stop()
             $appResults.Add((New-RunnerAppResult -App $app -Status 'Succeeded' -DurationSeconds $appStopwatch.Elapsed.TotalSeconds -Execution $execution))
+            if ($recoveryPlan) {
+                $row=$appResults[$appResults.Count-1]
+                $state=if ($row.WindowsUpdateStatus -eq 'Deferred') { 'Deferred' } else { 'Succeeded' }
+                Write-OSDStageRecoveryProgress -AttemptPath $RecoveryAttemptPath -Phase Installation -Package $app.DisplayName -State $state -Index $recoveryInstallIndex -Total $recoveryPlan.PendingIds.Count -Outcome $row.AcquisitionOutcome -DurationSeconds $row.DurationSeconds
+            }
             Write-RunnerLog -LogPath $logPath -Event 'AppInstallComplete' -Message 'App processing completed.' -Data @{
                 Id = $app.Id
                 Source = $app.Source
@@ -1478,6 +1585,7 @@ try {
         }
         catch {
             $appErrorRecord = $_
+            if ($recoveryPlan -and @($appResults | Where-Object Id -eq $id).Count -gt 0) { throw }
             if ($appStopwatch.IsRunning) { $appStopwatch.Stop() }
             $failure = Get-RunnerFailureInfo -ErrorRecord $appErrorRecord -AppId $id
             $failedExitCode = $null
@@ -1496,6 +1604,9 @@ try {
                 catch { Write-RunnerLog -LogPath $logPath -Event 'WindowsUpdateResultReadFailed' -Level Warning -Message $_.Exception.Message }
             }
             $appResults.Add((New-RunnerAppResult -App $app -Status 'Failed' -DurationSeconds $appStopwatch.Elapsed.TotalSeconds -Execution $failedExecution -FailureType $failure.FailureType -ErrorMessage $failure.Message))
+            if ($recoveryPlan) {
+                Write-OSDStageRecoveryProgress -AttemptPath $RecoveryAttemptPath -Phase Installation -Package $app.DisplayName -State Failed -Index $recoveryInstallIndex -Total $recoveryPlan.PendingIds.Count -FailureType $failure.FailureType -DurationSeconds $appStopwatch.Elapsed.TotalSeconds
+            }
             Write-RunnerLog -LogPath $logPath -Event 'AppInstallFailed' -Level 'Error' -Message $failure.Message -Data @{
                 Id = $app.Id
                 Source = $app.Source
@@ -1535,8 +1646,8 @@ try {
         DurationSeconds = [math]::Round($runnerStopwatch.Elapsed.TotalSeconds, 1)
     }
     if ($finalActionState.Action -ne 'None') {
-        $finalActionState.Status = if ($Name) { 'Skipped' } else { 'Waiting' }
-        $finalActionState.Reason = if ($Name) { 'A filtered runner invocation cannot request a deployment-wide final action.' } else { 'Waiting for runner and SetupComplete exit, then configured cleanup.' }
+        $finalActionState.Status = if ($Name -or $recoveryPlan) { 'Skipped' } else { 'Waiting' }
+        $finalActionState.Reason = if ($recoveryPlan) { 'Manual recovery never requests a restart or shutdown.' } elseif ($Name) { 'A filtered runner invocation cannot request a deployment-wide final action.' } else { 'Waiting for runner and SetupComplete exit, then configured cleanup.' }
     }
     Save-RunnerResult -Status Succeeded
 
@@ -1555,7 +1666,10 @@ try {
         }
     }
     if (-not $deferredCleanup) {
-        if ($cleanupMode -eq 'Never') {
+        if ($recoveryPlan) {
+            Write-RunnerLog -LogPath $logPath -Event 'CleanupSkipped' -Message 'Manual recovery preview retains runtime evidence for validation.'
+        }
+        elseif ($cleanupMode -eq 'Never') {
             Write-RunnerLog -LogPath $logPath -Event 'CleanupSkipped' -Message 'Runtime source cleanup was skipped by configuration.' -Data @{ Path = $StagedPath; CleanupMode = $cleanupMode }
         }
         else {

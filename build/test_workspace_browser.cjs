@@ -1371,7 +1371,7 @@ const server=http.createServer(async(req,res)=>{
     const sourceFilter=page.locator('#workspace-source-filter');
     const chooseCategory=key=>page.locator('[data-workspace-category="'+key+'"]').click();
     assert.equal(await sourceFilter.isVisible(),false);
-    assert.deepEqual(await page.locator('[data-workspace-category]').allTextContents(),['All','Apps','Windows settings','Drivers','Fonts','Certificates','Scripts']);
+    assert.deepEqual(await page.locator('[data-workspace-category] > span:first-of-type').allTextContents(),['All','Apps','Windows settings','Drivers','Fonts','Certificates','Scripts']);
     for(const type of ['drivers','fonts','certificates','scripts']){
       await chooseCategory(type);
       assert.equal(await cards.count(),1);
@@ -1396,11 +1396,27 @@ const server=http.createServer(async(req,res)=>{
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
+    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['32','14','14','1','1','1','1']);
+    // Measure the usable area next to the cart. Keep the two columns of tiles.
+    for(const width of [1536,1280,1366]){
+      await page.setViewportSize({width,height:900});
+      const boxes=await page.evaluate(()=>{
+        const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
+        return {rail:rect('.catalog-sidebar'),list:rect('#workspace-items'),search:rect('#workspace-search'),
+          first:rect('[data-workspace-category="all"]'),cart:rect('#workspace-columns > .project-aside'),
+          overflow:document.documentElement.scrollWidth>innerWidth+1};
+      });
+      const tiles=await layout(),details=JSON.stringify({width,boxes,tiles});
+      assert(!boxes.overflow&&boxes.cart.width>=300&&boxes.list.right<boxes.cart.left,details);
+      assert(tiles[0].y===tiles[1].y&&tiles[0].width>=330,details);
+      if(width===1280)assert(boxes.rail.bottom<=boxes.search.top&&Math.abs(boxes.rail.left-boxes.list.left)<1,details);
+      else assert(boxes.rail.right<boxes.list.left&&Math.abs(boxes.first.top-boxes.search.top)<1,details);
+    }
     const tileLayout=await layout();
     assert.equal(tileLayout[0].y,tileLayout[1].y,JSON.stringify(tileLayout));
     assert(Math.abs(tileLayout[0].width-tileLayout[1].width)<1);
     assert(tileLayout[0].x+tileLayout[0].width<tileLayout[1].x);
-    assert(tileLayout.every(x=>x.height<=150&&x.background==='rgb(243, 248, 245)'&&Math.abs(x.actionWidth-x.width+2)<1&&Math.abs(x.actionHeight-x.height+2)<1&&x.infoWidth===28&&x.infoRight===19&&x.infoTop===19),JSON.stringify(tileLayout));
+    assert(tileLayout.every(x=>x.height<=150&&x.background==='rgb(255, 255, 255)'&&Math.abs(x.actionWidth-x.width+2)<1&&Math.abs(x.actionHeight-x.height+2)<1&&x.infoWidth===28&&x.infoRight===19&&x.infoTop===19),JSON.stringify(tileLayout));
     assert.equal(await items.locator('[data-component] svg,[data-component] .icon').count(),0);
     assert.equal(await items.locator('[data-component]').first().textContent(),'');
     assert.equal(await items.locator('.workspace-selected').count(),0);
@@ -1425,6 +1441,12 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await cardHelp.isVisible(),false);
     assert.equal(await firstHelp.evaluate(el=>document.activeElement===el),true);
     await page.setViewportSize({width:390,height:844});
+    assert(await page.locator('#browse-category').isVisible());
+    assert(!await page.locator('.workspace-categories').isVisible());
+    await page.locator('#browse-category').selectOption('drivers');
+    assert.equal(await cards.count(),1);
+    await page.locator('#browse-category').selectOption('all');
+    assert.equal(await cards.count(),32);
     const mobileTiles=await layout();
     assert(mobileTiles[1].y>=mobileTiles[0].y+mobileTiles[0].height&&Math.abs(mobileTiles[0].x-mobileTiles[1].x)<1,JSON.stringify(mobileTiles));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Component cards overflow on mobile');
@@ -2030,11 +2052,26 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await field('commit').isEnabled(),true);
     await field('start-mode').selectOption('inline');
     await field('startInlineJson').fill('{"pinnedList":[],"applyOnce":false}');
-    assert.match(await field('settings-input-message').textContent(),/applyOnce must be omitted or set to true/);
+    assert.equal(await field('commit').isEnabled(),true);
+    await field('startApplyMode').selectOption('once');
+    assert.match(await field('settings-input-message').textContent(),/conflicts/);
     assert.equal(await field('commit').isDisabled(),true);
+    await field('startApplyMode').selectOption('auto');
     await field('startInlineJson').fill('{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":true}');
     await saveSettings();
     assert.deepEqual((await commandsFor('startmenu')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"}}]);
+    // The apply-once default preserves compatibility with 1.0.0.
+    const legacyStart=await page.evaluate(()=>WorkspaceCode.build(project,[]));
+    assert.deepEqual(legacyStart.issues,[]);
+    assert(!legacyStart.code.includes("ContainsKey('ApplyOnce')"));
+    // Save the opt-in recurring mode before checking the combined deployment.
+    await cart.locator('li[data-selection-key="startmenu"] [data-edit]').click();
+    await settingsEditor.waitFor();
+    await field('startApplyMode').selectOption('auto');
+    await field('startInlineJson').fill('{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":false}');
+    assert.equal(await field('commit').isEnabled(),true);
+    await saveSettings();
+    assert.deepEqual((await commandsFor('startmenu')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"},ApplyOnce:false}]);
     await openSettings('Taskbar','Taskbar','desktop-settings.md');
     assert.equal(await field('taskbar-mode').inputValue(),'pins');
     assert.equal(await field('start-mode').count(),0);
@@ -2095,13 +2132,27 @@ const server=http.createServer(async(req,res)=>{
     await field('driver-custom').fill('FutureClass');
     await saveSettings();
     assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,DriverClass:['Networking','FutureClass'],ScanOnly:true,TimeoutMinutes:30});
+    await cart.locator('li[data-selection-key="updates"] [data-edit]').click();
+    await settingsEditor.waitFor();
+    await field('driverClassMode').selectOption('exclude');
+    assert.equal(await field('commit').isDisabled(),true);
+    await settingsEditor.locator('[data-driver-class="Firmware"]').check();
+    await saveSettings();
+    assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,ExcludeDriverClass:['Firmware'],ScanOnly:true,TimeoutMinutes:30});
     // Validate the combined generated deployment, including required external files.
     const combinedSettings=await page.evaluate(()=>WorkspaceCode.build(project,[]));
     assert.deepEqual(combinedSettings.issues,[]);
     assert(combinedSettings.files.some(f=>f.path==='Files\\config.ini'));
-    for(const name of ['EnvironmentVariable','Directory','File','Service','StartPins','TaskbarPins','DefaultAssociation','WindowsUpdate'])assert.match(combinedSettings.code,new RegExp('Add-OSDStage'+name+'\\b'));
-    assert(combinedSettings.code.indexOf('Add-OSDStageDirectory')<combinedSettings.code.indexOf('Add-OSDStageFile'));
-    assert(combinedSettings.code.indexOf('Add-OSDStageDefaultAssociation')<combinedSettings.code.indexOf('Add-OSDStageWindowsUpdate'));
+    // Match actual staged command lines, not cmdlet names in the compatibility guard.
+    const stagedNames=Array.from(combinedSettings.code.matchAll(/^[ \t]*Add-OSDStage([A-Za-z]+)\b/gm),m=>m[1]);
+    for(const name of ['EnvironmentVariable','Directory','File','Service','StartPins','TaskbarPins','DefaultAssociation','WindowsUpdate'])assert(stagedNames.includes(name),name);
+    assert(stagedNames.indexOf('Directory')<stagedNames.indexOf('File'));
+    assert(stagedNames.indexOf('DefaultAssociation')<stagedNames.indexOf('WindowsUpdate'));
+    const configAt=combinedSettings.code.search(/^[ \t]*Set-OSDStageConfiguration\b/m);
+    for(const parameter of ['ApplyOnce','ExcludeDriverClass']){
+      const guardAt=combinedSettings.code.indexOf("ContainsKey('"+parameter+"')");
+      assert(guardAt>=0&&guardAt<configAt,parameter+' compatibility guard must precede configuration');
+    }
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageWindowsUpdate/);

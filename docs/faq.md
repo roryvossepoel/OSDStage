@@ -277,7 +277,7 @@ Cache inspection reports unsupported checks separately: WinPE does not invoke Wi
 
 ## Can I retry a failed deployment?
 
-With **1.0.1 Preview 5**, yes, if the original deployment staged manual recovery. Wait for SetupComplete to finish, identify the failure and fix its cause. Before first sign-in, open elevated native 64-bit Windows PowerShell on the deployed PC and preview the plan.
+With **1.0.1 Preview 6**, yes, if the original deployment staged manual recovery. Wait for SetupComplete to finish, identify the failure and fix its cause. Before first sign-in, open elevated native 64-bit Windows PowerShell on the deployed PC and preview the plan.
 
 ```powershell
 & "$env:windir\Temp\OSDStage\Retry-OSDStage.ps1" -PlanOnly
@@ -335,7 +335,7 @@ An ordinary individual package failure or skip does not suppress the final Windo
 
 The default `CleanupMode` is `OnSuccess`. After a successful SetupComplete run, cleanup removes temporary source under `Windows\Temp\OSDStage`; persistent logs remain at the configured log location. Select `CleanupMode Never` before staging to retain source for troubleshooting.
 
-Preview 5 retains staging after a [manual recovery](manual-recovery.md), even if the attempt succeeds.
+After [manual recovery](manual-recovery.md), OSDStage retains staging, even if the attempt succeeds.
 
 An empty Staged for device tab after cleanup does not mean installation failed. Consult `InstallComplete` and individual app outcomes.
 

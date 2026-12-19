@@ -3,7 +3,8 @@
 param(
     [string]$ResultPath=(Join-Path $env:TEMP ('OSDStage-WindowsUpdate-Selection-' + [guid]::NewGuid().ToString('N') + '.json')),
     [ValidateRange(5,180)][int]$TimeoutMinutes=30,
-    [ValidateNotNullOrEmpty()][string[]]$DriverClass=@()
+    [ValidateNotNullOrEmpty()][string[]]$DriverClass=@(),
+    [ValidateNotNullOrEmpty()][string[]]$ExcludeDriverClass=@()
 )
 
 $ErrorActionPreference='Stop'
@@ -12,6 +13,10 @@ if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Control\MiniNT') {
 }
 . (Join-Path (Split-Path $PSScriptRoot -Parent) 'Runtime\Invoke-OSDStageWindowsUpdate.ps1')
 
+if ($PSBoundParameters.ContainsKey('DriverClass') -and $PSBoundParameters.ContainsKey('ExcludeDriverClass')) { throw 'DriverClass and ExcludeDriverClass are mutually exclusive.' }
+$configuration=[pscustomobject]@{SchemaVersion=2;DeploymentId=[guid]::NewGuid().Guid;ResultPath=$ResultPath;IncludeDrivers=$true;ScanOnly=$true;TimeoutMinutes=$TimeoutMinutes;DriverClass=@($DriverClass)}
+if ($PSBoundParameters.ContainsKey('ExcludeDriverClass')) { $configuration | Add-Member NoteProperty ExcludeDriverClass @($ExcludeDriverClass | Sort-Object -Unique) }
+Assert-OSDStageWindowsUpdateConfiguration $configuration
 # This diagnostic never invokes the installation/configuration entry point.
 # Evaluate both policies against ONE scan, without accepting EULAs, downloading
 # payloads, installing updates, writing deployment results or requesting reboot.
@@ -21,7 +26,7 @@ $scan=Invoke-OSDStageWindowsUpdateAsync -Agent $searcher -Phase Search -TimeoutM
 if ($scan.TimedOut -or [int]$scan.Result.ResultCode -ne 2) {
     throw 'Selection diagnostic scan did not complete successfully.'
 }
-$driverDecisions=@(Get-OSDStageWindowsUpdateSelections -Updates @($scan.Result.Updates) -IncludeDrivers $true -DriverClass $DriverClass)
+$driverDecisions=@(Get-OSDStageWindowsUpdateSelections -Updates @($scan.Result.Updates) -IncludeDrivers $true -DriverClass $DriverClass -ExcludeDriverClass $ExcludeDriverClass)
 $items=@(foreach ($candidate in $driverDecisions) {
     $update=$candidate.Update
     $standard=Get-OSDStageWindowsUpdateSelection -Update $update
@@ -40,7 +45,8 @@ $items=@(foreach ($candidate in $driverDecisions) {
     }
 })
 $report=[pscustomobject]@{
-    Phase='ReadOnlySelectionDiagnostic';SelectionPolicy='QualityAndDriversV5';DriverClass=@($DriverClass)
+    Phase='ReadOnlySelectionDiagnostic';SelectionPolicy=$(if ($ExcludeDriverClass.Count) {'QualityAndDriversV6'} else {'QualityAndDriversV5'});DriverClass=@($DriverClass);ExcludeDriverClass=@($ExcludeDriverClass | Sort-Object -Unique)
+    DriverClassMode=$(if ($ExcludeDriverClass.Count) {'Exclude'} elseif ($DriverClass.Count) {'Include'} else {'All'})
     CheckedAtUtc=[DateTime]::UtcNow.ToString('o');DurationSeconds=$scan.DurationSeconds
     FoundCount=$items.Count;DefaultSelectedCount=@($items | Where-Object DefaultSelected).Count
     WithDriversSelectedCount=@($items | Where-Object WithDriversSelected).Count

@@ -1,4 +1,4 @@
-# Standalone reporting: no module import, network requests, installers or reboot actions.
+﻿# Standalone reporting: no module import, network requests, installers or reboot actions.
 function ConvertTo-OSDStageReportText {
     param([AllowNull()]$Value)
     if ($null -eq $Value) { return $null }
@@ -15,7 +15,11 @@ function Select-OSDStageReportField {
     $record = [ordered]@{}
     foreach ($field in $Fields) {
         $value = $null
-        if ($null -ne $InputObject -and $InputObject.PSObject.Properties[$field]) { $value = $InputObject.$field }
+        if ($InputObject -is [System.Collections.IDictionary]) {
+            if ($InputObject.Contains($field)) { $value = $InputObject[$field] }
+        } elseif ($null -ne $InputObject -and $InputObject.PSObject.Properties[$field]) {
+            $value = $InputObject.$field
+        }
         if ($value -is [string]) { $value = ConvertTo-OSDStageReportText $value }
         $record[$field] = $value
     }
@@ -70,7 +74,7 @@ function Get-OSDStageReportComponent {
         'FileSystem' { @('Kind','Action','Path','Status','Outcome') }
         'Registry' { @('Path','Name','Action','Type','ResolvedView','Status','Outcome') }
         'EnvironmentVariables' { @('Name','Action','Status','Outcome','Changed','AddedPathEntryCount') }
-        'DesktopSettings' { @('Kind','Status','Outcome','PinCount','ApplyOnce','Mode') }
+        'DesktopSettings' { @('Kind','Status','Outcome','PinCount','ApplyOnce','Mode','PinMode') }
         { $_ -in @('WindowsFeatures','WindowsCapabilities') } { @('Name','Action','Status','Outcome','StateBefore','StateAfter','RestartNeeded') }
         'DefaultAssociations' { @('Identifier','ProgId','AppName','Status','Outcome','UserDefaultsVerified') }
         'WiFiProfiles' { @('Name','Status','Outcome') }
@@ -83,8 +87,8 @@ function Get-OSDStageReportComponent {
     try {
         $file = Get-Item -LiteralPath (Join-Path $Directory $fileName) -ErrorAction Stop
         if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -gt 10MB) { throw 'Invalid detail file.' }
-        $start = ([datetime]$Result.StartedAtUtc).ToUniversalTime()
-        $end = ([datetime]$Result.CompletedAtUtc).ToUniversalTime()
+        $start = ([datetime]$(if ($Package.EvidenceStartedAtUtc) { $Package.EvidenceStartedAtUtc } else { $Result.StartedAtUtc })).ToUniversalTime()
+        $end = ([datetime]$(if ($Package.EvidenceCompletedAtUtc) { $Package.EvidenceCompletedAtUtc } else { $Result.CompletedAtUtc })).ToUniversalTime()
         # Legacy component reports have no attempt timestamp. Require a write within this runner execution.
         if ($end -lt $start -or $file.LastWriteTimeUtc -lt $start -or $file.LastWriteTimeUtc -gt $end) { throw 'Stale detail file.' }
         $source = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
@@ -108,7 +112,7 @@ function Get-OSDStageReportComponent {
             foreach ($field in $fields) {
                 $value = $row.$field
                 if ($kind -eq 'Services' -and $field -match '^(StartupType|State)(Before|After)$') { $value = $row.($Matches[2]).($Matches[1]) }
-                if ($kind -eq 'DesktopSettings' -and $field -in @('Outcome','PinCount','ApplyOnce','Mode')) { $value = $row.Detail.$field }
+                if ($kind -eq 'DesktopSettings' -and $field -in @('Outcome','PinCount','ApplyOnce','Mode','PinMode')) { $value = $row.Detail.$field }
                 if ($kind -eq 'DefaultAssociations' -and $field -in @('Status','Outcome','UserDefaultsVerified')) { $value = $source.$field }
                 # Copy scalars only; arbitrary nested properties must never leak into JSON/HTML.
                 if ($value -is [string]) { $value = ConvertTo-OSDStageReportText $value }
@@ -120,7 +124,7 @@ function Get-OSDStageReportComponent {
         $details.Evidence = 'Matched'
         $details.Note = switch ($kind) {
             'DefaultAssociations' { 'Recorded import for first sign-in; current user defaults are not verified.' }
-            'DesktopSettings' { 'Recorded preparation for first sign-in; the rendered user layout is not verified.' }
+            'DesktopSettings' { 'Recorded desktop settings. The rendered user layout is not verified.' }
             'Driver' { 'Driver Store and device-install outcomes are separate; successful import does not confirm an active device binding.' }
             'WiFiProfiles' { 'Profile import results; a working Wi-Fi connection is not verified.' }
             'EnvironmentVariables' { 'Machine environment changes; existing process environments are not verified.' }
@@ -146,11 +150,66 @@ function ConvertTo-OSDStageReportFinalAction {
     return $safe
 }
 
+function Get-OSDStageReportRecoveryHistory {
+    param($Result,$Manifest,[string]$Directory)
+    $root=Join-Path $Directory 'Recovery'
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) { return $null }
+    $original=$null
+    $initialRows=@()
+    $attempts=@(foreach ($folder in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | Sort-Object Name)) {
+        if ($folder.Name -notmatch '^Attempt-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}$' -or
+            ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        try {
+            $recordFile=Get-Item -LiteralPath (Join-Path $folder.FullName 'Attempt.json') -ErrorAction Stop
+            if ($recordFile.PSIsContainer -or ($recordFile.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $recordFile.Length -gt 1MB) { continue }
+            $record=Get-Content -LiteralPath $recordFile.FullName -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ($record.SchemaVersion -ne 1 -or $record.DeploymentId -ne $Result.DeploymentId -or
+                $record.Attempt -ne $folder.Name -or $record.Trigger -ne 'Manual' -or
+                $record.Status -notin @('Running','Succeeded','Failed') -or -not $record.StartedAtUtc) { continue }
+            if ($record.Status -ne 'Running' -and (-not $record.CompletedAtUtc -or ([datetime]$record.CompletedAtUtc) -lt ([datetime]$record.StartedAtUtc))) { continue }
+            if (-not $original) {
+                try {
+                    $previous=Get-Content -LiteralPath (Join-Path $folder.FullName 'PreviousRunner.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+                    if ($previous.DeploymentId -eq $Result.DeploymentId -and $previous.Status -in @('Failed','Succeeded') -and -not $previous.Recovery) {
+                        $original=Select-OSDStageReportField $previous @('Status','StartedAtUtc','CompletedAtUtc','ExpectedPackageCount','SuccessfulPackageCount','FailedPackageCount','SkippedPackageCount')
+                        $original | Add-Member -NotePropertyName Phase -NotePropertyValue 'SetupComplete'
+                        $initialRows=@($previous.Packages)
+                    }
+                } catch {
+                    # A confirmed fatal PreInstall failure can exist without a Runner result.
+                    try {
+                        $previousPre=Get-Content -LiteralPath (Join-Path $folder.FullName 'PreInstall.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+                        if ($previousPre.DeploymentId -eq $Result.DeploymentId -and $previousPre.Status -eq 'Failed' -and -not $previousPre.Recovery) {
+                            $original=[pscustomobject]@{Phase='PreInstall';Status='Failed';StartedAtUtc=$previousPre.StartedAtUtc;CompletedAtUtc=$previousPre.CompletedAtUtc;ExpectedPackageCount=@($Manifest.Packages).Count;SuccessfulPackageCount=$null;FailedPackageCount=$null;SkippedPackageCount=$null}
+                        }
+                    } catch {}
+                }
+            }
+            Select-OSDStageReportField $record @('Attempt','Trigger','Status','StartedAtUtc','CompletedAtUtc','InitialStatus','PreviousStatus','PreservedCount','RetryCount','RecoveredCount','PreInstallStatus','RunnerStatus','FailurePhase','SuccessfulPackageCount','FailedPackageCount','SkippedPackageCount','RebootRequired')
+        } catch { } # Invalid or foreign records never become a successful attempt.
+    })
+    if ($attempts.Count -eq 0) { return $null }
+    $comparison=@(foreach ($definition in @($Manifest.Packages)) {
+        $old=@($initialRows | Where-Object Id -eq $definition.Id)
+        $new=@($Result.Packages | Where-Object Id -eq $definition.Id)
+        if ($Result.Phase -eq 'PreInstall') { $new=@() }
+        [pscustomobject]@{
+            Id=ConvertTo-OSDStageReportText $definition.Id
+            DisplayName=ConvertTo-OSDStageReportText $definition.DisplayName
+            OriginalStatus=if ($old.Count -eq 1 -and $old[0].WindowsUpdateStatus -eq 'Deferred') { 'Deferred' } elseif ($old.Count -eq 1) { ConvertTo-OSDStageReportText $old[0].Status } else { 'Not confirmed' }
+            OriginalFailureType=if ($old.Count -eq 1 -and $old[0].FailureType) { ConvertTo-OSDStageReportText $old[0].FailureType } else { $null }
+            CurrentStatus=if ($new.Count -eq 1 -and $new[0].WindowsUpdateStatus -eq 'Deferred') { 'Deferred' } elseif ($new.Count -eq 1) { ConvertTo-OSDStageReportText $new[0].Status } else { 'Not confirmed' }
+            RecoveryDisposition=if ($new.Count -eq 1) { ConvertTo-OSDStageReportText $new[0].RecoveryDisposition } else { $null }
+        }
+    })
+    [pscustomobject]@{Original=$original;Attempts=$attempts;Packages=$comparison}
+}
+
 function New-OSDStageDeliveryReport {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification='Builds an in-memory report object; no external state changes.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)]$Result, $Manifest, [Parameter(Mandatory)][string]$Directory,
-        [ValidateSet('SetupComplete','PreInstall')][string]$Phase = 'SetupComplete')
+        [ValidateSet('SetupComplete','PreInstall','ManualRecovery')][string]$Phase = 'SetupComplete')
     $checks = [Collections.Generic.List[object]]::new()
     $packages = @()
     $expected = @($Manifest.Packages | Where-Object { $null -ne $_ })
@@ -161,26 +220,28 @@ function New-OSDStageDeliveryReport {
     $checks.Add([pscustomobject]@{ Name='DeploymentIdentity'; Passed=$identityValid; Detail='Result and staged manifest identify the same deployment.' })
     if ($Phase -eq 'PreInstall') {
         $packages = @(foreach ($app in $expected) {
-            [pscustomobject]@{ Id=(ConvertTo-OSDStageReportText $app.Id); DisplayName=(ConvertTo-OSDStageReportText $app.DisplayName); Status='NotRun'; FailureType='PreInstallFailed' }
+            [pscustomobject]@{ Id=(ConvertTo-OSDStageReportText $app.Id); DisplayName=(ConvertTo-OSDStageReportText $app.DisplayName); Status='NotRun'; FailureType=if ($Result.Status -eq 'Failed') { 'PreInstallFailed' } else { $null } }
         })
     }
     else {
         $packages = @(foreach ($app in $actual) {
-            $item = Select-OSDStageReportField $app @('Id','DisplayName','Source','Type','PackageType','Version','Architecture','Status','ExitCode','RebootRequired','DurationSeconds','AcquisitionOutcome','CacheUsed','PackageUpdated','FailureType','WindowsUpdateStatus','WindowsUpdateOutcome')
+            $item = Select-OSDStageReportField $app @('Id','DisplayName','Source','Type','PackageType','Version','Architecture','Status','ExitCode','RebootRequired','DurationSeconds','AcquisitionOutcome','CacheUsed','PackageUpdated','FailureType','WindowsUpdateStatus','WindowsUpdateOutcome','RecoveryDisposition','EvidenceStartedAtUtc','EvidenceCompletedAtUtc','EvidencePhase')
             $item | Add-Member -NotePropertyName ErrorPresent -NotePropertyValue (-not [string]::IsNullOrWhiteSpace([string]$app.Error))
             $item
         })
         foreach ($app in $expected) {
             if (@($actual | Where-Object Id -eq $app.Id).Count -eq 0) {
-                $packages += [pscustomobject]@{ Id=(ConvertTo-OSDStageReportText $app.Id); DisplayName=(ConvertTo-OSDStageReportText $app.DisplayName); Status='Unknown'; FailureType='MissingResult' }
+                $packages += [pscustomobject]@{ Id=(ConvertTo-OSDStageReportText $app.Id); DisplayName=(ConvertTo-OSDStageReportText $app.DisplayName); Status='Unknown'; FailureType=if ($Result.Status -eq 'Running') { $null } else { 'MissingResult' } }
             }
         }
     }
-    $complete = $Phase -eq 'SetupComplete' -and $null -ne $Manifest -and
+    $complete = $Phase -in @('SetupComplete','ManualRecovery') -and $null -ne $Manifest -and
         $actual.Count -eq $expected.Count -and $Result.ExpectedPackageCount -eq $expected.Count -and
         @($expected | Where-Object { $id=$_.Id; @($actual | Where-Object Id -eq $id).Count -ne 1 }).Count -eq 0
     $checks.Add([pscustomobject]@{ Name='PackageResultsComplete'; Passed=$complete; Detail='Exactly one result is present for every staged package.' })
-    if ($Phase -eq 'SetupComplete' -and $identityValid) {
+    # Terminal component detail validation requires a completion timestamp.
+    # Checkpoints show the recorded runner outcomes, not unverified child files.
+    if ($Phase -in @('SetupComplete','ManualRecovery') -and $identityValid -and $Result.Status -ne 'Running') {
         foreach ($package in $packages) {
             $definitions = @($expected | Where-Object Id -eq $package.Id)
             if ($definitions.Count -ne 1 -or @($actual | Where-Object Id -eq $package.Id).Count -ne 1) { continue }
@@ -197,16 +258,16 @@ function New-OSDStageDeliveryReport {
     $checks.Add([pscustomobject]@{ Name='PackageStatesKnown'; Passed=$knownStates; Detail='Every execution result has a recognized terminal state.' })
     $wu = $null
     $wuPackages = @($actual | Where-Object Id -eq 'WindowsUpdate')
-    if ($Phase -eq 'SetupComplete' -and @($expected | Where-Object Id -eq 'WindowsUpdate').Count -gt 0) {
+    if ($Phase -in @('SetupComplete','ManualRecovery') -and $Result.Status -ne 'Running' -and @($expected | Where-Object Id -eq 'WindowsUpdate').Count -gt 0) {
         $wuValid = $false
         try {
             # Only the fixed sibling file is read, never a package-supplied path or URL.
             $wuPath = Join-Path $Directory 'WindowsUpdate-Result.json'
             $source = Get-Content -LiteralPath $wuPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
             $wuValid = $identityValid -and $wuPackages.Count -eq 1 -and
-                $source.DeploymentId -eq $Result.DeploymentId -and $source.Phase -eq 'LastWithinSetupComplete' -and
-                ([datetime]$source.StartedAtUtc).ToUniversalTime() -ge ([datetime]$Result.StartedAtUtc).ToUniversalTime() -and
-                ([datetime]$source.CompletedAtUtc).ToUniversalTime() -le ([datetime]$Result.CompletedAtUtc).ToUniversalTime() -and
+                $source.DeploymentId -eq $Result.DeploymentId -and $source.Phase -eq $(if ($wuPackages[0].EvidencePhase) { $wuPackages[0].EvidencePhase } elseif ($Phase -eq 'ManualRecovery') { 'ManualRecovery' } else { 'LastWithinSetupComplete' }) -and
+                ([datetime]$source.StartedAtUtc).ToUniversalTime() -ge ([datetime]$(if ($wuPackages[0].EvidenceStartedAtUtc) { $wuPackages[0].EvidenceStartedAtUtc } else { $Result.StartedAtUtc })).ToUniversalTime() -and
+                ([datetime]$source.CompletedAtUtc).ToUniversalTime() -le ([datetime]$(if ($wuPackages[0].EvidenceCompletedAtUtc) { $wuPackages[0].EvidenceCompletedAtUtc } else { $Result.CompletedAtUtc })).ToUniversalTime() -and
                 ([datetime]$source.CompletedAtUtc).ToUniversalTime() -ge ([datetime]$source.StartedAtUtc).ToUniversalTime() -and
                 $wuPackages[0].WindowsUpdateStatus -eq $source.Status -and
                 $wuPackages[0].WindowsUpdateOutcome -eq $source.Outcome -and
@@ -214,8 +275,9 @@ function New-OSDStageDeliveryReport {
                 $source.SelectedCount -eq @($source.Items | Where-Object Selected -eq $true).Count -and
                 $source.InstalledCount -eq @($source.Items | Where-Object Status -eq 'Installed').Count
             if ($wuValid) {
-                $wu = Select-OSDStageReportField $source @('Status','Outcome','Phase','ScanOnly','IncludeDrivers','FoundCount','SelectedCount','InstalledCount','RebootRequired','RebootStateKnown','InstallationBlockedByReboot','RebootRequested','FurtherScanRequired','DurationSeconds','ReleaseUnchanged')
+                $wu = Select-OSDStageReportField $source @('Status','Outcome','Phase','ScanOnly','IncludeDrivers','SelectionPolicy','DriverClassMode','FoundCount','SelectedCount','InstalledCount','RebootRequired','RebootStateKnown','InstallationBlockedByReboot','RebootRequested','FurtherScanRequired','DurationSeconds','ReleaseUnchanged')
                 $wu | Add-Member -NotePropertyName DriverClass -NotePropertyValue @($source.DriverClass | ForEach-Object { ConvertTo-OSDStageReportText $_ })
+                $wu | Add-Member -NotePropertyName ExcludeDriverClass -NotePropertyValue @($source.ExcludeDriverClass | Where-Object { $_ -is [string] } | ForEach-Object { ConvertTo-OSDStageReportText $_ })
                 $wu | Add-Member -NotePropertyName Items -NotePropertyValue @(foreach ($update in $source.Items) {
                     Select-OSDStageReportField $update @('UpdateId','Revision','Title','Type','DriverClass','Selected','SelectionReason','Status','DownloadResultCode','DownloadHResult','InstallResultCode','InstallHResult','RebootRequired')
                 })
@@ -228,7 +290,7 @@ function New-OSDStageDeliveryReport {
     $failed = @($packages | Where-Object Status -eq 'Failed').Count
     $succeeded = @($packages | Where-Object Status -eq 'Succeeded').Count
     $skipped = @($packages | Where-Object Status -eq 'Skipped').Count
-    $reboot = $Result.RebootRequired
+    $reboot = if (($Phase -eq 'PreInstall' -or $Result.Status -eq 'Running') -and $Result.RebootRequired -ne $true) { $null } else { $Result.RebootRequired }
     if ($null -ne $wu) {
         $checks.Add([pscustomobject]@{ Name='RestartEvidence'; Passed=($wu.RebootRequired -ne $true -or $Result.RebootRequired -eq $true); Detail='A restart required by Windows Update is reflected in the deployment result.' })
         if ($wu.RebootRequired -eq $true) { $reboot = $true }
@@ -236,7 +298,8 @@ function New-OSDStageDeliveryReport {
     $checks.Add([pscustomobject]@{ Name='ModuleMetadata'; Passed=(-not [string]::IsNullOrWhiteSpace([string]$Manifest.Runtime.ModuleVersion)); Detail='The staging module version was recorded in the manifest.' })
     $checks.Add([pscustomobject]@{ Name='CacheCurrency'; Passed=(@($packages | Where-Object { $_.AcquisitionOutcome -in @('FallbackCacheUsed','OfflineCacheUsed') }).Count -eq 0); Detail='Fallback/offline cache use requires review; successful installation alone does not confirm current content.' })
     $state = 'Attention'
-    if ($Result.Status -eq 'Failed' -or $failed -gt 0) { $state = 'Failed' }
+    if ($Result.Status -eq 'Running') { $state = 'Attention' }
+    elseif ($Result.Status -eq 'Failed' -or $failed -gt 0) { $state = 'Failed' }
     elseif ($Result.Status -eq 'Succeeded' -and $complete -and $knownStates -and $skipped -eq 0 -and
         @($checks | Where-Object Passed -eq $false).Count -eq 0 -and $reboot -eq $false -and
         ($null -eq $wu -or ($wu.FurtherScanRequired -eq $false -and $wu.ScanOnly -eq $false))) { $state = 'Succeeded' }
@@ -245,9 +308,20 @@ function New-OSDStageDeliveryReport {
         $finalAction = ConvertTo-OSDStageReportFinalAction -State $Result.FinalAction
     }
     elseif ($Phase -eq 'PreInstall' -and $Manifest -and $Manifest.Runtime -and $Manifest.Runtime.PSObject.Properties['FinalAction'] -and $Manifest.Runtime.FinalAction -in @('Reboot','Shutdown')) {
-        $finalAction = [pscustomobject]@{ Action=$Manifest.Runtime.FinalAction; Status='Skipped'; Reason='PreInstall failed; no final action was armed.'; RequestedAtUtc=$null }
+        $finalAction = [pscustomobject]@{
+            Action=$Manifest.Runtime.FinalAction
+            Status=if ($Result.Status -eq 'Failed') { 'Skipped' } else { 'Pending' }
+            Reason=if ($Result.Status -eq 'Failed') { 'PreInstall failed; no final action was armed.' } else { 'Installation is not complete; no final action was armed.' }
+            RequestedAtUtc=$null
+        }
     }
     if ($null -ne $finalAction -and $finalAction.Action -ne 'None' -and $finalAction.Status -in @('Skipped','Failed') -and $state -eq 'Succeeded') { $state = 'Attention' }
+    $history=if ($identityValid) { Get-OSDStageReportRecoveryHistory -Result $Result -Manifest $Manifest -Directory $Directory } else { $null }
+    if ($history -and @($history.Attempts).Count -gt 0) {
+        $lastAttempt=$history.Attempts[-1]
+        if ($lastAttempt.Status -eq 'Failed') { $state='Failed' }
+        elseif ($lastAttempt.Status -eq 'Running' -and $state -eq 'Succeeded') { $state='Attention' }
+    }
     $device = Get-OSDStageReportDevice
     if ($device.CollectionStatus -ne 'Available') {
         $checks.Add([pscustomobject]@{ Name='DeviceMetadata'; Passed=$false; Detail='Some device metadata could not be collected.' })
@@ -259,6 +333,11 @@ function New-OSDStageDeliveryReport {
         StartedAtUtc=$Result.StartedAtUtc; CompletedAtUtc=$Result.CompletedAtUtc; DurationSeconds=$Result.DurationSeconds
         Module=[pscustomobject]@{ Name='OSDStage'; Version=$Manifest.Runtime.ModuleVersion; GalleryUrl='https://www.powershellgallery.com/packages/OSDStage'; GitHubUrl='https://github.com/roryvossepoel/OSDStage'; DocumentationUrl='https://roryvossepoel.github.io/OSDStage/' }
         Device=$device
+        Recovery=if ($Result.Recovery) {
+            Select-OSDStageReportField $Result.Recovery @('Attempt','InitialStatus','PreviousStatus','InitialSucceededCount','PreservedCount','RetryCount','RecoveredCount')
+        } else { $null }
+        RecoveryHistory=$history
+        RecoveryAvailable=($Result.Status -eq 'Failed' -and $identityValid -and $Manifest.Runtime.ManualRecovery -eq $true)
         Counts=[pscustomobject]@{ Expected=$expected.Count; Succeeded=$succeeded; Failed=$failed; Skipped=$skipped; UnknownOrNotRun=@($packages | Where-Object { $_.Status -notin @('Succeeded','Failed','Skipped') }).Count }
         FinalAction=$finalAction
         RebootRequired=$reboot; WindowsUpdate=$wu; Packages=@($packages); Checks=@($checks.ToArray())
@@ -272,22 +351,40 @@ function New-OSDStageDeliveryReport {
 
 function Get-OSDStageReportSummary {
     param([Parameter(Mandatory)]$Report)
-    if ($Report.Status -eq 'Failed') { return 'Deployment failed. Review package results and the local runtime log.' }
+    if ($Report.RecoveryHistory -and @($Report.RecoveryHistory.Attempts).Count -gt 0) {
+        $last=$Report.RecoveryHistory.Attempts[-1]
+        if ($last.Status -eq 'Failed') { return 'The latest manual recovery attempt failed. Package counts reflect the recorded installation result; review the attempt history and local logs.' }
+        if ($last.Status -eq 'Running') { return 'Manual recovery checkpoint: no terminal attempt outcome is recorded. This does not establish whether the worker is still active.' }
+    }
+    if ($Report.ExecutionStatus -eq 'Running') { return 'Last recorded checkpoint. Deployment completion is not confirmed; this snapshot does not indicate whether execution is still active. Review the current result and runtime log.' }
+    if ($Report.Phase -eq 'PreInstall' -and $Report.ExecutionStatus -eq 'Succeeded') { return 'Content preparation succeeded. Installation has not been confirmed; wait for the Runner result.' }
+    if ($Report.Phase -eq 'PreInstall' -and $Report.ExecutionStatus -eq 'CompletedWithErrors') { return 'Content preparation completed with errors. Installation has not been confirmed; review the Runner result.' }
+    if ($Report.Status -eq 'Failed') {
+        if ($Report.RecoveryAvailable) { return 'Deployment failed. Review package results and the local runtime log. Manual recovery is available from the retained OSDStage runtime.' }
+        return 'Deployment failed. Review package results and the local runtime log.'
+    }
     if ($Report.Status -eq 'Succeeded') { return 'Recorded deployment execution succeeded.' }
-    if ($Report.ExecutionStatus -ne 'Succeeded' -or @($Report.Checks | Where-Object Passed -eq $false).Count -gt 0 -or
-        $Report.Counts.Skipped -gt 0 -or $Report.Counts.UnknownOrNotRun -gt 0) {
-        return 'Review the package results and evidence checks below.'
+    if ($Report.ExecutionStatus -ne 'Succeeded') { return 'Review the package results and evidence checks below.' }
+    # Attention can have multiple independent causes. Keep the report a snapshot;
+    # never infer current reboot state or claim cached payloads are current.
+    $reasons = [Collections.Generic.List[string]]::new()
+    $failedChecks = @($Report.Checks | Where-Object Passed -eq $false)
+    if (@($failedChecks | Where-Object Name -eq 'CacheCurrency').Count -gt 0) {
+        $cached = @($Report.Packages | Where-Object { $_.AcquisitionOutcome -in @('FallbackCacheUsed','OfflineCacheUsed') }).Count
+        $reasons.Add($(if ($cached -gt 0) { "Content currency was not confirmed for $cached offline/fallback cache package(s)." } else { 'Cached content currency requires review.' }))
     }
-    if ($Report.PSObject.Properties['FinalAction'] -and $Report.FinalAction -and $Report.FinalAction.Action -ne 'None' -and $Report.FinalAction.Status -in @('Skipped','Failed')) { return 'Execution succeeded; the configured final action was not requested. Review final action details.' }
-    if ($Report.RebootRequired -eq $true) {
-        if ($Report.WindowsUpdate.FurtherScanRequired -eq $true) {
-            return 'Execution succeeded; restart required. A follow-up update scan is recommended.'
-        }
-        return 'Execution succeeded; restart required.'
+    $otherChecks = @($failedChecks | Where-Object Name -ne 'CacheCurrency').Count
+    if ($otherChecks -gt 0) { $reasons.Add("$otherChecks other evidence check(s) require review.") }
+    if ($Report.Counts.Skipped -gt 0 -or $Report.Counts.UnknownOrNotRun -gt 0) { $reasons.Add('Some package outcomes require review.') }
+    if ($Report.PSObject.Properties['FinalAction'] -and $Report.FinalAction -and $Report.FinalAction.Action -ne 'None' -and $Report.FinalAction.Status -in @('Skipped','Failed')) { $reasons.Add('The configured final action was not requested.') }
+    if ($Report.RebootRequired -eq $true) { $reasons.Add('A restart was required at the recorded completion.') }
+    elseif ($null -eq $Report.RebootRequired) { $reasons.Add('The restart requirement was not confirmed.') }
+    if ($null -ne $Report.WindowsUpdate) {
+        if ($Report.WindowsUpdate.ScanOnly -eq $true) { $reasons.Add('Windows Update was scan-only.') }
+        if ($Report.WindowsUpdate.FurtherScanRequired -eq $true) { $reasons.Add('A follow-up Windows Update scan is recommended.') }
     }
-    if ($Report.WindowsUpdate.ScanOnly -eq $true) { return 'Execution succeeded; Windows Update was scan-only.' }
-    if ($Report.WindowsUpdate.FurtherScanRequired -eq $true) { return 'Execution succeeded; follow-up update scan recommended.' }
-    return 'Execution succeeded; review the recorded follow-up requirements below.'
+    if ($reasons.Count -eq 0) { return 'Execution succeeded; review the recorded follow-up requirements below.' }
+    return 'Execution succeeded. ' + ($reasons -join ' ')
 }
 
 function ConvertTo-OSDStageReportHtml {
@@ -298,32 +395,65 @@ function ConvertTo-OSDStageReportHtml {
         if ($Value -is [bool]) { if ($Value) { return 'Yes' } else { return 'No' } }
         [System.Net.WebUtility]::HtmlEncode([string]$Value)
     }
+    function Format-ReportUtc {
+        param($Value)
+        if ($null -eq $Value -or [string]::IsNullOrWhiteSpace([string]$Value)) { return 'Unknown' }
+        try {
+            $culture = [Globalization.CultureInfo]::InvariantCulture
+            if ($Value -is [datetime]) {
+                $utc = if ($Value.Kind -eq [DateTimeKind]::Unspecified) { [datetime]::SpecifyKind($Value,[DateTimeKind]::Utc) } else { $Value.ToUniversalTime() }
+            } else {
+                $utc = ([datetimeoffset]::Parse([string]$Value,$culture,[Globalization.DateTimeStyles]::AssumeUniversal)).UtcDateTime
+            }
+            return (Format-ReportValue ($utc.ToString('yyyy-MM-dd HH:mm:ss',$culture) + ' UTC'))
+        } catch { return (Format-ReportValue $Value) }
+    }
     function Format-ReportTable {
         param([object[]]$Rows, [string[]]$Fields)
         $header = ($Fields | ForEach-Object {
-            $label = if ($_ -eq 'DisplayName') { 'App' } elseif ($_ -eq 'DurationSeconds') { 'Duration' } else { $_ -creplace '([a-z])([A-Z])', '$1 $2' }
+            $label = if ($_ -eq 'Mode' -and $Fields -contains 'PinMode' -and $Fields -notcontains 'Kind') { 'Placement' }
+                elseif ($_ -eq 'PinMode') { 'Pin mode' }
+                elseif ($_ -eq 'DisplayName') { 'App' } elseif ($_ -eq 'DurationSeconds') { 'Duration' } elseif ($_ -eq 'AcquisitionOutcome') { 'Content acquisition' } elseif ($_ -eq 'CacheUsed') { 'USB cache available' } elseif ($_ -eq 'ApplyOnce') { 'Apply once' } elseif ($_ -eq 'RebootRequired') { 'Restart required (recorded)' } elseif ($_ -match 'AtUtc$') { $_ -creplace 'AtUtc$', 'At UTC' -creplace '([a-z])([A-Z])', '$1 $2' } else { $_ -creplace '([a-z])([A-Z])', '$1 $2' }
             '<th scope="col">' + (Format-ReportValue $label) + '</th>'
         }) -join ''
         $body = ($Rows | ForEach-Object {
             $row = $_
             '<tr>' + (($Fields | ForEach-Object {
                 $value = if ($_ -eq 'DurationSeconds') { Format-ReportDuration $row.$_ }
+                elseif ($_ -match 'AtUtc$') { Format-ReportUtc $row.$_ }
                 elseif ($_ -eq 'DisplayName') {
                     $name = if ([string]::IsNullOrWhiteSpace([string]$row.DisplayName)) { $row.Id } else { $row.DisplayName }
                     Format-ReportValue $name
                 }
                 elseif ($_ -eq 'FailureType' -and [string]::IsNullOrWhiteSpace([string]$row.FailureType) -and
                     $row.Status -eq 'Succeeded' -and $row.ErrorPresent -ne $true) { 'n/a' }
+                elseif ($_ -eq 'OriginalFailureType' -and $row.OriginalStatus -eq 'Succeeded' -and [string]::IsNullOrWhiteSpace([string]$row.OriginalFailureType)) { '&mdash;' }
+                elseif ($_ -eq 'FailurePhase' -and $row.Status -eq 'Succeeded' -and [string]::IsNullOrWhiteSpace([string]$row.FailurePhase)) { '&mdash;' }
+                elseif ($_ -eq 'RecoveryDisposition' -and $row.RecoveryDisposition -eq 'Retried' -and $row.CurrentStatus -eq 'Succeeded' -and $row.OriginalStatus -in @('Failed','Skipped','Deferred')) { 'Recovered' }
                 elseif ($_ -eq 'Version' -and $row.Version -eq 'Current') { 'Unknown' }
+                elseif ($_ -eq 'AcquisitionOutcome') {
+                    switch ($row.AcquisitionOutcome) {
+                        'CacheReused' { 'Cached payload reused' }
+                        'OfflineCacheUsed' { 'Offline cache reused' }
+                        'FallbackCacheUsed' { 'Fallback cache reused' }
+                        'NotApplicable' { 'Not applicable' }
+                        default { Format-ReportValue $row.AcquisitionOutcome }
+                    }
+                }
+                elseif ($_ -eq 'Mode' -and $row.Mode -eq 'ReapplyAtSignIn') { 'Reapply at each sign-in' }
+                elseif ($_ -eq 'Mode' -and $row.Mode -eq 'ApplyOnce') { 'Apply once' }
                 else { Format-ReportValue $row.$_ }
-                $statusTone = if ($_ -eq 'Status') {
-                    if ($row.Status -in @('Succeeded','Installed','Matched','AlreadyPresent','Imported','Created','Written')) { 'good' }
-                    elseif ($row.Status -eq 'Failed') { 'bad' }
-                    elseif ($row.Status -in @('Attention','RebootRequired','Skipped','Unknown','NotRun')) { 'warn' }
+                $statusTone = if ($_ -in @('Status','OriginalStatus','CurrentStatus')) {
+                    if ($row.$_ -in @('Succeeded','Installed','Matched','AlreadyPresent','Imported','Created','Written')) { 'good' }
+                    elseif ($row.$_ -eq 'Failed') { 'bad' }
+                    elseif ($row.$_ -in @('Attention','RebootRequired','Skipped','Unknown','NotRun','Deferred')) { 'warn' }
                     else { 'neutral' }
                 }
+                elseif ($_ -eq 'RecoveryDisposition' -and $row.RecoveryDisposition -in @('Preserved','Retried')) {
+                    if ($value -eq 'Recovered') { 'good' } elseif ($row.RecoveryDisposition -eq 'Preserved') { 'neutral' } else { 'warn' }
+                }
                 elseif ($_ -eq 'Passed' -and $row.Passed -is [bool]) {
-                    if ($row.Passed) { 'good' } else { 'bad' }
+                    if ($row.Passed) { 'good' } elseif ($row.Name -eq 'CacheCurrency') { 'warn' } else { 'bad' }
                 }
                 elseif ($_ -in @('RebootRequired','FurtherScanRequired','InstallationBlockedByReboot','RestartNeeded') -and $row.$_ -is [bool] -and $row.$_) { 'warn' }
                 if ($statusTone) { $value = '<span class="status ' + $statusTone + '">' + $value + '</span>' }
@@ -344,11 +474,39 @@ function ConvertTo-OSDStageReportHtml {
         $rounded = [math]::Round($number, 0, [MidpointRounding]::AwayFromZero)
         '{0:0} min {1:00} sec' -f [math]::Floor($rounded / 60), ($rounded % 60)
     }
+    $recoverySection = ''
+    if ($Report.Recovery -or $Report.RecoveryHistory) {
+        $recoverySection='<section class="panel"><h2>Manual recovery</h2>'
+        if ($Report.Recovery) {
+            $recoverySection += '<p>Original execution: ' + (Format-ReportValue $Report.Recovery.InitialStatus) + ' &middot; Previous execution: ' + (Format-ReportValue $Report.Recovery.PreviousStatus) + '</p><p>Preserved: ' + (Format-ReportValue $Report.Recovery.PreservedCount) + ' &middot; Selected for retry: ' + (Format-ReportValue $Report.Recovery.RetryCount) + ' &middot; Recovered: ' + (Format-ReportValue $Report.Recovery.RecoveredCount) + ' &middot; Current execution: ' + (Format-ReportValue $Report.ExecutionStatus) + '</p>'
+        }
+        if ($Report.RecoveryHistory) {
+            if ($Report.RecoveryHistory.Original) {
+                $recoverySection += '<h3>Original deployment</h3>' + (Format-ReportTable @($Report.RecoveryHistory.Original) @('Phase','Status','CompletedAtUtc','ExpectedPackageCount','SuccessfulPackageCount','FailedPackageCount','SkippedPackageCount'))
+            }
+            $recoverySection += '<h3>Manual attempts</h3>' + (Format-ReportTable @($Report.RecoveryHistory.Attempts) @('Attempt','Status','StartedAtUtc','CompletedAtUtc','PreInstallStatus','RunnerStatus','PreservedCount','RetryCount','RecoveredCount','FailurePhase'))
+            $recoverySection += '<details class="component-details" open><summary>Original vs current package outcomes</summary>' + (Format-ReportTable @($Report.RecoveryHistory.Packages) @('DisplayName','OriginalStatus','OriginalFailureType','CurrentStatus','RecoveryDisposition')) + '</details>'
+        }
+        $recoverySection += '<p class="muted">Original failures and subsequent attempts remain in the local Recovery directory. A missing terminal result is not proof of installation. Restart requirements include recorded outcomes from earlier attempts.</p></section>'
+    }
     $checkTable = Format-ReportTable @($Report.Checks) @('Name','Passed','Detail')
     $deviceTable = Format-ReportTable @($Report.Device) @('ComputerName','Manufacturer','Model','WindowsVersion','Build','Revision')
     $updateContent = '<p>No correlated Windows Update details are available for this execution. See the checks below.</p>'
     if ($null -ne $Report.WindowsUpdate) {
-        $updateContent = (Format-ReportTable @($Report.WindowsUpdate) @('Status','Outcome','FoundCount','SelectedCount','InstalledCount','SkippedCount','RebootRequired','RebootRequested','InstallationBlockedByReboot','FurtherScanRequired')) +
+        $filterDetail = ''
+        if ($Report.WindowsUpdate.DriverClassMode -in @('Disabled','All','Include','Exclude')) {
+            $filterClasses = if ($Report.WindowsUpdate.DriverClassMode -eq 'Include') { $Report.WindowsUpdate.DriverClass -join ', ' } elseif ($Report.WindowsUpdate.DriverClassMode -eq 'Exclude') { $Report.WindowsUpdate.ExcludeDriverClass -join ', ' }
+            $filterDetail = '<p class="muted">Driver selection: ' + (Format-ReportValue $Report.WindowsUpdate.DriverClassMode) + $(if ($filterClasses) { ' (' + (Format-ReportValue $filterClasses) + ')' }) + '</p>'
+        }
+        $updateMetrics = foreach ($metric in @(
+            @{Label='Found';Field='FoundCount'}, @{Label='Selected';Field='SelectedCount'},
+            @{Label='Installed';Field='InstalledCount'}, @{Label='Skipped / excluded';Field='SkippedCount'}
+        )) {
+            '<div class="metric">' + $metric.Label + '<strong>' + (Format-ReportValue $Report.WindowsUpdate.($metric.Field)) + '</strong></div>'
+        }
+        $scanNote = if ($Report.WindowsUpdate.ScanOnly -eq $true) { '<p class="muted">Scan only: no update installation was requested. Selection does not mean installation.</p>' } else { '' }
+        $updateContent = '<div class="update-metrics">' + ($updateMetrics -join '') + '</div>' + $scanNote + $filterDetail +
+            (Format-ReportTable @($Report.WindowsUpdate) @('Status','Outcome','RebootRequired','RebootRequested','InstallationBlockedByReboot','FurtherScanRequired')) +
             (Format-ReportTable @($Report.WindowsUpdate.Items) @('Title','DriverClass','Selected','SelectionReason','Status','InstallResultCode','InstallHResult'))
     }
     $appPackages = @($Report.Packages | Where-Object { $_.PackageType -eq 'App' -and $_.Id -ne 'WindowsUpdate' -and $null -eq $_.Details })
@@ -364,13 +522,63 @@ function ConvertTo-OSDStageReportHtml {
             })
             if ($rows.Count -gt 0) {
                 '<h3>' + $group.Title + '</h3>' +
-                    (Format-ReportTable $rows @('DisplayName','Status','Version','ExitCode','DurationSeconds','AcquisitionOutcome','RebootRequired','FailureType','ErrorPresent'))
+                    (Format-ReportTable $rows @('DisplayName','Status','Version','ExitCode','DurationSeconds','AcquisitionOutcome','CacheUsed','RebootRequired','FailureType','ErrorPresent'))
             }
         }
-        '<section class="panel apps-card"><h2>Apps</h2>' + ($appGroups -join '') + '</section>'
+        $cacheRows = @($appPackages | Where-Object { $_.Source -eq 'BuiltIn' -and $_.AcquisitionOutcome -ne 'NotApplicable' })
+        $cacheNote = ''
+        if ($cacheRows.Count -gt 0) {
+            $available = @($cacheRows | Where-Object { $_.CacheUsed -is [bool] -and $_.CacheUsed -eq $true }).Count
+            $unavailable = @($cacheRows | Where-Object { $_.CacheUsed -is [bool] -and $_.CacheUsed -eq $false }).Count
+            $availability = if ($available -eq $cacheRows.Count) { 'Detected' } elseif ($unavailable -eq $cacheRows.Count) { 'Not detected' } elseif ($available -gt 0 -and $unavailable -gt 0) { 'Mixed recorded availability' } else { 'Unknown or incomplete' }
+            $cacheNote = '<p class="cache-note"><strong>USB cache during PreInstall: ' + $availability + '</strong><span>Cached payloads can also be reused from local staging. USB availability does not prove which source supplied each installer.</span></p>'
+        }
+        '<section class="panel apps-card"><h2>Apps</h2>' + $cacheNote + ($appGroups -join '') + '</section>'
     } else { '' }
     $packageCards = $appCard + ((@(foreach ($package in @($Report.Packages | Where-Object { $_ -notin $appPackages })) {
         $name = if ([string]::IsNullOrWhiteSpace([string]$package.DisplayName)) { $package.Id } else { $package.DisplayName }
+        $details = $package.Details
+        if ($null -ne $details -and $details.Evidence -eq 'Matched' -and @($details.Items).Count -gt 0) {
+            $groups = switch ($details.Kind) {
+                'FileSystem' {
+                    if (@($details.Items | Where-Object { $_.Kind -notin @('File','Directory') }).Count -eq 0) {
+                        @{Title='Files';Key='File';Field='Kind';Fields=@('Action','Path','Status','Outcome')}
+                        @{Title='Folders';Key='Directory';Field='Kind';Fields=@('Action','Path','Status','Outcome')}
+                    }
+                }
+                'EnvironmentVariables' {
+                    if (@($details.Items | Where-Object { $_.Action -notin @('Set','Remove','AppendPath') }).Count -eq 0) {
+                        @{Title='Environment variables';Key='Set','Remove';Field='Action';Fields=@('Name','Action','Status','Outcome','Changed')}
+                        @{Title='Extend PATH';Key='AppendPath';Field='Action';Fields=@('Name','Status','Outcome','Changed','AddedPathEntryCount')}
+                    }
+                }
+                'DesktopSettings' {
+                    if (@($details.Items | Where-Object { $_.Kind -notin @('StartPins','TaskbarPins') }).Count -eq 0) {
+                        @{Title='Start menu';Key='StartPins';Field='Kind';Fields=@('Status','Outcome','PinCount','ApplyOnce','Mode')}
+                        @{Title='Taskbar';Key='TaskbarPins';Field='Kind';Fields=@('Status','Outcome','PinCount','Mode','PinMode')}
+                    }
+                }
+            }
+            if ($groups) {
+                $populatedGroups = @($groups | Where-Object {
+                    $candidate = $_
+                    @($details.Items | Where-Object { $_.($candidate.Field) -in @($candidate.Key) }).Count -gt 0
+                })
+                for ($groupIndex = 0; $groupIndex -lt $populatedGroups.Count; $groupIndex++) {
+                    $displayGroup = $populatedGroups[$groupIndex]
+                    $rows = @($details.Items | Where-Object { $_.($displayGroup.Field) -in @($displayGroup.Key) })
+                    '<section class="panel package-card"><h2>' + $displayGroup.Title + '</h2><p class="muted">' +
+                        (Format-ReportValue $details.Note) + '</p>' + (Format-ReportTable $rows $displayGroup.Fields) +
+                        '<p class="shared-package">Shared package: ' + (Format-ReportValue $name) + ' &middot; Overall status: ' + (Format-ReportValue $package.Status) + '</p>'
+                    if ($groupIndex -eq $populatedGroups.Count - 1) {
+                        '<details class="component-details"><summary>' + (Format-ReportValue $name) + ' &ndash; shared package / component details</summary>' +
+                            (Format-ReportTable @($package) @('Status','Version','ExitCode','DurationSeconds','RebootRequired','FailureType','ErrorPresent')) + '</details>'
+                    }
+                    '</section>'
+                }
+                continue
+            }
+        }
         '<section class="panel package-card"><h2>' + (Format-ReportValue $name) + '</h2>' +
             (Format-ReportTable @($package) @('Status','Version','ExitCode','DurationSeconds','AcquisitionOutcome','RebootRequired','FailureType','ErrorPresent'))
         if ($null -ne $package.Details) {
@@ -384,11 +592,71 @@ function ConvertTo-OSDStageReportHtml {
         }
         '</section>'
     })) -join '')
-    $headline = if ($Report.ExecutionStatus -eq 'Succeeded') { 'Deployment complete.' } else { 'Deployment report.' }
+    $headline = if ($Report.Phase -in @('SetupComplete','ManualRecovery') -and $Report.ExecutionStatus -eq 'Succeeded' -and $Report.Status -ne 'Failed' -and (-not $Report.RecoveryHistory -or $Report.RecoveryHistory.Attempts[-1].Status -ne 'Running')) { 'Deployment complete.' } else { 'Deployment report.' }
     $state = Format-ReportValue $Report.Status
-    $brandMark = '<svg class="brand-mark" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><path id="face" d="M222 14Q244 1 268 14L477 119Q499 131 476 146L283 252Q260 266 237 253L37 149Q12 137 34 120Z"/><path id="edge" d="M24 134Q24 143 37 149L237 253Q260 266 283 252L476 146Q487 140 489 131L489 161Q489 174 476 181L282 289Q260 303 237 290L36 184Q24 178 24 166Z"/><clipPath id="tile"><use href="#face"/></clipPath><filter id="soft-shadow" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="8"/></filter><g id="overhang" clip-path="url(#tile)"><use href="#edge" transform="translate(0 -94)" fill="#073b29" opacity=".45" filter="url(#soft-shadow)"/></g><path id="rim" d="M26 139Q28 145 37 149L237 253Q260 266 283 252L476 146" fill="none" stroke-linecap="round" stroke-width="3"/><linearGradient id="highlight"><stop stop-color="#e1ffeb" stop-opacity=".52"/><stop offset=".55" stop-color="#c0ffdb" stop-opacity=".3"/><stop offset="1" stop-color="#8ce4b8" stop-opacity=".05"/></linearGradient><linearGradient id="mint" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#c2f5d7"/><stop offset="1" stop-color="#8ad9aa"/></linearGradient><linearGradient id="mint-edge"><stop stop-color="#8edcb0"/><stop offset=".48" stop-color="#9ae2b9"/><stop offset=".53" stop-color="#58ae7d"/><stop offset="1" stop-color="#66bc8b"/></linearGradient><linearGradient id="jade" x2="1" y2="1"><stop stop-color="#33d38d"/><stop offset="1" stop-color="#21a260"/></linearGradient><linearGradient id="jade-edge"><stop stop-color="#26bb77"/><stop offset=".48" stop-color="#1b985b"/><stop offset=".53" stop-color="#067339"/><stop offset="1" stop-color="#10723d"/></linearGradient><linearGradient id="forest" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#267c52"/><stop offset=".6" stop-color="#195538"/><stop offset="1" stop-color="#103a28"/></linearGradient><linearGradient id="forest-edge"><stop stop-color="#0b3826"/><stop offset=".5" stop-color="#0b3322"/><stop offset=".54" stop-color="#08271b"/><stop offset="1" stop-color="#0d3323"/></linearGradient><path id="prompt" d="m187 77 61 41-61 41m81 0h76"/></defs><g transform="translate(0 206)"><use href="#edge" fill="url(#mint-edge)"/><use href="#face" fill="url(#mint)"/><use href="#overhang"/><use href="#rim" stroke="url(#highlight)"/></g><g transform="translate(0 103)"><use href="#edge" fill="url(#jade-edge)"/><use href="#face" fill="url(#jade)"/><use href="#overhang"/><use href="#rim" stroke="url(#highlight)"/></g><use href="#edge" fill="url(#forest-edge)"/><use href="#face" fill="url(#forest)"/><use href="#rim" stroke="url(#highlight)" opacity=".54"/><g fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><use href="#prompt" stroke="#0b3625" transform="translate(0 4)"/><use href="#prompt" stroke="#f9fcf6"/></g></svg>'
-    $cardMark = $brandMark -replace 'id="', 'id="card-' -replace 'href="#', 'href="#card-' -replace 'url\(#', 'url(#card-'
-    $footerMark = $brandMark -replace 'id="', 'id="footer-' -replace 'href="#', 'href="#footer-' -replace 'url\(#', 'url(#footer-'
+    $durationLabel = if ($Report.Phase -eq 'ManualRecovery') { 'Recovery runner duration' } else { 'Execution duration' }
+    # Approved website mark, embedded for offline reporting. Separate SVG IDs
+    # prevent references in one instance from resolving to another instance.
+    $markTemplate = @'
+<svg class="brand-mark" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <path id="face" d="M222 14Q244 1 268 14L477 119Q499 131 476 146L283 252Q260 266 237 253L37 149Q12 137 34 120Z"/>
+    <path id="edge" d="M24 134Q24 143 37 149L237 253Q260 266 283 252L476 146Q487 140 489 131L489 161Q489 174 476 181L282 289Q260 303 237 290L36 184Q24 178 24 166Z"/>
+    <clipPath id="tile"><use href="#face"/></clipPath>
+    <filter id="soft-shadow" x="-.2" y="-.2" width="1.4" height="1.4">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <g id="overhang" clip-path="url(#tile)">
+      <use href="#edge" transform="translate(0 -94)" fill="#073b29" opacity=".45" filter="url(#soft-shadow)"/>
+    </g>
+    <path id="rim" d="M26 139Q28 145 37 149L237 253Q260 266 283 252L476 146" fill="none" stroke-linecap="round" stroke-width="3"/>
+    <linearGradient id="highlight">
+      <stop stop-color="#e1ffeb" stop-opacity=".52"/><stop offset=".55" stop-color="#c0ffdb" stop-opacity=".3"/><stop offset="1" stop-color="#8ce4b8" stop-opacity=".05"/>
+    </linearGradient>
+    <linearGradient id="mint" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#c2f5d7"/><stop offset="1" stop-color="#8ad9aa"/>
+    </linearGradient>
+    <linearGradient id="mint-edge">
+      <stop stop-color="#8edcb0"/><stop offset=".48" stop-color="#9ae2b9"/><stop offset=".53" stop-color="#58ae7d"/><stop offset="1" stop-color="#66bc8b"/>
+    </linearGradient>
+    <linearGradient id="jade" x2="1" y2="1">
+      <stop stop-color="#33d38d"/><stop offset="1" stop-color="#21a260"/>
+    </linearGradient>
+    <linearGradient id="jade-edge">
+      <stop stop-color="#26bb77"/><stop offset=".48" stop-color="#1b985b"/><stop offset=".53" stop-color="#067339"/><stop offset="1" stop-color="#10723d"/>
+    </linearGradient>
+    <linearGradient id="forest" x1="0" y1="0" x2="1" y2=".8">
+      <stop stop-color="#267c52"/><stop offset=".6" stop-color="#195538"/><stop offset="1" stop-color="#103a28"/>
+    </linearGradient>
+    <linearGradient id="forest-edge">
+      <stop stop-color="#0b3826"/><stop offset=".5" stop-color="#0b3322"/><stop offset=".54" stop-color="#08271b"/><stop offset="1" stop-color="#0d3323"/>
+    </linearGradient>
+    <path id="prompt" d="m187 77 61 41-61 41m81 0h76"/>
+  </defs>
+  <g transform="translate(0 206)">
+    <use href="#edge" fill="url(#mint-edge)"/>
+    <use href="#face" fill="url(#mint)"/>
+    <use href="#overhang"/>
+    <use href="#rim" stroke="url(#highlight)"/>
+  </g>
+  <g transform="translate(0 103)">
+    <use href="#edge" fill="url(#jade-edge)"/>
+    <use href="#face" fill="url(#jade)"/>
+    <use href="#overhang"/>
+    <use href="#rim" stroke="url(#highlight)"/>
+  </g>
+  <use href="#edge" fill="url(#forest-edge)"/>
+  <use href="#face" fill="url(#forest)"/>
+  <use href="#rim" stroke="url(#highlight)" opacity=".54"/>
+  <g fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#prompt" stroke="#0b3625" transform="translate(0 4)"/>
+    <use href="#prompt" stroke="#f9fcf6"/>
+  </g>
+</svg>
+'@
+    $brandMark = $markTemplate -replace 'id="','id="report-header-' -replace 'href="#','href="#report-header-' -replace 'url\(#','url(#report-header-'
+    $overviewMark = $markTemplate -replace 'id="','id="report-overview-' -replace 'href="#','href="#report-overview-' -replace 'url\(#','url(#report-overview-'
+    $footerMark = $markTemplate -replace 'id="','id="report-footer-' -replace 'href="#','href="#report-footer-' -replace 'url\(#','url(#report-footer-'
     @"
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -445,6 +713,7 @@ p { max-width:90ch; color:var(--soft); overflow-wrap:anywhere }
 .run-facts>div:last-child { border:0 }
 .run-facts dt { color:var(--soft) }
 .run-facts dd { margin:0; font-weight:650; text-align:right; overflow-wrap:anywhere }
+.snapshot-note { margin:0; padding:0 22px 18px; font-size:.86rem }
 .badge,.status { display:inline-block; padding:4px 11px; border-radius:999px; font-size:.94rem; line-height:1.45; font-weight:700; background:var(--neutral-bg); color:var(--neutral); white-space:normal; overflow-wrap:normal }
 .badge.Succeeded,.status.good { background:var(--good-bg); color:var(--good) }
 .badge.Attention,.status.warn { background:var(--warn-bg); color:var(--warn) }
@@ -466,6 +735,14 @@ tbody tr:last-child td { border-bottom:0 }
 tbody tr:hover { background:var(--hover) }
 code { font-family:ui-monospace,Consolas,monospace; font-size:.94em; overflow-wrap:anywhere }
 .muted { font-size:1rem; color:var(--soft) }
+.cache-note { max-width:none; padding:14px 16px; background:var(--wash); border:1px solid var(--edge); border-radius:12px; margin:16px 0 }
+.cache-note strong,.cache-note span { display:block }
+.cache-note strong { color:var(--heading) }
+.cache-note span { margin-top:4px }
+.shared-package { font-size:.94rem; margin-bottom:0 }
+.update-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; margin:12px 0 16px }
+.update-metrics .metric { padding:12px 14px; box-shadow:none }
+.update-metrics .metric strong { font-size:1.75rem }
 .deployment-meta { padding:8px 0 0; font-size:.94rem; color:var(--soft) }
 .deployment-meta p { margin:5px 0; max-width:none }
 .site-footer { background:var(--footer) }
@@ -530,16 +807,20 @@ details.component-details .muted { margin:2px 0 10px }
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="https://roryvossepoel.github.io/OSDStage/">$brandMark<span>OSDStage</span></a><span class="header-label">Delivery report &middot; $(Format-ReportValue $Report.Module.Version)</span></div></header>
 <main id="main"><div class="report-hero"><div><div class="eyebrow">Your deployment, recorded</div><h1>$headline<span>Your results.</span></h1><p class="lead">$(Format-ReportValue $Report.Summary)</p>
 $(if ($Report.ErrorPresent -or $Report.FailureType) { '<p class="muted">Failure type: ' + (Format-ReportValue $Report.FailureType) + '. See the local runtime log for diagnostics.</p>' })
-</div><div class="execution-card"><div class="card-heading"><span class="brand">$cardMark<span>Execution overview</span></span><span class="badge $state">$state</span></div>
-<dl class="run-facts"><div><dt>Execution</dt><dd>$(Format-ReportValue $Report.ExecutionStatus)</dd></div><div><dt>Phase</dt><dd>$(Format-ReportValue $Report.Phase)</dd></div><div><dt>Restart required</dt><dd>$(Format-ReportValue $Report.RebootRequired)</dd></div><div><dt>Duration</dt><dd>$(Format-ReportDuration $Report.DurationSeconds)</dd></div></dl></div></div>
+</div><div class="execution-card"><div class="card-heading"><span class="brand">$overviewMark<span>Execution overview</span></span><span class="badge $state">$state</span></div>
+<dl class="run-facts"><div><dt>Execution</dt><dd>$(Format-ReportValue $Report.ExecutionStatus)</dd></div><div><dt>Phase</dt><dd>$(Format-ReportValue $Report.Phase)</dd></div><div><dt>Restart required (recorded)</dt><dd>$(Format-ReportValue $Report.RebootRequired)</dd></div><div><dt>$durationLabel</dt><dd>$(Format-ReportDuration $Report.DurationSeconds)</dd></div></dl><p class="muted snapshot-note">Recorded snapshot: $(Format-ReportUtc $Report.GeneratedAtUtc). Not a live system or restart check.</p></div></div>
 <div class="metrics"><div class="metric">Expected<strong>$(Format-ReportValue $Report.Counts.Expected)</strong></div><div class="metric">Succeeded<strong>$(Format-ReportValue $Report.Counts.Succeeded)</strong></div><div class="metric">Failed<strong>$(Format-ReportValue $Report.Counts.Failed)</strong></div><div class="metric">Skipped<strong>$(Format-ReportValue $Report.Counts.Skipped)</strong></div><div class="metric">Unknown / not run<strong>$(Format-ReportValue $Report.Counts.UnknownOrNotRun)</strong></div></div>
+$recoverySection
 <section class="panel"><h2>Device</h2>$deviceTable</section>
 $packageCards
-$(if ($Report.PSObject.Properties['FinalAction'] -and $null -ne $Report.FinalAction) { '<section class="panel"><h2>Final action</h2>' + (Format-ReportTable @($Report.FinalAction) @('Action','Status','RequestedAtUtc')) + '<p class="muted">' + (Format-ReportValue $Report.FinalAction.Reason) + '</p>' + '<p class="muted">Requested records submission of the power request; it does not verify that the computer restarted or shut down.</p></section>' })
-<p class="muted">Missing values are shown as Unknown; Failure Type is n/a for successful entries without an error. Versions describe the recorded package payload. Raw error messages are retained in local runtime logs.</p>
+$(if ($Report.PSObject.Properties['FinalAction'] -and $null -ne $Report.FinalAction -and -not ($Report.FinalAction.Action -eq 'None' -and $Report.FinalAction.Status -eq 'NotRequested')) { '<section class="panel"><h2>Final action</h2>' + (Format-ReportTable @($Report.FinalAction) @('Action','Status','RequestedAtUtc')) + '<p class="muted">' + (Format-ReportValue $Report.FinalAction.Reason) + '</p>' + '<p class="muted">Requested records submission of the power request; it does not verify that the computer restarted or shut down.</p></section>' })
+<p class="muted">Unavailable values are shown as Unknown; n/a or a dash means not applicable to a successful outcome. Versions describe the recorded package payload. Raw error messages are retained in local runtime logs.</p>
 <details open><summary>Evidence checks</summary>$checkTable</details>
 <section class="panel"><h2>Scope and follow-up</h2><p>$(Format-ReportValue $Report.Scope)</p><p>$(Format-ReportValue $Report.Privacy)</p></section>
-<div class="deployment-meta"><p>Deployment <code>$(Format-ReportValue $Report.DeploymentId)</code></p><p>Started: $(Format-ReportValue $Report.StartedAtUtc) &middot; Completed: $(Format-ReportValue $Report.CompletedAtUtc)</p><p>Report <code>$(Format-ReportValue $Report.ReportId)</code> &middot; Generated: $(Format-ReportValue $Report.GeneratedAtUtc)</p></div>
+$(if ($Report.RecoveryAvailable) {
+    '<section class="deployment-meta"><h2>Manual recovery available</h2><p>After resolving the cause, open a native Windows PowerShell console as an elevated administrator or Local SYSTEM before first sign-in and review the retry plan. From the retained OSDStage staging directory, run <code>.\Retry-OSDStage.ps1 -PlanOnly</code>. No automatic restart is requested.</p></section>'
+})
+<div class="deployment-meta"><p>Deployment <code>$(Format-ReportValue $Report.DeploymentId)</code></p><p>Started: $(Format-ReportUtc $Report.StartedAtUtc) &middot; Completed: $(Format-ReportUtc $Report.CompletedAtUtc)</p><p>Report <code>$(Format-ReportValue $Report.ReportId)</code> &middot; Generated: $(Format-ReportUtc $Report.GeneratedAtUtc)</p></div>
 </main><footer class="site-footer"><div class="footer-wrap"><div><span class="brand">$footerMark<span>OSDStage</span></span><p>Your choices. Ready before OOBE. &middot; $(Format-ReportValue $Report.Module.Version)</p></div><nav class="footer-links" aria-label="Project links"><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery &#8599;</a><a href="https://github.com/roryvossepoel/OSDStage">GitHub &#8599;</a><a href="https://roryvossepoel.github.io/OSDStage/">Documentation &#8599;</a></nav></div></footer>
 </body></html>
 "@
@@ -547,7 +828,7 @@ $(if ($Report.PSObject.Properties['FinalAction'] -and $null -ne $Report.FinalAct
 
 function Write-OSDStageDeliveryReport {
     param([Parameter(Mandatory)]$Result, $Manifest, [Parameter(Mandatory)][string]$Directory,
-        [ValidateSet('SetupComplete','PreInstall')][string]$Phase = 'SetupComplete')
+        [ValidateSet('SetupComplete','PreInstall','ManualRecovery')][string]$Phase = 'SetupComplete')
     $jsonPath = Join-Path $Directory 'DeliveryReport.json'
     $htmlPath = Join-Path $Directory 'DeliveryReport.html'
     $suffix = '.' + [guid]::NewGuid().ToString('N') + '.tmp'

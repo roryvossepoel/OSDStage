@@ -40,24 +40,31 @@
     }
     Commands = @{
         'Add-OSDStageStartPins' = @{
-            Synopsis = 'Stage a user-editable initial Start pinned list.'
-            Description = 'Accepts ordered pin objects or exported Start JSON. Always uses applyOnce=true. Replaces default pins; does not install apps. Requires Windows 11 build 26100.4770 or later, a supported business edition and the Configure Start Pins ADMX. SetupComplete writes the file-based machine policy and durable JSON for future sign-ins.'
+            Synopsis = 'Stage Start pins once per user or reapply them at every sign-in.'
+            Description = 'Accepts ordered pin objects or exported Start JSON. Defaults to applyOnce=true. Opt in to false to reset the list at each sign-in; not a continuously locked layout. Later management policy can supersede the setting. Replaces default pins; does not install apps. Requires Windows 11 build 26100.4770 or later, a supported business edition and the Configure Start Pins ADMX. SetupComplete writes the file-based machine policy and durable JSON for future sign-ins.'
             Environment = 'WinPE after OSDCloud. Validates the offline target; configuration is installed during SetupComplete.'
-            Output = 'OSDStage.StagedApp. ConfiguredForFirstSignIn at runtime is not proof of the rendered Start menu.'
+            Output = 'OSDStage.StagedApp. ConfiguredForFirstSignIn or ConfiguredForEachSignIn at runtime is not proof of the rendered Start menu.'
             Parameters = @{
                 Pins = 'Ordered array with exactly one desktopAppId, packagedAppId or desktopAppLink property per object. Empty array requests no pins. IDs identify Windows apps, not repository packages. Local .lnk paths can contain literal target environment variables.'
-                JsonPath = 'UTF-8 Start JSON with pinnedList and optional applyOnce=true. Normalized into staging. applyOnce=false and unsupported keys are rejected.'
+                JsonPath = 'UTF-8 Start JSON with pinnedList and an optional Boolean applyOnce. Normalized into staging; unsupported keys and conflicts with an explicit ApplyOnce argument are rejected.'
+                ApplyOnce = 'Boolean, true by default for structured pins or JSON without applyOnce. False opts in to reapplying at each sign-in. If the JSON contains applyOnce, its value must agree with any explicit argument.'
             }
-            Examples = @(@{Code='Add-OSDStageStartPins -Pins @(@{desktopAppId=''MSEdge''},@{desktopAppId=''Microsoft.Windows.Explorer''})';Remarks='Use language-independent app IDs in the desired order.'})
+            Examples = @(@{Code='Add-OSDStageStartPins -Pins @(@{desktopAppId=''MSEdge''},@{desktopAppId=''Microsoft.Windows.Explorer''})';Remarks='Use language-independent app IDs in the desired order.'},@{Code='Add-OSDStageStartPins -Pins @(@{desktopAppId=''MSEdge''}) -ApplyOnce:$false';Remarks='Reapply the selected pins at each sign-in; physical acceptance of recurring mode is pending.'})
             Link = 'docs/desktop-settings.md'
         }
         'Add-OSDStageTaskbarPins' = @{
-            Synopsis = 'Prepare an initial taskbar layout directly in a freshly applied offline Windows image.'
-            Description = 'Generates Replace taskbar XML and sets the native Start Layout file policy in the target SOFTWARE hive. PinGeneration=1 permits user unpinning. The native policy persists; no OSDStage logon script or correction task is added. Requires build 26100.4770 or later and a supported business edition. Foreign or modified layouts are refused. Reapply Windows to discard offline changes.'
-            Environment = 'WinPE immediately after OSDCloud has applied Windows, before the first boot into Windows Setup. Windows 11 business editions, build 26100.4770 or later.'
-            Output = 'OSDStage.StagedApp. Runtime records PreparedOffline; it does not verify the rendered taskbar or reapply pins.'
-            Parameters = @{ Pins = 'Ordered array using desktopAppId, packagedAppId or desktopAppLink. Empty array requests no app pins. Taskbar controls such as Start and Search are outside this setting.' }
-            Examples = @(@{Code='Add-OSDStageTaskbarPins -Pins @(@{desktopAppId=''MSEdge''},@{desktopAppId=''Microsoft.Windows.Explorer''})';Remarks='Prepare Edge and Explorer app pins before Windows Setup.'})
+            Synopsis = 'Set the ordered taskbar app pins in an offline Windows image.'
+            Description = 'Initial sets the starting layout and lets users remove pins. Enforced restores removed pins. Both modes replace the default app list.'
+            Environment = 'WinPE after applying Windows and before first boot. Windows 11 business editions, build 26100.4770 or later.'
+            Output = 'OSDStage.StagedApp. The result records PreparedOffline and the selected PinMode.'
+            Parameters = @{
+                Pins = 'Ordered array using desktopAppId, packagedAppId or desktopAppLink. Initial accepts an empty list. Enforced requires at least one app.'
+                Mode = 'Initial (default) sets the starting layout. Enforced restores removed pins.'
+            }
+            Examples = @(
+                @{Code='Add-OSDStageTaskbarPins -Pins @(@{desktopAppId=''MSEdge''},@{desktopAppId=''Microsoft.Windows.Explorer''})';Remarks='Set Edge and Explorer as the initial pins.'}
+                @{Code='Add-OSDStageTaskbarPins -Mode Enforced -Pins @(@{desktopAppId=''MSEdge''})';Remarks='Enforce the Edge pin.'}
+            )
             Link = 'docs/desktop-settings.md'
         }
         'Add-OSDStageRegistryKey' = @{
@@ -256,8 +263,9 @@
             Environment = 'Stage in WinPE after OSDCloud. Runs last under native 64-bit SYSTEM during SetupComplete on Windows 11 25H2+; requires network access to the configured update source.'
             Output = 'OSDStage.StagedApp. Runtime writes WindowsUpdate-Result.json and a progress log; deferred work and reboot requirements remain explicit.'
             Parameters = @{
-                IncludeDrivers = 'Opt in to all offered driver classes, including Firmware, System, Extension and OtherHardware. Optional/nonautomatic drivers remain eligible. Use DriverClass to narrow the selection. Installation always requests ForceQuiet, never an interactive fallback or a reboot. Does not mean Intune-approved drivers.'
-                DriverClass = 'Optional exact WUA class-name allowlist, for example Networking, Sound, Video. Requires IncludeDrivers. Omit to include all classes; supplying a list excludes all other classes. WUA OtherHardware is broader than INF System/Bluetooth classes. Firmware can be scheduled for a later restart when included.'
+                IncludeDrivers = 'Opt in to all offered driver classes, including Firmware, System, Extension and OtherHardware. Optional/nonautomatic drivers remain eligible. Use DriverClass to include or ExcludeDriverClass to exclude exact class names. Installation always requests ForceQuiet, never an interactive fallback or a reboot. Does not mean Intune-approved drivers.'
+                DriverClass = 'Optional exact WUA class-name allowlist, for example Networking, Sound, Video. Requires IncludeDrivers. Omit both filters to include all classes; a DriverClass list excludes all other classes. Cannot be combined with ExcludeDriverClass. WUA OtherHardware is broader than INF System/Bluetooth classes. Firmware can be scheduled for a later restart when included.'
+                ExcludeDriverClass = 'Optional nonempty exact case-insensitive WUA class exclusion list. Requires IncludeDrivers and cannot be combined with DriverClass. Other otherwise eligible classes remain allowed. Excluding Firmware is not a guarantee against embedded firmware logic.'
                 ScanOnly = 'Record candidates and selection reasons without accepting EULAs, downloading or installing updates.'
                 TimeoutMinutes = 'Cancellation threshold per scan, download batch and individual installation, from 5 to 180 minutes. Default 30. WUA cancellation is cooperative; OSDStage waits for safe completion and does not forcibly terminate servicing.'
             }
@@ -266,6 +274,7 @@
                 @{Code='Add-OSDStageWindowsUpdate';Remarks='Stage one quality-update installation pass; first confirm physical acceptance for this test build.'}
                 @{Code='Add-OSDStageWindowsUpdate -IncludeDrivers';Remarks='Explicitly include all driver classes, including firmware and offers not marked for automatic selection.'}
                 @{Code='Add-OSDStageWindowsUpdate -IncludeDrivers -DriverClass Networking,Sound,Video';Remarks='Include only these exact WUA driver classes; all other driver classes are excluded.'}
+                @{Code='Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware -ScanOnly';Remarks='Inspect candidates with the Firmware WUA class excluded before testing installation.'}
             )
             Link = 'docs/windows-update.md'
         }
@@ -405,14 +414,17 @@
                 FinalAction = 'None (default), Reboot or Shutdown after the complete successful deployment. Set before staging. A one-shot SYSTEM worker waits for Runner, SetupComplete and Windows Setup to exit successfully, then completes cleanup and report writes before submitting the power request. Failures, filtered runs, incomplete evidence or a 30-minute wait timeout skip the action. No startup trigger or retry.'
                 CleanupMode = 'OnSuccess schedules local staging cleanup after installation success; Never retains it. Failures retain source. Does not clear USB cache.'
                 CacheVolumeLabel = 'Label used to find the cache volume; default configuration is OSDCloud. Does not rename or format a volume.'
-                LogPath = 'Runtime log path recorded during staging. Default configuration is %ProgramData%\OSDStage\Logs\Runtime.log.'
-                ResultPath = 'Machine-readable final deployment result path recorded during staging. Default configuration is %ProgramData%\OSDStage\Results\Latest.json.'
+                LogPath = 'Complete runtime log file path recorded during staging. Default: %ProgramData%\OSDStage\Logs\Runtime.log. Cannot be combined with LogDirectory in the same call.'
+                ResultPath = 'Complete machine-readable final deployment result file path. Default: %ProgramData%\OSDStage\Results\Latest.json. Cannot be combined with ResultDirectory in the same call.'
+                LogDirectory = 'Target Windows directory for runtime logging. Appends Runtime.log automatically; environment variables are preserved until runtime. Use LogPath instead for a custom file name. Does not create directories during configuration.'
+                ResultDirectory = 'Target Windows directory for deployment results. Appends Latest.json automatically; delivery reports are saved in the same directory. Environment variables are preserved until runtime. Use ResultPath instead for a custom result file name.'
                 PassThru = 'Return effective configuration after updating it.'
             }
             Examples = @(
                 @{ Code = 'Set-OSDStageConfiguration -CleanupMode OnSuccess -CacheVolumeLabel ''OSDCloud'' -PassThru'; Remarks = 'Windows or WinPE: configure the session without staging.' },
                 @{ Code = 'Set-OSDStageConfiguration -CatalogUri ''https://example.org/osdstage/catalog.json'''; Remarks = 'Replace the URL with your own published repository.' },
                 @{ Code = 'Set-OSDStageConfiguration -FinalAction Shutdown -PassThru'; Remarks = 'Configure shutdown after successful deployment; this command alone never shuts down the preparation PC.' },
+                @{ Code = 'Set-OSDStageConfiguration -LogDirectory ''%ProgramData%\OSDStage\Logs'' -ResultDirectory ''%ProgramData%\OSDStage\Results'' -PassThru'; Remarks = 'Choose output directories on the target Windows installation; OSDStage adds Runtime.log and Latest.json.' },
                 @{ Code = 'Set-OSDStageConfiguration -EnableRepository $false'; Remarks = 'Use built-ins only for this module session.' },
                 @{ Code = 'Set-OSDStageConfiguration -EnableBuiltIns $false'; Remarks = 'Use repository/catalog packages only for this module session.' }
             )

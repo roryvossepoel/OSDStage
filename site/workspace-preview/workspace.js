@@ -275,10 +275,8 @@ const Workspace = (() => {
   }
   function drawCatalog(){
     const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
-    const title=$('workspace-catalog-title'), description=$('workspace-catalog-description');
+    const title=$('workspace-catalog-title');
     title.textContent=browsing?(catalogCategory==='all'?'All components':$('browse-category').selectedOptions[0].label):'Choose components';
-    description.hidden=browsing;
-    description.textContent='Select and configure the components for your deployment.';
     $('browse-create').hidden=!browsing;
     $('catalog-repo-line').hidden=!browsing;
     const sourceFilter=$('workspace-source-filter');
@@ -301,7 +299,7 @@ const Workspace = (() => {
     const inCategory=(item,key)=>key==='all'||item.type===categoryTypes[key];
     for(const button of document.querySelectorAll('[data-workspace-category]')){
       const count=filtered.filter(item=>inCategory(item,button.dataset.workspaceCategory)).length;
-      button.querySelector('.category-count').textContent=browsing?String(count):'';
+      button.querySelector('.category-count').textContent=String(count);
     }
     const matches=filtered.filter(item=>inCategory(item,catalogCategory));
     if(page==='home'&&pendingItem){
@@ -311,8 +309,6 @@ const Workspace = (() => {
     displayed=matches.slice(0,limit);
     const count=$('workspace-catalog-count');
     count.textContent=matches.length+(matches.length===1?' component':' components');
-    if(browsing)title.parentNode.append(count);
-    else $('workspace-items').before(count);
     const root=$('workspace-items');
     if(root.querySelector(':popover-open'))FoundationHelp.close();
     root.innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+'No components match the selected filters.'+'</p>';

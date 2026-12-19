@@ -1,6 +1,6 @@
 # Retry a failed deployment
 
-> **OSDStage 1.0.1 Preview 5** · This procedure applies only to deployments that staged manual recovery. OSDStage 1.0.0 does not include it. Installing a newer module in Windows cannot add recovery to an earlier deployment.
+> **OSDStage 1.0.1 Preview 6** · This procedure applies only to deployments that staged manual recovery. OSDStage 1.0.0 does not include it. Installing a newer module in Windows cannot add recovery to an earlier deployment.
 
 Use the recovery script on the deployed PC after SetupComplete finishes and before the first user signs in. It preserves completed package results and shows which packages it would try again. A restart never starts recovery automatically.
 
@@ -57,4 +57,4 @@ Each recorded attempt has a folder under `Recovery\Attempt-*` in the result dire
 
 ## What stays on disk?
 
-A normal successful deployment with `CleanupMode OnSuccess` removes temporary staging. Preview 5 retains staging after a manual recovery, including a successful one. A Wi-Fi import can remove its credential-bearing configuration even on failure. Confirm that required inputs still exist before another attempt. See [runtime and cleanup](runtime.md#cleanup-policy).
+A normal successful deployment with `CleanupMode OnSuccess` removes temporary staging. OSDStage retains staging after a manual recovery, including a successful one. A Wi-Fi import can remove its credential-bearing configuration even on failure. Confirm that required inputs still exist before another attempt. See [runtime and cleanup](runtime.md#cleanup-policy).
