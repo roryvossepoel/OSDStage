@@ -232,9 +232,16 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await releaseCards.first().locator('a[href="https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0"]').count(),1);
     for(const width of [320,390,1366]){
       await entry.setViewportSize({width,height:900});
-      await entry.evaluate(()=>document.fonts.ready);
-      const nav=await releaseTopics.boundingBox(),list=await releaseList.boundingBox();
-      assert(width===1366 ? nav.x+nav.width<=list.x+1 : nav.y+nav.height<=list.y+1,'Release navigation fits at '+width);
+      // Capture both boxes together after the responsive layout and fonts settle.
+      await entry.waitForFunction(w=>innerWidth===w,width);
+      const bounds=await entry.evaluate(async()=>{
+        await document.fonts.ready;
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const nav=document.querySelector('.docs-sidebar .docs-topics').getBoundingClientRect();
+        const list=document.querySelector('#release-list').getBoundingClientRect();
+        return {navRight:nav.right,navBottom:nav.bottom,listLeft:list.left,listTop:list.top};
+      });
+      assert(width===1366 ? bounds.navRight<=bounds.listLeft+1 : bounds.navBottom<=bounds.listTop+1,'Release navigation fits at '+width+' '+JSON.stringify(bounds));
       assert(await releaseCards.evaluateAll(nodes=>nodes.every(card=>card.scrollWidth<=card.clientWidth+1&&getComputedStyle(card).borderRadius==='12px')),'Rounded open and closed releases fit at '+width);
       assert(await entry.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Release page fits at '+width);
     }
