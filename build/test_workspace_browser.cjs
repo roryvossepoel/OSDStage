@@ -184,17 +184,29 @@ const server=http.createServer(async(req,res)=>{
     const releaseApi='https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20';
     await entry.route(releaseApi,route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify([
       {tag_name:'v1.0.0',name:'OSDStage 1.0.0',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))\n```powershell\nGet-Item -Path C:\\Test\nWrite-Output \'example\'\n```\n```json\n{"name": "Test"}\n```'},
+      {tag_name:'v0.9.0',name:'OSDStage v0.9.0',published_at:'2025-12-31T23:59:59Z',prerelease:false,body:'Cache validation'},
       {tag_name:'v0.9.0-rc',name:'RC fixture',published_at:'2025-12-01T00:00:00Z',prerelease:true,body:'Earlier release'},
       {tag_name:'draft',draft:true}
     ])}));
     await docsToggle.click();
     await docsMenu.getByRole('link',{name:/Release notes/}).click();
-    await entry.locator('.release-card').first().waitFor();
-    assert.equal(await entry.locator('.release-card').count(),2);
+    const releaseList=entry.locator('#release-list.docs-list');
+    const releaseCards=releaseList.locator('details.release-card');
+    const releaseTopics=entry.locator('.docs-layout .docs-sidebar .docs-topics');
+    const releaseSearch=entry.getByRole('searchbox',{name:'Search release notes'});
+    const releaseMonths=releaseList.locator('.docs-group');
+    const allReleases=entry.getByRole('link',{name:'All releases on GitHub'});
+    await releaseCards.first().waitFor();
+    assert.equal(await releaseCards.count(),3,'Draft releases are excluded');
+    assert.deepEqual(await releaseMonths.locator('.docs-group-heading h2').allTextContents(),['January 2026','December 2025']);
+    assert.deepEqual(await releaseTopics.locator('a .docs-topic-count').allTextContents(),['1','2']);
+    assert(await releaseTopics.locator('a').evaluateAll(nodes=>nodes.every(a=>document.getElementById(a.hash.slice(1)))),'Every month links to its section');
+    assert.equal(await releaseMonths.first().locator('.docs-group-toggle').isVisible(),false);
+    assert(await allReleases.isVisible());
     assert.equal(await entry.locator('.release-kind').first().textContent(),'Stable release');
     assert.equal(await entry.locator('.release-kind').last().textContent(),'Pre-release');
-    assert.equal(await entry.locator('.release-card h2').first().textContent(),'OSDStage 1.0.0');
-    assert.equal(await entry.locator('.release-card h2').last().textContent(),'RC fixture · v0.9.0-rc');
+    assert.equal(await entry.locator('.release-card-title strong').first().textContent(),'OSDStage 1.0.0');
+    assert.equal(await entry.locator('.release-card-title strong').last().textContent(),'RC fixture · v0.9.0-rc');
     assert.equal(await entry.locator('.release-version').first().textContent(),'1 January 2026');
     assert(await entry.locator('.release-card-header').evaluateAll(nodes=>nodes.every(el=>el.querySelector('.release-kind').getBoundingClientRect().right<=el.getBoundingClientRect().right+1&&el.querySelector('.release-card-title').getBoundingClientRect().right<=el.querySelector('.release-kind').getBoundingClientRect().left)),'Release status stays to the right of the title');
     assert.equal(await entry.locator('.release-card img').count(),0);
@@ -203,13 +215,43 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await entry.locator('.release-body pre:not(.release-powershell) .code-line').count(),0);
     assert.equal(await entry.locator('.release-card a[href^="javascript:"]').count(),0);
     assert.equal(await entry.locator('.release-card').first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.0.0/docs/README.md');
-    assert.equal(await entry.locator('.release-card details').first().getAttribute('open'),'');
-    assert.equal(await entry.locator('.release-card details').last().getAttribute('open'),null);
+    assert.equal(await releaseCards.first().getAttribute('open'),'');
+    assert.equal(await releaseCards.last().getAttribute('open'),null);
+    assert.equal(await releaseCards.first().locator('a[href="https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0"]').count(),1);
+    for(const width of [320,390,1366]){
+      await entry.setViewportSize({width,height:900});
+      await entry.evaluate(()=>document.fonts.ready);
+      const nav=await releaseTopics.boundingBox(),list=await releaseList.boundingBox();
+      assert(width===1366 ? nav.x+nav.width<=list.x+1 : nav.y+nav.height<=list.y+1,'Release navigation fits at '+width);
+      assert(await releaseCards.evaluateAll(nodes=>nodes.every(card=>card.scrollWidth<=card.clientWidth+1&&getComputedStyle(card).borderRadius==='12px')),'Rounded open and closed releases fit at '+width);
+      assert(await entry.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Release page fits at '+width);
+    }
+    const monthToggle=releaseMonths.last().locator('.docs-group-toggle');
+    await monthToggle.filter({hasText:'Expand all'}).click();
+    assert.equal(await releaseList.locator('details[open]').count(),3);
+    await monthToggle.filter({hasText:'Collapse all'}).click();
+    assert.equal(await releaseList.locator('details[open]').count(),1);
+    assert.equal(await releaseCards.first().getAttribute('open'),'','Collapse affects only the selected month');
+    await releaseSearch.fill('cache validation');
+    assert.equal(await releaseList.locator('details:visible').count(),1);
+    assert.equal(await releaseList.locator('details[open]:visible .release-card-title strong').textContent(),'OSDStage v0.9.0');
+    assert.equal(await entry.locator('.docs-search-status').textContent(),'1 matching release');
+    assert.deepEqual(await releaseTopics.locator('a:visible .docs-topic-count').allTextContents(),['1']);
+    await releaseSearch.fill('v0.9.0-rc');
+    assert.equal(await releaseList.locator('details[open]:visible .release-kind').textContent(),'Pre-release');
+    await releaseSearch.fill('nomatchingversion');
+    assert(await entry.locator('.docs-empty').isVisible());
+    assert.equal(await releaseCards.locator('summary:visible').count(),0);
+    await entry.locator('.docs-search-clear').click();
+    assert.equal(await releaseList.locator('details:visible').count(),3);
+    assert.deepEqual(await releaseCards.evaluateAll(nodes=>nodes.map(el=>el.open)),[true,false,false],'Clear search restores the previous release selection');
     await entry.unroute(releaseApi);
     await entry.route(releaseApi,route=>route.fulfill({status:403,headers:{'access-control-allow-origin':'*'}}));
     await entry.reload();
     await entry.getByText('Release notes could not be loaded.',{exact:false}).waitFor();
-    assert.equal(await entry.getByRole('link',{name:'All releases on GitHub'}).isVisible(),true);
+    assert(await allReleases.isVisible());
+    assert.equal(await releaseSearch.isVisible(),false);
+    assert.equal(await releaseTopics.isVisible(),false);
     await entry.goto(homeUrl);
     const hero=entry.locator('.product-hero');
     const kicker=hero.locator('.home-kicker');
@@ -433,11 +475,14 @@ const server=http.createServer(async(req,res)=>{
     for(const key of ['main','intro','eyebrow','title','lead','callout','calloutTitle']){
       for(const field of ['x','width','font','size','weight','letterSpacing','lineHeight','padding','color']){
         if(field==='width'&&['intro','eyebrow','title','lead'].includes(key))continue;
+        if(key==='lead'&&field==='color'){
+          assert.equal(guideStyle.lead.color,'rgb(79, 98, 105)','Darker lead on the mint reading surface');
+          continue;
+        }
         assert.equal(landingStyle[key][field],guideStyle[key][field],key+' '+field);
       }
     }
-    // The preview must use the same light and dark background as Guides,
-    // with an explicit theme preference overriding the system preference.
+    // Both Builder and the mint reading surface follow explicit and system themes.
     const themePage=await browser.newPage({viewport:{width:1366,height:900}});
     await themePage.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/#/start');
     await themePage.locator('#foundation-view').waitFor({state:'visible'});
@@ -452,8 +497,8 @@ const server=http.createServer(async(req,res)=>{
       }));
       const expected=await background(guides),actual=await background(themePage);
       const effective=preference==='system'?scheme:preference;
-      assert.equal(actual.image,expected.image,preference+'/'+scheme+' background gradient');
-      assert.equal(actual.color,expected.color,preference+'/'+scheme+' background color');
+      assert(expected.image.startsWith('linear-gradient(135deg, '+(effective==='dark'?'rgb(17, 43, 37)':'rgb(225, 243, 234)')),preference+'/'+scheme+' Guides gradient');
+      assert.equal(expected.color,effective==='dark'?'rgb(16, 27, 32)':'rgb(242, 248, 245)','Guides background');
       assert.equal(actual.color,effective==='dark'?'rgb(16, 27, 32)':'rgb(255, 255, 255)');
       assert.equal((actual.image.match(/radial-gradient/g)||[]).length,2);
       assert.equal(actual.mainColor,'rgba(0, 0, 0, 0)','Main must not cover the background');
@@ -466,6 +511,7 @@ const server=http.createServer(async(req,res)=>{
     // All public content shells use the homepage's exact horizontal geometry.
     const reference=await browser.newPage();
     const compare=await browser.newPage();
+    await compare.route(releaseApi,route=>route.fulfill({status:403,headers:{'access-control-allow-origin':'*'}}));
     const baseAddress='http://127.0.0.1:'+server.address().port+'/';
     const bounds=async p=>p.evaluate(()=>{
       const inset=selector=>{
@@ -523,7 +569,7 @@ const server=http.createServer(async(req,res)=>{
           const b=el.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(document.querySelector('main'));
           return {left:b.left,right:b.right,expectedLeft:m.left+parseFloat(s.paddingLeft),expectedRight:m.right-parseFloat(s.paddingRight)};
         });
-        if(path==='guides.html'||path==='faq.html')assert(panel,path+' must have a documentation layout');
+        if(['guides.html','faq.html','release-notes.html'].includes(path))assert(panel,path+' must have a documentation layout');
         if(panel)assert(Math.abs(panel.left-panel.expectedLeft)<1&&Math.abs(panel.right-panel.expectedRight)<1,path+' '+width+' panel '+JSON.stringify(panel));
         assert(actual.scrollWidth<=actual.width+1,path+' '+width+' horizontal overflow');
       }

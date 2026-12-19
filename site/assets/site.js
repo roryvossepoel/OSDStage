@@ -415,7 +415,7 @@ document.querySelectorAll('.button').forEach(button => {
   button.querySelectorAll('.link-indicator').forEach(node => node.remove());
 });
 
-document.querySelectorAll('.text-link, .home-gallery, .home-install-links a, .footer-column a, .report-preview-link, .capability > a, .catalog-summary-actions a, .catalog-help a, #repoLink').forEach(link => {
+function addLinkIndicator(link) {
   stripTrailingGlyph(link);
   link.querySelectorAll('.link-indicator').forEach(node => node.remove());
 
@@ -430,7 +430,8 @@ document.querySelectorAll('.text-link, .home-gallery, .home-install-links a, .fo
   indicator.setAttribute('aria-hidden', 'true');
   indicator.innerHTML = iconSvg(type);
   link.append(indicator);
-});
+}
+document.querySelectorAll('.text-link, .home-gallery, .home-install-links a, .footer-column a, .report-preview-link, .capability > a, .catalog-summary-actions a, .catalog-help a, #repoLink').forEach(addLinkIndicator);
 
 // Small dependency-free PowerShell highlighter for the site's short examples.
 function powerShellTokens(source) {
@@ -509,14 +510,13 @@ if (quickstartToc) {
 }
 
 
-// Search the full text of each FAQ or guide, including code examples.
-const docsSearch = document.querySelector('.docs-search');
-if (docsSearch) {
+// Static guides and questions are ready immediately. Releases arrive from GitHub.
+function initDocsSearch(itemName) {
+  const docsSearch = document.querySelector('.docs-search');
   const input = docsSearch.querySelector('input');
   const clear = docsSearch.querySelector('button');
   const status = docsSearch.querySelector('[role="status"]');
   const topics = document.querySelector('.docs-sidebar .docs-topics');
-  const itemName = document.body.classList.contains('guides-page') ? 'guide' : 'question';
   const empty = document.querySelector('.docs-empty');
   const groups = [...document.querySelectorAll('.docs-list .docs-group')].map(section => {
     const heading = section.querySelector('h2');
@@ -528,7 +528,7 @@ if (docsSearch) {
     const toggle = section.querySelector('.docs-group-toggle');
     const items = [...section.querySelectorAll('details')].map(node => ({
       node,
-      text: node.textContent.toLocaleLowerCase(),
+      text: [(node.dataset.tag || ''), ...Array.from(node.children, child => child.textContent)].join(' ').toLocaleLowerCase(),
       wasOpen: false
     }));
     const allOpen = () => items.every(({node}) => node.hidden || node.open);
@@ -625,6 +625,10 @@ if (docsSearch) {
   filterDocs();
 }
 
+if (document.querySelector('.guides-page .docs-search, .faq-page .docs-search')) {
+  initDocsSearch(document.body.classList.contains('guides-page') ? 'guide' : 'question');
+}
+
 // Release notes use published GitHub releases directly, with no second
 // changelog to maintain. Render a small safe Markdown subset with DOM nodes;
 // never interpret release content as HTML or allow non-HTTPS links.
@@ -707,36 +711,69 @@ if (releaseList) {
       if (!response.ok) throw Error('Release feed unavailable');
       const data=await response.json();
       if (!Array.isArray(data)) throw Error('Unexpected release feed');
-      const releases=data.filter(r=>!r.draft && typeof r.tag_name==='string');
+      const releases=data.filter(r=>r && !r.draft && typeof r.tag_name==='string' && r.tag_name.trim())
+        .map(release=>({release, timestamp:Date.parse(release.published_at)}))
+        .sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
       if (!releases.length) {status.textContent='No published releases returned. View GitHub for the complete history.';return;}
+      const topics=document.querySelector('.docs-topics');
+      const monthTemplate=document.getElementById('release-month');
       const fragment=document.createDocumentFragment();
-      releases.forEach((release,index)=>{
-        const card=element('article','','release-card');
+      const months=new Map();
+      const monthFormat=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+      const dayFormat=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+      releases.forEach(({release,timestamp},index)=>{
+        const date=Number.isFinite(timestamp) ? new Date(timestamp) : null;
+        const key=date ? date.toISOString().slice(0,7) : 'undated';
+        if (!months.has(key)) {
+          const clone=monthTemplate.content.cloneNode(true);
+          const topic=clone.querySelector('a');
+          const section=clone.querySelector('section');
+          const heading=section.querySelector('h2');
+          heading.id='releases-'+key;
+          heading.textContent=date ? monthFormat.format(date) : 'Undated releases';
+          section.setAttribute('aria-labelledby',heading.id);
+          section.querySelector('button').setAttribute('aria-describedby',heading.id);
+          topic.href='#'+heading.id;
+          topic.querySelector('span').textContent=heading.textContent;
+          topics.append(topic);
+          fragment.append(section);
+          months.set(key,section);
+        }
         const tag=release.tag_name;
-
-        const published=new Date(release.published_at);
-        const date=Number.isFinite(published.getTime()) ? published.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}) : '';
-        const header = element('header','','release-card-header');
-        const title = element('div','','release-card-title');
-        const name = String(release.name || '').trim();
-        // Keep descriptive release names, but never repeat a version already in the title.
-        const version = tag.replace(/^v(?=\d)/i,'');
-        const titleText = !name ? tag : name.toLowerCase().includes(version.toLowerCase()) ? name : name + ' · ' + tag;
-        title.append(element('h2',titleText));
-        if (date) title.append(element('p',date,'release-version'));
-        header.append(title,element('span',release.prerelease?'Pre-release':'Stable release','release-kind'));
-        card.append(header);
-        const details=element('details');
-        details.open=index===0;
-        details.append(element('summary','Release details'),releaseBody(release.body,tag));
+        const card=element('details','','release-card');
+        card.id='release-'+tag;
+        card.dataset.tag=tag;
+        card.open=index===0;
+        const summary=element('summary');
+        const header=element('span','','release-card-header');
+        const title=element('span','','release-card-title');
+        const name=String(release.name || '').trim();
+        const version=tag.replace(/^v(?=\d)/i,'');
+        const titleText=!name ? tag : name.toLowerCase().includes(version.toLowerCase()) ? name : name+' · '+tag;
+        title.append(element('strong',titleText));
+        if (date) {
+          const published=element('time',dayFormat.format(date),'release-version');
+          published.dateTime=date.toISOString();
+          title.append(published);
+        }
+        const kind=element('span',release.prerelease?'Pre-release':'Stable release','release-kind');
+        if (release.prerelease) kind.classList.add('is-preview');
+        header.append(title,kind);
+        summary.append(header);
         const link=element('a','View on GitHub','text-link');
         link.href=repository+'/releases/tag/'+encodeURIComponent(tag);
-        card.append(details,link);
-        fragment.append(card);
+        addLinkIndicator(link);
+        card.append(summary,releaseBody(release.body,tag),link);
+        months.get(key).append(card);
       });
-      releaseList.replaceChildren(fragment);
-      status.textContent='Latest '+releases.length+' published release'+(releases.length===1?'':'s')+' · Source: GitHub';
+      releaseList.append(fragment);
+      status.hidden=true;
+      initDocsSearch('release');
+      // These anchor targets did not exist when the browser first resolved the URL.
+      if (location.hash.startsWith('#releases-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      else openGuide();
     } catch {
+      status.hidden=false;
       status.textContent='Release notes could not be loaded. View the current release history on GitHub.';
     } finally {clearTimeout(timer);}
   }

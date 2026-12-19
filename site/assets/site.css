@@ -787,24 +787,38 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
   html .site-header .site-nav .documentation-menu-item{min-height:56px;padding:9px 7px;gap:10px}
   html .site-header .site-nav .documentation-menu-item + .documentation-menu-item{margin-top:0}
 }
-.release-page{max-width:var(--site-width)}
-.release-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:14px 0;border-bottom:1px solid var(--edge);flex-wrap:wrap}
-.release-toolbar p{margin:0;font-size:var(--type-compact)}
-.release-list{display:grid;gap:16px;margin-top:24px}
-.release-card{border:1px solid var(--edge);border-radius:14px;background:var(--paper);padding:24px;min-width:0}
-.release-card h2{font-size:1.35rem}
-.release-card .release-version{color:var(--soft);font-size:var(--type-label);margin:6px 0 0}
-.release-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+/* GitHub release cards share the native disclosure controls used by the guides. */
+.release-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;flex:1}
 .release-card-title{min-width:0;overflow-wrap:anywhere}
-.release-card .release-kind{display:inline-flex;align-items:center;flex-shrink:0;font-size:var(--type-caption);font-weight:650;padding:4px 10px;border-radius:7px;background:var(--wash);color:var(--accent);border:1px solid var(--edge);white-space:nowrap}
-.release-card .release-body{font-size:var(--type-compact);line-height:1.65;color:var(--soft);overflow-wrap:anywhere}
-.release-card .release-body h3{margin:18px 0 7px;font-size:1rem;color:var(--ink)}
-.release-card .release-body ul{padding-left:22px;margin:10px 0}
-.release-card .release-body p{margin:10px 0}
-.release-card .release-body pre{white-space:pre-wrap;padding:12px;background:var(--wash);border-radius:7px}
-.release-card details{border:0;padding:16px 0 0}
-.release-card details summary{color:var(--accent)}
-.release-card .text-link{display:inline-block;margin-top:16px}
+.release-card-title strong{display:block;font:inherit}
+.release-version{display:block;font-size:var(--type-compact);font-weight:400;color:var(--doc-muted);margin-top:3px}
+.release-kind{
+  display:inline-flex;align-items:center;gap:7px;flex-shrink:0;
+  background:var(--release-stable-bg);color:var(--release-stable-text);
+  font-weight:650;font-size:var(--type-label);line-height:1.45;border-radius:20px;padding:4px 11px
+}
+.release-kind::before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+.release-kind.is-preview{background:var(--release-preview-bg);color:var(--release-preview-text)}
+.release-body{font-size:var(--type-body);line-height:1.68;color:var(--doc-muted);overflow-wrap:anywhere;max-width:91ch}
+.release-body h3{margin:20px 0 8px;font-size:1.125rem;color:var(--doc-ink)}
+.release-body ul{padding-left:22px;margin:12px 0}
+.release-body li+li,.release-body p{margin:12px 0}
+.release-body li::marker{color:var(--doc-accent)}
+.release-body>:first-child{margin-top:0}
+.release-body a{text-decoration:underline;text-underline-offset:.18em}
+.release-body strong{color:var(--doc-ink)}
+.release-body code{font-size:var(--type-compact);color:var(--doc-ink)}
+.release-body :not(pre)>code{padding:1px 4px;background:var(--doc-code-head);border-radius:4px}
+.release-body pre{white-space:pre-wrap;padding:12px;background:var(--doc-code);border-radius:9px}
+.release-body pre code{white-space:pre-wrap}
+.release-card .text-link{min-height:44px;font-weight:600}
+.release-list #release-status{font-size:1rem;color:var(--doc-muted);margin:8px 0}
+.release-page .docs-topics[hidden]+.documentation-links{margin-top:0;border-top:0;padding-top:0}
+@media(max-width:34rem){
+  .release-card-header{flex-direction:column;align-items:flex-start;gap:8px}
+  .release-kind{font-size:var(--type-caption);padding:3px 9px}
+  .release-body ul{padding-left:18px}
+}
 
 /* Shared footer polish: readable navigation, balanced columns and a quiet utility bar. */
 .site-footer .footer-main{
@@ -838,20 +852,20 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
 
 /* Documentation-only reading surfaces. Keep the shared intro and report-callout
    metrics unchanged so the Builder landing page remains aligned. */
-:is(.docs-surface,.release-page){
+.docs-surface{
   --doc-ink:#193f34;--doc-muted:#4f6269;--doc-accent:#126854;--doc-card:#fff;
   --doc-panel:#edf5f1;--doc-border:#d8e5df;--doc-code:#f8fbf9;--doc-code-head:#e6f0eb;
   --doc-blue:#075e9a;--doc-purple:#704294;--doc-orange:#85410f;
   --doc-comment:#526a60;--doc-pink:#8f365b;--doc-keyword:#5b43a2;
 }
-html[data-theme="dark"] :is(.docs-surface,.release-page){
+html[data-theme="dark"] .docs-surface{
   --doc-ink:#e0f3ec;--doc-muted:#b1c6c8;--doc-accent:#8cdbc3;--doc-card:#17282d;
   --doc-panel:#203731;--doc-border:#36534f;--doc-code:#142328;--doc-code-head:#203731;
   --doc-blue:#82c8ff;--doc-purple:#d7b2fc;--doc-orange:#ffd09a;
   --doc-comment:#aac6bb;--doc-pink:#f2a9ce;--doc-keyword:#d3befd;
 }
 @media(prefers-color-scheme:dark){
-  html:not([data-theme]) :is(.docs-surface,.release-page){
+  html:not([data-theme]) .docs-surface{
     --doc-ink:#e0f3ec;--doc-muted:#b1c6c8;--doc-accent:#8cdbc3;--doc-card:#17282d;
     --doc-panel:#203731;--doc-border:#36534f;--doc-code:#142328;--doc-code-head:#203731;
     --doc-blue:#82c8ff;--doc-purple:#d7b2fc;--doc-orange:#ffd09a;
@@ -1101,7 +1115,7 @@ html[data-theme="dark"] .quickstart-page{
   .quickstart-page .code-line-source{padding:0 8px}
 }
 
-/* Search and disclosure controls for Documentation and FAQ. */
+/* Search and disclosure controls for the documentation pages. */
 .docs-search-label{display:block;color:var(--doc-ink);font-size:.875rem;font-weight:650;margin-bottom:8px}
 .docs-search-field{display:flex;align-items:center;gap:12px;padding:0 12px;border:1px solid var(--doc-border);border-radius:12px;background:var(--doc-card);color:var(--doc-muted)}
 .docs-search-field:focus-within{border-color:var(--doc-accent);outline:2px solid var(--doc-accent);outline-offset:2px}
@@ -1121,11 +1135,6 @@ html[data-theme="dark"] .quickstart-page{
 .docs-empty{padding:36px 0;text-align:center;color:var(--doc-ink)}
 .docs-empty h2{font-size:1.25rem}
 .docs-empty p{margin:10px 0;color:var(--doc-muted)}
-@media(max-width:600px){
-  .release-card{padding:18px}
-  .release-card-header{gap:10px}
-  .release-card h2{font-size:1.15rem}
-}
 
 /* Optical alignment uses a shared one-pixel lift of all menu contents. */
 html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggle{padding-bottom:2px}
@@ -1138,21 +1147,21 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
   .documentation-menu{padding-bottom:10px}
 }
 
-/* Documentation overview and FAQ share the calmer quick-start type scale. */
-:is(.guides-page,.faq-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro{padding:42px 0 30px}
-.release-page .page-intro h1,:is(.guides-page,.faq-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro h1{font-size:var(--type-page);line-height:1.13}
-:is(.guides-page,.faq-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro .eyebrow{margin-bottom:10px}
-.release-page .page-intro .lead,:is(.guides-page,.faq-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro .lead{font-size:1rem;margin-top:14px}
-:is(.guides-page,.faq-page) .docs-group h2{font-size:var(--type-section);line-height:1.3}
-:is(.guides-page,.faq-page) main .docs-topics a{font-size:.9375rem}
-:is(.guides-page,.faq-page) main .docs-topics a:is(:hover,:focus-visible,:active){text-decoration:none}
+/* Shared documentation and Builder type scale. */
+:is(.guides-page,.faq-page,.release-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro{padding:42px 0 30px}
+:is(.guides-page,.faq-page,.release-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro h1{font-size:var(--type-page);line-height:1.13}
+:is(.guides-page,.faq-page,.release-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro .eyebrow{margin-bottom:10px}
+:is(.guides-page,.faq-page,.release-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro .lead{font-size:1rem;margin-top:14px}
+:is(.guides-page,.faq-page,.release-page) .docs-group h2{font-size:var(--type-section);line-height:1.3}
+:is(.guides-page,.faq-page,.release-page) main .docs-topics a{font-size:.9375rem}
+:is(.guides-page,.faq-page,.release-page) main .docs-topics a:is(:hover,:focus-visible,:active){text-decoration:none}
 .guides-page .guide-body p,.guides-page .guide-body li,.faq-page .faq-list details>p{font-size:1rem}
 .guides-page .guide-body .where{font-size:.8125rem}
 .guides-page .code-block{border-radius:9px}
 .guides-page .code-heading,.faq-page .code-heading{padding:4px 12px;font-size:var(--type-label)}
 .guides-page .code-block pre,.faq-page .code-block pre{font-size:var(--type-compact);padding:14px 16px;line-height:1.65}
 @media(max-width:600px){
-  :is(.guides-page,.faq-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro{padding:30px 0 24px}
+  :is(.guides-page,.faq-page,.release-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro{padding:30px 0 24px}
 }
 
 /* Calm quick start: three commands-first steps, then normal deployment and results. */
@@ -1184,16 +1193,48 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 :is(.docs-surface,.report-page) .code-block :is(pre,code){font-family:var(--type-mono)}
 :is(.docs-surface,.report-page) .code-block .copy-code{min-height:44px;font-size:var(--type-label);font-weight:600}
 :is(.docs-surface,.report-page) .code-block .code-heading{font-size:var(--type-label)}
-:is(.guides-page,.faq-page) main .docs-group details>summary{line-height:1.5}
+:is(.guides-page,.faq-page,.release-page) main .docs-group details>summary{line-height:1.5}
 .docs-surface :is(.quickstart-content,.guide-body,.faq-list) p code{overflow-wrap:anywhere}
 .report-page main .report-page-hero .eyebrow{font-size:var(--type-label)}
 /* Wrap examples at the edge of a card without changing the copied source. */
 .docs-list .code-block pre:has(.numbered-code){padding-inline:0}
-.docs-list .code-block .numbered-code{min-width:0}
+.docs-list .numbered-code{min-width:0}
 .docs-list .code-line-source{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
 .faq-page .code-line-source .ps-param{white-space:nowrap}
 
-/* Documentation and FAQ share a topic index and a single reading column. */
+/* Shared reading surface. The page carries the mint tint, keeping long answers on white. */
+body:is(.guides-page,.faq-page,.release-page){
+  --reading-bg:linear-gradient(135deg,#e1f3ea,#eff7f3 52%,#f3f8f7);
+  --topic-selected:#146451;--topic-selected-text:#fff;--topic-hover:#d9ede5;
+  --reading-border:#c9dfd6;--reading-accent:#178064;--reading-rule:#bed8ce;
+  --release-stable-bg:#def2e7;--release-stable-text:#18583f;
+  --release-preview-bg:#e4edf9;--release-preview-text:#274e76;
+  background:var(--reading-bg) #f2f8f5
+}
+html[data-theme="dark"] body:is(.guides-page,.faq-page,.release-page){
+  --reading-bg:linear-gradient(135deg,#112b25,#122328 55%,#101b20);
+  --topic-selected:#246950;--topic-hover:#213e37;
+  --reading-border:#38564f;--reading-accent:#79dabb;--reading-rule:#36544b;
+  --release-stable-bg:#214538;--release-stable-text:#a7e8ce;
+  --release-preview-bg:#223c57;--release-preview-text:#b7d9ff;
+  background:var(--reading-bg) #101b20
+}
+@media(prefers-color-scheme:dark){
+  html:not([data-theme]) body:is(.guides-page,.faq-page,.release-page){
+    --reading-bg:linear-gradient(135deg,#112b25,#122328 55%,#101b20);
+    --topic-selected:#246950;--topic-hover:#213e37;
+    --reading-border:#38564f;--reading-accent:#79dabb;--reading-rule:#36544b;
+    --release-stable-bg:#214538;--release-stable-text:#a7e8ce;
+    --release-preview-bg:#223c57;--release-preview-text:#b7d9ff;
+    background:var(--reading-bg) #101b20
+  }
+}
+.docs-surface .docs-intro .page-intro .lead{color:var(--doc-muted)}
+.docs-intro .docs-search-field{
+  border-color:var(--reading-rule);box-shadow:0 3px 12px #16463408
+}
+.docs-intro .docs-search-field>svg{color:var(--doc-accent)}
+
 .docs-intro{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(20rem,36%);
   align-items:center;gap:clamp(28px,4vw,64px)
@@ -1203,7 +1244,7 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 .docs-layout{
   display:grid;grid-template-columns:clamp(20rem,25%,22rem) minmax(0,1fr);
   gap:clamp(32px,4vw,64px);align-items:start;
-  padding-top:30px;border-top:1px solid var(--doc-border)
+  padding-top:30px;border-top:1px solid var(--reading-rule)
 }
 .docs-sidebar{position:sticky;top:24px;min-width:0}
 .docs-topics{display:grid;min-width:0;gap:4px;padding-bottom:8px}
@@ -1220,15 +1261,17 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
   width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;
   stroke-linecap:round;stroke-linejoin:round
 }
-.docs-surface main .docs-topics a:is(:hover,:focus-visible,[aria-current]){
-  color:var(--doc-accent);background:var(--doc-panel)
+.docs-surface main .docs-topics a:is(:hover,:focus-visible){
+  color:var(--doc-accent);background:var(--topic-hover)
 }
-.docs-surface main .docs-topics a[aria-current]{font-weight:650}
+.docs-surface main .docs-topics a[aria-current]{
+  background:var(--topic-selected);color:var(--topic-selected-text);font-weight:650
+}
 .docs-topic-count{
   min-width:1.65rem;line-height:1.6;text-align:center;border-radius:6px;
-  font-size:var(--type-label);font-weight:600;font-variant-numeric:tabular-nums;background:var(--wash)
+  font-size:var(--type-label);font-weight:600;font-variant-numeric:tabular-nums;background:var(--doc-card);color:var(--doc-accent)
 }
-.docs-surface [aria-current] .docs-topic-count{background:var(--doc-card)}
+.docs-surface [aria-current] .docs-topic-count{background:#ffffff29;color:inherit}
 .documentation-links{
   display:grid;margin-top:18px;padding-top:16px;border-top:1px solid var(--doc-border)
 }
@@ -1236,41 +1279,46 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
   min-height:44px;padding:8px 12px;line-height:1.4;border-radius:12px;
   font-size:var(--type-compact);font-weight:550;overflow-wrap:anywhere
 }
-.docs-surface .documentation-links a:is(:hover,:focus-visible){background:var(--doc-panel)}
+.docs-surface .documentation-links a:is(:hover,:focus-visible){background:var(--topic-hover)}
 .docs-list{min-width:0;margin:0;border:0}
-.docs-sidebar:has(>.docs-topics[hidden]){display:none}
-.docs-list:has(>.docs-empty:not([hidden])){grid-column:1/-1}
+body:not(.release-page) .docs-sidebar:has(>.docs-topics[hidden]){display:none}
+body:not(.release-page) .docs-list:has(>.docs-empty:not([hidden])){grid-column:1/-1}
 .docs-list .docs-group{min-width:0;margin:0 0 38px}
 .docs-list .docs-group:last-of-type{margin-bottom:0}
 .docs-group-heading{
   display:flex;justify-content:space-between;align-items:center;gap:4px 16px;
   min-height:44px;padding-bottom:10px
 }
-.docs-list .docs-group-heading h2{margin:0;scroll-margin-top:32px}
+.docs-list .docs-group-heading h2{margin:0;scroll-margin-top:32px;display:flex;align-items:center;gap:12px}
+.docs-group-heading h2::before{content:"";flex:none;width:4px;height:1em;border-radius:4px;background:var(--reading-accent)}
 .docs-group-toggle{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
   flex:none;padding:8px 12px;border:0;border-radius:7px;cursor:pointer;background:none;
   color:var(--doc-accent);font:inherit;font-size:var(--type-label);font-weight:600
 }
-.docs-group-toggle:hover,.docs-group-toggle:focus-visible{background:var(--doc-panel)}
+.docs-group-toggle:hover,.docs-group-toggle:focus-visible{background:var(--topic-hover)}
 .docs-group-toggle::after{
   content:"";width:13px;height:13px;background:currentColor;
   clip-path:polygon(0 43%,43% 43%,43% 0,57% 0,57% 43%,100% 43%,100% 57%,57% 57%,57% 100%,43% 100%,43% 57%,0 57%)
 }
 .docs-group-toggle[data-expanded]::after{clip-path:inset(43% 0)}
 .docs-list .docs-group > details{
-  margin:0 0 10px;padding:0 18px;border:1px solid var(--doc-border);
-  border-radius:12px;background:var(--doc-card);scroll-margin-top:32px
+  margin:0 0 10px;padding:0 18px;border:1px solid var(--reading-border);
+  border-radius:12px;background:var(--doc-card);scroll-margin-top:32px;
+  box-shadow:0 2px 6px #143f3505
 }
+.docs-list .docs-group > details:has(>summary:hover){border-color:var(--reading-accent)}
 .docs-list .docs-group > details[open]{
-  padding-bottom:18px;background:var(--doc-panel)
+  padding-bottom:18px;border-color:var(--reading-accent);box-shadow:0 5px 16px #113f350a
 }
 .docs-list .docs-group > details > summary{
   display:flex;justify-content:space-between;align-items:center;gap:16px;list-style:none;
   font-size:var(--type-body);line-height:1.5;font-weight:600;min-height:56px;padding:14px 0;margin:0;
   color:var(--doc-ink);overflow-wrap:anywhere
 }
-.docs-list .docs-group > details[open] > summary,
+.docs-list .docs-group > details[open] > summary{
+  color:var(--doc-accent);margin-bottom:16px;border-bottom:1px solid var(--doc-border)
+}
 .docs-list .docs-group > details > summary:hover{color:var(--doc-accent)}
 .docs-list .docs-group > details > p{max-width:84ch;line-height:1.68;margin:0 0 10px}
 .docs-list .docs-group > details > p:last-child{margin-bottom:0}
@@ -1278,7 +1326,7 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 .docs-list .guide summary strong{font-size:var(--type-body);color:inherit}
 .docs-list .guide summary small{font-size:var(--type-compact);line-height:1.5;color:var(--doc-muted);margin-top:3px}
 @media(max-height:700px){
-  .guides-page .docs-sidebar{position:static}
+  :is(.guides-page,.release-page) .docs-sidebar{position:static}
 }
 @media(max-height:460px){
   .docs-sidebar{position:static}
@@ -1296,7 +1344,7 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
     padding:0;margin-bottom:26px
   }
   .docs-surface .docs-topics h2{display:none}
-  .docs-surface main .docs-topics a{border:1px solid var(--doc-border);padding:10px 12px}
+  .docs-surface main .docs-topics a{border:1px solid var(--reading-border);padding:10px 12px;background:var(--doc-card)}
   .docs-surface main .docs-topics a[aria-current]{border-color:var(--doc-accent)}
 }
 @media(max-width:37.5rem){
@@ -1312,7 +1360,7 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
   .docs-surface .docs-topics :is(svg,.docs-topic-count){display:none}
   .docs-list .docs-group{margin-bottom:26px}
   .docs-group-heading{gap:10px;padding-bottom:8px}
-  .docs-list .docs-group-heading h2{font-size:var(--type-card);overflow-wrap:anywhere}
+  .docs-list .docs-group-heading h2{font-size:var(--type-card);overflow-wrap:anywhere;gap:8px}
   .docs-group-toggle{padding:6px 2px 6px 6px;gap:6px}
   .docs-list .docs-group > details{padding-inline:12px}
   .docs-list .docs-group > details > summary{min-height:52px;padding-block:12px}
