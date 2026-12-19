@@ -231,3 +231,14 @@ test('the full legacy script generator also checks feature compatibility before 
  assert(script.indexOf("ContainsKey('ApplyOnce')")<script.indexOf('Set-OSDStageConfiguration'));
  assert(script.indexOf("ContainsKey('ExcludeDriverClass')")<script.indexOf('Set-OSDStageConfiguration'));
 });
+test('cart exposes the actual exported Start mode and driver selection before download',()=>{
+ const detail=(key,value)=>evaluate('Deployment.selections('+JSON.stringify({base:{},parts:{[key]:value}})+')[0].detail');
+ const pins=[{kind:'desktopAppId',value:'MSEdge'}];
+ assert.equal(detail('startmenu',{startMode:'pins',startPins:pins}),'1 pin · Apply once');
+ assert.equal(detail('startmenu',{startMode:'pins',startPins:pins,startApplyMode:'recurring'}),'1 pin · Every sign-in');
+ assert.equal(detail('startmenu',{startMode:'inline',startInlineJson:'{"pinnedList":[],"applyOnce":false}'}),'Empty pin list · Every sign-in');
+ assert.equal(detail('startmenu',{startMode:'json',startJson:'Files\\Start.json'}),'JSON file · Use JSON setting');
+ assert.equal(detail('updates',{drivers:true,driverClasses:'Firmware',driverClassMode:'exclude'}),'Install updates · Drivers except Firmware · 30 min');
+ assert.equal(detail('updates',{drivers:true,driverClasses:'Networking',scanOnly:true}),'Scan only · Only Networking drivers · 30 min');
+ assert.equal(detail('updates',{drivers:true}),'Install updates · Include drivers · 30 min');
+});

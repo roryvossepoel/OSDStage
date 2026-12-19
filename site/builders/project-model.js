@@ -95,7 +95,23 @@ const Deployment = (() => {
     });
   }
   function detail(key, item) {
-    if (key === 'updates') return [item.scanOnly ? 'Scan only' : 'Install updates', item.drivers ? 'Include drivers' : '', item.updateTimeout + ' min'].filter(Boolean).join(' · ');
+    if (key === 'updates' || key === 'startmenu') {
+      // Read the same parameters as the export, including inline JSON and older projects.
+      try {
+        const {params} = B.commands(key,item)[0];
+        if (key === 'updates') {
+          const drivers = params.ExcludeDriverClass ? 'Drivers except ' + params.ExcludeDriverClass.join(', ')
+            : params.DriverClass ? 'Only ' + params.DriverClass.join(', ') + ' drivers'
+            : params.IncludeDrivers ? 'Include drivers' : '';
+          return [params.ScanOnly ? 'Scan only' : 'Install updates',drivers,params.TimeoutMinutes + ' min'].filter(Boolean).join(' · ');
+        }
+        const mode = params.ApplyOnce === false ? 'Every sign-in'
+          : params.JsonPath && params.ApplyOnce === undefined ? 'Use JSON setting' : 'Apply once';
+        if (params.JsonPath) return 'JSON file · ' + mode;
+        const count = item.startMode === 'inline' ? C.parseStartJson(item.startInlineJson).length : item.startPins.length;
+        return (count ? count + (count===1?' pin':' pins') : 'Empty pin list') + ' · ' + mode;
+      } catch { return 'Review configuration'; }
+    }
     if (key === 'wifi') return item.wifiMode === 'xml' ? item.wifiPath : item.wifiSSID;
     if (B.isRepository(key)) return C.list(item.repositoryIds).join(', ');
     if (key === 'taskbar') {
