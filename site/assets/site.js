@@ -62,7 +62,7 @@ if (documentationLink) {
   };
   const groups = [
     ['Guides', [
-      ['Deployment workflow', 'Understand the deployment process.', docs+'architecture.md#end-to-end-flow', 'workflow'],
+      ['Deployment workflow', 'From WinPE to OOBE.', docs+'architecture.md#end-to-end-flow', 'workflow'],
       ['Repository guide', 'Manage your own content.', 'guides.html#repository', 'repository'],
       ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'cache']
     ]],

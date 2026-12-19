@@ -516,6 +516,16 @@ html .site-header .site-nav .documentation-menu-feature:focus-visible{
 }
 .documentation-menu .documentation-menu-overview svg{width:18px;height:18px}
 .documentation-menu-group{min-width:0;padding-top:7px}
+/* Keep corresponding links aligned even when a description wraps. */
+@supports (grid-template-rows:subgrid){
+  @media(min-width:851px){
+    .documentation-menu-group{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0}
+  }
+  @media(min-width:1100px){
+    .documentation-menu-grid{row-gap:0}
+    .documentation-menu-feature{grid-row:span 4}
+  }
+}
 .documentation-menu-group h2{
   color:var(--header-ink);font-size:.73rem;font-weight:750;text-transform:uppercase;
   letter-spacing:.075em;line-height:1.4;padding:0 10px;margin:0 0 10px

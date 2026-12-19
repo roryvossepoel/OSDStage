@@ -259,7 +259,10 @@ const Workspace = (() => {
     const metadata='<dl class="workspace-component-meta">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>';
     const command=item.command?'<div class="workspace-component-command"><span>PowerShell command</span><code>'+esc(item.command)+'</code></div>':'';
     const variants=item.variants?'<div class="workspace-component-variants"><span>Published variants</span><ul>'+item.variants.map(r=>'<li>'+esc(r.architecture)+': '+esc(r.metadata)+(r.version?' · '+esc(r.version):'')+(r.findings.length?' · '+esc(r.findings.map(f=>f.message).join(' ')):'')+'</li>').join('')+'</ul></div>':'';
-    return '<button type="button" class="field-help-toggle" aria-label="Help: '+esc(item.name)+'" aria-expanded="false" aria-controls="'+id+'" popovertarget="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button><div class="field-help-popover" id="'+id+'" popover="auto" role="group" tabindex="-1" aria-labelledby="'+id+'-title"><div class="field-help-body"><strong id="'+id+'-title">'+esc(item.name)+'</strong><div class="field-help-copy">'+metadata+command+variants+'<div class="component-links">'+openButton+'<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a></div></div></div></div>';
+    const docs='<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>';
+    const details=metadata+command+variants;
+    const content=openInBuilder?'<div class="component-links">'+openButton+docs+'</div>'+details:details+docs;
+    return '<button type="button" class="field-help-toggle" aria-label="Help: '+esc(item.name)+'" aria-expanded="false" aria-controls="'+id+'" popovertarget="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button><div class="field-help-popover" id="'+id+'" popover="auto" role="group" tabindex="-1" aria-labelledby="'+id+'-title"><div class="field-help-body"><strong id="'+id+'-title">'+esc(item.name)+'</strong><div class="field-help-copy">'+content+'</div></div></div>';
   }
   function card(item,i,selection,base,browsing){
     const chosen=selected(item,selection);

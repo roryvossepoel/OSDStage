@@ -164,6 +164,11 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await docsMenu.evaluate(el=>getComputedStyle(el).borderRadius),'0px');
         assert.equal(await docsToggle.evaluate(el=>getComputedStyle(el).fontWeight),'700');
       }
+      if(viewport.width>850){
+        const rowTops=await docsMenu.locator('.documentation-menu-group').evaluateAll(groups=>
+          groups.map(group=>[...group.querySelectorAll('strong')].map(title=>title.getBoundingClientRect().top)));
+        assert(rowTops.every(row=>row.every((top,i)=>Math.abs(top-rowTops[0][i])<1)),'Documentation links in each row line up: '+JSON.stringify(rowTops));
+      }
       const iconSizes=await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width));
       assert.equal(iconSizes.length,9);
       assert(iconSizes.every(size=>size>=22),'Documentation glyphs are consistently legible');
@@ -536,6 +541,17 @@ const server=http.createServer(async(req,res)=>{
     assert(sidebarBox.x+sidebarBox.width<listBox.x,'Categories sit beside the catalog on desktop');
     assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'32');
     assert.equal(await entry.locator('.workspace-card.is-browse').first().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
+    const filterBox=await entry.locator('#workspace-search').boundingBox();
+    const categoryBox=await entry.locator('[data-workspace-category="all"]').boundingBox();
+    assert(Math.abs(filterBox.y-categoryBox.y)<1,'First category and search align');
+    const browseOfficeCard=entry.locator('.workspace-card.is-browse[data-component-key="Built-in:Microsoft365Apps"]');
+    await browseOfficeCard.click();
+    await browseOfficeCard.locator('[data-positioned="true"]:popover-open').waitFor();
+    assert(await browseOfficeCard.locator('[data-open-builder]').evaluate(button=>{
+      const area=button.closest('.field-help-body').getBoundingClientRect(),b=button.getBoundingClientRect();
+      return b.top>=area.top-1&&b.bottom<=area.bottom+1&&b.bottom<=innerHeight;
+    }),'The Builder action is visible without scrolling through metadata');
+    await entry.keyboard.press('Escape');
     await entry.setViewportSize({width:390,height:844});
     await entry.locator('#browse-category').selectOption('drivers');
     assert.equal(await entry.locator('#workspace-catalog-title').textContent(),'Drivers');

@@ -286,7 +286,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #workspace-connection{margin:0;line-height:1.6;font-size:var(--type-compact)}
 #catalog-connect{border-radius:10px;min-height:44px;border-color:var(--step-edge);font-size:var(--type-compact)}
 #browse-repo-guide{font-size:var(--type-label);font-weight:600;line-height:1.5}
-.workspace-browse-page #workspace-catalog .workspace-section-head{grid-area:1/2;margin-bottom:12px}
+.workspace-browse-page #workspace-catalog .workspace-section-head{grid-area:1/2;margin-bottom:8px}
 .workspace-browse-page .workspace-section-head>div{
   display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;width:100%;min-height:44px
 }
@@ -318,7 +318,12 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-card.is-browse>.field-help-toggle{position:static;align-self:center;color:var(--accent)}
 .workspace-card.is-browse>.field-help-toggle::after{content:"";position:absolute;inset:0;border-radius:12px}
 .workspace-card.is-browse:has(>.field-help-toggle:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
-.workspace-card.is-browse .component-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
+.workspace-card.is-browse .field-help-popover{width:min(420px,calc(100vw - 24px));border-radius:12px}
+.workspace-card.is-browse .field-help-body strong{font-size:var(--type-body)}
+.workspace-card.is-browse .component-links{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
+  margin:10px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--step-edge)
+}
 .workspace-card.is-browse .component-links a{margin-top:0}
 .workspace-card.is-browse .component-links button{font-size:var(--type-label);padding-inline:10px}
 #catalog-handoff{
