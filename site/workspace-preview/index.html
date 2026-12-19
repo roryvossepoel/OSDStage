@@ -3,17 +3,20 @@
 <link rel="stylesheet" href="../assets/report.css">
 <link id="editor-style" rel="stylesheet" href="../builders/builder.css?v=ps-rows-2">
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
-<link rel="stylesheet" href="../builders/project.css?v=steps-7">
+<link rel="stylesheet" href="../builders/project.css?v=steps-8">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=33">
+<link rel="stylesheet" href="workspace.css?v=34">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="#/start" aria-current="page" data-workspace-nav="builder">Builder</a><a href="../guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
+  <div class="workspace-intro-row">
   <div class="page-intro">
     <p class="eyebrow" id="workspace-landing-eyebrow">Pick a task</p>
     <p class="eyebrow" id="workspace-deployment-eyebrow" hidden>Deployment Builder</p>
-    <p class="eyebrow" id="workspace-kicker" hidden>Explore and validate</p>
+    <p class="eyebrow" id="workspace-kicker" hidden>Component reference</p>
     <h1 id="workspace-page-title" tabindex="-1">Catalog &amp; Builder</h1>
     <p class="lead" id="workspace-intro">Explore available components or build your own deployment.</p>
+  </div>
+  <a id="browse-create" class="project-action primary" href="#/start" hidden>Create a deployment →</a>
   </div>
   <section id="workspace-landing" class="workspace-landing" aria-labelledby="landing-title" tabindex="-1">
     <div class="report-callout">
@@ -51,6 +54,10 @@
       <a class="workspace-overview-link" href="../index.html"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7"/></svg>Back to home</a>
       <a id="workspace-explore" href="#/browse" hidden>Explore catalog<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></a>
     </div>
+  </div>
+  <div id="catalog-handoff" hidden>
+    <p><strong id="handoff-name"></strong> will open in Components after you confirm your settings.</p>
+    <button class="project-action" type="button" id="cancel-handoff">Cancel</button>
   </div>
   <div class="project-columns workspace-single" id="workspace-columns" hidden>
     <section id="foundation-view" class="project-content" aria-labelledby="foundation-title" tabindex="-1">
@@ -103,22 +110,28 @@
     </section>
     <section id="choose-view" class="project-content" aria-label="Apps and settings" hidden>
       <section id="workspace-catalog" aria-labelledby="workspace-catalog-title">
-        <div class="workspace-section-head"><div><h2 id="workspace-catalog-title" class="builder-group-title">Choose components</h2><p id="workspace-catalog-description">Choose what to stage on your next Windows deployment.</p></div><a id="browse-create" class="project-action primary" href="#/start" hidden>Create a deployment →</a></div>
-        <div class="workspace-repo-line" id="catalog-repo-line">
-          <span id="workspace-connection">Built-in components</span>
-          <button type="button" class="project-action" id="catalog-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
-        </div>
-        <div class="workspace-guide workspace-guide-small" id="browse-repo-guide" data-repo-guide hidden><div><strong>Want to stage your own content?</strong><p>Build your own repository and use it with OSDStage.</p></div><a href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository →</a></div>
-        <div class="catalog-validation-summary" id="catalog-validation-summary" hidden aria-live="polite"></div>
-        <nav class="workspace-categories" aria-label="Catalog categories">
-          <button type="button" data-workspace-category="all" aria-pressed="true">All</button>
-          <button type="button" data-workspace-category="apps" aria-pressed="false">Apps</button>
-          <button type="button" data-workspace-category="settings" aria-pressed="false">Windows settings</button>
-          <button type="button" data-workspace-category="drivers" aria-pressed="false">Drivers</button>
-          <button type="button" data-workspace-category="fonts" aria-pressed="false">Fonts</button>
-          <button type="button" data-workspace-category="certificates" aria-pressed="false">Certificates</button>
-          <button type="button" data-workspace-category="scripts" aria-pressed="false">Scripts</button>
+        <div class="workspace-section-head"><div><h2 id="workspace-catalog-title" class="builder-group-title">Choose components</h2><p id="workspace-catalog-description">Choose what to stage on your next Windows deployment.</p></div></div>
+        <div class="catalog-sidebar">
+          <h2 class="browse-only">Categories</h2>
+          <select class="browse-category-picker" id="browse-category" aria-label="Category"></select>
+          <nav class="workspace-categories" aria-label="Catalog categories">
+          <button type="button" data-workspace-category="all" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>All</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="apps" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.1m3 0h.1"/></svg><span>Apps</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="settings" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span>Windows settings</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="drivers" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M10 10h4v4h-4z"/></svg><span>Drivers</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="fonts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9 5l6 14M5 14h8m7.5 5v-6a3 3 0 0 0-5-2m5 3c-7-1-6 7 0 4"/></svg><span>Fonts</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="certificates" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="m8 14-1 7 5-3 5 3-1-7m-6-5 1.5 1.5L14 8"/></svg><span>Certificates</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="scripts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg><span>Scripts</span><span class="category-count" aria-hidden="true"></span></button>
         </nav>
+          <div class="workspace-repo-line" id="catalog-repo-line" hidden>
+            <h2>Your repository</h2>
+            <p id="workspace-connection"></p>
+            <button type="button" class="project-action" id="catalog-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
+            <a id="browse-repo-guide" data-repo-guide href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer" hidden>Build your own repository <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div class="catalog-results">
+        <div class="catalog-validation-summary" id="catalog-validation-summary" hidden aria-live="polite"></div>
         <div class="workspace-catalog-toolbar">
           <div class="workspace-component-search">
             <label class="sr-only" for="workspace-search">Search components</label>
@@ -137,6 +150,7 @@
         <p class="workspace-muted workspace-count" id="workspace-catalog-count"></p>
         <div class="workspace-items" id="workspace-items" aria-live="polite"></div>
         <button id="workspace-more" type="button" class="project-action" hidden>Show more</button>
+        </div>
         <p class="workspace-note" id="workspace-arch-note">Target: Windows 11 x64. Compatible x86 apps are supported. Repository metadata is checked for all published architectures.</p>
       </section>
       <div id="workspace-legacy-controls" hidden>
@@ -371,12 +385,12 @@
 <script defer src="../builders/project-model.js?v=taskbar-1"></script>
 <script defer src="../builders/project-views.js?v=documentation-1"></script>
 <script defer src="../builders/field-help.js?v=1"></script>
-<script defer src="base-preview.js?v=8"></script>
+<script defer src="base-preview.js?v=9"></script>
 <script defer src="../builders/component-ui.js?v=taskbar-1"></script>
 <script defer src="repository-engine.js?v=3"></script>
-<script defer src="workspace.js?v=platform-2"></script>
+<script defer src="workspace.js?v=platform-3"></script>
 <script defer src="../builders/app-options-ui.js?v=architecture-1"></script>
 <script defer src="deployment-preview.js?v=architecture-1"></script>
 <script defer src="workspace-code.js?v=taskbar-1"></script>
-<script defer src="project-preview.js?v=preview-catalog-2"></script>
+<script defer src="project-preview.js?v=preview-catalog-3"></script>
 </body></html>

@@ -35,6 +35,10 @@ navPanel?.querySelectorAll('.site-nav > a').forEach(link => {
 // One shared documentation disclosure; the original Documentation link is
 // the no-JavaScript fallback. The destination URLs work at any page depth.
 const documentationLink = navPanel?.querySelector('[data-documentation-link]');
+const pathPrefix = document.body.matches('.catalog-page, .builder-page') ? '../' : '';
+// On both /workspace-preview/ and /workspace-preview/index.html a hash-only
+// link keeps the active project and its connected repository in this document.
+const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'workspace-preview/index.html';
 // The static site build supplies the published Gallery version from Get started.
 const stableVersion = '';
 let closeDocumentation = () => {};
@@ -48,6 +52,7 @@ if (documentationLink) {
     repository: '<path d="M3 19V6a2 2 0 0 1 2-2h3.4a2 2 0 0 1 1.4.6L12 7h7a2 2 0 0 1 2 2v3M3 19a2 2 0 0 0 2 2h13.5a2 2 0 0 0 1.9-1.4L22 14a1.5 1.5 0 0 0-1.4-2H8a2 2 0 0 0-1.9 1.4L3 19Z"/>',
     cache: '<rect x="3" y="13" width="18" height="8" rx="2"/><path d="m3.3 14.1 3.2-9.2A2 2 0 0 1 8.4 3.5h7.2a2 2 0 0 1 1.9 1.4l3.2 9.2M7 17h.01M10.5 17h.01M14 17h3"/>',
     terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3.5 3.5L7 16m6.5 0H17"/>',
+    catalog: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     report: '<path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-11Zm0 0v5a1 1 0 0 0 1 1h5M8 17v-3m4 3v-6m4 6v-4"/>',
     troubleshooting: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94Z"/>',
     faq: '<path d="M21 11.5a8.8 8.8 0 0 1-9 9 10 10 0 0 1-4-.8L3 21l1.4-4.5a9.1 9.1 0 0 1-1.3-5A8.8 8.8 0 0 1 12 3a8.8 8.8 0 0 1 9 8.5Z"/><path d="M9.1 8.5a2.9 2.9 0 0 1 5.7.7c0 1.9-2.8 2.5-2.8 4m0 3.2h.01"/>',
@@ -63,6 +68,7 @@ if (documentationLink) {
     ]],
     ['Reference', [
       ['Command reference', 'Cmdlets and parameters.', docs+'README.md#user-guides', 'terminal'],
+      ['Catalog', 'Browse apps and settings.', new URL(workspaceLink+'#/browse',document.baseURI).href, 'catalog'],
       ['Delivery Report', 'Explore deployment results.', 'report.html', 'report']
     ]],
     ['Support & Updates', [
@@ -335,8 +341,6 @@ if (existingGithubLink && !siteHeader.querySelector('.header-actions')) {
 // Build one shared two-level footer on every page.
 const siteFooter = document.querySelector('.site-footer');
 if (siteFooter) {
-  const pathPrefix = document.body.matches('.catalog-page, .builder-page') ? '../' : '';
-  const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'workspace-preview/index.html';
   siteFooter.innerHTML = `
     <div class="footer-main">
       <div class="footer-brand">

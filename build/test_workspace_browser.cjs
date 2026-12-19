@@ -44,12 +44,15 @@ const server=http.createServer(async(req,res)=>{
     const homeUrl='http://127.0.0.1:'+server.address().port+'/index.html';
     const entry=await browser.newPage({viewport:{width:1366,height:900}});
     await entry.goto(homeUrl);
-    // Keep Catalog available in the footer and at the point of use.
+    // Keep the three primary destinations. The Catalog belongs in Reference
+    // and must resolve to the same workspace as the footer on nested pages.
+    const referenceCatalog=p=>p.locator('#documentation-menu [aria-label="Reference"] a[href$="#/browse"]');
     const checkSiteLinks=async p=>{
       assert.deepEqual(await p.locator('.site-nav > a .nav-label, .site-nav .documentation-toggle .nav-label').allTextContents(),['Get started','Builder','Documentation'],p.url());
-      assert.equal(await p.locator('.site-nav a[href$="#/browse"]').count(),0,p.url());
+      assert.equal(await p.locator('.site-nav > a[href$="#/browse"]').count(),0,p.url());
       const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Catalog',exact:true});
       assert(await catalogLink.isVisible(),p.url()+' has a Catalog footer link');
+      assert.equal(await referenceCatalog(p).evaluate(a=>a.href),await catalogLink.evaluate(a=>a.href),p.url());
       const release=await p.locator('.documentation-version small').textContent();
       const version=release.match(/v([\d.]+)$/)[1];
       const badge=p.locator('.site-footer .footer-version');
@@ -74,7 +77,8 @@ const server=http.createServer(async(req,res)=>{
     await docsToggle.click();
     assert.equal(await docsToggle.getAttribute('aria-expanded'),'true');
     assert.deepEqual(await docsMenu.locator('.documentation-menu-group h2').allTextContents(),['Guides','Reference','Support & Updates']);
-    assert.equal(await docsMenu.locator('.documentation-menu-item').count(),8);
+    assert.equal(await docsMenu.locator('.documentation-menu-item').count(),9);
+    assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Command reference','Catalog','Delivery Report']);
     assert.deepEqual(await docsMenu.locator('.documentation-menu-item strong:has(> .link-indicator-external[aria-hidden="true"])').allTextContents(),
       ['Deployment workflow','Command reference','Troubleshooting']);
     assert.equal(await docsMenu.locator('.link-indicator').count(),3,'Only GitHub destinations get an arrow');
@@ -161,7 +165,7 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await docsToggle.evaluate(el=>getComputedStyle(el).fontWeight),'700');
       }
       const iconSizes=await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width));
-      assert.equal(iconSizes.length,8);
+      assert.equal(iconSizes.length,9);
       assert(iconSizes.every(size=>size>=22),'Documentation glyphs are consistently legible');
       assert.equal(await docsToggle.locator('.documentation-chevron').count(),1);
       assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:viewport.width<1100?3:4);
@@ -490,12 +494,14 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await entry.locator('#browse-create').textContent(),/Create a deployment/);
     await checkSiteLinks(entry);
     const builderNav=navigation.locator('[data-workspace-nav="builder"]');
-    assert.equal(await builderNav.getAttribute('aria-current'),'page');
+    assert.equal(await builderNav.getAttribute('aria-current'),null);
+    assert.equal(await docsToggle.getAttribute('aria-current'),'page');
     assert.equal(await entry.locator('#workspace-explore').isVisible(),false);
     await entry.mouse.move(0,0);
-    assert.deepEqual(await activeStyle(builderNav),activeTint);
+    assert.deepEqual(await activeStyle(builderNav),inactiveTint);
+    assert.deepEqual(await activeStyle(docsToggle),activeTint);
     await docsToggle.click();
-    assert.deepEqual(await activeStyle(builderNav),activeTint);
+    assert.deepEqual(await activeStyle(builderNav),inactiveTint);
     assert.deepEqual(await activeStyle(docsToggle),activeTint);
     await entry.keyboard.press('Escape');
     assert.equal(await docsMenu.isVisible(),false);
@@ -524,6 +530,19 @@ const server=http.createServer(async(req,res)=>{
     };
     for(const width of [1920,1366,1024,768,390,320])await checkCatalogToolbar(entry,width,2);
     await entry.setViewportSize({width:1366,height:900});
+    const catalogSidebar=entry.locator('.catalog-sidebar');
+    const listBox=await entry.locator('.catalog-results').boundingBox();
+    const sidebarBox=await catalogSidebar.boundingBox();
+    assert(sidebarBox.x+sidebarBox.width<listBox.x,'Categories sit beside the catalog on desktop');
+    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'32');
+    assert.equal(await entry.locator('.workspace-card.is-browse').first().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
+    await entry.setViewportSize({width:390,height:844});
+    await entry.locator('#browse-category').selectOption('drivers');
+    assert.equal(await entry.locator('#workspace-catalog-title').textContent(),'Drivers');
+    assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1);
+    assert.equal(await entry.locator('#workspace-items [data-open-builder]').count(),0,'Repository placeholders are never added');
+    await entry.locator('#browse-category').selectOption('all');
+    await entry.setViewportSize({width:1366,height:900});
     await entry.locator('#workspace-search').fill('7-Zip');
     assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1);
     await entry.locator('#workspace-search').fill('');
@@ -533,6 +552,7 @@ const server=http.createServer(async(req,res)=>{
     await builderNav.click();
     await entry.locator('#foundation-view').waitFor({state:'visible'});
     assert.equal(await builderNav.getAttribute('aria-current'),'page');
+    assert.equal(await docsToggle.getAttribute('aria-current'),null);
     await entry.mouse.move(0,0);
     assert.deepEqual(await activeStyle(builderNav),activeTint);
     assert.deepEqual(await activeStyle(docsToggle),inactiveTint);
@@ -545,6 +565,35 @@ const server=http.createServer(async(req,res)=>{
     await entry.locator('#browse-create').click();
     await entry.locator('#foundation-view').waitFor({state:'visible'});
     assert.equal(await entry.locator('#workspace-architecture-filter').isVisible(),false);
+    // A component handoff must go through the normal confirmations. Keep the
+    // Foundation draft private and add nothing until the user actually saves.
+    await entry.locator('#base-final').selectOption('Reboot');
+    await exploreCatalog(entry).click();
+    await entry.locator('#workspace-architecture-filter').selectOption('');
+    const fromCatalog=async(p,key)=>{
+      const card=p.locator('[data-component-key="'+key+'"].is-browse');
+      await card.locator('.field-help-toggle').click();
+      await card.locator('[data-open-builder]').click();
+    };
+    await fromCatalog(entry,'Built-in:7Zip');
+    await entry.locator('#catalog-handoff').waitFor({state:'visible'});
+    assert.equal(await entry.locator('#handoff-name').textContent(),'7-Zip');
+    assert.equal(await entry.locator('#base-final').inputValue(),'Reboot');
+    await entry.locator('#foundation-continue').click();
+    await entry.locator('#repository-continue').click();
+    await entry.locator('#app-dialog[open]').waitFor();
+    assert.equal(await entry.locator('#app-dialog-title').textContent(),'7-Zip');
+    assert.equal(await entry.locator('#catalog-handoff').isVisible(),false);
+    await entry.locator('#app-cancel').click();
+    assert.equal(await entry.locator('#selection-count').textContent(),'0 items');
+    await exploreCatalog(entry).click();
+    await entry.locator('#workspace-search').fill('Taskbar');
+    await fromCatalog(entry,'Built-in:Taskbar');
+    await entry.locator('#inline-editor[open]').waitFor();
+    assert.equal(await entry.locator('#component-title').textContent(),'Taskbar');
+    await entry.keyboard.press('Escape');
+    await entry.locator('#inline-editor').waitFor({state:'detached'});
+    assert.equal(await entry.locator('#selection-count').textContent(),'0 items');
     await entry.goto(homeUrl);
     await entry.locator('.product-hero').getByRole('link',{name:'Open Builder'}).click();
     await entry.locator('#foundation-view').waitFor({state:'visible'});
@@ -1071,17 +1120,17 @@ const server=http.createServer(async(req,res)=>{
     assert(overview.x>=steps.x+steps.width,'Overview link must be separate from steps');
     const surfaces=await page.evaluate(()=>{
       const cart=document.getElementById('project-summary'), result=[];
-      const theme=document.documentElement.dataset.theme;
+      const theme=document.documentElement.dataset.theme||'system';
+      const switchTheme=mode=>document.querySelector('[data-theme-mode="'+mode+'"]').click();
       for(const mode of ['light','dark']){
-        document.documentElement.dataset.theme=mode;
+        switchTheme(mode);
         const steps=[...document.querySelectorAll('#workspace-steps a')];
         const active=steps.find(s=>s.hasAttribute('aria-current'));
         const rest=steps.filter(s=>s!==active);
         result.push({cart:getComputedStyle(cart).backgroundColor,active:getComputedStyle(active).backgroundColor,
           others:rest.map(x=>getComputedStyle(x).backgroundColor)});
       }
-      if(theme) document.documentElement.dataset.theme=theme;
-      else delete document.documentElement.dataset.theme;
+      switchTheme(theme);
       return result;
     });
     assert.equal(surfaces[0].cart,'rgb(255, 255, 255)');
@@ -2565,9 +2614,13 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
-    // Browsing from Builder preserves the current step, repository and selected packages.
-    await exploreCatalog(page).click();
+    // Browsing from the Reference menu preserves the step, repository and selected packages.
+    await page.setViewportSize({width:1366,height:900});
+    await page.locator('.documentation-toggle').click();
+    await referenceCatalog(page).click();
     await page.locator('#catalog-validation-summary').waitFor({state:'visible'});
+    assert.equal(await page.locator('#documentation-menu').isVisible(),false);
+    assert.equal(await page.locator('.documentation-toggle').getAttribute('aria-current'),'page');
     assert.equal(await exploreCatalog(page).isVisible(),false);
     assert.match(await page.locator('#browse-create').textContent(),/Return to Builder/);
     assert.equal(await page.locator('#browse-create').getAttribute('href'),'#/repository');
@@ -2580,6 +2633,13 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#workspace-repository').waitFor({state:'visible'});
     assert.match(await page.locator('#cart-repository').textContent(),/available/);
     assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
+    await exploreCatalog(page).click();
+    await fromCatalog(page,'Repository:FixtureApp');
+    await page.locator('#app-dialog[open]').waitFor();
+    assert.equal(await page.locator('#app-dialog-title').textContent(),'FixtureApp');
+    await page.locator('#app-cancel').click();
+    assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
+    assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
     // Verify the catalog and project are kept in memory, not browser storage.
     const storage=await page.evaluate(()=>({local:Object.keys(localStorage),session:Object.keys(sessionStorage)}));
     assert.deepEqual(storage.local.filter(k=>k!=='osdstage.theme'),[]);

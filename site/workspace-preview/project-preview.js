@@ -74,7 +74,7 @@ function sidebar() {
   Workspace.render();
   const items = Workspace.presentSelections(D.selections(project)), list = byId('selection-list');
   const reviewing = page === 'review', choosing = page === 'home';
-  byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : 'Default settings';
+  byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : foundationDraft ? 'Changes pending' : 'Default settings';
   byId('cart-repository').textContent = Workspace.connectionLabel();
   const count = items.length + (items.length === 1 ? ' item' : ' items');
   byId('selection-review').hidden = !choosing || !items.length;
@@ -258,14 +258,18 @@ function show(scroll = true, initial = false) {
   const deploying = !landing && !browsing;
   if(deploying)lastBuilderPage=page;
   const builderNav=document.querySelector('[data-workspace-nav="builder"]');
+  const documentationNav=document.querySelector('.site-nav .documentation-toggle');
   const builderHref=link(lastBuilderPage || 'start');
   builderNav.href=builderHref;
-  if(landing)builderNav.removeAttribute('aria-current');
-  else builderNav.setAttribute('aria-current','page');
+  if(deploying)builderNav.setAttribute('aria-current','page');
+  else builderNav.removeAttribute('aria-current');
+  if(browsing)documentationNav?.setAttribute('aria-current','page');
+  else documentationNav?.removeAttribute('aria-current');
   byId('workspace-explore').hidden=!deploying;
   document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+(browsing?'Content Catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
   byId('browse-create').textContent=lastBuilderPage?'Return to Builder →':'Create a deployment →';
   byId('browse-create').href=builderHref;
+  document.body.classList.toggle('workspace-browse-page', browsing);
   document.body.classList.toggle('workspace-landing-page', landing);
   document.body.classList.toggle('workspace-deployment-page', deploying);
   byId('workspace-landing-eyebrow').hidden = !landing;
@@ -273,11 +277,14 @@ function show(scroll = true, initial = false) {
   byId('workspace-kicker').hidden = !browsing;
   byId('workspace-page-title').textContent = deploying ? 'Create a deployment' : browsing ? 'Content Catalog' : 'Catalog & Builder';
   byId('workspace-landing').hidden = !landing;
-  byId('workspace-navigation').hidden = landing;
+  byId('workspace-navigation').hidden = !deploying;
   byId('workspace-steps').hidden = browsing;
   byId('workspace-columns').hidden = landing;
   byId('workspace-columns').classList.toggle('workspace-single',landing||browsing);
-  byId('workspace-intro').hidden = !landing;
+  byId('workspace-intro').hidden = deploying;
+  byId('workspace-intro').textContent=browsing
+    ? 'Select a component to see its details and open it in the Builder.'
+    : 'Explore available components or build your own deployment.';
   byId('foundation-view').hidden = !starting;
   byId('workspace-repository').hidden = !connecting;
   byId('choose-view').hidden = starting || connecting || reviewing || landing;
@@ -316,13 +323,14 @@ function show(scroll = true, initial = false) {
     byId(titleId).focus();
   } else if (scroll) {
     // Announce the new page through its heading, without outlining the entire form.
-    const fallback = landing ? byId('workspace-page-title') : starting ? byId('foundation-title') : connecting ? byId('workspace-repository-title') : reviewing ? byId('review-title') : byId('workspace-search');
+    const fallback = landing || browsing ? byId('workspace-page-title') : starting ? byId('foundation-title') : connecting ? byId('workspace-repository-title') : reviewing ? byId('review-title') : byId('workspace-search');
     const replacement=editorCardKey&&page==='home'?[...document.querySelectorAll('#workspace-items .workspace-card')].find(el=>el.dataset.componentKey===editorCardKey)?.querySelector('[data-component]'):null;
     const target = replacement || (editorTrigger?.isConnected && editorTrigger !== document.body ? editorTrigger : fallback);
     editorTrigger = null;editorCardKey=null;
     target.focus({preventScroll:true});
     target.scrollIntoView({block:'nearest'});
   }
+  if(!isEditor)Workspace.resumeHandoff();
 }
 
 document.querySelector('.skip-link').addEventListener('click', event => {

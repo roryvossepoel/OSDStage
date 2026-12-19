@@ -3,8 +3,6 @@
 .workspace-kicker span{color:var(--soft);font-size:var(--type-caption);font-weight:500}
 /* Keep the landing shell on the same shared main, page-intro and eyebrow rules as Guides.
    The wider editor layout is retained for subsequent routes. */
-.builders-home-page:not(.workspace-landing-page):not(.workspace-deployment-page) .page-intro{padding-block:1.75rem 1rem}
-.builders-home-page:not(.workspace-landing-page):not(.workspace-deployment-page) .page-intro h1{font-size:var(--type-page)}
 body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 .workspace-preview-page>main{flex:1 0 auto;width:100%;margin-block:0;min-width:0}
 .workspace-preview-page>.site-header,.workspace-preview-page>.site-footer{flex-shrink:0}
@@ -51,6 +49,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #workspace-catalog .workspace-section-head h2{margin:0;font-size:1.375rem;font-weight:650;line-height:1.3;letter-spacing:-.025em}
 #workspace-catalog .workspace-section-head p{margin:4px 0 0;font-size:1rem;line-height:1.65}
 /* Keep the search flexible while reserving readable filter widths. Hidden filters do not occupy a grid column. */
+.catalog-results{container-type:inline-size;min-width:0}
 .workspace-catalog-toolbar{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px;min-width:0;margin-top:12px}
 .workspace-catalog-toolbar:has(> select:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(10rem,12rem)}
 .workspace-catalog-toolbar:has(> #workspace-architecture-filter:not([hidden])):has(> #workspace-source-filter:not([hidden])){grid-template-columns:minmax(0,1fr) repeat(2,minmax(10rem,12rem))}
@@ -240,4 +239,112 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-preview-page :is(.workspace-base-form,.workspace-connect-form) :is(input:not([type=checkbox]),select),
 .workspace-preview-page :is(#workspace-search,#workspace-architecture-filter,#workspace-source-filter){
   font-family:inherit;font-size:var(--type-body)
+}
+
+/* Browse uses the same component list and filters as the Builder. */
+.browse-only,.browse-category-picker,.workspace-categories :is(svg,.category-count){display:none}
+.workspace-browse-page .workspace-intro-row{
+  display:flex;align-items:center;justify-content:space-between;gap:24px;
+  border-bottom:1px solid var(--step-edge)
+}
+.workspace-browse-page .workspace-intro-row .page-intro{min-width:0}
+#browse-create{flex:none;padding-inline:18px;border-radius:10px;font-size:var(--type-compact)}
+.workspace-browse-page #workspace-columns{padding-block:30px 48px}
+.workspace-browse-page #workspace-catalog{
+  display:grid;grid-template-columns:clamp(17rem,25%,22rem) minmax(0,1fr);
+  grid-template-rows:auto 1fr;column-gap:clamp(32px,4vw,64px);align-items:start
+}
+.workspace-browse-page .catalog-sidebar{grid-area:1/1/3/2;min-width:0}
+@media(min-height:760px){.workspace-browse-page .catalog-sidebar{position:sticky;top:24px}}
+.workspace-browse-page .catalog-sidebar h2{
+  display:flex;align-items:center;margin:0 12px 8px;min-height:44px;
+  font-size:1.125rem;line-height:1.4;letter-spacing:-.02em;color:var(--ink)
+}
+.workspace-browse-page .workspace-categories{display:grid;gap:4px;margin:0}
+.workspace-browse-page .workspace-categories button{
+  display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;
+  align-items:center;text-align:left;padding:12px;border-radius:12px;min-height:48px;
+  font-size:var(--type-compact);font-weight:550;line-height:1.4;overflow-wrap:anywhere;cursor:pointer
+}
+.workspace-browse-page .workspace-categories svg{
+  display:block;width:20px;height:20px;fill:none;stroke:currentColor;
+  stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round
+}
+.workspace-browse-page .category-count{
+  display:block;font-variant-numeric:tabular-nums;font-weight:650;font-size:var(--type-label);
+  text-align:center;min-width:1.75rem;padding:1px 6px;border-radius:5px;
+  background:var(--step-surface);color:var(--accent)
+}
+.workspace-browse-page .workspace-categories button:hover{background:var(--builder-selection)}
+.workspace-browse-page .workspace-categories button[aria-pressed=true]{background:var(--step-selected);color:#fff;font-weight:650}
+.workspace-browse-page [aria-pressed=true] .category-count{background:#ffffff24;color:inherit}
+.workspace-browse-page #catalog-repo-line{
+  display:grid;justify-content:stretch;justify-items:start;gap:12px;
+  margin-top:24px;padding:24px 12px 0;border-top:1px solid var(--step-edge)
+}
+.workspace-browse-page #catalog-repo-line h2{margin:0;min-height:0}
+#workspace-connection{margin:0;line-height:1.6;font-size:var(--type-compact)}
+#catalog-connect{border-radius:10px;min-height:44px;border-color:var(--step-edge);font-size:var(--type-compact)}
+#browse-repo-guide{font-size:var(--type-label);font-weight:600;line-height:1.5}
+.workspace-browse-page #workspace-catalog .workspace-section-head{grid-area:1/2;margin-bottom:12px}
+.workspace-browse-page .workspace-section-head>div{
+  display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;width:100%;min-height:44px
+}
+.workspace-browse-page #workspace-catalog #workspace-catalog-title{
+  display:flex;align-items:center;gap:12px;font-size:var(--type-section)
+}
+.workspace-browse-page #workspace-catalog-title::before{
+  content:"";width:4px;height:1em;flex:none;border-radius:4px;background:light-dark(#178064,#79dabb)
+}
+.workspace-browse-page #workspace-catalog #workspace-catalog-count{
+  margin:0;font-size:var(--type-compact);font-variant-numeric:tabular-nums
+}
+.workspace-browse-page .catalog-results{grid-area:2/2}
+.workspace-browse-page .catalog-validation-summary{margin:0 0 14px}
+.workspace-browse-page .workspace-catalog-toolbar{margin:0 0 16px;gap:12px}
+.workspace-browse-page :is(#workspace-search,#workspace-architecture-filter,#workspace-source-filter,#browse-category){
+  background:var(--step-surface);border:1px solid var(--step-edge);border-radius:12px;
+  box-shadow:0 3px 12px #16463408
+}
+.workspace-browse-page .workspace-component-search svg{color:var(--accent)}
+.workspace-card.is-browse{
+  background:var(--step-surface);border-color:var(--step-edge);box-shadow:0 3px 12px #16463408;
+  align-items:center;cursor:pointer
+}
+.workspace-card.is-browse:is(:hover,:focus-within){border-color:var(--builder-border);box-shadow:0 4px 16px #16463412}
+.workspace-card.is-browse .workspace-card-head{align-items:center}
+.workspace-card.is-browse .workspace-card-name p{font-size:var(--type-compact)}
+/* Expand the info button hit area without changing the popover anchor. */
+.workspace-card.is-browse>.field-help-toggle{position:static;align-self:center;color:var(--accent)}
+.workspace-card.is-browse>.field-help-toggle::after{content:"";position:absolute;inset:0;border-radius:12px}
+.workspace-card.is-browse:has(>.field-help-toggle:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.workspace-card.is-browse .component-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
+.workspace-card.is-browse .component-links a{margin-top:0}
+.workspace-card.is-browse .component-links button{font-size:var(--type-label);padding-inline:10px}
+#catalog-handoff{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 16px;margin-top:20px;border:1px solid var(--step-edge);border-radius:12px;
+  background:var(--step-surface);color:var(--soft);font-size:var(--type-compact)
+}
+#catalog-handoff p{margin:0;overflow-wrap:anywhere}
+#catalog-handoff strong{color:var(--ink)}
+@media(max-width:980px){
+  .workspace-browse-page #workspace-catalog{display:flex;flex-direction:column;align-items:stretch}
+  .workspace-browse-page .catalog-sidebar{position:static;order:-1;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+  .workspace-browse-page .catalog-sidebar h2,.workspace-browse-page .workspace-categories,
+  .workspace-browse-page #catalog-repo-line h2,#workspace-connection{display:none}
+  .workspace-browse-page #browse-category{
+    display:block;flex:1 1 13rem;min-width:0;width:100%;min-height:48px;padding:9px 12px;font:inherit;color:var(--ink)
+  }
+  .workspace-browse-page #catalog-repo-line{display:flex;flex-wrap:wrap;gap:8px 16px;padding:0;margin:0;border:0}
+  .workspace-browse-page #catalog-connect,#browse-repo-guide{font-size:var(--type-label)}
+}
+@media(max-width:720px){
+  .workspace-browse-page .workspace-intro-row{align-items:start;flex-direction:column;gap:0;padding-bottom:22px}
+  .workspace-browse-page .workspace-intro-row .page-intro{padding-bottom:16px}
+  .workspace-browse-page #workspace-columns{padding-block:20px 32px}
+  .workspace-browse-page #workspace-catalog #workspace-catalog-title{font-size:var(--type-card);gap:8px}
+  .workspace-browse-page #workspace-catalog #workspace-catalog-count{font-size:var(--type-label)}
+  .workspace-browse-page .workspace-items{gap:10px}
+  #catalog-handoff{flex-wrap:wrap}
 }

@@ -1,7 +1,14 @@
+let foundationDraft=null;
 function mountBase(connectRepository){
 'use strict';
 const C=BuilderCore,S=BuilderScopes,$=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let s={...S.baseState(project.base || {}),enableBuiltIns:true},advancedOpen=false;
+const base=S.baseState(project.base||{});
+let s={...base,...foundationDraft,source:base.source,catalog:base.catalog,enableBuiltIns:true},advancedOpen=false;
+function markChanged(){
+ foundationConfirmed=false;
+ foundationDraft=s;
+ $('cart-foundation').textContent='Changes pending';
+}
 // Repository source is controlled exclusively by the validated connection dialog.
 function helpLink(url,label){return `<a href="${url}" target="_blank" rel="noopener">${label} →</a>`;}
 const helpControl=FoundationHelp.control;
@@ -22,9 +29,9 @@ function render(){
  `<div class="base-awake"><label class="inlinecheck" for="base-preventSleep"><input id="base-preventSleep" type="checkbox" data-key="preventSleep" ${s.preventSleep?'checked':''}>Keep the device awake</label>${helpControl('Keep the device awake','preventSleep','Prevents automatic idle sleep during the Windows acquisition and installation phases of OSDStage. The display can still turn off. No power-plan settings are changed. Keep AC power connected.<br>'+helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#automatic-sleep-prevention','View sleep prevention'))}</div>`+
  '</div></details>';
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;if(!advancedOpen)FoundationHelp.close();});
- $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{foundationConfirmed=false;$('cart-foundation').textContent='Changes pending';s[el.dataset.key]=el.type==='checkbox'?el.checked:el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else output();};});
+ $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{markChanged();s[el.dataset.key]=el.type==='checkbox'?el.checked:el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else output();};});
  FoundationHelp.mount($('base-form'));
- $('base-version-choice')?.addEventListener('change',e=>{foundationConfirmed=false;$('cart-foundation').textContent='Changes pending';s.moduleVersion=e.target.value==='current'?'current':'1.0.0';render();$(s.moduleVersion==='current'?'base-version-choice':'base-moduleVersion')?.focus();});
+ $('base-version-choice')?.addEventListener('change',e=>{markChanged();s.moduleVersion=e.target.value==='current'?'current':'1.0.0';render();$(s.moduleVersion==='current'?'base-version-choice':'base-moduleVersion')?.focus();});
  output();
 }
 
@@ -36,6 +43,7 @@ function output(){
  next.onclick=()=>{
    if(S.validateBase(s).length)return;
    foundationConfirmed=true;
+   foundationDraft=null;
    commit('base',s);
    location.hash=link('repository');
  };
