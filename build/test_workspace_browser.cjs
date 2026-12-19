@@ -266,6 +266,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await upcoming.locator('strong').first().textContent(),'OSDStage 1.1.0');
     assert.equal(await upcoming.locator('.release-kind').textContent(),'In development');
     assert.equal(await upcoming.locator('a[href*="/releases/tag/"]').count(),0);
+    assert.equal(await upcoming.getByRole('link',{name:'Full draft on GitHub',includeHidden:true}).getAttribute('href'),docsBase+'CHANGELOG.md#110-unreleased');
     await releaseSearch.fill('1.1.0');
     assert.equal(await releaseCards.locator('summary:visible').count(),0);
     assert(await upcoming.locator('.release-body').isVisible());
@@ -287,7 +288,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await entry.locator('.release-powershell .ps-param').count(),1);
     assert.equal(await entry.locator('.release-body pre:not(.release-powershell) .code-line').count(),0);
     assert.equal(await entry.locator('.release-card a[href^="javascript:"]').count(),0);
-    assert.equal(await entry.locator('.release-card').first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.0.0/docs/README.md');
+    assert.equal(await releaseCards.first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.0.0/docs/README.md');
     assert.equal(await releaseCards.first().getAttribute('open'),'');
     assert.equal(await releaseCards.last().getAttribute('open'),null);
     assert.equal(await releaseCards.first().locator('a[href="https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0"]').count(),1);
