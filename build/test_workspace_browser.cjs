@@ -39,6 +39,12 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await p.locator('.site-nav a[href$="#/browse"]').count(),0,p.url());
       const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Catalog',exact:true});
       assert(await catalogLink.isVisible(),p.url()+' has a Catalog footer link');
+      const release=await p.locator('.documentation-version small').textContent();
+      const version=release.match(/v([\d.]+)$/)[1];
+      const badge=p.locator('.site-footer .footer-version');
+      assert.equal(await badge.textContent(),'Stable v'+version);
+      assert.equal(await badge.locator('.link-indicator-external').count(),1);
+      assert.equal(await badge.getAttribute('href'),'https://www.powershellgallery.com/packages/OSDStage/'+version);
       assert.match(await catalogLink.evaluate(a=>a.pathname+a.hash),/^\/workspace-preview\/(?:index\.html)?#\/browse$/,p.url());
     };
     await checkSiteLinks(entry);
@@ -75,7 +81,8 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.isVisible(),false);
     await entry.locator('.share-button').click();
     // Verify wide and narrow layouts, including dark mode.
-    for(const viewport of [{width:1366,height:900},{width:1100,height:850},{width:851,height:850},{width:390,height:844}]){
+    let gapAt1100;
+    for(const viewport of [{width:1366,height:900},{width:1100,height:850},{width:1099,height:850},{width:851,height:850},{width:390,height:844}]){
       await entry.setViewportSize(viewport);
       if(viewport.width<=850) await entry.getByRole('button',{name:'Open menu'}).click();
       const utilityBounds=await utilities.evaluate(n=>({width:n.getBoundingClientRect().width,items:Array.from(n.querySelectorAll(':scope > .header-icon'),el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};}),navRight:n.parentElement.querySelector('.site-nav').getBoundingClientRect().right}));
@@ -87,6 +94,12 @@ const server=http.createServer(async(req,res)=>{
         assert(Math.abs(bar.height-78)<1,'Compact desktop header retains its 78px navigation height');
         const centers=await entry.locator('.nav-wrap > .brand, .nav-wrap .site-nav, .nav-wrap .header-actions').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return r.y+r.height/2;}));
         assert(centers.length===3&&Math.max(...centers)-Math.min(...centers)<1,'Brand, navigation and utilities remain vertically aligned');
+        const [left,middle,right]=await navigation.locator('.nav-label').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
+        const gap=middle.left-left.right;
+        assert(Math.abs(gap-(right.left-middle.right))<1,'Equal gaps between the three menu labels');
+        assert(Math.abs((left.left+right.right)/2-(bar.x+bar.width/2))<4,'Menu text is centered independently of the trailing chevron');
+        if(viewport.width===1100)gapAt1100=gap;
+        if(viewport.width===1099)assert(Math.abs(gap-gapAt1100)<1,'No jump at the narrow desktop breakpoint');
       }
       await docsToggle.click();
       // Compare the actual rendered text boxes, not only the surrounding controls.
@@ -546,6 +559,9 @@ const server=http.createServer(async(req,res)=>{
       await Promise.all([themePage,guides].map(async p=>{
         await p.emulateMedia({colorScheme:scheme});
         await p.locator('[data-theme-mode="'+preference+'"]').evaluate(el=>el.click());
+        const footer=p.locator('.site-footer');
+        assert.equal(await footer.locator('[aria-pressed="true"]').getAttribute('data-theme-mode'),preference);
+        assert(await footer.evaluate(el=>getComputedStyle(el.querySelector('.footer-brand p')).color===getComputedStyle(el).color),'Footer description uses footer contrast in every theme');
       }));
       const expected=await background(guides),actual=await background(themePage);
       const effective=preference==='system'?scheme:preference;
@@ -568,6 +584,10 @@ const server=http.createServer(async(req,res)=>{
       const fieldColor=await themePage.locator('#base-moduleSource').evaluate(el=>getComputedStyle(el).backgroundColor);
       assert.equal(fieldColor,effective==='dark'?'rgb(16, 27, 32)':'rgb(255, 255, 255)','Form controls retain a solid theme surface');
     }
+    const builderRoute=themePage.url();
+    await themePage.getByRole('button',{name:'Back to top',exact:true}).click();
+    assert.equal(themePage.url(),builderRoute);
+    assert(await themePage.evaluate(()=>scrollY===0&&document.activeElement.matches('.nav-wrap > .brand')),'Back to top restores focus without changing Builder route');
     await themePage.close();
     await guides.close();
     // All public content shells use the homepage's exact horizontal geometry.
@@ -607,10 +627,13 @@ const server=http.createServer(async(req,res)=>{
       const footerLayout=await reference.locator('.site-footer').evaluate(footer=>{
         const main=footer.querySelector('.footer-main'),columns=Array.from(main.querySelectorAll('nav')),brand=main.querySelector('.footer-brand');
         const b=brand.getBoundingClientRect(),r=columns.map(n=>n.getBoundingClientRect());
+        const center=n=>{const box=n.getBoundingClientRect();return box.top+box.height/2;};
+        const aligned=columns.every(n=>Math.abs(center(brand.querySelector('.brand'))-center(n.querySelector('.footer-heading')))<1);
         const links=Array.from(main.querySelectorAll('nav a'));
-        return {links:links.length,columnsAligned:Math.abs(r[0].top-r[1].top)<1.5,columnsDistinct:r[0].right<=r[1].left+1,brandStacked:b.bottom<=r[0].top+1,fit:main.scrollWidth<=main.clientWidth+1&&links.every(n=>n.scrollWidth<=n.clientWidth+1),externalIndicators:main.querySelectorAll('.link-indicator-external').length};
+        return {links:links.length,aligned,columnsAligned:Math.abs(r[0].top-r[1].top)<1.5,columnsDistinct:r[0].right<=r[1].left+1,brandStacked:b.bottom<=r[0].top+1,fit:main.scrollWidth<=main.clientWidth+1&&links.every(n=>n.scrollWidth<=n.clientWidth+1),externalIndicators:main.querySelectorAll('nav .link-indicator-external').length};
       });
       assert(footerLayout.links===11&&footerLayout.columnsAligned&&footerLayout.columnsDistinct&&footerLayout.fit&&footerLayout.externalIndicators===4,'Footer preserves every link in balanced columns: '+JSON.stringify(footerLayout));
+      if(width>850) assert(footerLayout.aligned,'Footer wordmark and both column headings share a centerline');
       if(width<=850) assert(footerLayout.brandStacked,'Mobile and tablet footer show the brand above both navigation groups');
       for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','workspace-preview/']){
         await compare.goto(baseAddress+path);

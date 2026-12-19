@@ -341,8 +341,8 @@ if (siteFooter) {
     <div class="footer-main">
       <div class="footer-brand">
         <a class="brand" href="${pathPrefix}index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a>
-        <p>Your choices. Ready before OOBE.</p>
-        <span class="footer-license">Open source · MIT licensed</span>
+        <p>An open-source PowerShell module for staging apps, updates and settings after Windows is applied and before OOBE.</p>
+        ${stableVersion ? `<a class="footer-version" href="https://www.powershellgallery.com/packages/OSDStage/${stableVersion}" aria-label="OSDStage stable v${stableVersion} on PowerShell Gallery">Stable v${stableVersion}</a>` : ''}
       </div>
       <nav class="footer-column" aria-label="Resources">
         <span class="footer-heading">Resources</span>
@@ -355,7 +355,7 @@ if (siteFooter) {
       </nav>
       <nav class="footer-column footer-project" aria-label="Project">
         <span class="footer-heading">Project</span>
-        <a class="footer-primary-link" href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a>
+        <a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a>
         <a href="${pathPrefix}release-notes.html">Release notes</a>
         <a href="https://github.com/roryvossepoel/OSDStage">GitHub</a>
         <a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a>
@@ -363,15 +363,22 @@ if (siteFooter) {
       </nav>
     </div>
     <div class="footer-utility">
-      <span class="footer-copyright">© 2026 OSDStage · <a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE">MIT</a></span>
+      <span class="footer-copyright">© 2026 OSDStage · <a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE" aria-label="MIT license">MIT</a></span>
       <div class="footer-theme" role="group" aria-label="Appearance">
         <div class="footer-theme-options">
-          <button type="button" data-theme-mode="system">System</button>
-          <button type="button" data-theme-mode="light">Light</button>
-          <button type="button" data-theme-mode="dark">Dark</button>
+          <button type="button" data-theme-mode="system"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8"/></svg>System</button>
+          <button type="button" data-theme-mode="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button>
+          <button type="button" data-theme-mode="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>Dark</button>
         </div>
       </div>
+      <button type="button" class="footer-top">Back to top<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
     </div>`;
+
+  // Keep the Builder route intact and return keyboard users to the header.
+  siteFooter.querySelector('.footer-top').addEventListener('click', () => {
+    siteHeader?.querySelector('.brand')?.focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:'instant'});
+  });
 
   const syncFooterTheme = () => {
     siteFooter.querySelectorAll('[data-theme-mode]').forEach(button => {
@@ -438,7 +445,7 @@ function addLinkIndicator(link) {
   indicator.innerHTML = iconSvg(type);
   link.append(indicator);
 }
-document.querySelectorAll('.text-link, .home-gallery, .home-install-links a, .footer-column a, .report-preview-link, .capability > a, .catalog-summary-actions a, .catalog-help a, #repoLink').forEach(addLinkIndicator);
+document.querySelectorAll('.text-link, .home-gallery, .home-install-links a, .footer-column a, .footer-version, .report-preview-link, .capability > a, .catalog-summary-actions a, .catalog-help a, #repoLink').forEach(addLinkIndicator);
 
 // Small dependency-free PowerShell highlighter for the site's short examples.
 function powerShellTokens(source) {
