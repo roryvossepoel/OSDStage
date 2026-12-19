@@ -591,86 +591,6 @@ html[data-theme="dark"] .site-footer .footer-theme-options{background:#142328}
   }
 }
 
-
-/* Highlight the expanded guide. */
-.guide-list details[open]{
-  margin:8px 0;
-  padding:0 16px 16px;
-  border:0;
-  border-radius:12px;
-  background:#f7faf8;
-  box-shadow:inset 0 0 0 1px #dbe7e1;
-}
-.guide-list details[open]>summary{
-  margin-bottom:10px;
-  padding-top:16px;
-  padding-bottom:4px;
-}
-.guide-list details[open] .guide-body{
-  padding-left:0;
-  padding-right:0;
-  padding-bottom:0;
-}
-html[data-theme="dark"] .guide-list details[open]{
-  background:#ffffff05;
-  box-shadow:inset 0 0 0 1px #31564b;
-}
-@media(prefers-color-scheme:dark){
-  html:not([data-theme]) .guide-list details[open]{
-    background:#ffffff05;
-    box-shadow:inset 0 0 0 1px #31564b;
-  }
-}
-@media(max-width:600px){
-  .guide-list details[open]{
-    padding-left:14px;
-    padding-right:14px;
-  }
-}
-
-
-/* Keep guide content anchored when opening: reserve the same gutter in both states. */
-.guide-list .guide{
-  margin:8px 0;
-  padding:0 16px 16px;
-  border:0;
-  border-radius:12px;
-  background:transparent;
-  box-shadow:none;
-}
-.guide-list .guide>summary{
-  margin:0;
-  padding:16px 0 4px;
-}
-.guide-list .guide .guide-body{
-  padding:4px 0 0;
-}
-.guide-list .guide[open]{
-  background:#f7faf8;
-  box-shadow:inset 0 0 0 1px #dbe7e1;
-}
-.guide-list .guide .plus{
-  padding-right:0;
-  transform-origin:center;
-}
-html[data-theme="dark"] .guide-list .guide[open]{
-  background:#ffffff05;
-  box-shadow:inset 0 0 0 1px #31564b;
-}
-@media(prefers-color-scheme:dark){
-  html:not([data-theme]) .guide-list .guide[open]{
-    background:#ffffff05;
-    box-shadow:inset 0 0 0 1px #31564b;
-  }
-}
-@media(max-width:600px){
-  .guide-list .guide{
-    padding-left:14px;
-    padding-right:14px;
-  }
-}
-
-
 /* Catalog-specific action links use the shared semantic indicators too. */
 .catalog-summary-actions a,
 .catalog-help a,
@@ -693,12 +613,6 @@ html[data-theme="dark"] .guide-list .guide[open]{
   text-decoration:none;
 }
 .home-gallery:hover{text-decoration:none}
-
-/* Shared documentation wayfinding, aligned with the Builder cards. */
-.documentation-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:0 0 26px}
-.documentation-links a{display:flex;flex-direction:column;gap:6px;padding:18px;border:1px solid var(--edge);border-radius:12px;color:var(--ink);background:var(--paper)}
-.documentation-links a:hover{border-color:var(--accent);text-decoration:none}
-.documentation-links span{font-size:.9rem;line-height:1.5;color:var(--soft)}
 
 /* Global navigation: a slightly stronger, continuous surface. */
 :root{
@@ -1018,68 +932,24 @@ html[data-theme="dark"] :is(.docs-surface,.release-page){
 .quickstart-details summary{font-size:1rem;min-height:44px;color:var(--doc-ink);padding:10px 0;overflow-wrap:anywhere}
 .quickstart-more{padding:30px 0 4px;margin-top:18px}
 .quickstart-more .quickstart-related{font-size:1rem;margin-top:20px}
-.docs-surface .documentation-links{
-  grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:32px
-}
-.docs-surface .documentation-links a{
-  color:var(--doc-ink);background:var(--doc-card);border:1px solid var(--doc-border);
-  padding:20px 22px;gap:5px;border-radius:14px;min-height:104px;overflow-wrap:anywhere
-}
-.docs-surface .documentation-links a:hover{border-color:var(--doc-accent)}
-.docs-surface .documentation-links strong{font-size:1.125rem;color:var(--doc-ink);line-height:1.4}
-.docs-surface .documentation-links span{font-size:1rem;color:var(--doc-muted)}
-.docs-topics{
-  display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin:10px 0 28px
-}
-.docs-topics a{
-  display:inline-flex;align-items:center;min-height:44px;padding:8px 15px;border-radius:9px;
-  background:var(--doc-panel);font-size:1rem;font-weight:650;line-height:1.4
-}
-.docs-surface .guide-list,.docs-surface .faq-list{border:0;margin:0}
-.docs-surface .docs-group{margin:28px 0 36px}
-.docs-surface .docs-group h2{margin-bottom:14px;scroll-margin-top:96px}
-.docs-surface .guide-list .guide{
-  border:1px solid var(--doc-border);border-radius:14px;background:var(--doc-card);
-  margin:10px 0;padding:0 22px;box-shadow:none;scroll-margin-top:96px;min-width:0
-}
-.docs-surface .guide-list .guide[open]{
-  background:var(--doc-panel);border-color:var(--doc-border);box-shadow:none;padding:0 22px 18px
-}
-.docs-surface .guide-list .guide>summary{
-  padding:18px 0;margin:0;min-height:58px;font-size:1.125rem;color:var(--doc-ink);
-  overflow-wrap:anywhere;line-height:1.45
-}
-.docs-surface .guide-list .guide>summary strong{font-size:1.125rem;color:var(--doc-ink);line-height:1.4}
-.docs-surface .guide-list .guide>summary small{font-size:1rem;line-height:1.5;color:var(--doc-muted);margin-top:5px}
-.docs-surface .guide-list .guide .plus{font-size:1.6rem;color:var(--doc-accent);flex-shrink:0}
 .docs-surface .guide-list .guide .guide-body{padding:2px 0 0;min-width:0}
 .docs-surface .reference-note{margin-top:16px}
 @media(max-width:850px){
   .quickstart-context,.quickstart-next,.quickstart-report{grid-template-columns:1fr;padding:24px;gap:20px}
-  .docs-surface .documentation-links{grid-template-columns:repeat(2,minmax(0,1fr))}
   .docs-surface .instruction{padding:24px;gap:16px}
 }
 @media(max-width:560px){
-  .docs-surface .documentation-links,.quickstart-results{grid-template-columns:1fr}
+  .quickstart-results{grid-template-columns:1fr}
   .docs-surface .instruction{grid-template-columns:1fr;padding:20px}
   .docs-surface .instruction .step-number{width:44px;height:44px}
   .quickstart-context,.quickstart-next,.quickstart-report{padding:18px;gap:18px}
   .quickstart-context-aside,.quickstart-next-aside,.quickstart-report-access{padding:16px}
-  .docs-surface .guide-list .guide,
-  .docs-surface .guide-list .guide[open]{padding-inline:16px}
-  .docs-surface .guide-list .guide>summary{gap:12px}
   .docs-surface .code-block pre{font-size:.9375rem;padding:15px}
   .docs-surface .code-heading{padding-inline:12px}
 }
 /* Keep documentation and the Builder landing introduction in lockstep. */
 :is(.docs-surface,.workspace-preview-page) .page-intro .eyebrow{font-size:.875rem;color:var(--accent)}
 :is(.docs-surface,.workspace-preview-page) .page-intro .lead{font-size:1.125rem;line-height:1.65}
-html[data-theme="dark"] .docs-surface .guide-list .guide[open]{background:var(--doc-panel);box-shadow:none}
-@media(prefers-color-scheme:dark){
-  html:not([data-theme]) .docs-surface .guide-list .guide[open]{background:var(--doc-panel);box-shadow:none}
-}
-
-
 
 /* Quick start documentation: anchored steps, one reading column, compact examples. */
 .quickstart-page{
@@ -1231,26 +1101,26 @@ html[data-theme="dark"] .quickstart-page{
   .quickstart-page .code-line-source{padding:0 8px}
 }
 
-/* FAQ: searchable, native disclosure rows with a consistent right-hand chevron. */
-.faq-search-label{display:block;color:var(--doc-ink);font-size:.875rem;font-weight:650;margin-bottom:8px}
-.faq-search-field{display:flex;align-items:center;gap:12px;padding:0 12px;border:1px solid var(--doc-border);border-radius:9px;background:var(--doc-card);color:var(--doc-muted)}
-.faq-search-field:focus-within{border-color:var(--doc-accent);outline:2px solid var(--doc-accent);outline-offset:2px}
-.faq-search-field>svg{width:20px;height:20px;flex-shrink:0}
-.faq-search-field input{width:100%;min-width:0;min-height:48px;color:var(--doc-ink);background:none;border:0;padding:10px 0;font-size:1rem;outline:none}
-.faq-search-field input:focus-visible{outline:none}
-.faq-search-field input::placeholder{color:var(--doc-muted);opacity:1}
-.faq-search-field input::-webkit-search-cancel-button{appearance:none}
-.faq-search-clear{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;background:none;color:var(--doc-muted);border:0;border-radius:6px;padding:0}
-.faq-search-clear:hover{background:var(--doc-panel);color:var(--doc-accent)}
-.faq-search-clear svg{width:18px;height:18px}
-.faq-search-status{font-size:.875rem;color:var(--doc-muted);margin:8px 0 0}
-.faq-search-status:empty{display:none}
-.faq-page .faq-list summary::-webkit-details-marker{display:none}
-.faq-page .faq-list summary::after{content:"";width:8px;height:8px;flex:0 0 8px;border-right:1.75px solid var(--doc-accent);border-bottom:1.75px solid var(--doc-accent);transform:rotate(45deg);margin:0 4px 4px 0}
-.faq-page .faq-list details[open]>summary::after{transform:rotate(225deg);margin-bottom:0}
-.faq-empty{padding:36px 0;text-align:center;color:var(--doc-ink)}
-.faq-empty h2{font-size:1.25rem}
-.faq-empty p{margin:10px 0;color:var(--doc-muted)}
+/* Search and disclosure controls for Documentation and FAQ. */
+.docs-search-label{display:block;color:var(--doc-ink);font-size:.875rem;font-weight:650;margin-bottom:8px}
+.docs-search-field{display:flex;align-items:center;gap:12px;padding:0 12px;border:1px solid var(--doc-border);border-radius:12px;background:var(--doc-card);color:var(--doc-muted)}
+.docs-search-field:focus-within{border-color:var(--doc-accent);outline:2px solid var(--doc-accent);outline-offset:2px}
+.docs-search-field>svg{width:20px;height:20px;flex-shrink:0}
+.docs-search-field input{width:100%;min-width:0;min-height:48px;color:var(--doc-ink);background:none;border:0;padding:10px 0;font-size:1rem;outline:none}
+.docs-search-field input:focus-visible{outline:none}
+.docs-search-field input::placeholder{color:var(--doc-muted);opacity:1}
+.docs-search-field input::-webkit-search-cancel-button{appearance:none}
+.docs-search-clear{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;background:none;color:var(--doc-muted);border:0;border-radius:6px;padding:0}
+.docs-search-clear:hover{background:var(--doc-panel);color:var(--doc-accent)}
+.docs-search-clear svg{width:18px;height:18px}
+.docs-search-status{font-size:.875rem;color:var(--doc-muted);margin:8px 0 0}
+.docs-search-status:empty{display:none}
+.docs-list summary::-webkit-details-marker{display:none}
+.docs-list summary::after{content:"";width:8px;height:8px;flex:0 0 8px;border-right:1.75px solid var(--doc-accent);border-bottom:1.75px solid var(--doc-accent);transform:rotate(45deg);margin:0 4px 4px 0}
+.docs-list details[open]>summary::after{transform:rotate(225deg);margin-bottom:0}
+.docs-empty{padding:36px 0;text-align:center;color:var(--doc-ink)}
+.docs-empty h2{font-size:1.25rem}
+.docs-empty p{margin:10px 0;color:var(--doc-muted)}
 @media(max-width:600px){
   .release-card{padding:18px}
   .release-card-header{gap:10px}
@@ -1276,16 +1146,6 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 :is(.guides-page,.faq-page) .docs-group h2{font-size:var(--type-section);line-height:1.3}
 :is(.guides-page,.faq-page) main .docs-topics a{font-size:.9375rem}
 :is(.guides-page,.faq-page) main .docs-topics a:is(:hover,:focus-visible,:active){text-decoration:none}
-.guides-page .documentation-links{gap:14px;margin-bottom:28px}
-.guides-page .documentation-links a{min-height:84px;padding:15px 20px;gap:4px;border-radius:10px}
-.guides-page .documentation-links a:hover{text-decoration:none}
-.guides-page .documentation-links strong{font-size:1rem}
-.guides-page .documentation-links span{font-size:.9375rem}
-.guides-page .guide-list .guide{border-radius:10px}
-.guides-page .guide-list .guide>summary{padding:14px 0;min-height:68px;font-size:1rem}
-.guides-page .guide-list .guide>summary strong{font-size:1rem}
-.guides-page .guide-list .guide>summary small{font-size:.9375rem;margin-top:3px}
-.guides-page .guide-list .guide .plus{font-size:1.25rem}
 .guides-page .guide-body p,.guides-page .guide-body li,.faq-page .faq-list details>p{font-size:1rem}
 .guides-page .guide-body .where{font-size:.8125rem}
 .guides-page .code-block{border-radius:9px}
@@ -1293,7 +1153,6 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 .guides-page .code-block pre,.faq-page .code-block pre{font-size:var(--type-compact);padding:14px 16px;line-height:1.65}
 @media(max-width:600px){
   :is(.guides-page,.faq-page,.workspace-landing-page,.workspace-deployment-page) main .page-intro{padding:30px 0 24px}
-  .guides-page .documentation-links a{padding:14px 16px;min-height:76px}
 }
 
 /* Calm quick start: three commands-first steps, then normal deployment and results. */
@@ -1328,117 +1187,133 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 :is(.guides-page,.faq-page) main .docs-group details>summary{line-height:1.5}
 .docs-surface :is(.quickstart-content,.guide-body,.faq-list) p code{overflow-wrap:anywhere}
 .report-page main .report-page-hero .eyebrow{font-size:var(--type-label)}
-/* A narrow viewport should still show the full plan-only command. */
-.faq-page .code-block pre:has(.numbered-code){padding-inline:0}
-.faq-page .code-block .numbered-code{min-width:0}
-.faq-page .code-line-source{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+/* Wrap examples at the edge of a card without changing the copied source. */
+.docs-list .code-block pre:has(.numbered-code){padding-inline:0}
+.docs-list .code-block .numbered-code{min-width:0}
+.docs-list .code-line-source{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
 .faq-page .code-line-source .ps-param{white-space:nowrap}
 
-/* The FAQ shares its type scale and left-hand index with Get started. */
-.faq-intro{
+/* Documentation and FAQ share a topic index and a single reading column. */
+.docs-intro{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(20rem,36%);
   align-items:center;gap:clamp(28px,4vw,64px)
 }
-.faq-search{min-width:0;position:relative}
-.faq-search-status{position:absolute;top:100%;left:0}
-.faq-layout{
+.docs-search{min-width:0;position:relative}
+.docs-search-status{position:absolute;top:100%;left:0}
+.docs-layout{
   display:grid;grid-template-columns:clamp(20rem,25%,22rem) minmax(0,1fr);
   gap:clamp(32px,4vw,64px);align-items:start;
   padding-top:30px;border-top:1px solid var(--doc-border)
 }
-.faq-page .docs-topics{
-  display:grid;position:sticky;top:24px;min-width:0;gap:4px;
-  margin:0;padding:0 0 8px;align-items:stretch
-}
-.faq-page .docs-topics h2{
+.docs-sidebar{position:sticky;top:24px;min-width:0}
+.docs-topics{display:grid;min-width:0;gap:4px;padding-bottom:8px}
+.docs-sidebar h2{
   display:flex;align-items:center;min-height:44px;margin:0 12px 8px;
   font-size:1.125rem;line-height:1.4;letter-spacing:-.02em;color:var(--doc-ink)
 }
-.faq-page main .docs-topics a{
+.docs-surface main .docs-topics a{
   display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;
-  padding:12px;border-radius:8px;min-height:48px;color:var(--doc-muted);
+  padding:12px;border-radius:12px;min-height:48px;color:var(--doc-muted);
   font-weight:550;line-height:1.4;background:none;overflow-wrap:anywhere
 }
-.faq-page .docs-topics svg{
+.docs-surface .docs-topics svg{
   width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;
   stroke-linecap:round;stroke-linejoin:round
 }
-.faq-page main .docs-topics a:is(:hover,:focus-visible,[aria-current]){
+.docs-surface main .docs-topics a:is(:hover,:focus-visible,[aria-current]){
   color:var(--doc-accent);background:var(--doc-panel)
 }
-.faq-page main .docs-topics a[aria-current]{font-weight:650}
-.faq-topic-count{
+.docs-surface main .docs-topics a[aria-current]{font-weight:650}
+.docs-topic-count{
   min-width:1.65rem;line-height:1.6;text-align:center;border-radius:6px;
   font-size:var(--type-label);font-weight:600;font-variant-numeric:tabular-nums;background:var(--wash)
 }
-.faq-page [aria-current] .faq-topic-count{background:var(--doc-card)}
-.faq-page .faq-list{min-width:0}
-.faq-page .docs-topics[hidden] + .faq-list{grid-column:1/-1}
-.faq-page .faq-list .docs-group{min-width:0;margin:0 0 38px}
-.faq-page .faq-list .docs-group:last-of-type{margin-bottom:0}
-.faq-group-heading{
-  display:flex;justify-content:space-between;align-items:center;gap:4px 16px;
-  min-height:44px;padding-bottom:10px;border-bottom:1px solid var(--doc-border)
+.docs-surface [aria-current] .docs-topic-count{background:var(--doc-card)}
+.documentation-links{
+  display:grid;margin-top:18px;padding-top:16px;border-top:1px solid var(--doc-border)
 }
-.faq-page .faq-list .faq-group-heading h2{margin:0;scroll-margin-top:32px}
-.faq-group-toggle{
+.docs-surface .documentation-links a{
+  min-height:44px;padding:8px 12px;line-height:1.4;border-radius:12px;
+  font-size:var(--type-compact);font-weight:550;overflow-wrap:anywhere
+}
+.docs-surface .documentation-links a:is(:hover,:focus-visible){background:var(--doc-panel)}
+.docs-list{min-width:0;margin:0;border:0}
+.docs-sidebar:has(>.docs-topics[hidden]){display:none}
+.docs-list:has(>.docs-empty:not([hidden])){grid-column:1/-1}
+.docs-list .docs-group{min-width:0;margin:0 0 38px}
+.docs-list .docs-group:last-of-type{margin-bottom:0}
+.docs-group-heading{
+  display:flex;justify-content:space-between;align-items:center;gap:4px 16px;
+  min-height:44px;padding-bottom:10px
+}
+.docs-list .docs-group-heading h2{margin:0;scroll-margin-top:32px}
+.docs-group-toggle{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
   flex:none;padding:8px 12px;border:0;border-radius:7px;cursor:pointer;background:none;
   color:var(--doc-accent);font:inherit;font-size:var(--type-label);font-weight:600
 }
-.faq-group-toggle:hover,.faq-group-toggle:focus-visible{background:var(--doc-panel)}
-.faq-group-toggle::after{
+.docs-group-toggle:hover,.docs-group-toggle:focus-visible{background:var(--doc-panel)}
+.docs-group-toggle::after{
   content:"";width:13px;height:13px;background:currentColor;
   clip-path:polygon(0 43%,43% 43%,43% 0,57% 0,57% 43%,100% 43%,100% 57%,57% 57%,57% 100%,43% 100%,43% 57%,0 57%)
 }
-.faq-group-toggle[data-expanded]::after{clip-path:inset(43% 0)}
-.faq-page .faq-list .docs-group > details{
-  margin:0;padding:0 14px;border:0;border-bottom:1px solid var(--doc-border);
-  border-radius:0;background:transparent;scroll-margin-top:32px
+.docs-group-toggle[data-expanded]::after{clip-path:inset(43% 0)}
+.docs-list .docs-group > details{
+  margin:0 0 10px;padding:0 18px;border:1px solid var(--doc-border);
+  border-radius:12px;background:var(--doc-card);scroll-margin-top:32px
 }
-.faq-page .faq-list .docs-group > details[open]{
-  padding-bottom:18px;background:var(--doc-panel);box-shadow:none
+.docs-list .docs-group > details[open]{
+  padding-bottom:18px;background:var(--doc-panel)
 }
-.faq-page .faq-list .docs-group > details > summary{
+.docs-list .docs-group > details > summary{
   display:flex;justify-content:space-between;align-items:center;gap:16px;list-style:none;
   font-size:var(--type-body);line-height:1.5;font-weight:600;min-height:56px;padding:14px 0;margin:0;
   color:var(--doc-ink);overflow-wrap:anywhere
 }
-.faq-page .faq-list .docs-group > details[open] > summary,
-.faq-page .faq-list .docs-group > details > summary:hover{color:var(--doc-accent)}
-.faq-page .faq-list .docs-group > details > p{max-width:84ch;line-height:1.68;margin:0 0 10px}
-.faq-page .faq-list .docs-group > details > p:last-child{margin-bottom:0}
-.faq-page .faq-list details > .code-block{max-width:84ch;margin:14px 0}
+.docs-list .docs-group > details[open] > summary,
+.docs-list .docs-group > details > summary:hover{color:var(--doc-accent)}
+.docs-list .docs-group > details > p{max-width:84ch;line-height:1.68;margin:0 0 10px}
+.docs-list .docs-group > details > p:last-child{margin-bottom:0}
+.docs-list details > .code-block{max-width:84ch;margin:14px 0}
+.docs-list .guide summary strong{font-size:var(--type-body);color:inherit}
+.docs-list .guide summary small{font-size:var(--type-compact);line-height:1.5;color:var(--doc-muted);margin-top:3px}
+@media(max-height:700px){
+  .guides-page .docs-sidebar{position:static}
+}
 @media(max-height:460px){
-  .faq-page .docs-topics{position:static}
+  .docs-sidebar{position:static}
 }
 @media(max-width:62rem){
-  .faq-intro,.faq-layout{grid-template-columns:minmax(0,1fr);gap:0}
-  .faq-search{margin-bottom:24px}
-  .faq-search-status{position:static}
-  .faq-layout{padding-top:22px}
-  .faq-page .docs-topics{
-    position:static;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  .docs-intro,.docs-layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .docs-search{margin-bottom:24px}
+  .docs-search-status{position:static}
+  .docs-layout{padding-top:22px;reading-flow:grid-rows}
+  .docs-sidebar{display:contents}
+  .documentation-links{grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+  .documentation-links h2{grid-column:1/-1}
+  .docs-topics{
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
     padding:0;margin-bottom:26px
   }
-  .faq-page .docs-topics h2{display:none}
-  .faq-page main .docs-topics a{border:1px solid var(--doc-border);padding:10px 12px}
-  .faq-page main .docs-topics a[aria-current]{border-color:var(--doc-accent)}
+  .docs-surface .docs-topics h2{display:none}
+  .docs-surface main .docs-topics a{border:1px solid var(--doc-border);padding:10px 12px}
+  .docs-surface main .docs-topics a[aria-current]{border-color:var(--doc-accent)}
 }
 @media(max-width:37.5rem){
-  .faq-page .faq-intro .page-intro{padding-bottom:18px}
-  .faq-search{margin-bottom:16px}
-  .faq-layout{padding-top:16px}
-  .faq-page .docs-topics{margin-bottom:22px}
-  .faq-page main .docs-topics a{
+  .docs-surface .docs-intro .page-intro{padding-bottom:18px}
+  .docs-search{margin-bottom:16px}
+  .docs-layout{padding-top:16px}
+  .docs-topics{margin-bottom:22px}
+  .documentation-links{grid-template-columns:1fr}
+  .docs-surface main .docs-topics a{
     grid-template-columns:minmax(0,1fr);gap:0;font-size:var(--type-label);
     padding:9px;text-align:center;text-wrap:balance
   }
-  .faq-page .docs-topics :is(svg,.faq-topic-count){display:none}
-  .faq-page .faq-list .docs-group{margin-bottom:26px}
-  .faq-group-heading{gap:10px;padding-bottom:8px}
-  .faq-page .faq-list .faq-group-heading h2{font-size:var(--type-card);overflow-wrap:anywhere}
-  .faq-group-toggle{padding:6px 2px 6px 6px;gap:6px}
-  .faq-page .faq-list .docs-group > details{padding-inline:10px}
-  .faq-page .faq-list .docs-group > details > summary{min-height:52px;padding-block:12px}
+  .docs-surface .docs-topics :is(svg,.docs-topic-count){display:none}
+  .docs-list .docs-group{margin-bottom:26px}
+  .docs-group-heading{gap:10px;padding-bottom:8px}
+  .docs-list .docs-group-heading h2{font-size:var(--type-card);overflow-wrap:anywhere}
+  .docs-group-toggle{padding:6px 2px 6px 6px;gap:6px}
+  .docs-list .docs-group > details{padding-inline:12px}
+  .docs-list .docs-group > details > summary{min-height:52px;padding-block:12px}
 }

@@ -428,8 +428,11 @@ const server=http.createServer(async(req,res)=>{
       return {main:measure('main'),intro:measure('.page-intro'),eyebrow:measure('.page-intro .eyebrow:not([hidden])'),title:measure('.page-intro h1'),lead:measure('.page-intro .lead'),callout:measure('.report-callout'),calloutTitle:measure('.report-callout h2')};
     });
     const [landingStyle,guideStyle]=await Promise.all([pageStyle(page),pageStyle(guides)]);
+    // The title shares the Guides intro row with search. Compare the full row to Builder.
+    assert.equal((await guides.locator('.docs-intro').boundingBox()).width,landingStyle.intro.width,'Guides intro width');
     for(const key of ['main','intro','eyebrow','title','lead','callout','calloutTitle']){
       for(const field of ['x','width','font','size','weight','letterSpacing','lineHeight','padding','color']){
+        if(field==='width'&&['intro','eyebrow','title','lead'].includes(key))continue;
         assert.equal(landingStyle[key][field],guideStyle[key][field],key+' '+field);
       }
     }
@@ -515,11 +518,12 @@ const server=http.createServer(async(req,res)=>{
         }
         // Verify expanded page panels use the content width, not the retired 960px cap.
         const panel=await compare.evaluate(()=>{
-          const el=document.querySelector('.workspace-landing,.guide-list,.faq-layout,.quickstart-layout,.steps,.report-showcase,.catalog-page .toolbar');
+          const el=document.querySelector('.workspace-landing,.docs-layout,.quickstart-layout,.steps,.report-showcase,.catalog-page .toolbar');
           if(!el)return null;
           const b=el.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(document.querySelector('main'));
           return {left:b.left,right:b.right,expectedLeft:m.left+parseFloat(s.paddingLeft),expectedRight:m.right-parseFloat(s.paddingRight)};
         });
+        if(path==='guides.html'||path==='faq.html')assert(panel,path+' must have a documentation layout');
         if(panel)assert(Math.abs(panel.left-panel.expectedLeft)<1&&Math.abs(panel.right-panel.expectedRight)<1,path+' '+width+' panel '+JSON.stringify(panel));
         assert(actual.scrollWidth<=actual.width+1,path+' '+width+' horizontal overflow');
       }
@@ -635,24 +639,36 @@ const server=http.createServer(async(req,res)=>{
         await docsPage.locator('.copy-code').first().click();
         await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,expected);
       }
+      if(docPath==='faq.html'||docPath==='guides.html'){
+        const topics=docsPage.locator('.docs-layout .docs-sidebar .docs-topics');
+        const list=docsPage.locator('.docs-layout .docs-list');
+        const first=list.locator('details').first();
+        assert(await docsPage.locator('.docs-intro .page-intro').isVisible(),docPath+' introduction');
+        assert(await docsPage.locator('.docs-intro .docs-search').isVisible(),docPath+' search');
+        for(const width of [390,1366]){
+          await docsPage.setViewportSize({width,height:900});
+          await docsPage.evaluate(()=>document.fonts.ready);
+          const nav=await topics.boundingBox(),content=await list.boundingBox();
+          if(width===390)assert(nav.y+nav.height<=content.y+1,docPath+' topics sit above the list on phones');
+          else assert(nav.x+nav.width<=content.x+1&&nav.y<content.y+content.height&&content.y<nav.y+nav.height,docPath+' topics sit beside the list on desktop');
+          for(const open of [false,true]){
+            assert.equal(await first.evaluate(el=>el.open),open,docPath+' initial and expanded states');
+            assert.equal(await first.evaluate(el=>getComputedStyle(el).borderRadius),'12px',docPath+' '+width+' rounded corners, open='+open);
+            await first.locator('summary').click();
+          }
+        }
+      }
       if(docPath==='faq.html'){
         const search=docsPage.getByRole('searchbox',{name:'Search FAQ'});
         await search.waitFor();
         const all=await docsPage.locator('.faq-list details').count();
         const first=docsPage.locator('.faq-list details').first();
-        const topics=docsPage.locator('.faq-page .docs-topics');
+        const topics=docsPage.locator('.docs-topics');
         const groups=docsPage.locator('.faq-list .docs-group');
-        for(const width of [390,1366]){
-          await docsPage.setViewportSize({width,height:900});
-          await docsPage.evaluate(()=>document.fonts.ready);
-          const nav=await topics.boundingBox(),list=await docsPage.locator('.faq-list').boundingBox();
-          if(width===390)assert(nav.y+nav.height<=list.y+1,'FAQ topics sit above the questions on phones');
-          else assert(nav.x+nav.width<=list.x+1,'FAQ topics sit left of the questions on desktop');
-        }
         await topics.locator('a').nth(1).click();
-        await docsPage.waitForFunction(()=>document.querySelectorAll('.faq-page .docs-topics a')[1].getAttribute('aria-current')==='location');
+        await docsPage.waitForFunction(()=>document.querySelectorAll('.docs-topics a')[1].getAttribute('aria-current')==='location');
         assert.equal(await topics.locator('a[aria-current="location"]').count(),1);
-        const group=groups.first(),toggle=group.locator('button.faq-group-toggle');
+        const group=groups.first(),toggle=group.locator('button.docs-group-toggle');
         const other=groups.nth(1).locator('details').first();
         await other.locator('summary').click();
         await first.locator('summary').click();
@@ -668,12 +684,12 @@ const server=http.createServer(async(req,res)=>{
         await search.fill('cache');
         const cacheAnswers=await docsPage.locator('.faq-list details:visible').allTextContents();
         assert(cacheAnswers.length>0&&cacheAnswers.every(text=>/cache/i.test(text)),'Prefer matching answers over an entire topic');
-        const totals=await topics.locator('a:visible .faq-topic-count').allTextContents();
+        const totals=await topics.locator('a:visible .docs-topic-count').allTextContents();
         assert.equal(totals.reduce((sum,n)=>sum+Number(n),0),cacheAnswers.length);
         await search.fill('revocation endpoints');
         assert.equal(await docsPage.locator('.faq-list details:visible').count(),1);
         assert.equal(await docsPage.locator('.faq-list details[open]:visible summary').textContent(),'What network access does OSDStage use?');
-        assert.equal(await docsPage.locator('.faq-search-status').textContent(),'1 matching question');
+        assert.equal(await docsPage.locator('.docs-search-status').textContent(),'1 matching question');
         assert.equal(await docsPage.locator('.docs-topics a:visible').count(),1);
         await search.fill('manual recovery');
         const recovery=docsPage.locator('#manual-recovery');
@@ -688,7 +704,7 @@ const server=http.createServer(async(req,res)=>{
         await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,plan);
         await search.fill('doesnotexistabcdef');
         assert.equal(await docsPage.locator('.faq-list details:visible').count(),0);
-        assert(await docsPage.locator('.faq-empty').isVisible());
+        assert(await docsPage.locator('.docs-empty').isVisible());
         await docsPage.getByRole('button',{name:'Clear search'}).click();
         assert.equal(await docsPage.locator('.faq-list details:visible').count(),all);
         assert.equal(await first.getAttribute('open'),'');
@@ -701,8 +717,28 @@ const server=http.createServer(async(req,res)=>{
         await first.locator('summary').click();
       }
       if(docPath==='guides.html'){
+        const search=docsPage.getByRole('searchbox',{name:'Search documentation'}),list=docsPage.locator('.guide-list');
+        assert.equal(await docsPage.locator('.documentation-links a').count(),6);
+        const all=await list.locator('details').count();
+        await search.fill('Add-OSDStageWiFiProfile');
+        assert.equal(await list.locator('details:visible').count(),1);
+        assert(await list.locator('#wifi[open]').isVisible(),'Search includes the Wi-Fi command in guide code');
+        await docsPage.getByRole('button',{name:'Clear search'}).click();
+        assert.equal(await list.locator('details:visible').count(),all);
+        assert.equal(await list.locator('details[open]').count(),0,'Clearing search restores collapsed guides');
+        const group=list.locator('.docs-group').first(),toggle=group.locator('button.docs-group-toggle');
+        await toggle.filter({hasText:'Expand all'}).click();
+        assert.equal(await group.locator('details[open]').count(),await group.locator('details').count());
+        assert.equal(await list.locator('details[open]').count(),await group.locator('details').count(),'Only the selected guide topic expands');
+        await toggle.filter({hasText:'Collapse all'}).click();
+        assert.equal(await list.locator('details[open]').count(),0,'Collapse guides before testing the repository link');
         await docsPage.locator('.documentation-links a[href="#repository"]').click();
         await docsPage.locator('#repository[open]').waitFor({state:'visible',timeout:5000});
+        await search.fill('Add-OSDStageWiFiProfile');
+        assert.equal(await docsPage.locator('.docs-search-status').textContent(),'1 matching guide');
+        await docsPage.locator('.documentation-links a[href="#repository"]').click();
+        assert.equal(await search.inputValue(),'','A direct guide link clears a conflicting search');
+        assert(await list.locator('#repository[open]').isVisible());
       }
       await docsPage.locator('main details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
       for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
@@ -714,12 +750,12 @@ const server=http.createServer(async(req,res)=>{
             const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
             const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
             const bg=e=>{for(let n=e;n;n=n.parentElement){let c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]>=.99)return c}return [255,255,255]};
-            const selectors='.page-intro .eyebrow,.instruction p,.instruction .where,.guide-body p,.guide-body li,.guide-body .where,.guide summary strong,.guide summary small,.faq-list summary,.faq-list details>p,.docs-topics a,.documentation-links strong,.documentation-links span,.quickstart-context li,.quickstart-context-aside p,.quickstart-requirements dt,.quickstart-requirements dd,.quickstart-toc a,.quickstart-resources a,.quickstart-note,.quickstart-section-label>span:first-child,.quickstart-section-label .where,.quickstart-results dt,.quickstart-results dd,.quickstart-results small,.quickstart-report p,.quickstart-next p,.code-heading span,.copy-code,.code-block pre code,.code-block pre code [class^="ps-"]';
+            const selectors='.page-intro .eyebrow,.instruction p,.instruction .where,.guide-body p,.guide-body li,.guide-body .where,.guide summary strong,.guide summary small,.faq-list summary,.faq-list details>p,.docs-topics a,.documentation-links a,.docs-group-toggle,.docs-search-label,.quickstart-context li,.quickstart-context-aside p,.quickstart-requirements dt,.quickstart-requirements dd,.quickstart-toc a,.quickstart-resources a,.quickstart-note,.quickstart-section-label>span:first-child,.quickstart-section-label .where,.quickstart-results dt,.quickstart-results dd,.quickstart-results small,.quickstart-report p,.quickstart-next p,.code-heading span,.copy-code,.code-block pre code,.code-block pre code [class^="ps-"]';
             const nodes=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length);
             const failures=nodes.map(e=>{const a=lum(rgb(getComputedStyle(e).color)),b=lum(bg(e));return {text:e.textContent.trim().slice(0,100),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>x.ratio<4.5);
             const minFont=q=>Math.min(...[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).fontSize)));
-            const targets=[...document.querySelectorAll('main .copy-code,main .docs-topics a,main summary')];
-            const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a')];
+            const targets=[...document.querySelectorAll('main .copy-code,main .docs-topics a,main .documentation-links a,main .docs-group-toggle:not([hidden]),main summary')];
+            const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a,.docs-list .code-block pre')];
             return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),targets:targets.every(e=>e.getBoundingClientRect().height>=44)};
           });
           assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=15.9&&result.code>=(docPath==='get-started.html'?13.9:14.9)&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));

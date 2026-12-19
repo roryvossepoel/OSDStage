@@ -509,22 +509,23 @@ if (quickstartToc) {
 }
 
 
-// Local FAQ search works across questions and the full answer text.
-const faqSearch = document.querySelector('.faq-search');
-if (faqSearch) {
-  const input = faqSearch.querySelector('input');
-  const clear = faqSearch.querySelector('button');
-  const status = faqSearch.querySelector('[role="status"]');
-  const topics = document.querySelector('.faq-page .docs-topics');
-  const empty = document.querySelector('.faq-empty');
-  const groups = [...document.querySelectorAll('.faq-page .faq-list .docs-group')].map(section => {
+// Search the full text of each FAQ or guide, including code examples.
+const docsSearch = document.querySelector('.docs-search');
+if (docsSearch) {
+  const input = docsSearch.querySelector('input');
+  const clear = docsSearch.querySelector('button');
+  const status = docsSearch.querySelector('[role="status"]');
+  const topics = document.querySelector('.docs-sidebar .docs-topics');
+  const itemName = document.body.classList.contains('guides-page') ? 'guide' : 'question';
+  const empty = document.querySelector('.docs-empty');
+  const groups = [...document.querySelectorAll('.docs-list .docs-group')].map(section => {
     const heading = section.querySelector('h2');
     const link = topics.querySelector('a[href="#' + heading.id + '"]');
     const count = document.createElement('span');
-    count.className = 'faq-topic-count';
+    count.className = 'docs-topic-count';
     count.setAttribute('aria-hidden', 'true');
     link.append(count);
-    const toggle = section.querySelector('.faq-group-toggle');
+    const toggle = section.querySelector('.docs-group-toggle');
     const items = [...section.querySelectorAll('details')].map(node => ({
       node,
       text: node.textContent.toLocaleLowerCase(),
@@ -576,10 +577,10 @@ if (faqSearch) {
     group.section.addEventListener('toggle', scheduleTopic, true);
   }
   let searching = false;
-  function filterFaq() {
+  function filterDocs() {
     const terms = input.value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
     const active = terms.length > 0;
-    // Prefer actual answers. Fall back to the topic title for a category-only query.
+    // Prefer actual content. Fall back to the topic title for a category-only query.
     const containsTerms = text => terms.every(term => text.includes(term));
     const topicSearch = active && !groups.some(group => group.items.some(item => containsTerms(item.text)));
     let count = 0;
@@ -606,15 +607,22 @@ if (faqSearch) {
     empty.hidden = count !== 0;
     scheduleTopic();
     clear.hidden = input.value.length === 0;
-    status.textContent = active ? count + (count === 1 ? ' matching question' : ' matching questions') : '';
+    status.textContent = active ? count + ' matching ' + itemName + (count === 1 ? '' : 's') : '';
   }
-  input.addEventListener('input', filterFaq);
-  clear.addEventListener('click', () => { input.value = ''; filterFaq(); input.focus(); });
+  input.addEventListener('input', filterDocs);
+  clear.addEventListener('click', () => { input.value = ''; filterDocs(); input.focus(); });
   input.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && input.value) { event.preventDefault(); input.value = ''; filterFaq(); }
+    if (event.key === 'Escape' && input.value) { event.preventDefault(); input.value = ''; filterDocs(); }
   });
-  faqSearch.hidden = false;
-  filterFaq();
+  // A shortcut to a filtered-out guide must still open its destination.
+  document.querySelectorAll('.documentation-links a[href^="#"]').forEach(link => {
+    link.addEventListener('click', () => {
+      if (searching) { input.value = ''; filterDocs(); }
+      if (link.hash === location.hash) openGuide();
+    });
+  });
+  docsSearch.hidden = false;
+  filterDocs();
 }
 
 // Release notes use published GitHub releases directly, with no second
