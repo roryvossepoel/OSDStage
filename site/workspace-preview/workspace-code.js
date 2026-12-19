@@ -38,6 +38,7 @@ const WorkspaceCode=(()=>{
       const setup=C.deploymentSetup(base).filter(Boolean).map(s=>indent+s);
       section(code,'Prepare PowerShell',setup);
       section(code,'Install and import OSDStage',C.importModule(base).map(s=>indent+s));
+      section(code,'Verify module compatibility',C.moduleCompatibilityChecks(result.requiredParameters).map(s=>indent+s));
       section(code,'Configure OSDStage',[formatCommand({name:'Set-OSDStageConfiguration',params:C.deploymentConfiguration(base,compact)})]);
 
       // Validate every selected repository package once, before ANY staging command.

@@ -1,8 +1,8 @@
-# Initial Start and taskbar pins
+# Start and taskbar pins
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Release availability](release-status.md)
 
-Both commands are opt-in. The module has no default pin list. Configure in WinPE after OSDCloud has applied Windows and **before the first boot** into that image. See [the combined example](../Examples/Stage-OSDStageDesktopTest.ps1).
+In WinPE, choose the apps and their order after applying Windows and **before the first boot**. Omit either command to leave that layout unchanged. See [the combined example](../Examples/Stage-OSDStageDesktopTest.ps1).
 
 ```powershell
 Add-OSDStageStartPins -Pins @(
@@ -17,12 +17,23 @@ Add-OSDStageTaskbarPins -Pins @(
 Test-OSDStageDeployment -RequireOfflineReady -ThrowOnFailure
 ```
 
+## Taskbar mode
+
+In the Builder, select **Taskbar** and choose how to apply the selected pins.
+
+| Mode | What OSDStage configures |
+| --- | --- |
+| **Initial** (default) | Sets the starting layout. Users can remove pins. |
+| **Enforced** | Sets the layout and restores removed pins. |
+
+Existing scripts and projects use **Initial**. For **Enforced**, select at least one app and use the local OSDStage 1.0.1-preview6 module. In PowerShell, add `-Mode Enforced` to the taskbar command above.
+
 ## Configuration contract
 
 - `Add-OSDStageStartPins -Pins` accepts ordered objects with exactly one `desktopAppId`, `packagedAppId` or `desktopAppLink`. IDs identify installed Windows apps, not OSDStage repository packages. Prefer IDs for international deployments. Literal local .lnk paths with supported Windows environment variables are also accepted. No new shortcuts are created.
 - `Add-OSDStageStartPins -JsonPath` accepts an existing exported JSON containing `pinnedList` and optionally `applyOnce: true`. `applyOnce: false`, unknown keys and website secondary tiles are rejected in this first version. The staged data is normalized, so the source file is not needed at execution.
-- `Add-OSDStageTaskbarPins -Pins` uses the same pin objects and order. XML is generated with the Windows namespaces and `PinListPlacement="Replace"`. The supplied list requests replacement of the default app pins. Exact exclusion of every additional pin is not guaranteed: an extra Outlook pin was observed and accepted as a limitation in the physical test. Each actual pin has `PinGeneration="1"` so supported Windows versions remember user unpinning. An empty list uses Microsoft's internal `#leaveempty` sentinel. Start, Search, Widgets and other taskbar controls are not app pins and are not changed.
-- An explicit empty array requests an empty app pin list. Omission means no change.
+- `Add-OSDStageTaskbarPins -Pins` accepts the same ordered pin objects. The list replaces the default app pins. Start, Search and Widgets stay unchanged.
+- An empty array requests no app pins. For the taskbar this requires **Initial**.
 - Calling a command again replaces that entire setting, preserving the other desktop settings. Both share one `DesktopSettings` bundled Script queue entry, with SHA-256-validated script and configuration. No repository, cache synchronization, download or `Expand-Archive` is used.
 
 ## Start execution and support
@@ -31,29 +42,25 @@ One-time Start configuration requires Windows 11 Pro, Enterprise, Education or I
 
 SetupComplete writes `%ProgramData%\OSDStage\Configuration\StartPins.json` with `applyOnce: true` and enables the native machine policy (`ConfigureStartPins` DWORD and `ConfigureStartPinsJSON` file path). The mapping is verified against the target ADMX. The file deliberately remains outside temporary staging so Windows can initialize future user profiles. There is no Start2.bin copy, fake MDM provider, scheduled task, RunOnce or per-user script.
 
-Windows applies the list when the user signs in. Users can then change their pins. A later Intune/GPO Start policy can supersede this initial configuration. Apps must be installed and registered for their pins to appear; OSDStage does not install a missing app simply because it appears in this list. No automatic verification or correction occurs after sign-in.
+Windows applies the list when the user signs in. Users can then change their pins. Apps must be installed and registered for their pins to appear; OSDStage does not install a missing app simply because it appears in this list. No automatic verification or correction occurs after sign-in.
 
 ## Taskbar processing and ownership
 
-Taskbar configuration requires the same Windows 11 business-edition baseline as Start pins: **26100.4770 or later**. This includes support for `PinGeneration`. OSDStage validates the target build and the `LockedStartLayout` / `StartLayoutFile` mapping in the target StartMenu.admx. Unsupported targets are refused rather than receiving a layout that restores user-unpinned apps.
+Both modes require Windows 11 Pro, Enterprise, Education or IoT Enterprise, build **26100.4770** or later. OSDStage checks the target image and its StartMenu.admx file in WinPE.
 
-The Add command prepares the **native machine Start Layout file policy** in the offline SOFTWARE hive, before first boot. It does not use the OEM `LayoutXMLPath` method: the first physical test of that method left Store and Outlook pins present despite `Replace` in the XML. Windows applies the taskbar-only XML at first sign-in. The separate Start JSON continues to use `applyOnce: true`.
+OSDStage writes `Windows\OEM\OSDStage\TaskbarLayoutModification.xml` in the offline image. It sets `LockedStartLayout` and `StartLayoutFile` in the target SOFTWARE hive. Both modes use `PinListPlacement="Replace"`. **Initial** adds `PinGeneration="1"` to each app pin. **Enforced** omits that attribute.
 
-The durable XML is `Windows\OEM\OSDStage\TaskbarLayoutModification.xml` on the target volume. The policy stores the future SystemRoot-based path, never the WinPE drive letter. `LockedStartLayout` is DWORD 1 and `StartLayoutFile` uses the registry string type declared by the target ADMX (normally `REG_EXPAND_SZ`) and contains the XML path under target `SOFTWARE\Policies\Microsoft\Windows\Explorer`. OSDStage temporarily mounts only the target SOFTWARE hive, disposes every registry handle and unloads it. The host registry is not configured.
-
-**This is persistent native Windows policy, not taskbar `applyOnce`.** Windows can reread the configuration; the fixed `PinGeneration="1"` allows users to remove pins without restoring them on policy refresh. OSDStage does not schedule a logon script, cleanup task, post-boot verification, correction, or reboot. Later Intune/GPO policies may supersede these settings. The initial pin rendering is operator-confirmed with the accepted extra-Outlook limitation below. Continued editability of both Start and taskbar remains to be confirmed in physical acceptance; registry/file success alone does not prove shell behavior.
-
-A hash ownership marker protects replacements. Existing foreign or modified policy/layout values and policies that force reapplying the layout at every logon are refused, and failed commits restore the XML and both typed policy values. Unrelated Start policy values are preserved. Use a **freshly applied image**; do not layer this over an earlier experimental layout configuration. `Remove-OSDStageStaging -Name DesktopSettings` refuses when TaskbarPins is present because removing the queue alone would leave the already-prepared image configuration behind. Reapply the image to discard it. Runtime cleanup retains the durable layout.
+Use a freshly applied image. OSDStage checks ownership before replacing the layout and restores the previous files and values if the change fails. `Remove-OSDStageStaging` cannot discard a prepared taskbar layout. Reapply the image to discard it.
 
 ## Results and validation
 
-`DesktopSettings-Result.json` is written alongside the configured runtime result file. It includes DeploymentId, separate setting outcomes, errors and success/failure counts. StartPins reports ConfiguredForFirstSignIn. TaskbarPins reports PreparedOffline, not a claim that Windows rendered the expected pins.
+`DesktopSettings-Result.json` records the preparation result and pin count. The preview module records the taskbar choice in `PinMode` and the layout operation in `Mode` (`Replace`). `PreparedOffline` confirms that the image was configured. Check the visible layout after sign-in.
 
 The existing deployment preflight validates script/configuration integrity and the generated taskbar XML. SetupComplete runs once; no restart is forced and no follow-up correction is scheduled.
 
 Automated coverage uses disposable files/registry hives and mocks for unavailable Windows 11 shell behavior. The end-to-end test executes a prepared taskbar entry through preinstall and the packaged runner, then verifies that tampered payloads are rejected. Native policy writes and rollback are covered separately using disposable registry hives.
 
-Physical tests on 2026-10-27 confirmed the Edge/Explorer/Settings Start pins and the requested Settings/Explorer taskbar pins. Outlook also appeared as an extra taskbar pin; Store and Edge were no longer reported as extra pins. **The maintainer accepted the extra Outlook pin as a limitation; exact exclusion of all extra taskbar pins is not guaranteed.** The available logs cannot establish whether Outlook was pinned by Windows, an app, or management. Pin editability remains to be confirmed. No post-sign-in cleanup or correction is performed.
+The initial layout was tested on hardware with Settings and Explorer. Outlook also appeared. Enforced mode still needs a hardware test.
 
 The example requests Settings/Explorer only on the taskbar, making unexpected pins visible. Normal first sign-in is sufficient for the initial visual test; no extra reboot is required.
 

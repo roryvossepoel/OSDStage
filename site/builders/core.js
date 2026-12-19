@@ -8,7 +8,7 @@ const BuilderCore = (() => {
  const okid=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(v)&&!v.includes('..');
  const reserved=['Microsoft365Apps','MicrosoftTeams','Teams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','VisualCRedist','DotNetRuntime','VisualStudioCode','7Zip','ZoomWorkplace','WindowsInboxCleanup'].map(x=>x.toLowerCase());
  const enums={mode:['online','offline'],officeMode:['manual','matchos','xml'],officeArchitecture:['x64','x86'],officeFileFormat:['default','officeOpenXml','openDocument'],source:['builtin','both','repository'],moduleSource:['gallery','local'],final:['None','Reboot','Shutdown'],cleanup:['OnSuccess','Never'],officeChannel:['Current','MonthlyEnterprise','SemiAnnual','CurrentPreview','SemiAnnualPreview','BetaChannel'],officeProduct:['O365ProPlusRetail','O365BusinessRetail'],firefoxChannel:['Rapid','ESR'],dotnetType:['Runtime','Desktop'],wifiMode:['xml','settings'],wifiSecurity:['WPA2Personal','WPA3Personal','Open'],wifiConnection:['Auto','Manual'],wifiPasswordMode:['prompt','inline']};
- const defaults=()=>({schemaVersion:2,baseOnly:false,enableBuiltIns:true,appOptions:Object.fromEntries(Object.entries(APP_OPTIONS).map(([id,defs])=>[id,Object.fromEntries(defs.map(d=>[d.key,d.default]))])),mode:'online',officeMode:'manual',officeFallback:'en-us',officeXmlPath:'',officeVersion:'',officeRemoveMsi:false,officeAcceptEula:true,officeFileFormat:'default',officeExtraLanguages:[],officeDevice:false,officeUpdates:true,officeArchitecture:'x64',officeAddonLanguage:'',dotnetRuntime:false,dotnetDesktop:true,driverClasses:'',driverClassMode:'',wifiProfileName:'',files:[],directories:[],fileOperations:[],associations:[],associationXml:'',associationInlineXml:'',startEnabled:false,startMode:'pins',startJson:'',startInlineJson:'',startPins:[],taskbarEnabled:false,taskbarPins:[],inboxEnabled:false,inboxMode:'preset',inboxRemove:'',inboxDiagnose:false,appendPath:'',logPath:'',resultPath:'',source:'builtin',selected:[],moduleSource:'gallery',moduleVersion:'1.0.0',modulePath:'',cache:'OSDCloud',windowsPath:'',catalog:'',repoSelected:[],repoItems:[],skipRefresh:false,officeChannel:'MonthlyEnterprise',officeProduct:'O365ProPlusRetail',officeLanguages:['nl-nl','en-us'],officeShared:false,officeVisio:false,officeProject:false,officeExclude:[],firefoxChannel:'ESR',firefoxLanguage:'en-US',dotnetType:'Desktop',dotnetChannel:'10.0',updates:false,drivers:false,scanOnly:false,updateTimeout:30,final:'None',cleanup:'OnSuccess',preventSleep:true,wifi:false,wifiMode:'xml',wifiPath:'',wifiSSID:'',wifiSecurity:'WPA2Personal',wifiConnection:'Auto',wifiHidden:false,wifiPasswordMode:'prompt',registry:[],certificates:[],variables:[],services:[],featuresEnable:'',featuresDisable:'',capabilitiesAdd:'',capabilitiesRemove:''});
+ const defaults=()=>({schemaVersion:2,baseOnly:false,enableBuiltIns:true,appOptions:Object.fromEntries(Object.entries(APP_OPTIONS).map(([id,defs])=>[id,Object.fromEntries(defs.map(d=>[d.key,d.default]))])),mode:'online',officeMode:'manual',officeFallback:'en-us',officeXmlPath:'',officeVersion:'',officeRemoveMsi:false,officeAcceptEula:true,officeFileFormat:'default',officeExtraLanguages:[],officeDevice:false,officeUpdates:true,officeArchitecture:'x64',officeAddonLanguage:'',dotnetRuntime:false,dotnetDesktop:true,driverClasses:'',driverClassMode:'',wifiProfileName:'',files:[],directories:[],fileOperations:[],associations:[],associationXml:'',associationInlineXml:'',startEnabled:false,startMode:'pins',startJson:'',startInlineJson:'',startPins:[],taskbarEnabled:false,taskbarPinMode:'Initial',taskbarPins:[],inboxEnabled:false,inboxMode:'preset',inboxRemove:'',inboxDiagnose:false,appendPath:'',logPath:'',resultPath:'',source:'builtin',selected:[],moduleSource:'gallery',moduleVersion:'1.0.0',modulePath:'',cache:'OSDCloud',windowsPath:'',catalog:'',repoSelected:[],repoItems:[],skipRefresh:false,officeChannel:'MonthlyEnterprise',officeProduct:'O365ProPlusRetail',officeLanguages:['nl-nl','en-us'],officeShared:false,officeVisio:false,officeProject:false,officeExclude:[],firefoxChannel:'ESR',firefoxLanguage:'en-US',dotnetType:'Desktop',dotnetChannel:'10.0',updates:false,drivers:false,scanOnly:false,updateTimeout:30,final:'None',cleanup:'OnSuccess',preventSleep:true,wifi:false,wifiMode:'xml',wifiPath:'',wifiSSID:'',wifiSecurity:'WPA2Personal',wifiConnection:'Auto',wifiHidden:false,wifiPasswordMode:'prompt',registry:[],certificates:[],variables:[],services:[],featuresEnable:'',featuresDisable:'',capabilitiesAdd:'',capabilitiesRemove:''});
  function url(v,base){let u;try{u=new URL(v,base)}catch{throw Error('Enter a valid HTTP(S) catalog or manifest URL.')}if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('Only HTTP(S) URLs without embedded usernames or passwords are supported.');return u.href}
  function parseCatalog(data){if(!data||String(data.SchemaVersion)!=='2'||!Array.isArray(data.Packages))throw Error('Expected an OSDStage schema 2 catalog with a Packages array.');const seen=new Set(),aliases=new Set();let result=data.Packages.map(p=>{if(!p||!okid(p.Id))throw Error('The catalog contains an invalid package ID.');const k=p.Id.toLowerCase();if(seen.has(k))throw Error('Duplicate package ID: '+p.Id);seen.add(k);if(!Array.isArray(p.Architectures)||!p.Architectures.length)throw Error('Missing architecture variants for '+p.Id);let arches=new Set();const variants=p.Architectures.map(v=>{if(!v||!['x64','x86','arm64','any'].includes(v.Architecture)||arches.has(v.Architecture)||typeof v.Manifest!=='string'||!v.Manifest.trim())throw Error('Invalid or duplicate architecture variant for '+p.Id);arches.add(v.Architecture);return {Architecture:v.Architecture,Manifest:v.Manifest}});const variant=variants.find(v=>v.Architecture==='x64')||variants.find(v=>v.Architecture==='any');if(p.Aliases!==undefined&&(!Array.isArray(p.Aliases)||!p.Aliases.every(okid)))throw Error('Invalid aliases for '+p.Id);return {id:p.Id,name:p.Id,aliases:p.Aliases||[],architecture:variant?.Architecture||'',manifest:variant?.Manifest||'',version:'',type:'Package',status:variant?'index':'incompatible',error:variant?'':'No x64 or any variant',blocked:reserved.includes(k),verified:false}});for(const p of result)for(const a of p.aliases){let k=a.toLowerCase();if(seen.has(k)||aliases.has(k))throw Error('Conflicting alias: '+a);aliases.add(k)}return result}
  function manifest(item,m){if(!m||String(m.SchemaVersion)!=='2'||typeof m.Id!=='string'||m.Id.toLowerCase()!==item.id.toLowerCase())throw Error('Manifest ID or schema does not match the catalog.');if(m.Architecture!==item.architecture)throw Error('Manifest architecture does not match the catalog.');if(typeof m.Version!=='string'||!m.Version.trim())throw Error('Manifest version is missing.');const types=['App','Script','Font','Certificate','Driver'];const type=m.PackageType||'App';if(!types.includes(type))throw Error('Unsupported package type.');if(!m.Payload||(m.Payload.FileName||'Package.zip')!=='Package.zip'||!/^[a-f\d]{64}$/i.test(m.Payload.Sha256||''))throw Error('Manifest must reference Package.zip with a SHA-256.');if(type==='Certificate'&&!['Root','CA'].includes(m.CertificateStore))throw Error('CertificateStore must be Root or CA.');return {...item,name:typeof m.DisplayName==='string'&&m.DisplayName.trim()?m.DisplayName:item.id,version:m.Version,type,status:'ready',verified:true,error:''}}
@@ -104,6 +104,12 @@ const BuilderCore = (() => {
  const driverClassMode=s=>s.driverClassMode||(driverClassList(s.driverClasses||'').length?'include':'all');
  const knownDriverClasses=Object.freeze(['Extension','Firmware','Networking','OtherHardware','Printers','Sound','Storage','System','Video']);
  const malformedUnicode=/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+ function taskbarPinMode(s){
+  const mode=own(s,'taskbarPinMode')?s.taskbarPinMode:'Initial';
+  if(!['Initial','Enforced'].includes(mode))throw Error('Choose Initial or Enforced for the taskbar pin mode.');
+  if(mode==='Enforced'&&!s.taskbarPins?.length)throw Error('Enforced mode requires at least one taskbar pin.');
+  return mode;
+ }
  function validatePins(rows){
   if(!Array.isArray(rows))throw Error('Pins must be an array.');
   const seen=new Set();
@@ -315,16 +321,50 @@ const BuilderCore = (() => {
   if (compact) for (const [key, val] of Object.entries(defaults)) if (config[key] === val) delete config[key];
   return config;
  }
- function renderDeployment(s, blocks, compact) {
+ // Feature-specific requirements come from typed command descriptors, not
+ // from searching generated script text (which may contain literal file content).
+ function requiredModuleParameters(commands) {
+  const minimum={'Add-OSDStageTaskbarPins':['Mode']};
+  const requirements=[];
+  for(const command of commands){
+   for(const parameter of minimum[command.name]||[]){
+    if(own(command.params,parameter))requirements.push({command:command.name,parameter});
+   }
+  }
+  return requirements.filter((item,index)=>requirements.findIndex(x=>x.command===item.command&&x.parameter===item.parameter)===index);
+ }
+ function moduleCompatibilityIssue(base,requirements) {
+  if(!requirements.length||base.moduleSource!=='gallery'||base.moduleVersion==='current')return '';
+  const match=base.moduleVersion.match(/^(\d+)\.(\d+)\.(\d+)/);
+  if(!match)return ''; // Base validation reports malformed versions.
+  const [major,minor,patch]=match.slice(1).map(Number);
+  const taskbar=requirements.some(x=>x.command==='Add-OSDStageTaskbarPins');
+  const preview=base.moduleVersion.match(/^1\.0\.1(?:\.0)?-preview[.-]?(\d+)$/i);
+  if(taskbar&&((preview&&Number(preview[1])<6)||major<1||(major===1&&minor===0&&patch===0))){
+   return 'Enforced taskbar pins require OSDStage 1.0.1-preview6 or later. Choose a compatible module in Deployment settings.';
+  }
+  return '';
+ }
+ function moduleCompatibilityChecks(requirements) {
+  return requirements.map(({command,parameter})=>{
+   const qualified='OSDStage\\'+command;
+   const minimum='1.0.1-preview6';
+   return "if (-not (Get-Command -Name "+ps(qualified)+" -ErrorAction Stop).Parameters.ContainsKey("+ps(parameter)+")) { throw "+ps(command+' -'+parameter+' requires OSDStage '+minimum+' or later. Import a compatible module before staging.')+" }";
+  });
+ }
+ function renderDeployment(s, blocks, compact, requirements=[]) {
   const config = deploymentConfiguration(s, compact);
   return [
-   ...deploymentSetup(s), ...importModule(s), '',
+   ...deploymentSetup(s), ...importModule(s), ...moduleCompatibilityChecks(requirements), '',
    line({name:'Set-OSDStageConfiguration',params:config}), '',
    blocks.join('\r\n\r\n'), '',
    line({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true}, s.windowsPath)
   ].join('\r\n');
  }
  function renderScript(s,apps,phase){const prep=phase==='prepare',q=commands(s,apps,phase);
+ const requirements=requiredModuleParameters(q);
+ const compatibilityIssue=moduleCompatibilityIssue(s,requirements);
+ if(compatibilityIssue)throw Error(compatibilityIssue);
  const conf=moduleConfiguration(s,prep);
  const a=s.baseOnly?["# === BEGIN SESSION PREPARATION ===", "# Remove this section if your session is already prepared.", "Write-Host \"Setting the session execution policy to RemoteSigned.\"", "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force", "", "Write-Host \"Enabling TLS 1.2.\"", "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12", "", "Write-Host \"Installing NuGet provider.\"", "Install-PackageProvider -Name NuGet -Scope CurrentUser -Force -ErrorAction Stop |", "    ForEach-Object { Write-Host \"NuGet version: $($_.Version)\" }", "", "Write-Host \"Trusting PSGallery for the current user.\"", "Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction Stop", "# === END SESSION PREPARATION ===", "", "# Install and import OSDStage."]:['#requires -Version 5.1','#requires -RunAsAdministrator',`# ${prep?'Prepare the USB cache on a full Windows PC.':'Run in WinPE after OSDCloud, before the first Windows boot.'}`,"$ErrorActionPreference = 'Stop'",''];
  if(!s.baseOnly&&s.moduleSource!=='local')a.push("Install-PackageProvider -Name NuGet -Scope CurrentUser -Force -ErrorAction Stop | ForEach-Object { Write-Host \"NuGet provider installed. Version: $($_.Version).\" }");
@@ -332,6 +372,7 @@ const BuilderCore = (() => {
  const moduleLines = importModule(s);
  if (moduleLines.length === 2) moduleLines.splice(1, 0, '', 'Write-Host "Importing OSDStage."');
  a.push(...moduleLines);
+ a.push(...moduleCompatibilityChecks(requirements));
  a.push("Get-Module -Name OSDStage | ForEach-Object { Write-Host \"OSDStage version: $($_.Version)\" }");
  a.push('','# Configure OSDStage.',s.baseOnly?['Set-OSDStageConfiguration',...Object.entries(conf).map(([k,v])=>'   '+line({name:'',params:{[k]:v}}))].join(' `\r\n'):line({name:'Set-OSDStageConfiguration',params:conf}));
  if(!prep&&repos(s).length)a.push('','# Check all selected repository packages before staging.',line({name:'Test-OSDStageRepositoryAvailability',params:{Name:repos(s).map(p=>p.id),SkipCacheRefresh:s.skipRefresh||s.mode==='offline',ThrowOnFailure:true},dest:true},s.windowsPath));
@@ -412,7 +453,7 @@ const BuilderCore = (() => {
    else if(s.startMode==='json'){if(!/\.json$/i.test(s.startJson))add(3,'Supply a Start layout .json file.');}
    else try{validatePins(startPinRows(s));}catch(error){add(3,'Start menu: '+error.message);}
   }
-  if(s.taskbarEnabled)try{validatePins(s.taskbarPins);}catch(error){add(3,'Taskbar: '+error.message);}
+  if(s.taskbarEnabled)try{validatePins(s.taskbarPins);taskbarPinMode(s);}catch(error){add(3,'Taskbar: '+error.message);}
   if(s.inboxEnabled&&s.inboxMode==='custom'&&!list(s.inboxRemove).length)add(2,'Enter at least one inbox app package name to remove.');
   if(!['','all','include'].includes(s.driverClassMode))add(2,'Choose a supported driver selection.');
   if(driverClassList(s.driverClasses).some(x=>!validDriverClass(x)))add(2,'Enter exact WUA driver class names, one per line, without wildcards.');
@@ -433,10 +474,11 @@ const BuilderCore = (() => {
   }
   if(s.associationXml)push('Add-OSDStageDefaultAssociation',{XmlPath:inputRef(s.associationXml)});else associationRows(s).forEach(r=>push('Add-OSDStageDefaultAssociation',{Identifier:list(r.identifiers),ProgId:r.progId,AppName:r.appName}));
   if(s.startEnabled)push('Add-OSDStageStartPins',s.startMode==='json'?{JsonPath:inputRef(s.startJson)}:{Pins:pinValue(startPinRows(s))});
-  if(s.taskbarEnabled)push('Add-OSDStageTaskbarPins',{Pins:pinValue(s.taskbarPins)});
+  if(s.taskbarEnabled)push('Add-OSDStageTaskbarPins',{Pins:pinValue(s.taskbarPins),...(taskbarPinMode(s)==='Enforced'?{Mode:'Enforced'}:{})});
   if(s.inboxEnabled)push('Add-OSDStageWindowsInboxCleanup',{...(s.inboxMode==='custom'?{Remove:list(s.inboxRemove)}:{Preset:'Tested13'}),DiagnoseOnly:s.inboxDiagnose});
  }
  function validateImportExtra(d,raw){
+  taskbarPinMode(d);
   if(raw.schemaVersion===1){d.dotnetRuntime=d.dotnetType==='Runtime';d.dotnetDesktop=d.dotnetType==='Desktop';}
   const shapes={files:{action:'string',path:'string',source:'string',content:'string',encoding:'string',force:'boolean'},directories:{action:'string',path:'string',recurse:'boolean',force:'boolean'},fileOperations:{action:'string',path:'string',source:'string',content:'string',encoding:'string',force:'boolean',recurse:'boolean'},associations:{identifiers:'string',progId:'string',appName:'string'},startPins:{kind:'string',value:'string'},taskbarPins:{kind:'string',value:'string'}};
   for(const [k,shape]of Object.entries(shapes))for(const row of d[k])if(!row||Object.entries(shape).some(([f,t])=>typeof row[f]!==t)||Object.keys(row).some(f=>!own(shape,f)))throw Error('Malformed '+k+' entry.');
@@ -507,6 +549,6 @@ const BuilderCore = (() => {
  function validateOptions(s,apps){const errors=[];for(const a of selected(s,apps))for(const d of APP_OPTIONS[a.Id]||[]){const v=s.appOptions[a.Id]?.[d.key];if((a.Id==='ZoomWorkplace'&&['sso','config','recommend'].includes(d.key))||(a.Id==='CiscoWebex'&&['email','msi'].includes(d.key))){const message=a.Id==='ZoomWorkplace'?zoomOptionError(d.key,v):webexOptionError(d.key,v);if(message)errors.push({step:1,message:a.DisplayName+': '+d.label+' — '+message});continue;}let bad=typeof v!==typeof d.default;if(d.values&&!d.values.includes(v))bad=true;if(d.kind==='number'&&(!Number.isInteger(v)||v<1||v>120))bad=true;if(d.kind==='url'&&v){try{url(v)}catch{bad=true}}if(d.kind==='json'&&v){try{const obj=JSON.parse(v);if(!obj||Array.isArray(obj)||typeof obj!=='object'||Object.entries(obj).some(([k,v])=>!k.trim()||!['string','number','boolean'].includes(typeof v)||typeof v==='number'&&!Number.isFinite(v)))bad=true}catch{bad=true}}if(bad)errors.push({step:1,message:a.DisplayName+': invalid '+d.label+'.'});}return errors;}
  const appDocumentation={"Microsoft365Apps":"microsoft-365-apps.md","MicrosoftTeams":"microsoft-teams.md","AdobeAcrobatUnified":"adobe-acrobat.md","GoogleChromeEnterprise":"google-chrome.md","MozillaFirefoxEnterprise":"mozilla-firefox.md","CiscoWebex":"cisco-webex.md","ZoomWorkplace":"zoom-workplace.md","7Zip":"7zip.md","VisualStudioCode":"visual-studio-code.md","VisualCRedist":"runtime-prerequisites.md","DotNetRuntime":"runtime-prerequisites.md","DotNetStandaloneRuntime":"runtime-prerequisites.md","DotNetDesktopRuntime":"runtime-prerequisites.md","MicrosoftCompanyPortal":"microsoft-company-portal.md","CMTraceOpen":"cmtrace-open.md"};
  function appDocumentationUrl(id,repository=false){const file=repository?'repository.md':own(appDocumentation,id)?appDocumentation[id]:'built-in-apps.md';return 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+file;}
- return {normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
+ return {requiredModuleParameters,moduleCompatibilityIssue,moduleCompatibilityChecks,normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=BuilderCore;

@@ -22,7 +22,7 @@ const Deployment = (() => {
         if(!operations.length)parts.filesystem=item;
       }else if(key==='desktop'&&!input.startmenu&&!input.taskbar){
         if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
-        if(item.taskbarEnabled)parts.taskbar={taskbarEnabled:true,taskbarPins:item.taskbarPins||[]};
+        if(item.taskbarEnabled)parts.taskbar={taskbarEnabled:true,taskbarPinMode:Object.hasOwn(item,'taskbarPinMode')?item.taskbarPinMode:'Initial',taskbarPins:item.taskbarPins||[]};
         if(!item.startEnabled&&!item.taskbarEnabled)parts.desktop=item;
       }else parts[key]=key==='apps'?C.normalizeRuntimeSelection(item):item;
     }
@@ -98,6 +98,11 @@ const Deployment = (() => {
     if (key === 'updates') return [item.scanOnly ? 'Scan only' : 'Install updates', item.drivers ? 'Include drivers' : '', item.updateTimeout + ' min'].filter(Boolean).join(' · ');
     if (key === 'wifi') return item.wifiMode === 'xml' ? item.wifiPath : item.wifiSSID;
     if (B.isRepository(key)) return C.list(item.repositoryIds).join(', ');
+    if (key === 'taskbar') {
+      const count=item.taskbarPins?.length||0;
+      if (!count) return 'Empty pin list';
+      return count+' '+(count===1?'pin':'pins')+' · '+(item.taskbarPinMode||'Initial');
+    }
     if (key === 'desktop') return [item.startEnabled && 'Start menu', item.taskbarEnabled && 'Taskbar'].filter(Boolean).join(' · ');
     if (key === 'inbox') {
       const count = B.inboxPackages(item).length;
@@ -162,7 +167,7 @@ const Deployment = (() => {
       if (base.source === 'builtin') issues.push('Enable your repository and set its catalog URL in Deployment settings.');
       else if (apps && C.repos(apps).length && apps.catalog.trim() !== base.catalog.trim()) issues.push('Choose the same catalog URL in Apps and Deployment settings.');
     }
-    const blocks = [], repositoryGroups = new Map(), packageTypes = new Map();
+    const blocks = [], commandDescriptors = [], repositoryGroups = new Map(), packageTypes = new Map();
     for (const row of catalogRows) {
       if (row.status !== 'ready') continue;
       for (const id of [row.id, ...(row.aliases || [])]) packageTypes.set(id.toLowerCase(), row.type);
@@ -186,15 +191,19 @@ const Deployment = (() => {
         }
       }
       if (issues.length !== previousIssueCount) continue;
+      if (key !== 'apps') commandDescriptors.push(...B.commands(key, state));
       const block = key === 'apps' ? S.appCode(state, APPS, 'stage', scriptOptions) : B.generate(key, state, scriptOptions);
       blocks.push('# ' + title(key) + '\r\n' + block.trimEnd());
     }
+    const requiredParameters = C.requiredModuleParameters(commandDescriptors);
+    const compatibilityIssue = C.moduleCompatibilityIssue(base, requiredParameters);
+    if (compatibilityIssue) issues.push(compatibilityIssue);
     if (issues.length) return {issues, files, code:''};
-    const script = C.renderDeployment(base, blocks, compact);
+    const script = C.renderDeployment(base, blocks, compact, requiredParameters);
     const needsFilesRoot = files.some(f => !/^[a-z]:\\/i.test(f.path));
     const header = ['# WinPE · after Windows is applied, before the first reboot.', '& {', "$ErrorActionPreference = 'Stop'"];
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
-    return {issues, files, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
+    return {issues, files, requiredParameters, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
   return {types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
     build: (project, catalogRows = [], options={}) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows, options))};

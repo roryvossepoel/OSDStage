@@ -244,10 +244,16 @@ function desktopForm(){
  return (type==='startmenu'?['start']:type==='taskbar'?['taskbar']:['start','taskbar']).map(area=>{
   const start=area==='start',mode=desktopModes[area],key=start?'startPins':'taskbarPins';
   const label=type==='desktop'?(start?'Start menu':'Taskbar'):start?'Configuration source':'Pin list';
-  const info=start?'Applied once per user. Users can personalize the Start menu afterwards. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Requests replacement of default taskbar app pins through native Windows policy and PinGeneration. Windows may add other pins. This is not applyOnce. Requires Windows 11 business editions, build 26100.4770 or later.';
+  const info=start?'Applied once per user. Users can personalize the Start menu afterwards. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Replace the default taskbar pins with the apps in this list. Requires Windows 11 business editions, build 26100.4770 or later.';
   const modes=[...(type==='desktop'?[['none','Not configured']]:[]),['pins','Configure pins'],...(start?[['json','Use JSON file'],['inline','Enter JSON']]:[]),['empty','Empty pin list']];
   let body=helpField(label,area+'-mode','<select id="'+area+'-mode" data-desktop-area="'+area+'">'+modes.map(([v,t])=>'<option value="'+v+'"'+(mode===v?' selected':'')+'>'+t+'</option>').join('')+'</select>',info);
   if(start&&mode!=='none')body+='<p class="component-caption">Applied once per user.</p>';
+  if(!start&&mode==='pins'){
+   body+=simpleSelect('Application mode','taskbarPinMode','taskbarPinMode',[
+    ['Initial','Initial'],['Enforced','Enforced']
+   ],'Initial lets users remove pins. Enforced restores removed pins.');
+   if(state.taskbarPinMode==='Enforced')body+='<p class="component-caption">Set Module source to Local module and use OSDStage 1.0.1-preview6 or later.</p>';
+  }
   if(mode==='pins')body+=flatRows(key,'Pin','Add pin',(r,p,id)=>
    '<div class="fields component-pin-fields">'+simpleSelect('Pin type',id+'-kind',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+
    simpleText(r.kind==='desktopAppLink'?'Shortcut path':'Application ID',id+'-value',p+'.value',r.kind==='desktopAppLink'?'%ProgramData%\\...\\App.lnk':r.kind==='packagedAppId'?'PackageFamilyName!App':'MSEdge',help)+'</div>',{reorder:true});
@@ -354,7 +360,7 @@ function render(){
   }else{
    state.taskbarEnabled=mode!=='none';
    if(mode==='pins'){if(!state.taskbarPins.length)state.taskbarPins.push(newRows.taskbarPins());}
-   else state.taskbarPins=[];
+   else {state.taskbarPins=[];state.taskbarPinMode='Initial';}
   }
   render();
  });

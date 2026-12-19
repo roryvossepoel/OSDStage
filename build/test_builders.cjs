@@ -367,6 +367,42 @@ test('split editors emit their own existing module command only',()=>{
  assert.throws(()=>B.generate('files',{fileOperations:[{action:'CreateFolder',path:'C:\\Tools'}]}),/Files accepts file operations only/);
  assert.throws(()=>B.generate('folders',{fileOperations:[{action:'RemoveFile',path:'C:\\Tools\\a.txt'}]}),/Folders accepts folder operations only/);
 });
+test('taskbar defaults preserve previous commands and only Enforced adds a mode',()=>{
+ const taskbarPins=[{kind:'desktopAppId',value:'MSEdge'}];
+ const cmd="Add-OSDStageTaskbarPins -Pins @(@{ desktopAppId = 'MSEdge' })";
+ assert.equal(B.state('taskbar',{taskbarPins}).taskbarPinMode,'Initial');
+ assert.equal(B.generate('taskbar',{taskbarPins}),cmd+'\r\n');
+ assert.equal(B.generate('taskbar',{taskbarPins,taskbarPinMode:'Initial'}),cmd+'\r\n');
+ assert.equal(B.generate('taskbar',{taskbarPins,taskbarPinMode:'Enforced'}),cmd+" -Mode 'Enforced'\r\n");
+ assert.equal(B.generate('startmenu',{startPins:[],taskbarPinMode:'Enforced'}),'Add-OSDStageStartPins -Pins @()\r\n');
+ assert.equal(B.generate('taskbar',{taskbarPins:[],taskbarPinMode:'Initial'}),'Add-OSDStageTaskbarPins -Pins @()\r\n');
+ assert.throws(()=>B.generate('taskbar',{taskbarPins:[],taskbarPinMode:'Enforced'}));
+ for(const taskbarPinMode of ['Forced','',false,null,['Initial']])assert.throws(()=>B.generate('taskbar',{taskbarPins,taskbarPinMode}));
+});
+test('legacy settings keep the taskbar mode and guard the full staging script',()=>{
+ const settings={...C.defaults(),taskbarEnabled:true,taskbarPins:[{kind:'desktopAppId',value:'MSEdge'}],taskbarPinMode:'Enforced'};
+ const imported=C.importSettings(JSON.parse(JSON.stringify(settings)),apps);
+ assert.equal(imported.taskbarPinMode,'Enforced');
+ assert.throws(()=>C.importSettings({...settings,taskbarPinMode:'Invalid'},apps));
+ assert.throws(()=>C.generate({...imported,moduleVersion:'1.0.1-preview5'},apps,'stage'),/taskbar/i);
+ const script=C.generate({...imported,moduleVersion:'1.0.1-preview6'},apps,'stage');
+ const guard=script.indexOf("ContainsKey('Mode')");
+ assert(guard>script.indexOf('Import-Module')&&guard<script.indexOf('Set-OSDStageConfiguration'));
+ assert.match(script,/Add-OSDStageTaskbarPins -Pins .* -Mode 'Enforced'/);
+});
+test('taskbar mode survives saved projects and migration of legacy desktop settings',()=>{
+ const model=deploymentModel(),taskbarPins=[{kind:'desktopAppId',value:'MSEdge'}];
+ for(const mode of [undefined,'Initial','Enforced']){
+  const item={taskbarEnabled:true,taskbarPins,...(mode?{taskbarPinMode:mode}:{})};
+  for(const parts of [{taskbar:item},{desktop:{...item,startEnabled:true,startPins:[]}}]){
+   const project=model.onlineProject(JSON.parse(JSON.stringify(model.storageProject({base:{},parts}))));
+   const saved=B.state('taskbar',project.parts.taskbar);
+   assert.equal(saved.taskbarPinMode,mode||'Initial');
+   assert.deepEqual(saved.taskbarPins,taskbarPins);
+   assert.equal(B.commands('taskbar',saved)[0].params.Mode,mode==='Enforced'?'Enforced':undefined);
+  }
+ }
+});
 test('legacy combined settings migrate without losing intent or interleaved file order',()=>{
  const model=deploymentModel(),legacy={
   variables:{variables:[{name:'Example',value:'text',expand:false,action:'Set'}],appendPath:'C:\\Tools'},

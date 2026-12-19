@@ -94,6 +94,32 @@ test('complete x64 deployment rejects incompatible saved installer selections wi
  context.archFixture.parts.apps.appOptions.VisualCRedist.architecture='arm64';
  assert.match(evaluate("BuilderScopes.appCode(archFixture.parts.apps,APPS,'stage')"),/-Architecture 'arm64'/);
 });
+test('taskbar enforcement checks the imported module before either exporter stages pins',()=>{
+ const taskbarPins=[{kind:'desktopAppId',value:'MSEdge'}];
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const render=(base,taskbarPinMode)=>{
+   context.taskbarProject={base,parts:{taskbar:{taskbarPins,taskbarPinMode}}};
+   return evaluate(build+'(taskbarProject)');
+  };
+  const initial=render({moduleVersion:'1.0.0'},'Initial');
+  assert.deepEqual(Array.from(initial.issues),[]);
+  assert.match(initial.code,/Add-OSDStageTaskbarPins -Pins /);
+  assert.doesNotMatch(initial.code,/ContainsKey\('Mode'\)| -Mode /);
+  for(const moduleVersion of ['1.0.0','1.0.1-preview1','1.0.1-preview5']){
+   const blocked=render({moduleVersion},'Enforced');
+   assert.equal(blocked.code,'');
+   assert.match(blocked.issues.join(' '),/taskbar/i);
+  }
+  for(const base of [{moduleVersion:'current'},{moduleVersion:'1.0.1-preview6'},{moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+   const result=render(base,'Enforced');
+   assert.deepEqual(Array.from(result.issues),[]);
+   const guard=result.code.indexOf("ContainsKey('Mode')");
+   assert(guard>result.code.indexOf('Import-Module')&&guard<result.code.indexOf('Set-OSDStageConfiguration'));
+   assert.match(result.code,/Get-Command -Name 'OSDStage\\Add-OSDStageTaskbarPins'/);
+   assert.match(result.code,/Add-OSDStageTaskbarPins -Pins .* -Mode 'Enforced'/);
+  }
+ }
+});
 const out=path.join(root,'dist','workspace-code-tests');
 fs.mkdirSync(out,{recursive:true});
 for(const [name,code] of [['office.ps1',result.code],['mixed.ps1',mixed.code],['long.ps1',long],['wifi.ps1',wifi.code]])if(code)fs.writeFileSync(path.join(out,name),'\ufeff'+code);

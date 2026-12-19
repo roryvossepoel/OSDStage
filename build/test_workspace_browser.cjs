@@ -1917,7 +1917,17 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await field('taskbar-mode').locator('option[value="none"]').count(),0);
     assert.equal(await field('commit').isDisabled(),true);
     await aligned('taskbarPins-0-kind','taskbarPins-0-value');
+    assert.equal(await field('taskbarPinMode').inputValue(),'Initial');
+    await field('taskbarPins-0-value').fill('MSEdge');
+    await field('taskbarPinMode').selectOption('Enforced');
+    await saveSettings();
+    assert.deepEqual((await commandsFor('taskbar')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"},Mode:'Enforced'}]);
+    await cart.locator('li[data-selection-key="taskbar"] [data-edit]').click();
+    await settingsEditor.waitFor();
+    assert.equal(await field('taskbarPinMode').inputValue(),'Enforced');
+    assert.equal(await field('taskbarPins-0-value').inputValue(),'MSEdge');
     await field('taskbar-mode').selectOption('empty');
+    assert.equal(await field('taskbarPinMode').isVisible(),false);
     await saveSettings();
     assert.deepEqual((await commandsFor('taskbar')).map(c=>c.params),[{Pins:{raw:'@()'}}]);
     await openSettings('DefaultAssociations','Default associations','default-associations.md');
