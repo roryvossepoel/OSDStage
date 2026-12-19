@@ -995,6 +995,13 @@ const server=http.createServer(async(req,res)=>{
         assert(await list.locator('#repository[open]').isVisible());
       }
       await docsPage.locator('main details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
+      // A section can still be translating after the anchor/clipboard interactions.
+      // Measure the final 44px targets, not a fractional animation frame.
+      await docsPage.evaluate(async()=>{
+        await document.fonts.ready;
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        await Promise.allSettled(document.getAnimations().filter(a=>a.animationName==='section-enter').map(a=>a.finished));
+      });
       for(const width of [1366,390,320]){
         await docsPage.setViewportSize({width,height:900});
         await checkCopyButtons(docsPage,{'get-started.html':5,'guides.html':16,'faq.html':1}[docPath]);
@@ -1014,9 +1021,9 @@ const server=http.createServer(async(req,res)=>{
             const minFont=q=>Math.min(...[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).fontSize)));
             const targets=[...document.querySelectorAll('main .copy-code,main .docs-topics a,main .documentation-links a,main .docs-group-toggle:not([hidden]),main summary')];
             const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a,.docs-list .code-block pre')];
-            return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),targets:targets.every(e=>e.getBoundingClientRect().height>=44)};
+            return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),shortTargets:targets.filter(e=>e.getBoundingClientRect().height<44).map(e=>[e.className,e.textContent.trim().slice(0,40),e.getBoundingClientRect().height])};
           });
-          assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=15.9&&result.code>=(docPath==='get-started.html'?13.9:14.9)&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
+          assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=15.9&&result.code>=(docPath==='get-started.html'?13.9:14.9)&&result.shortTargets.length===0,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
         }
       }
     }
