@@ -223,7 +223,7 @@ class PagesTests(unittest.TestCase):
         guide=(OUT/'guides.html').read_text()
         faq=(OUT/'faq.html').read_text()
         self.assertIn('target PC in WinPE',start)
-        self.assertIn('Three steps. One normal deployment.',start)
+        self.assertIn('<h1>Stage apps in three steps</h1>',start)
         self.assertNotIn('Step 4',start)
         self.assertNotIn('Step 5',start)
         self.assertIn('module is not installed or imported',start)

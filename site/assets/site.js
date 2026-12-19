@@ -506,12 +506,18 @@ if (quickstartToc) {
     for (let i = 0; i < sections.length; i++) {
       if (sections[i].getBoundingClientRect().top <= 130) active = i;
     }
+    // Multiple anchors may share the same final scroll position on a tall screen.
+    if (window.scrollY > 0 && window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) {
+      const target = links.findIndex(link => link.hash === location.hash);
+      active = target >= 0 && sections[target].getBoundingClientRect().top >= 0 ? target : sections.length - 1;
+    }
     markQuickstart(active);
   }
   window.addEventListener('scroll', () => {
     if (!pending) { pending = true; requestAnimationFrame(updateQuickstart); }
   }, {passive: true});
   window.addEventListener('resize', updateQuickstart);
+  window.addEventListener('hashchange', updateQuickstart);
   links.forEach((link, i) => link.addEventListener('click', () => markQuickstart(i)));
   updateQuickstart();
 }

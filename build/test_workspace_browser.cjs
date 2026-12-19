@@ -230,6 +230,18 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await releaseCards.first().getAttribute('open'),'');
     assert.equal(await releaseCards.last().getAttribute('open'),null);
     assert.equal(await releaseCards.first().locator('a[href="https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0"]').count(),1);
+    // Compare the actual card surfaces across all four documentation pages in light mode.
+    const readingCardStyles=nodes=>nodes.map(el=>{
+      const {backgroundColor,borderWidth,borderStyle,borderColor,borderRadius,boxShadow}=getComputedStyle(el);
+      return {backgroundColor,borderWidth,borderStyle,borderColor,borderRadius,boxShadow};
+    });
+    await entry.mouse.move(0,0);
+    const [readingCard,...closedReleases]=await releaseCards.evaluateAll(readingCardStyles);
+    assert.equal(readingCard.backgroundColor,'rgb(255, 255, 255)');
+    assert.equal(readingCard.borderWidth,'1px');
+    assert.equal(readingCard.borderStyle,'solid');
+    assert.equal(readingCard.borderRadius,'12px');
+    for(const style of closedReleases)assert.deepEqual(style,readingCard,'Opening a release keeps the same card surface');
     for(const width of [320,390,1366]){
       await entry.setViewportSize({width,height:900});
       // Capture both boxes together after the responsive layout and fonts settle.
@@ -706,19 +718,40 @@ const server=http.createServer(async(req,res)=>{
     // Check fully expanded documentation as well as the collapsed navigation.
     const docsPage=await browser.newPage({viewport:{width:1366,height:900}});
     for(const docPath of ['get-started.html','guides.html','faq.html']){
+      await docsPage.emulateMedia({colorScheme:'light'});
       await docsPage.goto(baseAddress+docPath);
       if(docPath==='get-started.html'){
-        const layout=await docsPage.evaluate(()=>{
+        const cards=docsPage.locator('.quickstart-content :is(#prerequisites.quickstart-context,.instruction,.quickstart-next,.quickstart-report)');
+        assert.equal(await cards.count(),6);
+        for(const style of await cards.evaluateAll(readingCardStyles))assert.deepEqual(style,readingCard,'Get started uses the shared card surface');
+        const layout=await cards.evaluateAll(cards=>{
           const rail=document.querySelector('.quickstart-sidebar'), content=document.querySelector('.quickstart-content');
           const links=[...document.querySelectorAll('.quickstart-toc a')];
-          const alignment=[...document.querySelectorAll('.instruction')].map(section=>{
+          const current=getComputedStyle(links.find(a=>a.hasAttribute('aria-current')));
+          const steps=cards.filter(card=>card.matches('.instruction'));
+          const aligned=steps.every(section=>{
             const p=section.querySelector('p').getBoundingClientRect(),code=section.querySelector('.code-block').getBoundingClientRect();
-            return Math.abs(p.x-code.x)<=1&&p.width<code.width-20&&p.width<=800;
+            return Math.abs(p.x-code.x)<=1&&p.right<=code.right+1&&p.width<=800;
           });
+          const bounds=cards.map(card=>card.getBoundingClientRect());
           return {rail:getComputedStyle(rail).position,railRight:rail.getBoundingClientRect().right,contentLeft:content.getBoundingClientRect().left,
-            accentBorder:getComputedStyle(links.find(a=>a.hasAttribute('aria-current'))).borderLeftWidth,contextGap:parseFloat(getComputedStyle(document.querySelector('.quickstart-context')).marginBottom),contextBorder:getComputedStyle(document.querySelector('.quickstart-context')).borderTopWidth,stepCount:document.querySelectorAll('.instruction').length,stepGap:parseFloat(getComputedStyle(document.querySelector('.instruction:nth-child(2)')).paddingTop),codeGap:parseFloat(getComputedStyle(document.querySelector('.code-block')).marginTop),links:links.length,linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44),aligned:alignment.every(Boolean)};
+            activeText:current.color,activeFill:current.backgroundColor,stepCount:steps.length,aligned,
+            minGap:Math.min(...bounds.slice(1).map((b,i)=>b.top-bounds[i].bottom)),
+            minPadding:Math.min(...cards.flatMap(card=>['Top','Right','Bottom','Left'].map(side=>parseFloat(getComputedStyle(card)['padding'+side])))),
+            codeGap:parseFloat(getComputedStyle(document.querySelector('.code-block')).marginTop),links:links.length,
+            linked:links.every(a=>document.getElementById(a.hash.slice(1))),targets:links.every(a=>a.getBoundingClientRect().height>=44)};
         });
-        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets&&layout.aligned&&layout.accentBorder==='0px'&&layout.contextGap>=40&&layout.contextBorder==='0px'&&layout.stepCount===3&&layout.stepGap>=32&&layout.codeGap>=18,JSON.stringify(layout));
+        assert(layout.rail==='sticky'&&layout.railRight<layout.contentLeft&&layout.links===6&&layout.linked&&layout.targets,JSON.stringify(layout));
+        assert.equal(layout.activeText,'rgb(255, 255, 255)');
+        assert.equal(layout.activeFill,'rgb(20, 100, 81)');
+        assert(layout.aligned&&layout.minGap>=16&&layout.minPadding>=20&&layout.stepCount===3&&layout.codeGap>=18,JSON.stringify(layout));
+        await docsPage.setViewportSize({width:1536,height:1440});
+        for(const target of ['#first-boot','#results','#first-boot','#install']){
+          await docsPage.locator('.quickstart-toc a[href="'+target+'"]').click();
+          await docsPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+          assert.equal(await docsPage.locator('.quickstart-toc a[aria-current]').getAttribute('href'),target);
+        }
+        await docsPage.setViewportSize({width:1366,height:900});
       }
       if(docPath==='get-started.html'||docPath==='guides.html'){
         const code=await docsPage.evaluate(async()=>{
@@ -754,7 +787,8 @@ const server=http.createServer(async(req,res)=>{
           else assert(nav.x+nav.width<=content.x+1&&nav.y<content.y+content.height&&content.y<nav.y+nav.height,docPath+' topics sit beside the list on desktop');
           for(const open of [false,true]){
             assert.equal(await first.evaluate(el=>el.open),open,docPath+' initial and expanded states');
-            assert.equal(await first.evaluate(el=>getComputedStyle(el).borderRadius),'12px',docPath+' '+width+' rounded corners, open='+open);
+            await docsPage.mouse.move(0,0);
+            assert.deepEqual((await first.evaluateAll(readingCardStyles))[0],readingCard,docPath+' '+width+' shared card surface, open='+open);
             await first.locator('summary').click();
           }
         }

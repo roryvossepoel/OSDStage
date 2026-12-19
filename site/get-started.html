@@ -1,97 +1,107 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Get started staging selected apps and device configuration after Windows deployment and before OOBE."><meta name="color-scheme" content="light dark"><title>Get started · OSDStage</title><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/report.css"><script defer src="assets/site.js"></script></head><body class="docs-surface quickstart-page"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="get-started.html" aria-current="page">Get started</a><a href="workspace-preview/index.html#/start">Builder</a><a href="guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main">
-  <header class="page-intro quickstart-intro">
-    <p class="eyebrow">Your first deployment</p>
-    <h1>Three steps. One normal deployment.</h1>
-    <p class="lead">Queue Microsoft 365 Apps, Chrome and Acrobat in WinPE. On first boot, Windows runs the staged scripts before the out-of-box experience (OOBE).</p>
+  <header class="docs-intro">
+    <div class="page-intro">
+      <p class="eyebrow">Get started</p>
+      <h1>Stage apps in three steps</h1>
+      <p class="lead">Queue Microsoft 365 Apps, Chrome and Acrobat in WinPE. Windows installs them on first boot, before the out-of-box experience (OOBE).</p>
+    </div>
+    <div class="quickstart-release">
+      <strong>Stable release</strong>
+      <a href="https://www.powershellgallery.com/packages/OSDStage/1.0.0">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h17l-3 16H2zM9 9l3 3-4 3m5 0h3"/></svg>
+        <span>OSDStage 1.0.0</span>
+        <span>PowerShell Gallery <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></span>
+      </a>
+    </div>
   </header>
-  <div class="quickstart-layout">
-    <aside class="quickstart-sidebar">
-      <nav class="quickstart-toc" aria-label="Deployment steps">
+  <div class="docs-layout quickstart-layout">
+    <aside class="docs-sidebar quickstart-sidebar">
+      <nav class="docs-topics quickstart-toc" aria-label="Deployment steps">
         <h2>On this page</h2>
-        <a href="#prerequisites" aria-current="location"><span class="quickstart-toc-icon" aria-hidden="true">✓</span>Before you start</a>
+        <a href="#prerequisites" aria-current="location"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7.5 12 3 3 6-6"/></svg>Before you start</a>
         <a href="#install"><span aria-hidden="true">1</span>Install OSDStage</a>
         <a href="#stage"><span aria-hidden="true">2</span>Stage the apps</a>
         <a href="#validate"><span aria-hidden="true">3</span>Validate staging</a>
-        <a href="#first-boot"><span aria-hidden="true">–</span>First Windows boot</a>
-        <a href="#results"><span aria-hidden="true">–</span>Delivery report</a>
+        <a href="#first-boot"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10M6.3 5.7a9 9 0 1 0 11.4 0"/></svg>First Windows boot</a>
+        <a href="#results"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h5"/></svg>Delivery report</a>
       </nav>
-      <div class="quickstart-resources">
-        <strong>Related guides</strong>
-        <a href="guides.html">Documentation</a>
-        <a href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/WinPE-Offline.md">Offline deployment</a>
-        <a href="faq.html#faq-results">Troubleshooting</a>
-      </div>
+      <nav class="documentation-links quickstart-resources" aria-label="Related guides">
+        <h2>Related guides</h2>
+        <a class="text-link" href="guides.html">Documentation</a>
+        <a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/WinPE-Offline.md">Offline deployment</a>
+        <a class="text-link" href="faq.html#faq-results">Troubleshooting</a>
+      </nav>
     </aside>
     <div class="quickstart-content">
-      <section id="prerequisites" class="quickstart-context" aria-label="Before you start">
-        <div class="quickstart-release"><span class="quickstart-release-dot" aria-hidden="true"></span><strong>Stable release</strong><span>OSDStage 1.0.0 on the <a href="https://www.powershellgallery.com/packages/OSDStage/1.0.0">PowerShell Gallery</a>.</span></div>
-        <p>Run all three steps on the target PC in WinPE after applying the Windows image and before the first Windows boot. This online example requires Windows PowerShell 5.1, PowerShellGet 1.6 or later and internet access.</p>
-        <p class="quickstart-context-foot">Use OSDCloud or another tool to apply Windows. This example works without a repository or USB cache.</p>
+      <section id="prerequisites" class="quickstart-context">
+        <h2>Before you start</h2>
+        <p>Apply the Windows image with OSDCloud or another tool. Run all three steps on the target PC in WinPE before Windows starts for the first time.</p>
+        <ul class="quickstart-requirements">
+          <li>Windows PowerShell 5.1</li>
+          <li>PowerShellGet 1.6 or later</li>
+          <li>Internet access</li>
+        </ul>
+        <p>This example works without a repository or USB cache.</p>
       </section>
       <div class="steps">
         <section class="instruction" id="install">
-          <div>
-            <div class="quickstart-section-label"><span>Step 1</span><span class="where">Target PC · Online WinPE</span></div>
-            <h2>Install OSDStage</h2>
-            <p>If your launcher already imported OSDStage, <a href="#stage">go to step 2</a>. Otherwise, install and import the stable module in this WinPE session.</p>
-            <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
+          <div class="quickstart-section-label"><h2>Install OSDStage</h2><span>Step 1 of 3</span></div>
+          <p>If your launcher already imported OSDStage, <a href="#stage">go to step 2</a>. Otherwise, install and import the stable module in this WinPE session.</p>
+          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
 Import-Module OSDStage -Force -ErrorAction Stop</code></pre></div>
-            <p class="quickstart-support">If WinPE detects multiple Windows installations, specify the correct drive root with <code>-WindowsPath</code> on each staging and validation command.</p>
-          </div>
+          <p>If WinPE detects multiple Windows installations, specify the correct drive root with <code>-WindowsPath</code> on each staging and validation command.</p>
         </section>
         <section class="instruction" id="stage">
-          <div>
-            <div class="quickstart-section-label"><span>Step 2</span><span class="where">Same WinPE session</span></div>
-            <h2>Stage the apps</h2>
-            <p class="quickstart-support">Adding your own packages? <a href="guides.html#repository">Check all repository packages</a> before running the first <code>Add-OSDStage*</code> command.</p>
-            <p>This example targets Windows 11 x64. Adjust the installer architecture, Microsoft 365 Apps channel and language for your deployment.</p>
-            <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageMicrosoft365Apps `
+          <div class="quickstart-section-label"><h2>Stage the apps</h2><span>Step 2 of 3</span></div>
+          <p>Run these commands in the same WinPE session. This example targets Windows 11 x64. Adjust the architecture, Microsoft 365 Apps channel and language as needed.</p>
+          <p>Adding your own packages? <a href="guides.html#repository">Check your repository</a> before the first <code>Add-OSDStage*</code> command.</p>
+          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageMicrosoft365Apps `
     -Channel MonthlyEnterprise `
     -Language en-us `
     -Architecture x64
 
 Add-OSDStageGoogleChromeEnterprise -Architecture x64
 Add-OSDStageAdobeAcrobatUnified -Architecture x64</code></pre></div>
-            <p>These commands queue the apps. On first boot, the staged scripts download the installers or reuse matching content from a USB drive labeled <code>OSDCloud</code>.</p>
-            <p class="quickstart-support">If Intune also manages these apps, keep the assignments and check that detection rules recognize the installed versions.</p>
-          </div>
+          <p>These commands queue the apps. On first boot, the scripts download the installers or reuse matching files from a USB drive labeled <code>OSDCloud</code>.</p>
+          <p>If Intune also manages these apps, keep the assignments and check that detection rules recognize the installed versions.</p>
         </section>
         <section class="instruction" id="validate">
-          <div>
-            <div class="quickstart-section-label"><span>Step 3</span><span class="where">Same WinPE session · Recommended</span></div>
-            <h2>Validate staging before first boot</h2>
-            <p>Check the target Windows installation, package queue, staged scripts and SetupComplete commands before restarting.</p>
-            <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Test-OSDStageDeployment -ThrowOnFailure |
+          <div class="quickstart-section-label"><h2>Validate staging</h2><span>Step 3 of 3</span></div>
+          <p>Before restarting, check the target Windows installation, package queue, staged scripts and SetupComplete commands.</p>
+          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Test-OSDStageDeployment -ThrowOnFailure |
     Format-List Valid, OfflineReady, NetworkRequired, PackageCount</code></pre></div>
-            <p>For a fresh queue with these three apps, look for <code>Valid: True</code> and <code>PackageCount: 3</code>. Resolve any errors before restarting. <code>OfflineReady: False</code> is expected if downloads are still needed. For an <a href="guides.html#cache">offline deployment</a>, also check <code>-RequireOfflineReady</code>.</p>
-          </div>
+          <p>For a fresh queue with these three apps, expect the following results.</p>
+          <dl class="quickstart-results">
+            <div><dt>Valid</dt><dd>True</dd></div>
+            <div><dt>PackageCount</dt><dd>3</dd></div>
+            <div><dt>OfflineReady</dt><dd>False <small>if downloads are needed</small></dd></div>
+          </dl>
+          <p>Resolve any errors before restarting. For an <a href="guides.html#cache">offline deployment</a>, also check <code>-RequireOfflineReady</code>.</p>
         </section>
       </div>
       <section class="quickstart-next" id="first-boot">
-        <div>
-          <div class="quickstart-section-label"><span class="where">First Windows boot · SetupComplete</span></div>
-          <h2>Start Windows for the first time</h2>
-          <p>Restart into the Windows installation you just prepared. Keep the PC online and leave any USB cache connected until OOBE appears.</p>
-          <p>SetupComplete runs the staged PowerShell scripts. The OSDStage module is not installed or imported in the deployed copy of Windows. Once the scripts finish, continue with OOBE or Windows Autopilot.</p>
-          <p class="quickstart-support">Windows continues to OOBE by default. You can also <a class="text-link" href="guides.html#final-action">request a restart or shutdown</a> after a successful run.</p>
-        </div>
+        <h2>First Windows boot</h2>
+        <p>Restart into the Windows installation you just prepared. Keep the PC online and leave any USB cache connected until OOBE appears.</p>
+        <p>SetupComplete runs the staged PowerShell scripts. The OSDStage module is not installed or imported in the deployed copy of Windows.</p>
+        <p>Windows continues to OOBE by default, where you can complete setup or use Windows Autopilot. You can also <a href="guides.html#final-action">request a restart or shutdown</a> after a successful run.</p>
       </section>
       <section class="quickstart-report" id="results">
-        <div class="quickstart-report-copy">
-          <div class="quickstart-section-label"><span class="where">After SetupComplete</span></div>
-          <h2>Check the delivery report</h2>
-          <p>Reaching OOBE does not confirm that all three apps installed. In the deployed Windows installation, open the report and check the result for each app.</p>
-          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
+        <h2>Check the delivery report</h2>
+        <p>Reaching OOBE does not confirm that all three apps installed. Open the report on the target PC and check the result for each app.</p>
+        <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
 Start-Process (Join-Path $results &#x27;DeliveryReport.html&#x27;)</code></pre></div>
-          <div class="actions"><a class="button secondary" href="examples/DeliveryReport.html">View example report</a><a class="text-link" href="report.html">How to read the report</a></div>
-          <p class="quickstart-support">No browser available? Copy the HTML file to another PC. If you set a custom result path, look for both <code>DeliveryReport.html</code> and <code>DeliveryReport.json</code> beside the runtime result file.</p>
-          <details class="quickstart-details"><summary>Check package results in PowerShell</summary><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
+        <div class="actions"><a class="button secondary" href="examples/DeliveryReport.html">View example report</a><a class="text-link" href="report.html">How to read the report</a></div>
+        <p>No browser available? Copy the HTML file to another PC. If you set a custom result path, look for both <code>DeliveryReport.html</code> and <code>DeliveryReport.json</code> beside the runtime result file.</p>
+        <details class="quickstart-details">
+          <summary>Check package results in PowerShell</summary>
+          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
 $result = Get-Content -LiteralPath (Join-Path $results &#x27;Latest.json&#x27;) -Raw |
     ConvertFrom-Json
 $result | Format-List Status, SuccessfulPackageCount, FailedPackageCount
-$result.Packages | Format-Table Id, Status, ExitCode</code></pre></div><p>During OOBE, use an elevated PowerShell console. For details about a failure, check <code>%ProgramData%\OSDStage\Logs\Runtime.log</code> or your custom log path.</p></details>
-        </div>
+$result.Packages | Format-Table Id, Status, ExitCode</code></pre></div>
+          <p>During OOBE, use an elevated PowerShell console. For details about a failure, check <code>%ProgramData%\OSDStage\Logs\Runtime.log</code> or your custom log path.</p>
+        </details>
       </section>
       <section class="quickstart-more">
         <div><h2>Build your own deployment</h2><p>Choose apps, device settings and updates, then download a PowerShell script for WinPE.</p></div>
