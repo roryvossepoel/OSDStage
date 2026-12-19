@@ -35,6 +35,8 @@ navPanel?.querySelectorAll('.site-nav > a').forEach(link => {
 // One shared documentation disclosure; the original Documentation link is
 // the no-JavaScript fallback. The destination URLs work at any page depth.
 const documentationLink = navPanel?.querySelector('[data-documentation-link]');
+// The static site build supplies the published Gallery version from Get started.
+const stableVersion = '';
 let closeDocumentation = () => {};
 if (documentationLink) {
   const overviewUrl = documentationLink.href;
@@ -86,13 +88,18 @@ if (documentationLink) {
   menu.innerHTML = '<div class="documentation-menu-grid"><a class="documentation-menu-feature" href="'+overviewUrl+'" aria-labelledby="documentation-hub-cta" aria-describedby="documentation-hub-description">'+
     '<span class="documentation-feature-icon">'+icon('book')+'</span>'+
     '<h2 id="documentation-hub-title">Documentation</h2>'+
-    '<p id="documentation-hub-description">Everything you need to deploy, configure and troubleshoot.</p>'+
+    '<p id="documentation-hub-description">Learn how to stage components in WinPE and check the results in OOBE.</p>'+
     '<span class="documentation-menu-overview" id="documentation-hub-cta"><span>Explore documentation</span>'+icon('arrow')+'</span></a>'+groups.map(([heading, items]) =>
     '<section class="documentation-menu-group" aria-label="'+heading+'"><h2>'+heading+'</h2>'+
     items.map(([name, description, href, glyph]) =>
       '<a class="documentation-menu-item" href="'+new URL(href,overviewUrl).href+'"><span class="documentation-menu-icon">'+icon(glyph)+'</span><span><strong>'+name+'</strong><small>'+description+'</small></span></a>'
     ).join('')+'</section>'
   ).join('')+'</div>';
+  if (stableVersion) {
+    const releaseLink = menu.querySelector('.documentation-menu-item[href$="/release-notes.html"]');
+    releaseLink.classList.add('documentation-version');
+    releaseLink.querySelector('small').textContent = 'Latest stable v' + stableVersion;
+  }
   documentationLink.replaceWith(disclosure);
   disclosure.append(trigger,menu);
   const setOpen = open => {

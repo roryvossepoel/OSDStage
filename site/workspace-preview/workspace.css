@@ -131,12 +131,19 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-deployment-page #workspace-steps{flex:1;min-width:0;border:0;padding:0}
 #workspace-steps a:hover{background:var(--wash);text-decoration:none;color:var(--accent)}
 #workspace-steps a[aria-current]:hover{background:var(--builder-selection)}
-.workspace-overview-link{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 10px;margin:0;color:var(--soft);border-radius:8px;font-size:.875rem;font-weight:600;white-space:nowrap}
-.workspace-overview-link svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.workspace-overview-link:hover{background:var(--wash);text-decoration:none;color:var(--accent)}
-@media(max-width:850px){.workspace-deployment-page #workspace-navigation{flex-wrap:wrap;justify-content:flex-end}.workspace-deployment-page #workspace-steps{flex:1 0 100%}}
-@media(max-width:680px){
-  .workspace-base-form .base-source-grid{display:block}
+.workspace-shortcuts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace-shortcuts a{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:7px 10px;color:var(--soft);border-radius:8px;font-size:var(--type-label);font-weight:600;white-space:nowrap}
+.workspace-shortcuts #workspace-explore{color:var(--accent)}
+.workspace-shortcuts svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.workspace-shortcuts a:hover{background:var(--wash);text-decoration:none;color:var(--accent)}
+@media(max-width:1080px){
+  .workspace-deployment-page #workspace-navigation{flex-wrap:wrap}
+  .workspace-deployment-page #workspace-steps{flex:1 0 100%}
+  .workspace-shortcuts{width:100%;justify-content:space-between}
+  .workspace-shortcuts a{padding-inline:3px;gap:4px}
+}
+@media(max-width:680px){.workspace-base-form .base-source-grid{display:block}}
+@media(max-width:760px){
   #workspace-steps ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
   #workspace-steps a{
     display:flex;flex-direction:column;justify-content:center;min-width:0;height:100%;

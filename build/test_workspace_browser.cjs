@@ -33,7 +33,15 @@ const server=http.createServer(async(req,res)=>{
     const homeUrl='http://127.0.0.1:'+server.address().port+'/index.html';
     const entry=await browser.newPage({viewport:{width:1366,height:900}});
     await entry.goto(homeUrl);
-    // The global menu is product navigation, not a second start page.
+    // Keep Catalog available in the footer and at the point of use.
+    const checkSiteLinks=async p=>{
+      assert.deepEqual(await p.locator('.site-nav > a .nav-label, .site-nav .documentation-toggle .nav-label').allTextContents(),['Get started','Builder','Documentation'],p.url());
+      assert.equal(await p.locator('.site-nav a[href$="#/browse"]').count(),0,p.url());
+      const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Catalog',exact:true});
+      assert(await catalogLink.isVisible(),p.url()+' has a Catalog footer link');
+      assert.match(await catalogLink.evaluate(a=>a.pathname+a.hash),/^\/workspace-preview\/(?:index\.html)?#\/browse$/,p.url());
+    };
+    await checkSiteLinks(entry);
     const navigation=entry.locator('.site-nav');
     const utilities=entry.locator('.header-actions');
     const gallery=utilities.getByRole('link',{name:'OSDStage on PowerShell Gallery'});
@@ -41,9 +49,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await gallery.getAttribute('title'),'OSDStage on PowerShell Gallery');
     assert.equal(await gallery.locator('svg').count(),1);
     assert.deepEqual(await utilities.locator(':scope > .header-icon').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['Share this page','OSDStage on PowerShell Gallery','OSDStage on GitHub']);
-    assert.deepEqual(await navigation.locator(':scope > a').allTextContents(),['Get started','Builder','Catalog']);
     const docsToggle=entry.getByRole('button',{name:'Documentation',exact:true});
     const docsMenu=entry.locator('#documentation-menu');
+    const stableVersion=docsMenu.locator('a.documentation-version');
     assert.equal(await docsToggle.getAttribute('aria-expanded'),'false');
     assert.equal(await docsMenu.isVisible(),false);
     await docsToggle.click();
@@ -54,6 +62,8 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
     assert.equal(await docsMenu.locator('a.documentation-menu-feature').count(),1,'The entire documentation card is one native link');
     assert.equal(await docsMenu.locator('.documentation-menu-feature a').count(),0,'No nested links');
+    assert.match(await stableVersion.locator('small').innerText(),/^Latest stable\s+v?\d+\.\d+\.\d+$/i);
+    assert.equal(await stableVersion.evaluate(a=>a.href),new URL('release-notes.html',homeUrl).href);
     await docsMenu.locator('.documentation-menu-feature').focus();
     assert.equal(await docsMenu.locator('.documentation-menu-feature').evaluate(el=>el===document.activeElement),true);
     await docsMenu.getByRole('link',{name:/Release notes/}).focus();
@@ -88,12 +98,14 @@ const server=http.createServer(async(req,res)=>{
         return {height:rect.height,center:rect.y+rect.height/2,lineCenter:line.y+line.height/2,
           textOffset:text.y+text.height/2-(rect.y+rect.height/2),lineHeight:style.lineHeight,font:style.fontFamily};
       }));
-      assert.equal(metrics.length,4);
+      assert.equal(metrics.length,3);
       assert(metrics.every(m=>m.height===(viewport.width<=850?48:44)&&m.lineHeight==='24px'&&m.font===metrics[0].font),'Identical primary menu control metrics');
       assert(metrics.every(m=>Math.abs(m.lineCenter-m.center+1)<.5&&Math.abs(m.textOffset-metrics[0].textOffset)<.5),'All labels are vertically centered with identical text baselines');
       if(viewport.width>850) assert(metrics.every(m=>Math.abs(m.center-metrics[0].center)<.5),'Desktop controls share the same centerline');
       const bounds=await docsMenu.boundingBox();
       assert(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1,'Documentation fits viewport');
+      assert(await stableVersion.isVisible(),'The stable version is visible in Documentation');
+      assert(await stableVersion.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1),'Module version fits the menu');
       // Desktop mega menu is attached to the full-width header, without a
       // rounded floating card or a layout shift in the page beneath it.
       const header=entry.locator('.site-header');
@@ -288,9 +300,13 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await hero.locator('.product-hero-facts').count(),0);
     assert.equal(await heroActions.locator('svg').count(),0,'Hero actions contain only centered text');
     assert.equal(await hero.locator('.product-preview-code').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 49, 47)');
-    assert.equal(await hero.locator('a[href$="#/browse"]').count(),0,'Catalog is navigation, not a second starting point');
+    assert.match(await hero.locator('.home-lead').textContent(),/PowerShell module/i);
+    assert.match(await hero.locator('.home-lead').textContent(),/WinPE/i);
+    const heroCatalog=hero.locator('.product-preview-heading').getByRole('link',{name:'Explore catalog',exact:true});
+    assert.equal(await heroCatalog.getAttribute('href'),'workspace-preview/index.html#/browse');
+    assert.equal(await hero.locator('a[href$="#/browse"]').count(),1,'One Catalog link in the Builder example');
     const workflow=entry.locator('.workflow-panel');
-    assert.deepEqual(await workflow.locator('h3').allTextContents(),['Deploy Windows','Stage your deployment','Execute staged commands','Continue setup']);
+    assert.deepEqual(await workflow.locator('h3').allTextContents(),['Deploy Windows','Stage components','Execute staged commands','Continue setup']);
     assert.equal(await workflow.locator('.workflow-phase').nth(1).textContent(),'OSDStage · WinPE');
     assert.equal(await workflow.locator('.workflow-phase').nth(2).textContent(),'Windows 11 · SetupComplete');
     const workflowColors=await workflow.locator('.workflow-number').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor));
@@ -337,6 +353,10 @@ const server=http.createServer(async(req,res)=>{
       else assert(copy.bottom<=visual.y+1,'Narrow hero stacks the illustration below the copy');
       assert(visual.x>=0&&visual.right<=viewport.width+1,'Hero illustration fits viewport');
       assert(layout.visualFits&&layout.codeFits&&layout.tilesFit,'Hero tiles and code do not overflow');
+      assert(await heroCatalog.isVisible()&&await heroCatalog.evaluate(link=>{
+        const bounds=link.getBoundingClientRect(),heading=link.closest('.product-preview-heading').getBoundingClientRect();
+        return bounds.left>=heading.left-1&&bounds.right<=heading.right+1&&bounds.bottom<=heading.bottom+1;
+      }),'Explore catalog fits the example at '+viewport.width);
       if(viewport.width>=1366){
         assert(await heroVisual.locator('.product-code-line code').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height<=parseFloat(getComputedStyle(n).lineHeight)+1)),'PowerShell commands remain single-line on wide desktop');
         const heading=await hero.locator('h1').evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth,height:n.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(n).lineHeight),fontWeight:getComputedStyle(n).fontWeight,fontSize:parseFloat(getComputedStyle(n).fontSize),letterSpacing:parseFloat(getComputedStyle(n).letterSpacing)}));
@@ -402,20 +422,23 @@ const server=http.createServer(async(req,res)=>{
       assert(await hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),'Hero uses bundled component icons');
     }
     await entry.setViewportSize({width:1366,height:900});
-    await navigation.getByRole('link',{name:'Catalog',exact:true}).click();
+    await heroCatalog.click();
     await entry.locator('#workspace-items .workspace-card').first().waitFor();
     assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
-    assert.equal(await entry.locator('[data-workspace-nav="catalog"]').getAttribute('aria-current'),'page');
+    assert.match(await entry.locator('#browse-create').textContent(),/Create a deployment/);
+    await checkSiteLinks(entry);
+    const builderNav=navigation.locator('[data-workspace-nav="builder"]');
+    assert.equal(await builderNav.getAttribute('aria-current'),'page');
+    assert.equal(await entry.locator('#workspace-explore').isVisible(),false);
     await entry.mouse.move(0,0);
-    const catalogNav=entry.locator('[data-workspace-nav="catalog"]');
-    assert.deepEqual(await activeStyle(catalogNav),activeTint);
+    assert.deepEqual(await activeStyle(builderNav),activeTint);
     await docsToggle.click();
-    assert.deepEqual(await activeStyle(catalogNav),activeTint);
+    assert.deepEqual(await activeStyle(builderNav),activeTint);
     assert.deepEqual(await activeStyle(docsToggle),activeTint);
     await entry.keyboard.press('Escape');
     assert.equal(await docsMenu.isVisible(),false);
-    await catalogNav.hover();
-    assert.deepEqual(await activeStyle(catalogNav),activeTint);
+    await builderNav.hover();
+    assert.deepEqual(await activeStyle(builderNav),activeTint);
     // Regression: a full-width select must never consume the search field's grid column.
     const checkCatalogToolbar=async(p,width,expectedControls)=>{
       await p.setViewportSize({width,height:900});
@@ -445,12 +468,20 @@ const server=http.createServer(async(req,res)=>{
     await entry.locator('#workspace-architecture-filter').selectOption('x86');
     assert.equal(await entry.locator('[data-component-key="Built-in:DotNetDesktopRuntime"]').count(),1);
     assert.equal(await entry.locator('[data-component-key="Built-in:MicrosoftCompanyPortal"]').count(),0);
-    await entry.locator('[data-workspace-nav="builder"]').click();
+    await builderNav.click();
     await entry.locator('#foundation-view').waitFor({state:'visible'});
-    assert.equal(await entry.locator('[data-workspace-nav="builder"]').getAttribute('aria-current'),'page');
+    assert.equal(await builderNav.getAttribute('aria-current'),'page');
     await entry.mouse.move(0,0);
-    assert.deepEqual(await activeStyle(entry.locator('[data-workspace-nav="builder"]')),activeTint);
-    assert.deepEqual(await activeStyle(catalogNav),inactiveTint);
+    assert.deepEqual(await activeStyle(builderNav),activeTint);
+    assert.deepEqual(await activeStyle(docsToggle),inactiveTint);
+    const exploreCatalog=p=>p.locator('#workspace-navigation').getByRole('link',{name:'Explore catalog',exact:true});
+    assert.equal(await exploreCatalog(entry).getAttribute('href'),'#/browse');
+    await exploreCatalog(entry).click();
+    await entry.locator('#browse-create').waitFor();
+    assert.match(await entry.locator('#browse-create').textContent(),/Return to Builder/);
+    assert.equal(await entry.locator('#browse-create').getAttribute('href'),'#/start');
+    await entry.locator('#browse-create').click();
+    await entry.locator('#foundation-view').waitFor({state:'visible'});
     assert.equal(await entry.locator('#workspace-architecture-filter').isVisible(),false);
     await entry.goto(homeUrl);
     await entry.locator('.product-hero').getByRole('link',{name:'Open Builder'}).click();
@@ -550,6 +581,7 @@ const server=http.createServer(async(req,res)=>{
       if(width<=850) assert(footerLayout.brandStacked,'Mobile and tablet footer show the brand above both navigation groups');
       for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','workspace-preview/']){
         await compare.goto(baseAddress+path);
+        if(width===1366)await checkSiteLinks(compare);
         const actual=await bounds(compare);
         if(path==='report.html'){
           const report=await compare.evaluate(()=>{
@@ -1120,6 +1152,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-continue').click();
     const items=page.locator('#workspace-items'),cards=items.locator('.workspace-card');
     await cards.first().waitFor();
+    assert(await exploreCatalog(page).isVisible(),'Components includes a local Catalog link');
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
     assert.equal(descriptions.length,32);
@@ -2390,17 +2423,21 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
-    // Switching the top-level workspace modes does not clear a connected repository or rescan manifests.
-    await page.locator('[data-workspace-nav="catalog"]').click();
+    // Browsing from Builder preserves the current step, repository and selected packages.
+    await exploreCatalog(page).click();
     await page.locator('#catalog-validation-summary').waitFor({state:'visible'});
+    assert.equal(await exploreCatalog(page).isVisible(),false);
+    assert.match(await page.locator('#browse-create').textContent(),/Return to Builder/);
+    assert.equal(await page.locator('#browse-create').getAttribute('href'),'#/repository');
     assert.match(await page.locator('#catalog-validation-summary').textContent(),/3 \/ 3 manifests validated/);
     for(const width of [1366,768,390,320])await checkCatalogToolbar(page,width,3);
     await page.setViewportSize({width:1366,height:900});
     await page.locator('#workspace-source-filter').selectOption('repository');
     assert.equal(await page.locator('[data-component-key="Repository:FixtureApp"]').count(),1);
-    await page.locator('[data-workspace-nav="builder"]').click();
+    await page.locator('#browse-create').click();
     await page.locator('#workspace-repository').waitFor({state:'visible'});
     assert.match(await page.locator('#cart-repository').textContent(),/available/);
+    assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
     // Verify the catalog and project are kept in memory, not browser storage.
     const storage=await page.evaluate(()=>({local:Object.keys(localStorage),session:Object.keys(sessionStorage)}));
     assert.deepEqual(storage.local.filter(k=>k!=='osdstage.theme'),[]);

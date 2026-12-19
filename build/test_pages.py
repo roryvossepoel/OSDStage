@@ -14,6 +14,8 @@ class Document(HTMLParser):
         super().__init__(); self.ids=[]; self.links=[]; self.h1=0; self.main=0; self.current=0; self.lang=None
         self.main_nav=False
         self.nav_links=[]
+        self.in_footer=False
+        self.footer_links=[]
         self.feed(text)
     def handle_starttag(self, tag, attrs):
         a=dict(attrs)
@@ -22,6 +24,8 @@ class Document(HTMLParser):
         if tag=='h1': self.h1+=1
         if tag=='main': self.main+=1
         if tag=='nav': self.main_nav='site-nav' in a.get('class','').split()
+        if tag=='footer': self.in_footer=True
+        if self.in_footer and tag=='a': self.footer_links.append(a.get('href'))
         if self.main_nav and tag=='a':
             self.nav_links.append(a.get('href'))
             if a.get('aria-current')=='page': self.current+=1
@@ -29,6 +33,7 @@ class Document(HTMLParser):
             if key in a: self.links.append(a[key])
     def handle_endtag(self, tag):
         if tag=='nav': self.main_nav=False
+        if tag=='footer': self.in_footer=False
 
 class PagesTests(unittest.TestCase):
     @classmethod
@@ -86,16 +91,26 @@ class PagesTests(unittest.TestCase):
                 self.assertEqual(present, expected, f'Content-versioned assets missing in {page}')
         self.assertEqual(seen, set(names))
 
-    def test_four_primary_navigation_links(self):
+    def test_three_primary_links_and_catalog_in_footer(self):
         for p,d in self.docs.items():
             if not d.nav_links: continue
             with self.subTest(page=p):
                 prefix = '' if p.parent == OUT else '../'
                 workspace = '' if p.parent.name == 'workspace-preview' else prefix+'workspace-preview/index.html'
-                self.assertEqual(d.nav_links,[prefix+'get-started.html',workspace+'#/start',workspace+'#/browse',prefix+'guides.html'])
+                self.assertEqual(d.nav_links,[prefix+'get-started.html',workspace+'#/start',prefix+'guides.html'])
+                self.assertIn(workspace+'#/browse',d.footer_links)
                 self.assertIn('data-documentation-link',p.read_text())
                 self.assertIn(prefix+'release-notes.html',d.links)
         self.assertIn('release-list',self.docs[OUT/'release-notes.html'].ids)
+
+    def test_documentation_menu_version_matches_stable_gallery_link(self):
+        start=(OUT/'get-started.html').read_text()
+        release=start.split('class="quickstart-release">',1)[1].split('</div>',1)[0]
+        versions=re.findall(r'href="https://www\.powershellgallery\.com/packages/OSDStage/(\d+(?:\.\d+){2,3})"',release)
+        self.assertEqual(len(versions),1,'Get started must identify one stable module version on PowerShell Gallery')
+        self.assertIn('OSDStage '+versions[0],release)
+        script=(OUT/'assets/site.js').read_text()
+        self.assertIn(f"const stableVersion = '{versions[0]}';",script)
 
     def test_builder_preview_is_linked_from_homepage(self):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
@@ -105,7 +120,6 @@ class PagesTests(unittest.TestCase):
             links=self.docs[OUT/name].links
             prefix='../' if name.startswith('catalog/') else ''
             self.assertIn(prefix+'workspace-preview/index.html#/start',links)
-            self.assertIn(prefix+'workspace-preview/index.html#/browse',links)
         builder = (OUT/'builders/index.html').read_text()
         self.assertIn('<h1>Deployment Builder</h1>', builder)
         self.assertIn('aria-label="Deployment steps"', builder)
@@ -125,8 +139,10 @@ class PagesTests(unittest.TestCase):
         self.assertIn('workspace-architecture-filter',self.docs[page].ids)
         self.assertIn('catalog-validation-summary',self.docs[page].ids)
         self.assertIn('data-workspace-nav="builder"',page.read_text())
-        self.assertIn('data-workspace-nav="catalog"',page.read_text())
-        self.assertTrue(any(urlsplit(link).path == 'workspace.js' and urlsplit(link).query.startswith('v=') and len(urlsplit(link).query) > 2 for link in self.docs[page].links), 'Workspace must load its versioned script')
+        self.assertIn('workspace-explore',self.docs[page].ids)
+        assets={url.path:url.query for url in map(urlsplit,self.docs[page].links)}
+        for asset in ('workspace.js','workspace.css','project-preview.js'):
+            self.assertRegex(assets.get(asset,''),r'^v=[^&]+',f'Workspace must load a versioned {asset}')
 
     def test_homepage_features_office_and_windows_update(self):
         html=(OUT/'index.html').read_text()
@@ -144,8 +160,15 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('product-action-caption',hero)
         self.assertNotIn('aria-describedby="hero-',hero)
         self.assertNotIn('product-hero-facts',hero)
-        self.assertNotIn('#/browse',hero)
+        lead=hero.split('class="home-lead">',1)[1].split('</p>',1)[0]
+        self.assertIn('PowerShell module',lead)
+        self.assertIn('WinPE',lead)
+        self.assertRegex(lead,r'after\b.*\bWindows\b.*\bbefore\b.*\bboot\b')
+        self.assertEqual(hero.count('#/browse'),1)
         visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
+        heading=visual.split('class="product-preview-heading">',1)[1].split('</div>',1)[0]
+        self.assertIn('href="workspace-preview/index.html#/browse"',heading)
+        self.assertIn('Explore catalog',heading)
         self.assertEqual(visual.count('class="product-preview-option"')+visual.count('class="product-preview-option selected"'),6)
         self.assertEqual(visual.count('class="product-preview-option selected"'),3)
         self.assertNotIn('product-preview-check',visual)

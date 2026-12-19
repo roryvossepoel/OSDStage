@@ -17,6 +17,15 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / 'site', OUT)
+    # Show the same published module as Get started, even when the branch
+    # contains an unreleased manifest. Keep the menu independent of web APIs.
+    start = (OUT / 'get-started.html').read_text(encoding='utf-8')
+    versions = re.findall(r'href="https://www\.powershellgallery\.com/packages/OSDStage/(\d+(?:\.\d+){2,3})"', start)
+    if len(versions) != 1:
+        raise ValueError('Expected one stable OSDStage Gallery version in Get started')
+    script = OUT / 'assets' / 'site.js'
+    source = script.read_text(encoding='utf-8')
+    script.write_text(source.replace("const stableVersion = '';", f"const stableVersion = '{versions[0]}';"), encoding='utf-8')
     # The preview build can pin GitHub documentation links to the checked-out
     # source commit. Production keeps canonical main links. Never rewrite
     # package/vendor links or release URLs.

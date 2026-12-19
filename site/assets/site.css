@@ -739,6 +739,13 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
   display:block;color:var(--soft);font-size:var(--type-label);font-weight:400;
   line-height:1.45;margin-top:3px
 }
+.documentation-version small{
+  display:inline-flex;align-items:center;gap:7px;padding:3px 9px;border-radius:8px;
+  background:var(--header-icon-surface);color:var(--accent);font-weight:650
+}
+.documentation-version small::before{
+  content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor
+}
 @keyframes documentation-enter{
   from{opacity:.7;clip-path:inset(0 0 100% 0)}
   to{opacity:1;clip-path:inset(0)}
