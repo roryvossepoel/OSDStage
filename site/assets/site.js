@@ -443,8 +443,10 @@ function addLinkIndicator(link) {
   indicator.className = 'link-indicator link-indicator-' + type;
   indicator.setAttribute('aria-hidden', 'true');
   indicator.innerHTML = iconSvg(type);
-  link.append(indicator);
+  const label = link.matches('.documentation-menu-item') ? link.querySelector('strong') : link;
+  label.append(indicator);
 }
+document.querySelectorAll('.documentation-menu-item[href^="https://github.com/"]').forEach(addLinkIndicator);
 document.querySelectorAll('.text-link, .home-gallery, .home-install-links a, .footer-column a, .footer-version, .report-preview-link, .capability > a, .catalog-summary-actions a, .catalog-help a, #repoLink').forEach(addLinkIndicator);
 
 // Small dependency-free PowerShell highlighter for the site's short examples.

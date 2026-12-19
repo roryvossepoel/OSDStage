@@ -182,9 +182,8 @@ html[data-theme="dark"] .report-page{
 .report-page .report-access-copy h3{font-size:1.4rem;line-height:1.3;margin:0 0 12px;color:var(--report-text)}
 .report-page .report-access-copy p code{font-size:.95em;overflow-wrap:anywhere}
 .report-page .report-access-item .code-block{min-width:0;width:100%;margin:0;border-radius:14px;overflow:hidden;background:var(--report-code-bg);border-color:var(--report-border)}
-.report-page .report-access-item .code-heading{font-size:1rem;line-height:1.5;gap:10px;padding:10px 16px;letter-spacing:0;background:var(--report-code-header);color:var(--report-muted)}
-.report-page .report-access-item .code-heading span{min-width:0;overflow-wrap:anywhere}
-.report-page .report-access-item .copy-code{font-size:.9375rem;padding:6px 14px;flex:0 0 auto;min-height:44px;background:var(--report-panel);color:var(--report-text);border-color:var(--report-border)}
+.report-page .report-access-item .code-heading{background:var(--report-code-header);color:var(--report-muted)}
+.report-page .report-access-item .copy-code{--copy-surface:var(--report-panel);--copy-edge:var(--report-border);color:var(--report-text)}
 .report-page .report-access-item pre,.report-page .report-access-item pre code{font-size:1rem;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--report-code-text)}
 .report-page .report-access-item pre{padding:20px;max-width:100%}
 .report-page .code-block .ps-cmdlet{color:var(--report-code-command)}
@@ -221,7 +220,6 @@ html[data-theme="dark"] .report-page{
   .report-page .report-features article,.report-page .report-status-grid article{padding:24px}
   .report-page .report-formats{grid-template-columns:1fr}
   .report-page .report-access-item{padding:16px}
-  .report-page .report-access-item .code-heading{padding:10px 12px}
   .report-page .report-access-item pre,.report-page .report-access-item pre code{font-size:.9375rem}
   .report-page .report-access-item pre{padding:16px 12px}
   .report-page .report-context{padding:24px 20px;margin-bottom:38px}
@@ -274,7 +272,6 @@ html[data-theme="dark"] .report-page{
 .report-page .report-access-item{gap:24px;padding:20px;border-radius:12px}
 .report-page .report-access-copy h3{font-size:var(--type-card);margin-bottom:10px}
 .report-page .report-access-item .code-block{border-radius:9px}
-.report-page .report-access-item .code-heading{font-size:.875rem;padding:4px 12px}
 .report-page .report-access-item pre,.report-page .report-access-item pre code{font-size:.9375rem;line-height:1.65}
 .report-page .report-access-item pre{padding:14px 16px}
 .report-page .report-context{border-radius:14px;padding:24px 28px;margin-bottom:40px}

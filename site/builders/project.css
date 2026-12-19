@@ -1,6 +1,9 @@
 .builders-home-page {
   --builder-selection: light-dark(#e1f3eb, #193931);
   --builder-border: light-dark(#b6d6c9, #42675d);
+  --step-surface: light-dark(#fff, #17282d);
+  --step-selected: light-dark(#146451, #246950);
+  --step-edge: light-dark(#c9dfd6, #38564f);
   font-size: 1rem;
 }
 .builders-home-page:not(.workspace-landing-page) main { max-width: var(--site-width); }
@@ -27,9 +30,17 @@
   gap: .5rem;
   min-height: 2.75rem;
   padding: .5rem .75rem;
-  color: var(--soft);
-  border-radius: 8px;
+  color: var(--ink);
+  background: var(--step-surface);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--step-edge);
   font-weight: 650;
+}
+.project-steps a:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--builder-selection);
+  box-shadow: inset 0 0 0 1px var(--builder-border);
+  text-decoration: none;
 }
 .project-steps a span {
   display: grid;
@@ -37,7 +48,9 @@
   flex: none;
   width: 1.5rem;
   height: 1.5rem;
-  border: 1px solid var(--edge);
+  background: var(--builder-selection);
+  color: var(--accent);
+  border: 1px solid transparent;
   border-radius: 50%;
   font-size: .875rem;
   line-height: 1;
@@ -47,13 +60,17 @@
   font-variant-numeric: tabular-nums;
 }
 .project-steps a[aria-current] {
-  color: var(--accent);
-  background: var(--builder-selection);
+  color: #fff;
+  background: var(--step-selected);
+  box-shadow: none;
 }
 .project-steps a[aria-current] span {
-  color: var(--paper);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: #146451;
+  background: #fff;
+}
+@media (forced-colors: active) {
+  .project-steps a { outline: 1px solid ButtonText; }
+  .project-steps a[aria-current] { outline: 2px solid Highlight; text-decoration: underline; }
 }
 .project-action {
   display: inline-flex;
@@ -233,7 +250,13 @@
 #app-tools .project-actions, #script-preview .codebox { margin-top: .75rem; }
 
 .project-aside { position: sticky; top: 1.5rem; min-width: 0; }
-.project-summary { padding: 1rem; border: 1px solid var(--builder-border); border-radius: 9px; background: var(--builder-selection); }
+.project-summary {
+  padding: 1rem;
+  border: 1px solid var(--step-edge);
+  border-radius: 12px;
+  background: var(--step-surface);
+  box-shadow: 0 4px 16px light-dark(#163d3110, #0002);
+}
 .selection-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
 .selection-heading h2 { font-size: 1.125rem; }
 .selection-count { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }

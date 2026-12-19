@@ -466,7 +466,8 @@ html .site-header .site-nav > a[aria-current],
 html .site-header .site-nav .documentation-toggle[aria-current]{
   color:var(--accent);background:var(--header-icon-surface);box-shadow:none
 }
-.site-nav .nav-label{display:block;position:relative;line-height:24px}
+/* Center the visible capitals in the control. Older browsers center the line box. */
+.site-nav .nav-label{display:block;line-height:24px;text-box:trim-both cap alphabetic}
 html .site-header .site-nav > a:hover,
 html .site-header .site-nav .documentation-toggle:hover,
 html .site-header .site-nav .documentation-toggle[aria-expanded="true"]{
@@ -538,6 +539,10 @@ html .site-header .site-nav .documentation-menu-item:focus-visible{
   stroke-linecap:round;stroke-linejoin:round;flex:none
 }
 .documentation-menu-item strong{display:block;font-size:var(--type-compact);font-weight:700;line-height:22px;letter-spacing:-.018em;overflow-wrap:anywhere}
+.documentation-menu-item strong .link-indicator-external{
+  width:1em;height:1em;margin-inline-start:2px;vertical-align:-.15em;color:var(--accent)
+}
+.documentation-menu-item strong .link-indicator-external svg{width:100%;height:100%;stroke-width:2.15}
 .documentation-menu-item small{
   display:block;color:var(--soft);font-size:var(--type-label);font-weight:400;
   line-height:1.45;margin-top:3px
@@ -750,11 +755,10 @@ html[data-theme="dark"] .docs-surface{
   min-width:0;max-width:100%;margin:18px 0;background:var(--doc-code);border-color:var(--doc-border);border-radius:var(--reading-radius)
 }
 .docs-surface .code-heading{
-  background:var(--doc-code-head);color:var(--doc-muted);font-size:var(--type-label);padding:4px 12px;gap:12px
+  background:var(--doc-code-head);color:var(--doc-muted)
 }
 .docs-surface .code-block .copy-code{
-  color:var(--doc-ink);background:var(--doc-card);border-color:var(--doc-border);font-size:.9375rem;
-  padding:8px 14px;min-height:44px;min-width:64px;border-radius:8px
+  --copy-surface:var(--doc-card);--copy-edge:var(--doc-border);color:var(--doc-ink)
 }
 .docs-surface .code-block pre{font-size:1rem;line-height:1.8;color:var(--doc-ink);padding:18px 20px;overflow-x:auto}
 .docs-surface .code-block .ps-cmdlet{color:var(--doc-blue)}
@@ -833,7 +837,6 @@ html[data-theme="dark"] .docs-surface{
 .quickstart-details{margin-top:18px;border:0;border-top:1px solid var(--doc-border);padding:12px 0 0}
 .quickstart-details summary{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;color:var(--doc-accent);list-style:none}
 .quickstart-content .code-block{margin:20px 0;box-shadow:none}
-.quickstart-content .code-block .copy-code{padding:5px 12px}
 .quickstart-content .code-block pre{font-size:var(--type-compact);line-height:1.65;padding:12px 0}
 .quickstart-content .code-block pre:not(:has(.numbered-code)){padding-inline:12px}
 /* Every PowerShell example uses the same numbered, syntax-highlighted rows. */
@@ -889,8 +892,6 @@ html[data-theme="dark"] .docs-surface{
 .docs-empty h2{font-size:1.25rem}
 .docs-empty p{margin:10px 0;color:var(--doc-muted)}
 
-/* Optical alignment uses a shared one-pixel lift of all menu contents. */
-html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggle{padding-bottom:2px}
 @media(min-width:851px){
   .documentation-menu-grid{padding-top:32px}
   .documentation-menu{padding-bottom:32px}
@@ -924,8 +925,25 @@ html .site-header .site-nav > a,html .site-header .site-nav .documentation-toggl
 
 /* Match code samples and actionable labels across documentation pages. */
 :is(.docs-surface,.report-page) .code-block :is(pre,code){font-family:var(--type-mono)}
-:is(.docs-surface,.report-page) .code-block .copy-code{min-height:44px;font-size:var(--type-label);font-weight:600}
-:is(.docs-surface,.report-page) .code-block .code-heading{font-size:var(--type-label)}
+/* Shared code toolbar. A 4px transparent edge keeps a 44px click target
+   and leaves 10px of visible space above, below and to the right. */
+.code-block .code-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:6px 6px 6px 14px;line-height:1.4;font-size:var(--type-label);letter-spacing:0
+}
+.code-block .code-heading > span{min-width:0;overflow-wrap:anywhere}
+.code-block .code-heading .copy-code{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 1 auto;
+  min-height:44px;min-width:5.25rem;max-width:62%;padding:5px 12px;
+  font-size:var(--type-label);font-weight:600;line-height:1.35;
+  border:4px solid transparent;border-radius:12px;overflow-wrap:anywhere;
+  background:var(--copy-surface,var(--paper)) padding-box;
+  box-shadow:inset 0 0 0 1px var(--copy-edge,var(--edge))
+}
+.code-block .code-heading .copy-code:is(:hover,:focus-visible){
+  color:var(--accent);box-shadow:inset 0 0 0 1px currentColor
+}
+.code-block .code-heading .copy-code:focus-visible{outline-offset:-2px}
 .docs-surface main .docs-group details>summary{line-height:1.5}
 .docs-surface :is(.quickstart-content,.guide-body,.faq-list) p code{overflow-wrap:anywhere}
 .report-page main .report-page-hero .eyebrow{font-size:var(--type-label)}

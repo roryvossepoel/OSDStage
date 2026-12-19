@@ -30,6 +30,17 @@ const server=http.createServer(async(req,res)=>{
       const body=url.endsWith('catalog.json')?catalog:{SchemaVersion:2,Id:url.includes('/font/')?'FixtureFont':'FixtureApp',Architecture:url.includes('/arm64/')?'arm64':url.includes('/font/')?'any':'x64',Version:'1.0',PackageType:url.includes('/font/')?'Font':'App',SuccessCodes:[0],Payload:{FileName:'Package.zip',Sha256:hash}};
       await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)});
     });
+    async function checkCopyButtons(p,expected){
+      const samples=await p.locator('.code-heading .copy-code').evaluateAll(buttons=>buttons.map(button=>{
+        const head=button.parentElement.getBoundingClientRect(),rect=button.getBoundingClientRect();
+        const edge=getComputedStyle(button);
+        const gaps=[rect.top-head.top+parseFloat(edge.borderTopWidth),head.bottom-rect.bottom+parseFloat(edge.borderBottomWidth),
+          head.right-rect.right+parseFloat(edge.borderRightWidth)];
+        return {height:rect.height,gaps,overflow:button.scrollWidth>button.clientWidth+1};
+      }));
+      assert.equal(samples.length,expected);
+      assert(samples.every(s=>s.height>=44&&!s.overflow&&s.gaps.every(g=>Math.abs(g-10)<.5)),p.url()+' Copy button alignment '+JSON.stringify(samples));
+    }
     const homeUrl='http://127.0.0.1:'+server.address().port+'/index.html';
     const entry=await browser.newPage({viewport:{width:1366,height:900}});
     await entry.goto(homeUrl);
@@ -64,6 +75,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsToggle.getAttribute('aria-expanded'),'true');
     assert.deepEqual(await docsMenu.locator('.documentation-menu-group h2').allTextContents(),['Guides','Reference','Support & Updates']);
     assert.equal(await docsMenu.locator('.documentation-menu-item').count(),8);
+    assert.deepEqual(await docsMenu.locator('.documentation-menu-item strong:has(> .link-indicator-external[aria-hidden="true"])').allTextContents(),
+      ['Deployment workflow','Command reference','Troubleshooting']);
+    assert.equal(await docsMenu.locator('.link-indicator').count(),3,'Only GitHub destinations get an arrow');
     assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
     assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
     assert.equal(await docsMenu.locator('a.documentation-menu-feature').count(),1,'The entire documentation card is one native link');
@@ -113,8 +127,24 @@ const server=http.createServer(async(req,res)=>{
       }));
       assert.equal(metrics.length,3);
       assert(metrics.every(m=>m.height===(viewport.width<=850?48:44)&&m.lineHeight==='24px'&&m.font===metrics[0].font),'Identical primary menu control metrics');
-      assert(metrics.every(m=>Math.abs(m.lineCenter-m.center+1)<.5&&Math.abs(m.textOffset-metrics[0].textOffset)<.5),'All labels are vertically centered with identical text baselines');
+      assert(metrics.every(m=>Math.abs(m.lineCenter-m.center)<.5&&Math.abs(m.textOffset-metrics[0].textOffset)<.5),'All labels are vertically centered with identical text baselines');
       if(viewport.width>850) assert(metrics.every(m=>Math.abs(m.center-metrics[0].center)<.5),'Desktop controls share the same centerline');
+      if(viewport.width===1366||viewport.width===390){
+        const errors=await navigation.locator(':scope > a, .documentation-toggle').evaluateAll(nodes=>{
+          const offsets=[];
+          for(const el of nodes){
+            const label=el.querySelector('.nav-label');
+            for(const z of [1,1.25,1.5,2]){
+              el.style.zoom=String(z);
+              const outer=el.getBoundingClientRect(),inner=label.getBoundingClientRect();
+              offsets.push(Math.abs(inner.top-outer.top-(outer.bottom-inner.bottom))/2);
+            }
+            el.style.removeProperty('zoom');
+          }
+          return offsets;
+        });
+        assert(errors.every(offset=>offset<.5),'Menu label centering at 100–200% zoom: '+JSON.stringify(errors));
+      }
       const bounds=await docsMenu.boundingBox();
       assert(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1,'Documentation fits viewport');
       assert(await stableVersion.isVisible(),'The stable version is visible in Documentation');
@@ -690,6 +720,7 @@ const server=http.createServer(async(req,res)=>{
     }
     for(const width of [1920,1366,1024,768,390,320]){
       await reportPage.setViewportSize({width,height:900});
+      await checkCopyButtons(reportPage,2);
       const layout=await reportPage.evaluate(()=>{
         const elements=[...document.querySelectorAll('.report-preview,.report-preview-row,.report-preview-metrics,.report-preview-metrics>div,.report-features article,.report-status-grid article,.report-access-item,.report-access-item .code-block,.report-context')];
         return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:elements.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.tagName),copyButtons:[...document.querySelectorAll('.report-access-item .copy-code')].map(e=>e.getBoundingClientRect().height),metrics:[...document.querySelectorAll('.report-preview-metrics>div')].map(e=>e.getBoundingClientRect().width),heading:getComputedStyle(document.querySelector('.report-preview h2')).fontSize};
@@ -899,6 +930,10 @@ const server=http.createServer(async(req,res)=>{
         assert(await list.locator('#repository[open]').isVisible());
       }
       await docsPage.locator('main details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
+      for(const width of [1366,390,320]){
+        await docsPage.setViewportSize({width,height:900});
+        await checkCopyButtons(docsPage,{'get-started.html':5,'guides.html':16,'faq.html':1}[docPath]);
+      }
       for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
         await docsPage.emulateMedia({colorScheme:scheme});
         await docsPage.locator('[data-theme-mode="'+preference+'"]').evaluate(el=>el.click());
@@ -1034,7 +1069,24 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#repository-step').evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
     const overview=await page.locator('.workspace-overview-link').boundingBox(),steps=await page.locator('#workspace-steps').boundingBox();
     assert(overview.x>=steps.x+steps.width,'Overview link must be separate from steps');
-    assert.equal(await page.locator('#project-summary').evaluate(el=>getComputedStyle(el).backgroundImage.startsWith('linear-gradient')),true);
+    const surfaces=await page.evaluate(()=>{
+      const cart=document.getElementById('project-summary'), result=[];
+      const theme=document.documentElement.dataset.theme;
+      for(const mode of ['light','dark']){
+        document.documentElement.dataset.theme=mode;
+        const steps=[...document.querySelectorAll('#workspace-steps a')];
+        const active=steps.find(s=>s.hasAttribute('aria-current'));
+        const rest=steps.filter(s=>s!==active);
+        result.push({cart:getComputedStyle(cart).backgroundColor,active:getComputedStyle(active).backgroundColor,
+          others:rest.map(x=>getComputedStyle(x).backgroundColor)});
+      }
+      if(theme) document.documentElement.dataset.theme=theme;
+      else delete document.documentElement.dataset.theme;
+      return result;
+    });
+    assert.equal(surfaces[0].cart,'rgb(255, 255, 255)');
+    assert.notEqual(surfaces[0].cart,surfaces[1].cart);
+    assert(surfaces.every(s=>s.others.length===3&&s.others.every(c=>c!==s.active&&c!=='rgba(0, 0, 0, 0)')),JSON.stringify(surfaces));
     assert.equal(await page.locator('#foundation-view .workspace-next').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
     const source=await page.locator('#base-moduleSource').boundingBox(),version=await page.locator('#base-version-choice').boundingBox(),final=await page.locator('#base-final').boundingBox();
     assert(Math.abs(source.y-version.y)<1);
