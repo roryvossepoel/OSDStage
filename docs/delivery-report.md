@@ -67,6 +67,12 @@ Missing values are `null` in JSON and shown as **Unknown** in HTML. Old Windows 
 
 Each completed execution replaces the current report pair; these files are not a history archive. Copy both files elsewhere if you need to retain a run. Generation removes the previous pair first so a rendering failure cannot silently leave an older green report as the current output. A terminated process may not reach report generation: always check the deployment ID and timestamps against `Latest.json`.
 
+## Manual recovery in Preview 5
+
+The report separates the original deployment from subsequent [manual recovery attempts](manual-recovery.md). Check the current execution status and the latest attempt together. If preparation stopped before Runner started, the previous execution result can remain in place. The attempt record shows which phase failed.
+
+`RecoveryHistory.Original` and `RecoveryHistory.Attempts` preserve the sequence of outcomes. `Recovery.PreservedCount` counts previous successes carried forward, `RetryCount` counts pending packages and `RecoveredCount` counts packages recovered during the attempt. A successful retry can still show **Attention** when follow-up is required.
+
 ## Limits and follow-up
 
 This is an execution report, not a certification that the PC is fully patched, hardware is healthy or Autopilot enrollment succeeded. No extra Windows Update scan, installation, reboot or retry task is introduced. Windows Update runs once at the end of SetupComplete; later scans can reveal additional updates after drivers or Windows components become active. Update content is downloaded through the configured Windows Update infrastructure, not cached by OSDStage on USB.

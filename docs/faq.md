@@ -4,7 +4,7 @@
 
 > Looking for a quick introduction? The [website FAQ](https://roryvossepoel.github.io/OSDStage/faq.html) covers general questions about OSDStage, privacy, networking, caching and deployment. This page focuses on technical behavior, edge cases and troubleshooting.
 
-Jump to [release differences](#does-main-match-the-gallery-module), [USB preparation](#do-i-need-to-prepare-every-usb-stick-first), [network failures](#what-happens-if-there-is-no-network), [signature checks](#why-did-a-signature-or-publisher-check-fail) or [logs](#where-are-the-logs).
+Jump to [release differences](#does-main-match-the-gallery-module), [USB preparation](#do-i-need-to-prepare-every-usb-stick-first), [network failures](#what-happens-if-there-is-no-network), [manual recovery](#can-i-retry-a-failed-deployment), [signature checks](#why-did-a-signature-or-publisher-check-fail) or [logs](#where-are-the-logs).
 
 ## Release and scope
 
@@ -275,6 +275,16 @@ Cache inspection reports unsupported checks separately: WinPE does not invoke Wi
 
 ## Failures and recovery
 
+## Can I retry a failed deployment?
+
+With **1.0.1 Preview 5**, yes, if the original deployment staged manual recovery. Wait for SetupComplete to finish, identify the failure and fix its cause. Before first sign-in, open elevated native 64-bit Windows PowerShell on the deployed PC and preview the plan.
+
+```powershell
+& "$env:windir\Temp\OSDStage\Retry-OSDStage.ps1" -PlanOnly
+```
+
+Check whether each pending action can safely run again. To start one attempt, run the command without `-PlanOnly` and type **RETRY**. Completed package results are preserved. A deferred Windows Update pass may still be pending. See [manual recovery](manual-recovery.md) for prerequisites, evidence and cleanup.
+
 ## What happens if Office refresh hangs?
 
 The standalone Office refresh has a 20-minute timeout by default. On a failed refresh, an available staged Office fallback must still satisfy its source and ODT signature/publisher checks. Without an acceptable fallback, Office acquisition fails and Runner skips Office while independent entries can continue. A manifest or supported-publisher trust failure remains fatal. The timeout is not a promise that an arbitrary cached Office configuration can satisfy a changed deployment.
@@ -323,7 +333,9 @@ An ordinary individual package failure or skip does not suppress the final Windo
 
 ## Why did my runtime source disappear?
 
-The default `CleanupMode` is `OnSuccess`. After success, cleanup removes temporary source under `Windows\Temp\OSDStage`; persistent logs remain at the configured log location. Select `CleanupMode Never` before staging to retain source for troubleshooting.
+The default `CleanupMode` is `OnSuccess`. After a successful SetupComplete run, cleanup removes temporary source under `Windows\Temp\OSDStage`; persistent logs remain at the configured log location. Select `CleanupMode Never` before staging to retain source for troubleshooting.
+
+Preview 5 retains staging after a [manual recovery](manual-recovery.md), even if the attempt succeeds.
 
 An empty Staged for device tab after cleanup does not mean installation failed. Consult `InstallComplete` and individual app outcomes.
 

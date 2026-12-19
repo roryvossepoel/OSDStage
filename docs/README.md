@@ -42,6 +42,7 @@ See the [JSON/HTML delivery report](delivery-report.md) for deployment results, 
 | [Windows Update](windows-update.md) | Final quality-update pass, optional drivers, reboot boundaries and test procedure |
 | [Windows features](windows-features.md), [capabilities](windows-capabilities.md), [inbox cleanup](windows-inbox-cleanup.md) | Enable/disable features, add/remove FoDs and remove explicitly selected inbox apps |
 | [Delivery report](delivery-report.md) | Offline HTML and JSON results, built-in/repository app groups and component evidence |
+| [Manual recovery](manual-recovery.md) | Preview 5 only. Review pending packages, run one retry and verify the outcome |
 | [Runtime and cleanup](runtime.md) | SetupComplete, PreInstall, Runner, machine-readable results, configuration, logs and failure handling |
 | [Final action](runtime.md#final-action) | Default None or an optional successful-completion reboot/shutdown |
 | [Repository availability](repository-availability.md) | Validate the complete repository selection before the first Add command |

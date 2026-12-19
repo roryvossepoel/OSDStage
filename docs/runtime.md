@@ -262,6 +262,10 @@ No retry, extra download or changed fallback acceptance rule is introduced.
 
 Result writing is best effort so an evidence-path problem does not convert an otherwise successful installer run into a failed deployment. A `ResultWriteFailed` warning in `Runtime.log` means the JSON is incomplete or unavailable; use the log as the authoritative fallback. A successful JSON status remains installer/provisioning evidence, not proof of activation, user sign-in or later interactive health.
 
+## Manual recovery in Preview 5
+
+When the original deployment staged recovery support, an operator can [review and retry pending packages](manual-recovery.md) before first sign-in. This runs the staged preparation and installation scripts for a single attempt. SetupComplete itself runs only once. An elevated administrator can start a temporary SYSTEM task without triggers. Recovery never requests a power action and retains staging after completion.
+
 ## Cleanup policy
 
 With `FinalAction None` and `OnSuccess`, Runner writes its final events, starts a cleanup helper and exits only after every selected app succeeded; the helper removes the staging directory and itself. With `Never`, cleanup is skipped. A failed or skipped app also produces `CleanupSkipped` and retains staging regardless of the configured mode.

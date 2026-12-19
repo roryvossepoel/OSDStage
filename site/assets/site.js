@@ -447,7 +447,15 @@ function powerShellTokens(source) {
       match[5] ? 'ps-param' :
       match[6] ? 'ps-keyword' :
       match[7] ? 'ps-operator' : 'ps-value';
-    span.textContent = match[0];
+    // Break long Windows paths at folder boundaries without changing clipboard text.
+    if (match[2] && match[0].includes('\\')) {
+      match[0].split('\\').forEach((part, index) => {
+        if (index) span.append('\\', document.createElement('wbr'));
+        span.append(part);
+      });
+    } else {
+      span.textContent = match[0];
+    }
     fragment.append(span);
     last = match.index + match[0].length;
   }

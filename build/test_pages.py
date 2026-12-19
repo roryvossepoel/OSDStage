@@ -233,6 +233,23 @@ class PagesTests(unittest.TestCase):
                     anchors.update(re.findall(r'<a\s+id="([^"]+)"',text))
                     self.assertIn(unquote(parsed.fragment),anchors,link)
 
+    def test_manual_recovery_is_scoped_to_the_preview_and_linked(self):
+        faq=(OUT/'faq.html').read_text()
+        entry=faq.split('<details id="manual-recovery">',1)[1].split('</details>',1)[0]
+        self.assertIn('1.0.1 Preview 5',entry)
+        self.assertIn('Retry-OSDStage.ps1" -PlanOnly',entry)
+        self.assertIn('RETRY',entry)
+        ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
+        self.assertIn(f'/blob/{ref}/docs/manual-recovery.md',entry)
+        self.assertTrue((ROOT/'docs/manual-recovery.md').is_file())
+        self.assertNotIn('Retry-OSDStage',(OUT/'index.html').read_text())
+
+    def test_site_typeface_is_local_and_licensed(self):
+        font=OUT/'assets/fonts/inter-latin-wght.woff2'
+        self.assertIn('url("fonts/'+font.name+'")',(OUT/'assets/site.css').read_text())
+        self.assertEqual(font.read_bytes()[:4],b'wOF2')
+        self.assertIn('SIL OPEN FONT LICENSE',(font.parent/'Inter-OFL.txt').read_text())
+
     def test_metadata_and_icons_are_bundled_from_current_revision(self):
         original=json.loads((ROOT/'metadata/builtins.json').read_text(encoding='utf-8-sig'))
         bundled=json.loads((OUT/'metadata/builtins.json').read_text())

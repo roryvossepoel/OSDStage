@@ -646,6 +646,17 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await docsPage.locator('.faq-list details[open]:visible summary').textContent(),'What network access does OSDStage use?');
         assert.equal(await docsPage.locator('.faq-search-status').textContent(),'1 matching question');
         assert.equal(await docsPage.locator('.docs-topics a:visible').count(),1);
+        await search.fill('manual recovery');
+        const recovery=docsPage.locator('#manual-recovery');
+        assert(await recovery.locator('pre').isVisible());
+        const faqViewport=docsPage.viewportSize();
+        await docsPage.setViewportSize({width:320,height:844});
+        assert(await recovery.locator('pre').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Keep -PlanOnly visible on phones');
+        await docsPage.setViewportSize(faqViewport);
+        const plan=await recovery.locator('code').first().textContent();
+        assert.equal(plan,String.raw`& "$env:windir\Temp\OSDStage\Retry-OSDStage.ps1" -PlanOnly`);
+        await recovery.locator('.copy-code').click();
+        await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,plan);
         await search.fill('doesnotexistabcdef');
         assert.equal(await docsPage.locator('.faq-list details:visible').count(),0);
         assert(await docsPage.locator('.faq-empty').isVisible());
@@ -682,6 +693,25 @@ const server=http.createServer(async(req,res)=>{
           assert(result.fits&&result.clipped.length===0&&result.failures.length===0&&result.count>10&&result.copy>=15.9&&result.code>=(docPath==='get-started.html'?13.9:14.9)&&result.targets,docPath+' '+preference+'/'+scheme+' '+width+' '+JSON.stringify(result));
         }
       }
+    }
+    await docsPage.goto(baseAddress+'workspace-preview/#/start');
+    await docsPage.locator('#workspace-steps').waitFor();
+    for(const width of [320,390,500,680]){
+      await docsPage.setViewportSize({width,height:844});
+      const labels=await docsPage.evaluate(async()=>{
+        const faces=await document.fonts.load('650 14px Inter');
+        const steps=[...document.querySelectorAll('#workspace-steps a')];
+        return {loaded:faces.length>0,whole:steps.every(step=>{
+          const text=step.lastChild,range=document.createRange();
+          for(const match of text.textContent.matchAll(/\S+/g)){
+            range.setStart(text,match.index);
+            range.setEnd(text,match.index+match[0].length);
+            if(range.getClientRects().length!==1)return false;
+          }
+          return step.scrollWidth<=step.clientWidth+1;
+        })};
+      });
+      assert(labels.loaded&&labels.whole,'Load the local font and keep Builder step names intact at '+width+'px');
     }
     await docsPage.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
