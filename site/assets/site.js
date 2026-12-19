@@ -517,25 +517,78 @@ if (faqSearch) {
   const status = faqSearch.querySelector('[role="status"]');
   const topics = document.querySelector('.faq-page .docs-topics');
   const empty = document.querySelector('.faq-empty');
-  const groups = [...document.querySelectorAll('.faq-page .faq-list .docs-group')].map(section => ({
-    section,
-    link: [...topics.querySelectorAll('a')].find(a => a.hash === '#' + section.querySelector('h2').id),
-    items: [...section.querySelectorAll('details')].map(node => ({
+  const groups = [...document.querySelectorAll('.faq-page .faq-list .docs-group')].map(section => {
+    const heading = section.querySelector('h2');
+    const link = topics.querySelector('a[href="#' + heading.id + '"]');
+    const count = document.createElement('span');
+    count.className = 'faq-topic-count';
+    count.setAttribute('aria-hidden', 'true');
+    link.append(count);
+    const toggle = section.querySelector('.faq-group-toggle');
+    const items = [...section.querySelectorAll('details')].map(node => ({
       node,
-      text: (section.querySelector('h2').textContent + ' ' + node.textContent).toLocaleLowerCase(),
+      text: node.textContent.toLocaleLowerCase(),
       wasOpen: false
-    }))
-  }));
+    }));
+    const allOpen = () => items.every(({node}) => node.hidden || node.open);
+    function refreshToggle() {
+      const expanded = allOpen();
+      toggle.toggleAttribute('data-expanded', expanded);
+      toggle.textContent = expanded ? 'Collapse all' : 'Expand all';
+    }
+    toggle.addEventListener('click', () => {
+      const expand = !allOpen();
+      items.forEach(({node}) => { if (!node.hidden) node.open = expand; });
+      refreshToggle();
+    });
+    section.addEventListener('toggle', refreshToggle, true);
+    return {section, heading, link, count, toggle, items, refreshToggle};
+  });
+
+  // Reflect the section being read, including the last one on tall screens.
+  function markTopic(current) {
+    for (const group of groups) {
+      if (group === current) group.link.setAttribute('aria-current', 'location');
+      else group.link.removeAttribute('aria-current');
+    }
+  }
+  function updateTopic() {
+    const visible = groups.filter(group => !group.section.hidden);
+    let current = visible[0];
+    for (const group of visible) {
+      if (group.heading.getBoundingClientRect().top <= 84) current = group;
+    }
+    if (window.scrollY > 0 && window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) {
+      current = visible[visible.length - 1];
+    }
+    markTopic(current);
+  }
+  let pending = false;
+  function scheduleTopic() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; updateTopic(); });
+  }
+  window.addEventListener('scroll', scheduleTopic, {passive: true});
+  window.addEventListener('resize', scheduleTopic);
+  for (const group of groups) {
+    group.link.addEventListener('click', () => markTopic(group));
+    group.section.addEventListener('toggle', scheduleTopic, true);
+  }
   let searching = false;
   function filterFaq() {
     const terms = input.value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
     const active = terms.length > 0;
+    // Prefer actual answers. Fall back to the topic title for a category-only query.
+    const containsTerms = text => terms.every(term => text.includes(term));
+    const topicSearch = active && !groups.some(group => group.items.some(item => containsTerms(item.text)));
     let count = 0;
     for (const group of groups) {
+      const wholeTopic = topicSearch && containsTerms(group.heading.textContent.toLocaleLowerCase());
       let visible = 0;
       for (const item of group.items) {
         if (active && !searching) item.wasOpen = item.node.open;
-        const matches = !active || terms.every(term => item.text.includes(term));
+        const matches = !active || wholeTopic || containsTerms(item.text);
         item.node.hidden = !matches;
         if (active) item.node.open = matches;
         else if (searching) item.node.open = item.wasOpen;
@@ -543,11 +596,15 @@ if (faqSearch) {
       }
       group.section.hidden = visible === 0;
       group.link.hidden = visible === 0;
+      group.count.textContent = String(visible);
+      group.toggle.hidden = visible < 2;
+      group.refreshToggle();
       count += visible;
     }
     searching = active;
     topics.hidden = count === 0;
     empty.hidden = count !== 0;
+    scheduleTopic();
     clear.hidden = input.value.length === 0;
     status.textContent = active ? count + (count === 1 ? ' matching question' : ' matching questions') : '';
   }

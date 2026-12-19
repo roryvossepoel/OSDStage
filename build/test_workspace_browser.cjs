@@ -515,7 +515,7 @@ const server=http.createServer(async(req,res)=>{
         }
         // Verify expanded page panels use the content width, not the retired 960px cap.
         const panel=await compare.evaluate(()=>{
-          const el=document.querySelector('.workspace-landing,.guide-list,.faq-list,.quickstart-layout,.steps,.report-showcase,.catalog-page .toolbar');
+          const el=document.querySelector('.workspace-landing,.guide-list,.faq-layout,.quickstart-layout,.steps,.report-showcase,.catalog-page .toolbar');
           if(!el)return null;
           const b=el.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(document.querySelector('main'));
           return {left:b.left,right:b.right,expectedLeft:m.left+parseFloat(s.paddingLeft),expectedRight:m.right-parseFloat(s.paddingRight)};
@@ -640,7 +640,36 @@ const server=http.createServer(async(req,res)=>{
         await search.waitFor();
         const all=await docsPage.locator('.faq-list details').count();
         const first=docsPage.locator('.faq-list details').first();
+        const topics=docsPage.locator('.faq-page .docs-topics');
+        const groups=docsPage.locator('.faq-list .docs-group');
+        for(const width of [390,1366]){
+          await docsPage.setViewportSize({width,height:900});
+          await docsPage.evaluate(()=>document.fonts.ready);
+          const nav=await topics.boundingBox(),list=await docsPage.locator('.faq-list').boundingBox();
+          if(width===390)assert(nav.y+nav.height<=list.y+1,'FAQ topics sit above the questions on phones');
+          else assert(nav.x+nav.width<=list.x+1,'FAQ topics sit left of the questions on desktop');
+        }
+        await topics.locator('a').nth(1).click();
+        await docsPage.waitForFunction(()=>document.querySelectorAll('.faq-page .docs-topics a')[1].getAttribute('aria-current')==='location');
+        assert.equal(await topics.locator('a[aria-current="location"]').count(),1);
+        const group=groups.first(),toggle=group.locator('button.faq-group-toggle');
+        const other=groups.nth(1).locator('details').first();
+        await other.locator('summary').click();
         await first.locator('summary').click();
+        await group.locator('details summary').nth(1).click();
+        assert.equal(await group.locator('details[open]').count(),2,'Allow multiple answers to stay open');
+        await toggle.filter({hasText:'Expand all'}).click();
+        assert.equal(await group.locator('details[open]').count(),await group.locator('details').count());
+        assert.equal(await groups.nth(1).locator('details[open]').count(),1);
+        await toggle.filter({hasText:'Collapse all'}).click();
+        assert.equal(await group.locator('details[open]').count(),0);
+        assert.equal(await other.getAttribute('open'),'','Collapse only the selected topic');
+        await first.locator('summary').click();
+        await search.fill('cache');
+        const cacheAnswers=await docsPage.locator('.faq-list details:visible').allTextContents();
+        assert(cacheAnswers.length>0&&cacheAnswers.every(text=>/cache/i.test(text)),'Prefer matching answers over an entire topic');
+        const totals=await topics.locator('a:visible .faq-topic-count').allTextContents();
+        assert.equal(totals.reduce((sum,n)=>sum+Number(n),0),cacheAnswers.length);
         await search.fill('revocation endpoints');
         assert.equal(await docsPage.locator('.faq-list details:visible').count(),1);
         assert.equal(await docsPage.locator('.faq-list details[open]:visible summary').textContent(),'What network access does OSDStage use?');
@@ -663,6 +692,9 @@ const server=http.createServer(async(req,res)=>{
         await docsPage.getByRole('button',{name:'Clear search'}).click();
         assert.equal(await docsPage.locator('.faq-list details:visible').count(),all);
         assert.equal(await first.getAttribute('open'),'');
+        assert.equal(await other.getAttribute('open'),'');
+        assert.equal(await docsPage.locator('.faq-list details[open]').count(),2,'Clearing search restores the prior answers');
+        await other.locator('summary').click();
         const topic=docsPage.locator('.docs-topics a').first();
         await topic.hover();
         assert.equal(await topic.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
