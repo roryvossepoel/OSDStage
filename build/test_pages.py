@@ -160,10 +160,11 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('product-action-caption',hero)
         self.assertNotIn('aria-describedby="hero-',hero)
         self.assertNotIn('product-hero-facts',hero)
-        lead=hero.split('class="home-lead">',1)[1].split('</p>',1)[0]
+        lead=hero.split('class="home-lead">',1)[1].split('</div>',1)[0]
         self.assertIn('PowerShell module',lead)
         self.assertIn('WinPE',lead)
-        self.assertRegex(lead,r'after\b.*\bWindows\b.*\bbefore\b.*\bboot\b')
+        self.assertRegex(lead,r'WinPE after the Windows image has been applied\b.*\bSetupComplete, before OOBE\b')
+        self.assertIn('Deployment Builder helps you create the PowerShell script',lead)
         self.assertEqual(hero.count('#/browse'),1)
         visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
         heading=visual.split('class="product-preview-heading">',1)[1].split('</div>',1)[0]
