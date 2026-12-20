@@ -100,11 +100,15 @@ Add-OSDStageRegistryValue `
       </section>
       <section class="quickstart-report" id="results">
         <h2>Check the delivery report</h2>
+        <p>OSDStage saves the delivery report in two formats in <code>%ProgramData%\OSDStage\Results</code>.</p>
+        <ul>
+          <li><p><strong>DeliveryReport.html</strong> – Open in a browser for a visual overview of the deployment results.</p></li>
+          <li><p><strong>DeliveryReport.json</strong> – Use the structured data for detailed analysis and automation.</p></li>
+        </ul>
         <p>To review the results during OOBE, open Windows PowerShell on the deployed PC. Check the results for Microsoft 365 Apps, Company Portal and Registry settings, including any follow-up actions.</p>
         <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
 Start-Process (Join-Path $results &#x27;DeliveryReport.html&#x27;)</code></pre></div>
         <div class="actions"><a class="button secondary" href="examples/DeliveryReport.html">View example report</a><a class="text-link" href="report.html">How to read the report</a></div>
-        <p>No browser available? Copy the HTML file to another PC. If you set a custom result path, look for both <code>DeliveryReport.html</code> and <code>DeliveryReport.json</code> beside the runtime result file.</p>
         <details class="quickstart-details">
           <summary>Check package and registry results in PowerShell</summary>
           <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
