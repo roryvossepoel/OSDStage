@@ -229,7 +229,19 @@ class PagesTests(unittest.TestCase):
         guide=(OUT/'guides.html').read_text()
         faq=(OUT/'faq.html').read_text()
         self.assertIn('target PC in WinPE',start)
-        self.assertIn('<h1>Stage apps in three steps</h1>',start)
+        self.assertIn('<h1>Stage apps and settings in three steps</h1>',start)
+        stage=start.split('id="stage">',1)[1].split('</section>',1)[0]
+        snippet=stage.split('<pre><code>',1)[1].split('</code></pre>',1)[0]
+        self.assertEqual(re.findall(r'^Add-OSDStage\w+',snippet,re.M),[
+            'Add-OSDStageMicrosoft365Apps','Add-OSDStageMicrosoftCompanyPortal','Add-OSDStageRegistryValue'])
+        self.assertIn(r'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AAD',snippet)
+        self.assertIn('AutoAcceptSsoPermission',snippet)
+        for option in ('-Type DWord','-Value 1','-Registry64'):
+            self.assertIn(option,snippet)
+        self.assertIn('https://learn.microsoft.com/en-us/entra/identity/devices/sso-admin-control',stage)
+        self.assertIn('<dt>PackageCount</dt><dd>3</dd>',start)
+        self.assertIn('RegistrySettings',start)
+        self.assertIn('Registry-Result.json',start)
         self.assertNotIn('Step 4',start)
         self.assertNotIn('Step 5',start)
         self.assertIn('module is not installed or imported',start)

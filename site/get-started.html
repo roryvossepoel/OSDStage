@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Stage three apps in WinPE after applying Windows, validate the queue and check the delivery report at OOBE."><meta name="color-scheme" content="light dark"><title>Get started · OSDStage</title><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/report.css"><script defer src="assets/site.js"></script></head><body class="docs-surface quickstart-page"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="get-started.html" aria-current="page">Get started</a><a href="workspace-preview/index.html#/start">Builder</a><a href="guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Prepare Microsoft 365 Apps, Microsoft Company Portal and Windows SSO consent in WinPE. Validate the three packages and check the delivery report at OOBE."><meta name="color-scheme" content="light dark"><title>Get started · OSDStage</title><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/report.css"><script defer src="assets/site.js"></script></head><body class="docs-surface quickstart-page"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="get-started.html" aria-current="page">Get started</a><a href="workspace-preview/index.html#/start">Builder</a><a href="guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main">
   <header class="docs-intro">
     <div class="page-intro">
       <p class="eyebrow">Get started</p>
-      <h1>Stage apps in three steps</h1>
-      <p class="lead">Queue Microsoft 365 Apps, Chrome and Acrobat in WinPE. Windows installs them on first boot, before the out-of-box experience (OOBE).</p>
+      <h1>Stage apps and settings in three steps</h1>
+      <p class="lead">This example shows how OSDStage prepares applications and Windows settings in WinPE. Before OOBE, SetupComplete installs Microsoft 365 Apps, provisions Microsoft Company Portal and configures automatic SSO consent for Microsoft Entra accounts.</p>
     </div>
     <div class="quickstart-release">
       <strong>Stable release</strong>
@@ -21,7 +21,7 @@
         <h2>On this page</h2>
         <a href="#prerequisites" aria-current="location"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7.5 12 3 3 6-6"/></svg>Before you start</a>
         <a href="#install"><span aria-hidden="true">1</span>Install OSDStage</a>
-        <a href="#stage"><span aria-hidden="true">2</span>Stage the apps</a>
+        <a href="#stage"><span aria-hidden="true">2</span>Stage apps and settings</a>
         <a href="#validate"><span aria-hidden="true">3</span>Validate staging</a>
         <a href="#first-boot"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10M6.3 5.7a9 9 0 1 0 11.4 0"/></svg>First Windows boot</a>
         <a href="#results"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h5"/></svg>Delivery report</a>
@@ -42,7 +42,7 @@
           <li>PowerShellGet 1.6 or later</li>
           <li>Internet in WinPE and on first boot</li>
         </ul>
-        <p>This example uses the stable module and works without a repository or USB cache.</p>
+        <p>This example uses the stable module on Windows 11 x64. A repository and USB cache are optional.</p>
       </section>
       <div class="steps">
         <section class="instruction" id="install">
@@ -53,17 +53,27 @@ Import-Module OSDStage -Force -ErrorAction Stop</code></pre></div>
           <p>If WinPE detects multiple Windows installations, specify the correct drive root with <code>-WindowsPath</code> on each staging and validation command.</p>
         </section>
         <section class="instruction" id="stage">
-          <div class="quickstart-section-label"><h2>Stage the apps</h2><span>Step 2 of 3</span></div>
-          <p>Run these commands in the same WinPE session. This example targets Windows 11 x64. Adjust the architecture, Microsoft 365 Apps channel and language as needed.</p>
+          <div class="quickstart-section-label"><h2>Stage apps and settings</h2><span>Step 2 of 3</span></div>
+          <p>Run these commands in the same WinPE session. Adjust the Microsoft 365 Apps channel and language as needed.</p>
+          <p>The last command enables <a href="https://learn.microsoft.com/en-us/entra/identity/devices/sso-admin-control">automatic SSO consent for Microsoft Entra accounts</a> on managed devices. Windows 11 versions 24H2 and 25H2 require the July 2026 security update or later.</p>
           <p>Adding your own packages? <a href="guides.html#repository">Check your repository</a> before the first <code>Add-OSDStage*</code> command.</p>
-          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageMicrosoft365Apps `
+          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code># Microsoft 365 Apps
+Add-OSDStageMicrosoft365Apps `
     -Channel MonthlyEnterprise `
     -Language en-us `
     -Architecture x64
 
-Add-OSDStageGoogleChromeEnterprise -Architecture x64
-Add-OSDStageAdobeAcrobatUnified -Architecture x64</code></pre></div>
-          <p>These commands queue the apps. On first boot, the scripts download the installers or reuse matching files from a USB drive labeled <code>OSDCloud</code>.</p>
+# Microsoft Company Portal
+Add-OSDStageMicrosoftCompanyPortal -Architecture x64
+
+# Automatically accept Windows SSO permissions
+Add-OSDStageRegistryValue `
+    -Path &#x27;HKLM:\SOFTWARE\Policies\Microsoft\Windows\AAD&#x27; `
+    -Name &#x27;AutoAcceptSsoPermission&#x27; `
+    -Type DWord `
+    -Value 1 `
+    -Registry64</code></pre></div>
+          <p>OSDStage queues both apps and saves the registry change for SetupComplete. The WinPE registry stays unchanged.</p>
           <p>If Intune also manages these apps, check that its detection rules recognize the installed versions.</p>
         </section>
         <section class="instruction" id="validate">
@@ -71,7 +81,7 @@ Add-OSDStageAdobeAcrobatUnified -Architecture x64</code></pre></div>
           <p>Before restarting, check the target Windows installation, package queue, staged scripts and SetupComplete commands.</p>
           <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Test-OSDStageDeployment -ThrowOnFailure |
     Format-List Valid, OfflineReady, NetworkRequired, PackageCount</code></pre></div>
-          <p>For a fresh queue with these three apps, expect the following results.</p>
+          <p>With no other items staged, expect three packages. Each app counts as one package. The third is <code>RegistrySettings</code>.</p>
           <dl class="quickstart-results">
             <div><dt>Valid</dt><dd>True</dd></div>
             <div><dt>PackageCount</dt><dd>3</dd></div>
@@ -83,23 +93,33 @@ Add-OSDStageAdobeAcrobatUnified -Architecture x64</code></pre></div>
       <section class="quickstart-next" id="first-boot">
         <h2>First Windows boot</h2>
         <p>Restart into the Windows installation you just prepared. Keep the PC online and leave any USB cache connected until OOBE appears.</p>
-        <p>SetupComplete runs the staged PowerShell scripts. The OSDStage module is not installed or imported in the deployed copy of Windows.</p>
+        <p>SetupComplete runs the staged PowerShell scripts. They install Microsoft 365 Apps, provision Company Portal for new user profiles and set <code>AutoAcceptSsoPermission</code> to <code>1</code>.</p>
+        <p>The scripts download the app packages or reuse verified files from a USB drive labeled <code>OSDCloud</code>. The OSDStage module is not installed or imported in the deployed copy of Windows.</p>
         <p>Windows continues to OOBE by default, where you can complete setup or use Windows Autopilot. You can also <a href="guides.html#final-action">request a restart or shutdown</a> after a successful run.</p>
       </section>
       <section class="quickstart-report" id="results">
         <h2>Check the delivery report</h2>
-        <p>At OOBE, open Windows PowerShell on the deployed PC. Check the report for three successful packages and any follow-up actions.</p>
+        <p>To review the results during OOBE, open Windows PowerShell on the deployed PC. Check the results for Microsoft 365 Apps, Company Portal and Registry settings, including any follow-up actions.</p>
         <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
 Start-Process (Join-Path $results &#x27;DeliveryReport.html&#x27;)</code></pre></div>
         <div class="actions"><a class="button secondary" href="examples/DeliveryReport.html">View example report</a><a class="text-link" href="report.html">How to read the report</a></div>
         <p>No browser available? Copy the HTML file to another PC. If you set a custom result path, look for both <code>DeliveryReport.html</code> and <code>DeliveryReport.json</code> beside the runtime result file.</p>
         <details class="quickstart-details">
-          <summary>Check package results in PowerShell</summary>
+          <summary>Check package and registry results in PowerShell</summary>
           <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
 $result = Get-Content -LiteralPath (Join-Path $results &#x27;Latest.json&#x27;) -Raw -Encoding UTF8 |
     ConvertFrom-Json
 $result | Format-List Status, SuccessfulPackageCount, FailedPackageCount, SkippedPackageCount
-$result.Packages | Format-Table Id, Status, ExitCode</code></pre></div>
+$result.Packages | Format-Table Id, Status, ExitCode
+
+# Show the registry operation recorded by SetupComplete
+$registryPath = Join-Path $results &#x27;Registry-Result.json&#x27;
+if (Test-Path -LiteralPath $registryPath) {
+    $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 |
+        ConvertFrom-Json
+    $registry.Items | Format-Table Name, Status, Outcome, Error
+}</code></pre></div>
+          <p>A successful <code>AutoAcceptSsoPermission</code> result confirms the registry value at deployment time. Verify SSO separately after signing in with a Microsoft Entra account on a managed device.</p>
           <p>During OOBE, use an elevated PowerShell console. For details about a failure, check <code>%ProgramData%\OSDStage\Logs\Runtime.log</code> or your custom log path.</p>
         </details>
       </section>
