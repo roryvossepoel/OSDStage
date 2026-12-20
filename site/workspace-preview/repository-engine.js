@@ -134,7 +134,42 @@ const WorkspaceRepository = (() => {
       return {id:r.id,name:r.name,aliases:r.aliases,architecture:r.architecture,version:r.version,type:r.type,status:ready?'ready':'error',error:r.findings.map(f=>f.message).join(' '),blocked:!ready,verified:ready};
     });
   }
-  function exportRows(rows){return rows.map(({id,name,architecture,version,type,metadata,reachability,payload,hash,entries,findings})=>({id,name,architecture,version,type,metadata,reachability,payload,hash,entries,findings}));}
-  return {url,index,manifest,scan,builderRows,exportRows,hasError};
+  // Only validator-controlled codes and enum values may cross the export boundary.
+  // Catalog and manifest text can contain signed URLs, credentials or other private data.
+  const findingCodes=new Set(['ID','RESERVED','ALIAS','RESERVED_ALIAS','VARIANTS','ARCH','DUP_VARIANT',
+    'MANIFEST_URL','IDENTITY_COLLISION','DUP_REFERENCE','SCHEMA','MANIFEST_ID','MANIFEST_ARCH',
+    'VERSION','PACKAGE_TYPE','CERT_STORE','SUCCESS_CODES','PAYLOAD','MANIFEST_READ']);
+  function exportRows(rows){
+    // The scan preserves catalog order, including failed entries. Number from one.
+    const entries=new Map();
+    return rows.map(row=>{
+      if(!entries.has(row.owner))entries.set(row.owner,{entry:entries.size+1,variant:0});
+      const position=entries.get(row.owner);
+      return {
+        entry:position.entry,variant:++position.variant,
+        architecture:ARCH.includes(row.architecture)?row.architecture:'unknown',
+        type:TYPES.includes(row.type)?row.type:'Unknown',
+        metadata:hasError(row)||row.metadata==='failed'?'failed':row.metadata==='passed'?'passed':'unchecked',
+        findings:row.findings.map(f=>({
+          code:findingCodes.has(f.code)?f.code:'UNKNOWN',
+          severity:f.severity==='error'?'error':'unchecked'
+        }))
+      };
+    });
+  }
+  function validationReport(rows){
+    const variants=exportRows(rows);
+    const counts={entries:new Set(variants.map(r=>r.entry)).size,variants:variants.length,passed:0,failed:0,unchecked:0};
+    for(const row of variants)counts[row.metadata]++;
+    return {scope:'metadata-only',scannedAtUtc:new Date().toISOString(),zipChecked:false,sha256Checked:false,counts,variants};
+  }
+  function reportSummary(report){
+    const c=report.counts;
+    return ['OSDStage catalog validation · Metadata only · '+report.scannedAtUtc,
+      c.entries+' catalog '+(c.entries===1?'entry':'entries')+' · '+c.variants+' '+(c.variants===1?'variant':'variants'),
+      c.passed+' passed · '+c.failed+' failed · '+c.unchecked+' unverified',
+      'ZIP files and SHA-256 hashes were not checked.'].join('\n');
+  }
+  return {url,index,manifest,scan,builderRows,exportRows,validationReport,reportSummary,hasError};
 })();
 if(typeof module!=='undefined')module.exports=WorkspaceRepository;

@@ -32,6 +32,53 @@ test('metadata scan never requests package archives',async()=>{
 test('browser API exposes metadata checks only, no archive download or ZIP inspection',()=>{
  assert.equal(R.full,undefined);assert.equal(R.inspectZip,undefined);
 });
+test('validation export keeps failed and unverified variants in catalog order without making more requests',async()=>{
+ const entries={...catalog,Packages:[...catalog.Packages,{Id:'Broken',Architectures:[]}]};
+ const calls=[];
+ const fetcher=async u=>{
+  calls.push(u);
+  if(u===base)return new Response(JSON.stringify(entries));
+  if(u.includes('/arm/'))return new Response('',{status:404});
+  if(u.includes('/neutral/'))throw Error('Network unavailable');
+  return new Response(JSON.stringify(manifest('x64')));
+ };
+ const rows=await R.scan(base,new AbortController().signal,()=>{},[],fetcher);
+ const report=R.validationReport(rows);
+ assert.equal(report.scope,'metadata-only');
+ assert.equal(report.zipChecked,false);
+ assert.equal(report.sha256Checked,false);
+ assert.equal(new Date(report.scannedAtUtc).toISOString(),report.scannedAtUtc);
+ assert.deepEqual(report.counts,{entries:2,variants:4,passed:1,failed:2,unchecked:1});
+ assert.deepEqual(report.variants.map(r=>[r.entry,r.variant,r.metadata,r.findings[0]?.code]),[
+  [1,1,'failed','MANIFEST_READ'],[1,2,'unchecked','MANIFEST_READ'],[1,3,'passed',undefined],[2,1,'failed','VARIANTS']
+ ]);
+ const summary=R.reportSummary(report);
+ assert(summary.includes(report.scannedAtUtc));
+ assert.match(summary,/1 passed · 2 failed · 1 unverified/);
+ assert.match(summary,/ZIP files and SHA-256 hashes were not checked/);
+ assert.equal(calls.length,4);
+ assert(calls.every(u=>u.endsWith('.json')));
+});
+test('reports and summaries exclude private identifiers, URLs, hashes and untrusted manifest or error text',()=>{
+ const privateText='https://private.example/file?sig=secret';
+ const row=R.index(catalog,base)[0];
+ const first=R.manifest(row,{...manifest('arm64'),DisplayName:privateText,Vendor:privateText,Version:privateText});
+ const bad={...first,id:'secret',aliases:['secret'],architecture:privateText,owner:privateText,key:privateText,
+  type:privateText,metadata:privateText,findings:[{code:privateText,severity:privateText,message:privateText}]};
+ const report=R.validationReport([first,bad]);
+ assert.deepEqual(report.variants,[
+  {entry:1,variant:1,architecture:'arm64',type:'App',metadata:'passed',findings:[]},
+  {entry:2,variant:1,architecture:'unknown',type:'Unknown',metadata:'unchecked',findings:[{code:'UNKNOWN',severity:'unchecked'}]}
+ ]);
+ for(const output of [JSON.stringify(report),R.reportSummary(report)]){
+  for(const field of ['https:',hash,'secret','Editor','example','sig='])assert(!output.includes(field));
+ }
+});
+test('all-failed and empty catalog results can be reported without a connected repository',()=>{
+ const invalid=R.index({SchemaVersion:2,Packages:[{}]},base);
+ assert.deepEqual(R.validationReport(invalid).counts,{entries:1,variants:1,passed:0,failed:1,unchecked:0});
+ assert.deepEqual(R.validationReport([]).counts,{entries:0,variants:0,passed:0,failed:0,unchecked:0});
+});
 test('reports separate catalog and manifest stages',async()=>{
  const phases=[],calls=[];
  const fetcher=async(u,o)=>{calls.push([u,o.method||'GET']);if(u===base)return new Response(JSON.stringify(catalog));const a=u.includes('/arm/')?'arm64':u.includes('/neutral/')?'any':'x64';return new Response(JSON.stringify(manifest(a)));};

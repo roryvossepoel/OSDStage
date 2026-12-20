@@ -814,6 +814,26 @@ const server=http.createServer(async(req,res)=>{
     offline.on('request',req=>requests.push(req.url()));
     await offline.goto(exampleUrl);
     const exampleTables=await offline.locator('table').allTextContents();
+    const approvedMark=await fs.readFile(path.join(root,'assets/mark.svg'),'utf8');
+    const checkReportMarks=async()=>{
+      const checks=await offline.evaluate(svg=>{
+        const template=document.createElement('template');
+        template.innerHTML=svg.trim();
+        const reference=template.content.querySelector('svg');
+        const normalized=el=>el.innerHTML.replace(/>\s+</g,'><').trim();
+        return ['header','overview','footer'].map((section,i)=>{
+          const container=document.querySelector(['.site-header','.execution-card','.site-footer'][i]);
+          const marks=container.querySelectorAll('svg.brand-mark');
+          if(marks.length!==1)return false;
+          const logo=marks[0],box=logo.getBoundingClientRect();
+          return box.width>=24 && box.width===box.height && getComputedStyle(logo).visibility==='visible' &&
+            logo.getAttribute('aria-hidden')==='true' && logo.getAttribute('focusable')==='false' &&
+            logo.getAttribute('viewBox')===reference.getAttribute('viewBox') &&
+            normalized(logo).replaceAll('report-'+section+'-','')===normalized(reference);
+        });
+      },approvedMark);
+      assert.deepEqual(checks,[true,true,true],'The report must embed the approved mark in all three locations');
+    };
     const reportTargets=[exampleUrl];
     // Preview CI renders a fictional JSON report with the runtime generator.
     if(process.env.OSDSTAGE_REPORT_GENERATED)reportTargets.push(require('node:url').pathToFileURL(process.env.OSDSTAGE_REPORT_GENERATED).href);
@@ -825,6 +845,7 @@ const server=http.createServer(async(req,res)=>{
         await offline.emulateMedia({colorScheme:scheme});
         for(const width of [1920,1366,1024,768,390,320]){
           await offline.setViewportSize({width,height:900});
+          await checkReportMarks();
           const result=await offline.evaluate(()=>{
             const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
             const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
@@ -843,6 +864,7 @@ const server=http.createServer(async(req,res)=>{
       assert(await disclosure.getAttribute('open')!==null,'Component evidence must be expandable without scripts');
       assert(requests.every(url=>url===target),'Standalone report must not load other resources: '+JSON.stringify(requests));
       await offline.emulateMedia({colorScheme:'dark',media:'print'});
+      await checkReportMarks();
       assert.equal(await offline.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)','Print stays light');
       await offline.emulateMedia({media:'screen'});
     }
@@ -2535,6 +2557,19 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-step').click();
     const connect=page.locator('#foundation-connect'),connectDialog=page.locator('#workspace-repo-dialog');
     const catalogUrl=origin+'/catalog.json';
+    const downloadMetadata=async button=>{
+      const [download]=await Promise.all([page.waitForEvent('download'),page.locator(button).click()]);
+      const data=await fs.readFile(await download.path(),'utf8');
+      assert.doesNotMatch(data,/https?:|workspace-fixture|FixtureApp|FixtureFont|manifest\.json/i);
+      const report=JSON.parse(data);
+      assert.equal(report.scope,'metadata-only');
+      assert.equal(report.zipChecked,false);
+      assert.equal(report.sha256Checked,false);
+      assert.deepEqual(report.counts,{entries:2,variants:3,passed:3,failed:0,unchecked:0});
+      assert.equal(report.variants.length,3);
+      return report;
+    };
+    let connectedReport;
     const connectCatalog=async()=>{
       assert.equal(await connect.textContent(),'Connect catalog');
       await connect.click();
@@ -2550,6 +2585,7 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(connectionLayout.statusHeight,0);
       assert.equal(await connectDialog.getByRole('button',{name:'Disconnect catalog',exact:true}).count(),0);
       assert.match(await connectDialog.textContent(),/does not collect, track or store your input/);
+      assert.equal(await page.locator('#workspace-download-report').isVisible(),false);
       await page.locator('#workspace-url').fill(catalogUrl);
       assert.equal(await page.locator('#workspace-status').textContent(),'');
       await page.locator('#workspace-load').click();
@@ -2560,6 +2596,8 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await page.locator('#workspace-integrity-copy').textContent(),'Catalog metadata has been validated. Package integrity is checked separately by OSDStage during staging.');
       assert.equal(await page.locator('#workspace-url').getAttribute('readonly'),'');
       assert.equal(await page.locator('#workspace-load').isVisible(),false);
+      connectedReport=await downloadMetadata('#workspace-download-report');
+      assert.equal(await page.locator('#workspace-copy-summary').isVisible(),true);
       await page.locator('#workspace-use').click();
       await connectDialog.waitFor({state:'hidden'});
       await page.waitForFunction(()=>document.getElementById('workspace-url').value==='');
@@ -2763,6 +2801,13 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await page.locator('#browse-create').textContent(),/Return to Builder/);
     assert.equal(await page.locator('#browse-create').getAttribute('href'),'#/repository');
     assert.match(await page.locator('#catalog-validation-summary').textContent(),/3 \/ 3 manifests validated/);
+    assert.deepEqual(await downloadMetadata('#workspace-catalog-download-report'),connectedReport);
+    await page.bringToFront();
+    await page.locator('#workspace-catalog-copy-summary').click();
+    await page.waitForFunction(async()=>/metadata only/i.test(await navigator.clipboard.readText()));
+    const publicSummary=await page.evaluate(()=>navigator.clipboard.readText());
+    assert.match(publicSummary,/ZIP.*SHA-256.*not checked/i);
+    assert.doesNotMatch(publicSummary,/https?:|workspace-fixture|FixtureApp|FixtureFont/i);
     for(const width of [1366,768,390,320])await checkCatalogToolbar(page,width,3);
     await page.setViewportSize({width:1366,height:900});
     await page.locator('#workspace-source-filter').selectOption('repository');

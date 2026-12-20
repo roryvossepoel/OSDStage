@@ -102,6 +102,9 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 @media(prefers-reduced-motion:no-preference){.workspace-check-icon[data-check-state="running"] svg{animation:workspace-check-spin 1s linear infinite}}
 @keyframes workspace-check-spin{to{transform:rotate(360deg)}}
 #workspace-findings-list{max-height:210px;overflow:auto;overflow-wrap:anywhere}
+.workspace-report-actions:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.workspace-report-actions .project-action{min-height:44px;font-size:var(--type-compact)}
+.workspace-report-actions [role=status]{font-size:var(--type-label);white-space:pre-line;overflow-wrap:anywhere}
 #workspace-findings-list p{padding:8px 0;border-bottom:1px solid var(--edge);font-size:var(--type-label)}
 .workspace-warning{font-size:var(--type-label);color:light-dark(#98621a,#f3cf80);margin:10px 0}
 #workspace-more{margin-top:14px}

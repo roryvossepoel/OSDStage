@@ -48,13 +48,38 @@ const Workspace = (() => {
     const count=new Set(data.map(r=>r.owner)).size;
     return {count,variants:data.length,valid:data.filter(r=>r.metadata==='passed'&&!R.hasError(r)).length,errors:data.filter(R.hasError).length,unverified:data.filter(r=>r.metadata!=='passed'&&!R.hasError(r)).length};
   }
+  function setReport(prefix,report){
+    const download=$(prefix+'download-report'),copy=$(prefix+'copy-summary'),feedback=$(prefix+'report-status');
+    $(prefix+'report-actions').hidden=!report;
+    feedback.textContent='';
+    download.onclick=copy.onclick=null;
+    if(!report)return;
+    download.onclick=()=>{
+      const file=new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'});
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(file);
+      link.download='OSDStage-catalog-validation.json';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1200);
+    };
+    copy.onclick=async function copySummary(){
+      const text=R.reportSummary(report);
+      let message='Summary copied.';
+      try{await navigator.clipboard.writeText(text);}
+      catch{message='Copy the summary manually.\n'+text;}
+      // Discard late clipboard feedback if this snapshot was cleared or replaced.
+      if(copy.onclick===copySummary)feedback.textContent=message;
+    };
+  }
   function setSource(value){
     const next=value?R.url(value):'';
     if(next===source)return;
     if(pendingItem?.source==='Repository')cancelHandoff();
     source=next;
     catalogSource='all';limit=pageSize;
-    rows=candidate?.url===next&&candidate.ready?candidate.rows:[];
+    const snapshot=candidate?.url===next&&candidate.ready?candidate:null;
+    rows=snapshot?.rows||[];
+    setReport('workspace-catalog-',snapshot?.report);
     render();
   }
   async function builderLoad(catalog,signal,_read,index,_force){
@@ -94,6 +119,7 @@ const Workspace = (() => {
   }
   function resetCandidate(){
     candidate=null;
+    setReport('workspace-',null);
     scanState={catalog:'pending',manifests:'pending',connection:'pending'};
     $('workspace-use').disabled=true;
     $('workspace-use').textContent='Done';
@@ -130,7 +156,8 @@ const Workspace = (() => {
   }
   function showCandidate(value,data){
     const stats=summary(data);
-    candidate={url:value,rows:data,ready:data.length===0||stats.valid>0,applied:false};
+    candidate={url:value,rows:data,report:R.validationReport(data),ready:data.length===0||stats.valid>0,applied:false};
+    setReport('workspace-',candidate.report);
     scanState={catalog:{state:'ok',detail:'Schema 2 catalog loaded · '+stats.count+' package IDs'},manifests:stateFor(data),connection:'pending'};
     drawChecks();showFindings(data);
     if(!candidate.ready){status('No valid package metadata was found. The catalog was not connected.');return;}
@@ -299,7 +326,7 @@ const Workspace = (() => {
     architectureFilter.value=catalogArchitecture;
     const stats=summary(rows),validation=$('catalog-validation-summary');
     validation.hidden=!browsing||!source;
-    validation.textContent=source?stats.count+' package IDs · '+stats.valid+' / '+stats.variants+' manifests validated · '+stats.errors+' failed · '+stats.unverified+' unverified. Archive integrity is not checked in the browser.':'';
+    $('catalog-validation-text').textContent=source?stats.count+' package IDs · '+stats.valid+' / '+stats.variants+' manifests validated · '+stats.errors+' failed · '+stats.unverified+' unverified. Archive integrity is not checked in the browser.':'';
     $('workspace-arch-note').hidden=browsing;
     $('browse-repo-guide').hidden=!!source||!browsing;
     const filtered=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()].filter(item=>{

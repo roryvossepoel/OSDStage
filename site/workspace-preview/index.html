@@ -134,7 +134,14 @@
           </div>
         </div>
         <div class="catalog-results">
-        <div class="catalog-validation-summary" id="catalog-validation-summary" hidden aria-live="polite"></div>
+        <div class="catalog-validation-summary" id="catalog-validation-summary" hidden>
+          <div id="catalog-validation-text" aria-live="polite"></div>
+          <div class="workspace-report-actions" id="workspace-catalog-report-actions" role="group" aria-label="Catalog validation results" hidden>
+            <button type="button" class="project-action" id="workspace-catalog-download-report">Download report</button>
+            <button type="button" class="project-action" id="workspace-catalog-copy-summary">Copy summary</button>
+            <span id="workspace-catalog-report-status" role="status"></span>
+          </div>
+        </div>
         <div class="workspace-catalog-toolbar">
           <div class="workspace-component-search">
             <label class="sr-only" for="workspace-search">Search components</label>
@@ -344,6 +351,11 @@
     <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p>
     <ol id="workspace-checks" class="workspace-checks" aria-label="Catalog validation progress"></ol>
     <details id="workspace-findings" hidden><summary id="workspace-findings-title">Validation details</summary><div id="workspace-findings-list"></div></details>
+    <div class="workspace-report-actions" id="workspace-report-actions" role="group" aria-label="Catalog validation results" hidden>
+      <button type="button" class="project-action" id="workspace-download-report">Download report</button>
+      <button type="button" class="project-action" id="workspace-copy-summary">Copy summary</button>
+      <span id="workspace-report-status" role="status"></span>
+    </div>
     <div class="workspace-catalog-messages">
       <div class="workspace-catalog-message">
         <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 3v6c0 4.5-3.1 7.5-8 9-4.9-1.5-8-4.5-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span>

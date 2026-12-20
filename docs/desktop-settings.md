@@ -53,6 +53,12 @@ SetupComplete writes `%ProgramData%\OSDStage\Configuration\StartPins.json` with 
 
 With the default `applyOnce: true`, Windows applies the list once per user; later user changes persist. With `applyOnce: false`, Windows reapplies the list at each sign-in and resets changes made between sign-ins. This is native Windows policy behavior, not a continuously locked menu. Apps must be installed and registered for their pins to appear; OSDStage does not install a missing app simply because it appears in this list. No automatic verification or correction occurs after sign-in.
 
+### Start policy ownership
+
+Choose one owner for Start pins. If Intune or Group Policy manages the layout, omit the Start command from the deployment. SetupComplete checks for a conflicting local policy or an existing `StartPins.json` that OSDStage does not own and refuses to replace it.
+
+If management takes over after enrollment, a policy refresh can change the effective layout. OSDStage does not restore its settings after a refresh. Check the visible pins after enrollment and again at the next sign-in.
+
 ## Taskbar processing and ownership
 
 Taskbar staging requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build **26100.4770** or later. OSDStage checks the target image and its StartMenu.admx file in WinPE.

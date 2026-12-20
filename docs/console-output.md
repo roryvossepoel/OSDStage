@@ -16,26 +16,34 @@ Staged means queued for SetupComplete. Confirm installation with
 
 Staging app summaries distinguish a local repository payload, USB-cached
 fallback content, and pending online acquisition. Company Portal and CMTrace Open
-may show a validated local payload copied from USB. Teams cache presence alone
-does not establish the requested architecture, so its label is a cache candidate.
-These are staging observations, not guaranteed runtime acquisition results.
-USB retention advice is emitted at most once after app-specific cache evidence;
-a connected volume alone does not trigger it. Keeping media connected preserves
-the intended cache reuse/refresh path; a staged local fallback may remain usable
-without the USB. PowerShell's normal warning stream and controls are retained.
+may show a validated local payload copied from USB. Teams uses the
+`USB cache candidate` label because the runtime can refresh the staged files.
+The delivery report records the source used during deployment.
+
+The first app staged with USB cache content triggers a single reminder per
+module session to keep the drive connected until OOBE. Detecting a USB volume
+alone does not trigger the reminder. Keeping the drive connected allows cache
+reuse and refresh even when the target already has a local fallback.
+The reminder uses PowerShell's warning stream. Suppressing it with
+`-WarningAction Ignore` or `-WarningAction SilentlyContinue` leaves the
+reminder available for the next eligible app.
 
 Deployment validation includes manifest-entry counts by known category and the
 selected final action. Unclassified or other packages remain separate rather than
 being counted as apps. Repository availability summaries describe metadata or
 validated cache availability, not a completed archive download.
 
-Success is green, warnings yellow and failed results red. Running/preview
-messages are cyan; ordinary information uses the terminal's default foreground.
+Success is green, summary warnings are yellow and failed results are red.
+Running and preview messages are cyan. Ordinary information uses the
+terminal's default foreground.
+The USB reminder appears in orange on supported interactive PowerShell 7
+terminals. Other hosts use their usual warning style. OSDStage restores the
+original style immediately and keeps the warning record free of color codes.
 Colors are used only in an interactive terminal reporting virtual-terminal
 support. Unsupported hosts and redirected process output use plain text.
 `NO_COLOR` and PowerShell 7's `PlainText` output-rendering preference are respected.
 Windows PowerShell 5.1 text capture with `Out-String` in a color-capable interactive
-host can retain ANSI decoration; set `$env:NO_COLOR = '1'` for plain text there.
+host can retain ANSI decoration. Set `$env:NO_COLOR = '1'` for plain text there.
 No console mode, background or global foreground setting is changed.
 
 The timestamp is the local **display time**, including when you display a saved

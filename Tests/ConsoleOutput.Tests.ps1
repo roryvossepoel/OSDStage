@@ -69,6 +69,73 @@ Describe 'Compact default console output' {
         @($records).Count | Should -Be 1
         $records[0] | Should -BeOfType ([System.Management.Automation.WarningRecord])
         [string]$records[0] | Should -Match '^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\] \[WARN\] Keep the USB flash drive connected'
+        [string]$records[0] | Should -Not -Match '\x1b'
+    }
+
+    It 'keeps the first visible USB warning after suppressed calls during staging' {
+        InModuleScope OSDStage {
+            $script:OSDStageCacheMediaWarningShown = $false
+            Mock Get-OSDStageCachePath { Join-Path $TestDrive 'UsbCache' }
+            $target = Join-Path $TestDrive 'WindowsVolume'
+            $cache = Join-Path $TestDrive 'UsbCache/BuiltIn/7Zip/x64'
+            New-Item -ItemType Directory -Path $target,$cache -Force | Out-Null
+            $options = @{ WindowsPath=$target; Architecture='x64'; Confirm=$false }
+            try {
+                $pending = @(Add-OSDStage7Zip @options 3>&1)
+                $pending.Count | Should -Be 1
+                $pending[0].CacheAvailable | Should -BeFalse
+                $file = Join-Path $cache '7z2604-x64.exe'
+                Set-Content -LiteralPath $file -Value 'offline fixture' -Encoding ASCII
+                $payload = Get-Item -LiteralPath $file
+                @{
+                    Id='7Zip'; Architecture='x64'; PayloadFileName=$payload.Name
+                    Size=$payload.Length; Sha256=(Get-FileHash -LiteralPath $file).Hash
+                } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $cache 'CacheInfo.json') -Encoding UTF8
+
+                foreach ($action in 'Ignore','SilentlyContinue') {
+                    $quiet = @(Add-OSDStage7Zip @options -WarningAction $action 3>&1)
+                    $quiet.Count | Should -Be 1
+                    $quiet[0].CacheAvailable | Should -BeTrue
+                    $script:OSDStageCacheMediaWarningShown | Should -BeFalse
+                }
+                $first = @(Add-OSDStage7Zip @options -WarningAction Continue 3>&1)
+                $first.Count | Should -Be 2
+                $first[0] | Should -BeOfType ([System.Management.Automation.WarningRecord])
+                $first[1].PSObject.TypeNames | Should -Contain 'OSDStage.StagedApp'
+                $first[1].CacheAvailable | Should -BeTrue
+                Test-Path -LiteralPath (Join-Path $first[1].StagedPath $payload.Name) | Should -BeTrue
+                $next = @(Add-OSDStage7Zip @options -WarningAction Continue 3>&1)
+                $next.Count | Should -Be 1
+                $next[0].PSObject.TypeNames | Should -Contain 'OSDStage.StagedApp'
+            }
+            finally { $script:OSDStageCacheMediaWarningShown = $false }
+        }
+    }
+
+    It 'respects NO_COLOR, propagates WarningAction Stop and restores the host warning style' {
+        InModuleScope OSDStage {
+            Get-OSDStageCacheWarningStyle | Should -BeNullOrEmpty
+            $script:OSDStageCacheMediaWarningShown = $false
+            $cached = [pscustomobject]@{CacheAvailable=$true}
+            $hasStyle = $PSVersionTable.PSVersion -ge [version]'7.2'
+            if ($hasStyle) {
+                $saved = $PSStyle.Formatting.Warning
+                Mock Get-OSDStageCacheWarningStyle { $PSStyle }
+            }
+            try {
+                { Write-OSDStageCacheMediaWarning $cached 'D:\OSDStage' -WarningAction Stop 3>$null } | Should -Throw '*Keep the USB flash drive connected*'
+                if ($hasStyle) { $PSStyle.Formatting.Warning | Should -BeExactly $saved }
+                $script:OSDStageCacheMediaWarningShown = $false
+                $record = Write-OSDStageCacheMediaWarning $cached 'D:\OSDStage' -WarningAction Continue 3>&1
+                $record | Should -BeOfType ([System.Management.Automation.WarningRecord])
+                [string]$record | Should -Not -Match '\x1b'
+                if ($hasStyle) { $PSStyle.Formatting.Warning | Should -BeExactly $saved }
+            }
+            finally {
+                if ($hasStyle) { $PSStyle.Formatting.Warning = $saved }
+                $script:OSDStageCacheMediaWarningShown = $false
+            }
+        }
     }
 
     It 'includes manifest counts and the selected final action only when present' {

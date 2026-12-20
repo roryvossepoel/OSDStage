@@ -2,8 +2,10 @@
 # Disposable offline deployment. The runner receives simulated Windows providers;
 # it cannot exercise ACLs, the MDM bridge, the real registry or the desktop.
 [CmdletBinding()]
-param([string]$ModuleRoot = (Split-Path -Parent $PSScriptRoot))
+param([string]$ModuleRoot)
 $ErrorActionPreference = 'Stop'
+# Resolve the script directory after parameter binding for Windows PowerShell 5.1.
+if (!$ModuleRoot) { $ModuleRoot = Split-Path -Parent $PSScriptRoot }
 $script:checks = 0
 $PSDefaultParameterValues = @{}
 $PSNativeCommandUseErrorActionPreference = $false

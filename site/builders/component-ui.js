@@ -267,7 +267,7 @@ function desktopForm(){
     ['auto',usesJson?'Use JSON setting (once if omitted)':'Apply once (default)'],
     ...(usesJson?[['once','Apply once']]:[]),
     ['recurring','Reapply at every sign-in']
-   ],'Apply pins once or at every sign-in. If the JSON sets applyOnce, it must match the selected mode.');
+   ],'Apply pins once or at every sign-in. If the JSON sets applyOnce, it must match the selected mode. Omit Start pins when Intune or Group Policy manages the layout.');
   }
   if(mode==='pins')body+=flatRows(key,'Pin','Add pin',(r,p,id)=>
    '<div class="fields component-pin-fields">'+simpleSelect('Pin type',id+'-kind',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+

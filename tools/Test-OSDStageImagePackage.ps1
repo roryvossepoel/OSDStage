@@ -1,9 +1,11 @@
 #requires -Version 5.1
 # Uses an isolated local repository and cache. No changes to Windows settings.
 [CmdletBinding()]
-param([string]$ModuleRoot = (Split-Path -Path $PSScriptRoot -Parent))
+param([string]$ModuleRoot)
 
 $ErrorActionPreference = 'Stop'
+# Resolve the script directory after parameter binding for Windows PowerShell 5.1.
+if (!$ModuleRoot) { $ModuleRoot = Split-Path -Parent $PSScriptRoot }
 $module = Import-Module (Join-Path $ModuleRoot 'OSDStage.psd1') -PassThru -Force
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('OSDStage-ImagePackages-' + [guid]::NewGuid().ToString('N'))
 $script:imageCheckCount = 0

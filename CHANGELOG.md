@@ -18,12 +18,15 @@
 ### Deployment results and recovery
 
 - [Delivery reports](docs/delivery-report.md) show progress snapshots during execution, distinct restart and follow-up scan reasons, cache fallback and UTC timestamps. A checkpoint alone cannot establish whether the runner is still active.
+- App summaries show the staged source or pending acquisition state. A USB cache warning appears once per session when a staged app has cache evidence (#195).
+- The offline delivery report embeds the website logo in the header, execution overview and footer (#196).
 - Staging summaries preserve package types, distinguish configuration from other packages and display the selected .NET runtime correctly. Windows Update progress and final results are tied to the same execution.
 - [Manual recovery](docs/manual-recovery.md) lets an operator review the plan after a failure, preserve successful packages and explicitly retry pending work before first sign-in. The report retains the original results and attempt history. Recovery never schedules another retry or restarts the PC.
 
 ### Builder
 
 - Select [Fast Startup, Windows SSO consent, first sign-in animation, detailed status messages and Win32 long paths](docs/registry-staging.md#builder-settings) individually. The Builder adds a short comment before each registry command.
+- Save catalog metadata findings locally as JSON or copy a summary without repository URLs. ZIP contents and SHA-256 verification remain outside the browser scan (#198).
 - Choose wallpaper and lock screen separately. Each starts with registry fallback off. Use the matching [local module](docs/release-status.md) for the new package types, recurring Start pins and driver exclusions.
 
 ## 1.0.0

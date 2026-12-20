@@ -58,6 +58,12 @@ The browser reads bundled built-in metadata. For a [custom repository](repositor
 
 The workspace checks a maximum of 500 catalog IDs and 1,000 architecture variants, with a 5 MiB limit per JSON file. It checks IDs, aliases, architecture, package type and payload metadata. The browser never downloads the ZIP to check its contents. Use [PowerShell availability checks](repository-availability.md) and the deployment preflight before reboot.
 
+### Save catalog validation results
+
+After checking a catalog, choose **Download report** to save JSON or **Copy summary** for a short text summary. Both actions are also available in the connected Catalog. You can inspect a completed metadata scan before adding anything to a deployment.
+
+Results include the scan time, counts and metadata findings. The JSON uses entry and variant numbers in catalog order, starting at 1. This keeps private package names, source addresses and access tokens out of the report. An unchecked variant needs further investigation. These results cover metadata only. Use `Test-OSDStageRepository` and `Test-OSDStagePackage` to validate the actual packages.
+
 ## Content maintenance
 
 - Keep command examples explicit about the environment. Separate the preparation PC, target WinPE and installed Windows.
