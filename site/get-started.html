@@ -111,6 +111,7 @@ Start-Process (Join-Path $results &#x27;DeliveryReport.html&#x27;)</code></pre><
         <div class="actions"><a class="button secondary" href="examples/DeliveryReport.html">View example report</a><a class="text-link" href="report.html">How to read the report</a></div>
         <details class="quickstart-details">
           <summary>Check package and registry results in PowerShell</summary>
+          <p><code>Latest.json</code> shows the status of each package. <code>Registry-Result.json</code> shows whether the SSO registry value was created, updated or left unchanged.</p>
           <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$results = Join-Path $env:ProgramData &#x27;OSDStage\Results&#x27;
 $result = Get-Content -LiteralPath (Join-Path $results &#x27;Latest.json&#x27;) -Raw -Encoding UTF8 |
     ConvertFrom-Json
