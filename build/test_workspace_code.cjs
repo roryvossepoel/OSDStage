@@ -94,6 +94,64 @@ test('complete x64 deployment rejects incompatible saved installer selections wi
  context.archFixture.parts.apps.appOptions.VisualCRedist.architecture='arm64';
  assert.match(evaluate("BuilderScopes.appCode(archFixture.parts.apps,APPS,'stage')"),/-Architecture 'arm64'/);
 });
+test('Windows settings appear as independent, editable selections with explicit on/off states',()=>{
+ const presets=Array.from(evaluate('BuilderCore.registryPresets'));
+ for(const value of ['0','1']){
+  const parts=Object.fromEntries(presets.map(p=>[p.id,{registry:[{...p.row,value}]}]));
+  context.settingCart={base:{},parts};
+  const items=evaluate('Deployment.selections(settingCart)');
+  assert.equal(items.length,presets.length);
+  for(const p of presets){
+   const item=items.find(i=>i.type===p.id);
+   assert.equal(item.name,p.title);
+   assert.equal(item.editable,true);
+   const labels=p.id==='windows-sso'?['Auto-accept off','Auto-accept on']:['Disabled','Enabled'];
+   assert.equal(item.detail,labels[value]);
+  }
+  evaluate("Deployment.removeComponent(settingCart.parts,{type:'first-sign-in'})");
+  const got=evaluate('WorkspaceCode.build(settingCart)');
+  assert.deepEqual(Array.from(got.issues),[]);
+  assert.doesNotMatch(got.code,/EnableFirstLogonAnimation/);
+  assert.match(got.code,/VerboseStatus/);
+ }
+});
+test('both deployment exporters keep each Windows setting comment above the selected value after reload',()=>{
+ const presets=Array.from(evaluate('BuilderCore.registryPresets')).reverse();
+ const custom={...presets[0].row,name:'CustomValue',value:'7',comment:'Untrusted\r\nWrite-Host injected'};
+ const roundTrip='Deployment.onlineProject(JSON.parse(JSON.stringify(Deployment.storageProject(presetProject))))';
+ for(const offset of [0,1])for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const settings=Object.fromEntries(presets.map((p,i)=>[p.id,{registry:[{...p.row,value:String((i+offset)%2)}]}]));
+  context.presetProject={base:{windowsPath:'D:\\',moduleVersion:'1.0.0'},parts:{...settings,registry:{registry:[custom]}}};
+  const got=evaluate(build+'('+roundTrip+')');
+  assert.deepEqual(Array.from(got.issues),[]);
+  assert.equal(got.code,evaluate(build+'(presetProject)').code);
+  assert.doesNotMatch(got.code,/injected|Untrusted/);
+  const lines=got.code.replace(/\x60\r\n\s*/g,'').split('\r\n').map(s=>s.trim());
+  const commands=lines.filter(line=>line.startsWith('Add-OSDStageRegistryValue '));
+  assert.equal(commands.length,presets.length+1);
+  assert.ok(commands.some(line=>line.includes("-Name 'CustomValue'")));
+  for(const line of commands)assert.ok(line.includes("-WindowsPath 'D:\\'"));
+  for(const preset of presets){
+   const value=settings[preset.id].registry[0].value;
+   const comment='# '+preset.comments[value];
+   assert.equal(lines.filter(line=>line===comment).length,1);
+   assert.ok(!lines.includes('# '+preset.title),'Avoid a second heading for '+preset.title);
+   const next=lines[lines.indexOf(comment)+1];
+   assert.ok(commands.includes(next)&&next.includes("-Name '"+preset.row.name+"'"),comment);
+   assert.ok(next.includes('-Value ([uint32]'+value+')'));
+  }
+ }
+});
+test('conflicts between presets and custom registry values block both deployment exports',()=>{
+ const row=evaluate("BuilderCore.registryPresets.find(p=>p.id==='fast-startup').row");
+ const other={...row,path:row.path.replace('HKLM:','HKEY_LOCAL_MACHINE'),name:row.name.toLowerCase(),view:'Registry32',value:'1'};
+ context.presetConflict={base:{},parts:{'fast-startup':{registry:[row]},registry:{registry:[other]}}};
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const got=evaluate(build+'(presetConflict)');
+  assert.equal(got.code,'');
+  assert.match(got.issues.join(' '),/already configured in Fast Startup/i);
+ }
+});
 test('taskbar enforcement checks the imported module before either exporter stages pins',()=>{
  const taskbarPins=[{kind:'desktopAppId',value:'MSEdge'}];
  for(const build of ['Deployment.build','WorkspaceCode.build']){

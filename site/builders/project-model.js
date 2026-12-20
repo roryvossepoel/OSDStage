@@ -124,6 +124,13 @@ const Deployment = (() => {
       const count = B.inboxPackages(item).length;
       return `${count} ${count === 1 ? 'package' : 'packages'} · ${item.inboxDiagnose ? 'Inspect' : 'Remove'}`;
     }
+    const preset=B.definitions[key]?.preset;
+    if(preset){
+      const row=item.registry?.[0];
+      if(C.registryPresetFor(row)!==preset)return 'Review configuration';
+      if(key==='windows-sso')return row.value==='1'?'Auto-accept on':'Auto-accept off';
+      return row.value==='1'?'Enabled':'Disabled';
+    }
     if(key==='registry')return item.registry.length===1?'1 staging command':item.registry.length+' staging commands';
     if(key==='filesystem'||fileTypes.includes(key)){const count=C.orderedFileOperations(item).length;return count===1?'1 operation':count+' operations';}
     try{
@@ -190,7 +197,8 @@ const Deployment = (() => {
     }
     files.push(...C.requiredFiles(base, []));
     for (const [key, state] of items) {
-      const errors = key === 'apps' ? S.validateApps(state, APPS, targetArchitecture) : B.validate(key, state);
+      // Check overlapping targets once, even for projects created without the editor.
+      const errors = key === 'apps' ? S.validateApps(state, APPS, targetArchitecture) : B.validate(key, state, key==='registry'?project.parts:undefined);
       issues.push(...errors.map(e => title(key) + ' · ' + e.message));
       if (errors.length) continue;
       const cfg = key === 'apps' ? state : B.state(key, state);
@@ -209,7 +217,7 @@ const Deployment = (() => {
       if (issues.length !== previousIssueCount) continue;
       if (key !== 'apps') commandDescriptors.push(...B.commands(key, state));
       const block = key === 'apps' ? S.appCode(state, APPS, 'stage', scriptOptions) : B.generate(key, state, scriptOptions);
-      blocks.push('# ' + title(key) + '\r\n' + block.trimEnd());
+      blocks.push((B.definitions[key]?.preset?'':'# ' + title(key) + '\r\n') + block.trimEnd());
     }
     const requiredParameters = C.requiredModuleParameters(commandDescriptors);
     const compatibilityIssue = C.moduleCompatibilityIssue(base, requiredParameters);

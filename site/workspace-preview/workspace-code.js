@@ -5,6 +5,11 @@ const WorkspaceCode=(()=>{
   const C=BuilderCore,S=BuilderScopes,B=BuilderComponents,D=Deployment;
   const NL='\r\n', indent='    ', tick=String.fromCharCode(96);
   function formatCommand(command,windowsPath='',compact=false){
+    // Keep annotations outside parameter wrapping and PowerShell continuations.
+    const {name,params,dest}=command;
+    return C.commandComment(command,indent)+formatInvocation({name,params,dest},windowsPath,compact);
+  }
+  function formatInvocation(command,windowsPath,compact){
     const original=C.line(command,windowsPath,compact);
     if(!original.includes('\n')&&original.length<=104)return indent+original;
     const fragments=[];
@@ -66,7 +71,9 @@ const WorkspaceCode=(()=>{
           const cfg=B.state(key,state),lines=[];
           if(key==='wifi'&&C.wifiPasswordPrompt(cfg))lines.push(indent+"$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
           lines.push(...B.commands(key,state).filter(c=>c.name!=='Test-OSDStageRepositoryAvailability').map(format));
-          section(code,D.title(key),lines);
+          // Each registry shortcut already carries its own single-line heading.
+          if(B.definitions[key].preset)code.push('',...lines);
+          else section(code,D.title(key),lines);
         }
       }
       section(code,'Validate the staged deployment',[format({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true})]);

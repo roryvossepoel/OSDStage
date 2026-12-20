@@ -139,6 +139,17 @@ function registrySelect(id,path,choices){
 function registryText(id,path,placeholder=''){
  return '<input type="text" id="'+id+'" data-field="'+path+'" value="'+escapeHTML(get(path))+'" placeholder="'+escapeHTML(placeholder)+'" spellcheck="false" autocapitalize="off" autocomplete="off">';
 }
+function registrySettingForm(preset){
+ const {id,title,question,choices,row,note}=preset;
+ const value=state.registry[0]?.value;
+ const details='<code class="preset-key">'+escapeHTML(row.path)+'</code><code class="preset-key">'+escapeHTML(row.name)+' (DWORD, 64-bit view)</code><p>Yes writes 1. No writes 0.</p>';
+ const options=['1','0'].map(v=>'<label class="preset-choice">'+
+  '<input type="radio" name="preset-value" value="'+v+'" aria-labelledby="preset-label-'+v+'" aria-describedby="preset-detail-'+v+'"'+(value===v?' checked':'')+'>'+
+  '<span><strong id="preset-label-'+v+'">'+(v==='1'?'Yes':'No')+'</strong><span id="preset-detail-'+v+'">'+escapeHTML(choices[v])+'</span></span></label>');
+ return '<div class="component-help-field component-list-label"><strong id="preset-question">'+escapeHTML(question)+'</strong>'+
+  FoundationHelp.control(title,'preset-'+id,details)+'</div><div class="preset-choices" role="radiogroup" aria-labelledby="preset-question">'+options.join('')+'</div>'+
+  (note?'<p class="component-caption">'+escapeHTML(note)+'</p>':'')+listFeedback('preset-message');
+}
 function registryForm(){
  const pathHelp='Enter a full path using HKLM (HKEY_LOCAL_MACHINE), HKCR (HKEY_CLASSES_ROOT) or HKU (HKEY_USERS). HKCR targets machine-wide Classes. Changes run as SYSTEM during SetupComplete; HKU requires an explicit, already loaded hive. No user profiles are loaded. Recognized WOW6432Node paths are translated to the logical key and automatically select the 32-bit view.';
  const viewHelp='64-bit targets the native registry view. 32-bit (WOW64) targets the redirected view for keys such as HKLM\\SOFTWARE\\WOW6432Node. Windows default uses the executing host view. Some keys are shared by both views.';
@@ -291,7 +302,9 @@ function updatesForm(){
  }
  return body+'<div class="component-short-number">'+simpleNumber('Timeout (minutes)','updateTimeout','updateTimeout',5,180,'Timeout per scan, download batch or individual update installation. Range: 5–180 minutes. Servicing may need longer to cancel safely. Default: 30 minutes.')+'</div>';
 }
-function form(){switch(type){
+function form(){
+ if(definition.preset)return registrySettingForm(definition.preset);
+ switch(type){
  case 'wifi':return wifiForm();
  case 'registry':return registryForm();
  case 'variables':return variablesForm();
@@ -329,7 +342,14 @@ function render(){
   });
   FoundationHelp.mount($('component-form'));
  }
- if(['registry','variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type))FoundationHelp.mount($('component-form'));
+ if(definition.preset||['registry','variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type))FoundationHelp.mount($('component-form'));
+ if(definition.preset){
+  for(const input of $('component-form').querySelectorAll('input[name="preset-value"]'))input.onchange=()=>{
+   if(!input.checked)return;
+   state.registry=[{...definition.preset.row,value:input.value}];
+   updateOutput();
+  };
+ }
  $('component-form').querySelectorAll('[data-field]').forEach(el=>{const change=el.tagName==='SELECT'||el.type==='checkbox';el[change?'onchange':'oninput']=()=>{
   const p=el.dataset.field;set(p,el.type==='checkbox'?el.checked:(p.endsWith('.timeout')||p==='updateTimeout')?Number(el.value):el.value);
   if(type==='registry'&&p.endsWith('.path'))syncRegistryPath(el);
@@ -383,7 +403,7 @@ function render(){
 }
 
 function updateOutput(){
- const errors=BuilderComponents.validate(type,draftForCommit());
+ const errors=BuilderComponents.validate(type,draftForCommit(),project.parts);
  const moduleNote=$('component-module-note');
  if(moduleNote){
   // Use the same typed descriptors as the exporters, including modes inferred from inline JSON.
@@ -394,6 +414,9 @@ function updateOutput(){
   message.textContent=visibleErrors.map(e=>e.message).join(' ');
   $('inbox-input').setAttribute('aria-invalid',String(!!visibleErrors.length));
   $('component-errors').textContent='';
+ }else if(definition.preset){
+  const visibleErrors=state.registry.length?errors:errors.filter(e=>e.message.includes('already configured'));
+  $('preset-message').textContent=visibleErrors.map(e=>e.message).join(' ');
  }else if(type==='registry'){
   const visibleErrors=errors.filter(e=>{
    const match=/^Registry entry (\d+): (.*)$/.exec(e.message);
@@ -451,7 +474,7 @@ function updateOutput(){
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';
  $('commit').disabled=!!errors.length;
  $('commit').onclick=()=>{
-  if(BuilderComponents.validate(type,draftForCommit()).length)return;
+  if(BuilderComponents.validate(type,draftForCommit(),project.parts).length)return;
   if(type==='registry')state.registry=state.registry.map(row=>{
    const target=BuilderCore.resolveRegistryTarget(row.path,row.view);
    return {...row,path:target.path,view:target.view,...(row.type==='Key'?{name:'',value:''}:{})};

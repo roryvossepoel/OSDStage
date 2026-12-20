@@ -20,6 +20,10 @@ const BuilderComponents=(()=>{
  }
  const definitions={
   wifi:{documentation:'wifi-staging.md',title:'Wi-Fi profiles',icon:'wifi',catalogId:'WiFiProfiles',description:'Configure Wi-Fi profiles before OOBE.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName','wifiPasswordMode','wifiPassword']},
+  ...Object.fromEntries(C.registryPresets.map(preset=>[preset.id,{
+   documentation:'registry-staging.md',title:preset.title,icon:preset.id,builderId:preset.row.name,
+   description:preset.description,keys:['registry'],preset
+  }])),
   registry:{documentation:'registry-staging.md',title:'Registry',icon:'registry',catalogId:'RegistrySettings',description:'Create registry keys and configure registry values.',keys:['registry']},
   certificates:{documentation:'certificate-staging.md',title:'Certificates',icon:'certificates',catalogId:'Certificates',repositoryType:'Certificate',description:'Stage certificate packages from your own catalog.',keys:['repositoryIds','repositorySkipRefresh']},
   variables:{documentation:'environment-variables.md',title:'Environment variables',icon:'variables',catalogId:'EnvironmentVariables',description:'Set or remove machine environment variables.',keys:['variables','appendPath'],splitInto:['variables','path']},
@@ -53,9 +57,19 @@ const BuilderComponents=(()=>{
  }
  function documentationUrl(type){return Object.hasOwn(definitions,type)?'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+definitions[type].documentation:'';}
  function isRepository(type,s){return !!definitions[type]?.repositoryType;}
- function validate(type,input){
+ function validate(type,input,parts={}){
   const s=state(type,input),e=C.validate(s,[]).map(x=>x.message==='Select at least one app, update or setting.'?{step:3,message:'Add at least one configuration item.'}:x);
   const add=message=>e.push({step:3,message});
+  const preset=definitions[type].preset;
+  if(preset){
+   if(s.registry.length!==1||C.registryPresetFor(s.registry[0])!==preset)add('Choose a supported Windows setting for this tile.');
+   if(parts.registry?.registry.some(r=>C.registryPresetTarget(r)===preset))add(preset.row.name+' is already configured in Registry settings. Keep only one entry.');
+  }else if(type==='registry'){
+   for(const row of s.registry){
+    const target=C.registryPresetTarget(row);
+    if(target&&parts[target.id])add(target.row.name+' is already configured in '+target.title+'. Keep only one entry.');
+   }
+  }
   if(isRepository(type,s)){
    const ids=C.list(s.repositoryIds);
    if(!ids.length||ids.some(id=>!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)))add('Enter package IDs from your catalog, one per line (letters, numbers, dots, underscores and hyphens).');

@@ -1372,7 +1372,7 @@ const server=http.createServer(async(req,res)=>{
     assert(await exploreCatalog(page).isVisible(),'Components includes a local Catalog link');
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
-    assert.equal(descriptions.length,32);
+    assert.equal(descriptions.length,37);
     assert.equal(await items.locator('[data-component-key="Built-in:Certificates"]').count(),0);
     for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script']]){
       const placeholder=items.locator('article[data-component-key="Repository type:'+type+'"]');
@@ -1398,7 +1398,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await items.locator('[data-component-key="Built-in:RegistrySettings"]').count(),1);
     assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),0);
     await chooseCategory('all');
-    assert.equal(await cards.count(),32);
+    assert.equal(await cards.count(),37);
     assert(descriptions.every(s=>s.length>0&&s.length<=85&&!['Windows configuration','Office applications'].includes(s)),JSON.stringify(descriptions));
     assert.equal(await cards.filter({has:page.getByRole('heading',{name:'Microsoft 365 Apps',exact:true})}).locator('.workspace-card-name p').textContent(),'Microsoft 365 productivity apps');
     assert.equal(await cards.getByRole('heading',{name:'Windows Update',exact:true}).count(),1);
@@ -1409,7 +1409,7 @@ const server=http.createServer(async(req,res)=>{
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
-    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['32','14','14','1','1','1','1']);
+    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['37','14','19','1','1','1','1']);
     // Measure the usable area next to the cart. Keep the two columns of tiles.
     for(const width of [1536,1280,1366]){
       await page.setViewportSize({width,height:900});
@@ -1459,7 +1459,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#browse-category').selectOption('drivers');
     assert.equal(await cards.count(),1);
     await page.locator('#browse-category').selectOption('all');
-    assert.equal(await cards.count(),32);
+    assert.equal(await cards.count(),37);
     const mobileTiles=await layout();
     assert(mobileTiles[1].y>=mobileTiles[0].y+mobileTiles[0].height&&Math.abs(mobileTiles[0].x-mobileTiles[1].x)<1,JSON.stringify(mobileTiles));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Component cards overflow on mobile');
@@ -1944,6 +1944,46 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#selection-remove-accept').click();
     await removeDialog.waitFor({state:'hidden'});
     assert.equal(await registryRow.count(),0);
+    // Each setting is discoverable by its registry value name. No is an
+    // explicit write, while removing the selection drops the write entirely.
+    await chooseCategory('settings');
+    for (const [id,name,value] of [
+      ['fast-startup','HiberbootEnabled','0'],['windows-sso','AutoAcceptSsoPermission','1'],
+      ['first-sign-in','EnableFirstLogonAnimation','0'],['verbose-status','VerboseStatus','1'],
+      ['long-paths','LongPathsEnabled','1']
+    ]) {
+      await page.locator('#workspace-search').fill(name);
+      const tile=items.locator('article[data-component-key="Built-in:'+name+'"]');
+      await tile.locator('[data-action="add"]').click();
+      await registryEditor.waitFor();
+      const radios=registryEditor.locator('input[name="preset-value"]');
+      assert.equal(await radios.count(),2);
+      assert.equal(await registryEditor.locator('input[name="preset-value"]:checked').count(),0);
+      assert(await registryEditor.locator('#commit').isDisabled());
+      if (id==='fast-startup') {
+        await registryEditor.locator('.field-help-toggle').click();
+        await opened('#help-preset-fast-startup');
+        assert.match(await registryEditor.locator('#help-body-preset-fast-startup').textContent(),/HiberbootEnabled/);
+        await page.keyboard.press('Escape');
+        await registryEditor.locator('#help-preset-fast-startup').waitFor({state:'hidden'});
+      }
+      const radio=registryEditor.locator('input[name="preset-value"][value="'+value+'"]');
+      await radio.check();
+      await registryEditor.locator('#commit').click();
+      await registryEditor.waitFor({state:'detached'});
+      const row=cart.locator('li[data-selection-key="'+id+'"]');
+      assert.equal(await page.evaluate(key=>project.parts[key].registry[0].value,id),value);
+      await row.locator('[data-edit]').click();
+      await registryEditor.waitFor();
+      assert(await radio.isChecked());
+      await registryEditor.locator('[data-cancel]').click();
+      await registryEditor.waitFor({state:'detached'});
+      await row.locator('[data-remove-item]').click();
+      await removeDialog.waitFor({state:'visible'});
+      await page.locator('#selection-remove-accept').click();
+      await removeDialog.waitFor({state:'hidden'});
+      assert.equal(await row.count(),0);
+    }
     // The remaining Windows settings use the same modal, help and footer controls.
     await page.locator('#workspace-search').fill('');
     const settingsEditor=page.locator('#inline-editor[open]');
@@ -2584,7 +2624,7 @@ const server=http.createServer(async(req,res)=>{
     await chooseCategory('all');
     assert.equal(await cards.count(),2);
     await sourceFilter.selectOption('all');
-    assert.equal(await cards.count(),30);
+    assert.equal(await cards.count(),35);
     assert.equal(await items.locator('[data-component-key^="Repository type:"]').count(),0);
     await page.setViewportSize({width:390,height:844});
     const filterLayout=await sourceFilter.evaluate(el=>{
@@ -2703,7 +2743,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await sourceFilter.inputValue(),'all');
     await page.locator('#workspace-search').fill('');
     await chooseCategory('all');
-    assert.equal(await cards.count(),32);
+    assert.equal(await cards.count(),37);
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);

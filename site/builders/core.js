@@ -87,6 +87,64 @@ const BuilderCore = (() => {
   if(identity.length>32772)throw Error('Registry key path is too long.');
   return {path:converted?root+':\\'+logical:text,view,identity,converted};
  }
+ // Presets are ordinary registry rows. Derive their labels again after any
+ // edit or import, and never take PowerShell comments from project input.
+ const registryPresets=Object.freeze([
+  {
+   id:'fast-startup',title:'Fast Startup',
+   description:'Save the kernel session at shutdown to start Windows faster.',
+   question:'Enable Fast Startup?',choices:['Use a full shutdown','Use Fast Startup when available'],
+   comments:['Disable Fast Startup - Use a full shutdown.','Enable Fast Startup - Save the kernel session at shutdown.'],
+   row:{path:'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power',name:'HiberbootEnabled',value:'0'}
+  },
+  {
+   id:'windows-sso',title:'Windows SSO consent',
+   description:'Manage automatic single sign-on consent for Microsoft Entra accounts.',
+   question:'Accept Windows SSO prompts automatically?',choices:['Turn off automatic consent','Accept prompts automatically'],
+   comments:['Windows SSO - Turn off automatic consent for Entra accounts.','Windows SSO - Auto-accept consent for Microsoft Entra accounts.'],
+   note:'For managed Windows 11 devices with Microsoft Entra accounts. Requires the July 2026 security update or later on 24H2 and 25H2.',
+   row:{path:'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AAD',name:'AutoAcceptSsoPermission',value:'1'}
+  },
+  {
+   id:'first-sign-in',title:'First sign-in animation',
+   description:'Control the welcome animation when a user first signs in.',
+   question:'Show the first sign-in animation?',choices:['Skip the animation','Play the animation'],
+   comments:['First sign-in - Skip the Windows welcome animation.','First sign-in - Show the Windows welcome animation.'],
+   row:{path:'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System',name:'EnableFirstLogonAnimation',value:'0'}
+  },
+  {
+   id:'verbose-status',title:'Detailed status messages',
+   description:'Control the detail shown at startup, shutdown, sign-in and sign-out.',
+   question:'Show detailed status messages?',choices:['Use standard messages','Show detailed progress'],
+   comments:['Detailed status - Use standard startup and sign-in messages.','Detailed status - Show startup, shutdown and sign-in progress.'],
+   row:{path:'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System',name:'VerboseStatus',value:'1'}
+  },
+  {
+   id:'long-paths',title:'Win32 long paths',
+   description:'Allow compatible apps to use file paths longer than 260 characters.',
+   question:'Enable Win32 long paths?',choices:['Keep the standard path limit','Allow long paths in supported apps'],
+   comments:['Win32 long paths - Keep the standard path limit for apps.','Win32 long paths - Allow longer paths in supported apps.'],
+   row:{path:'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem',name:'LongPathsEnabled',value:'1'}
+  }
+ ].map(p=>Object.freeze({...p,choices:Object.freeze(p.choices),comments:Object.freeze(p.comments),
+  row:Object.freeze({type:'DWord',view:'Registry64',...p.row})})));
+ // These paths are shared across WOW64 views. Block conflicting writes even
+ // when a custom row uses a different view, hive alias or letter case.
+ function registryPresetTarget(row){
+  if(row?.type==='Key'||typeof row?.name!=='string')return;
+  let target;
+  try{target=resolveRegistryTarget(row.path,row.view);}catch{return;}
+  return registryPresets.find(p=>p.row.name.toLowerCase()===row.name.toLowerCase()&&
+   resolveRegistryTarget(p.row.path).identity.toLowerCase()===target.identity.toLowerCase());
+ }
+ function registryPresetFor(row){
+  const preset=registryPresetTarget(row);
+  if(preset&&row.view===preset.row.view&&row.type===preset.row.type&&['0','1'].includes(row.value))return preset;
+ }
+ function commandComment(command,indent=''){
+  const preset=command.name==='Add-OSDStageRegistryValue'&&registryPresets.find(p=>p.id===command.registryPresetId);
+  return preset?indent+'# '+preset.comments[command.registryPresetValue]+'\r\n':'';
+ }
  // Ordered file operations preserve the module's append order. Old projects
  // keep their original files-first / directories-second behavior.
  function orderedFileOperations(s){
@@ -203,7 +261,7 @@ const BuilderCore = (() => {
   const prefix='Registry entry '+(i+1)+': ';
   try{
    const target=resolveRegistryTarget(r.path,r.view);
-   const identity=JSON.stringify([r.type==='Key'?'Key':'Value',target.identity.toLowerCase(),target.view,r.type==='Key'?'':String(r.name).toLowerCase()]);
+   const identity=JSON.stringify([r.type==='Key'?'Key':'Value',target.identity.toLowerCase(),registryPresetTarget(r)?'Shared':target.view,r.type==='Key'?'':String(r.name).toLowerCase()]);
    if(registrySeen.has(identity))add(3,prefix+'Duplicate registry operation; keep one definition.');
    registrySeen.add(identity);
   }catch(error){add(3,prefix+error.message);}
@@ -256,7 +314,8 @@ const BuilderCore = (() => {
   const target=resolveRegistryTarget(r.path,r.view),view=target.view==='Default'?{}:{[target.view]:true};
   if(r.type==='Key'){push('Add-OSDStageRegistryKey',{Path:target.path,...view});continue;}
   const data=r.type==='Binary'?{raw:'([byte[]]@('+(r.value.trim()?r.value.trim().split(/[ ,\t\r\n]+/).map(x=>'0x'+x).join(', '):'')+'))'}:r.type==='MultiString'?(r.value===''?[]:r.value.split(/\r?\n/)):['DWord','QWord'].includes(r.type)?{raw:'(['+(r.type==='DWord'?'uint32':'uint64')+']'+BigInt(r.value).toString()+')'}:r.value;
-  push('Add-OSDStageRegistryValue',{Path:target.path,Name:r.name,Type:r.type,Value:data,...view});
+  const preset=registryPresetFor(r);
+  q.push({name:'Add-OSDStageRegistryValue',params:{Path:target.path,Name:r.name,Type:r.type,Value:data,...view},dest:true,...(preset?{registryPresetId:preset.id,registryPresetValue:r.value}:{})});
  }
  for(const r of s.certificates)push('Add-OSDStageCertificate',{Path:inputRef(r.path),Store:r.store});for(const r of s.variables)push('Add-OSDStageEnvironmentVariable',r.action==='Remove'?{Name:r.name,Remove:true}:{Name:r.name,Value:r.value,ExpandString:r.expand});for(const r of s.services)push('Add-OSDStageService',{Name:r.name,...(r.startup?{StartupType:r.startup}:{}),...(r.state?{State:r.state}:{}),TimeoutSeconds:r.timeout??30});
  if(list(s.featuresEnable).length||list(s.featuresDisable).length)push('Add-OSDStageWindowsFeature',{...(list(s.featuresEnable).length?{Enable:list(s.featuresEnable)}:{}),...(list(s.featuresDisable).length?{Disable:list(s.featuresDisable)}:{})});
@@ -294,7 +353,7 @@ const BuilderCore = (() => {
  function line(c,windowsPath='',compact=false){
   const defaults = compact && deploymentDefaults[c.name];
   const params = Object.entries(c.params).filter(([key, val]) => !defaults || !own(defaults, key) || defaults[key] !== val);
-  return c.name+params.map(([k,v])=>typeof v==='boolean'?(switches.has(k)?(v?` -${k}`:''):` -${k}:$${v?'true':'false'}`):` -${k} ${value(v)}`).join('')+(c.dest&&windowsPath?` -WindowsPath ${ps(windowsPath)}`:'');
+  return commandComment(c)+c.name+params.map(([k,v])=>typeof v==='boolean'?(switches.has(k)?(v?` -${k}`:''):` -${k}:$${v?'true':'false'}`):` -${k} ${value(v)}`).join('')+(c.dest&&windowsPath?` -WindowsPath ${ps(windowsPath)}`:'');
  }
  function generate(s,apps,phase){const errors=validate(s,apps);if(errors.length)throw Error(errors.map(x=>x.message).join('\n'));return renderScript(s,apps,phase);}
  function importModule(s) {
@@ -572,6 +631,6 @@ const BuilderCore = (() => {
  function validateOptions(s,apps){const errors=[];for(const a of selected(s,apps))for(const d of APP_OPTIONS[a.Id]||[]){const v=s.appOptions[a.Id]?.[d.key];if((a.Id==='ZoomWorkplace'&&['sso','config','recommend'].includes(d.key))||(a.Id==='CiscoWebex'&&['email','msi'].includes(d.key))){const message=a.Id==='ZoomWorkplace'?zoomOptionError(d.key,v):webexOptionError(d.key,v);if(message)errors.push({step:1,message:a.DisplayName+': '+d.label+' — '+message});continue;}let bad=typeof v!==typeof d.default;if(d.values&&!d.values.includes(v))bad=true;if(d.kind==='number'&&(!Number.isInteger(v)||v<1||v>120))bad=true;if(d.kind==='url'&&v){try{url(v)}catch{bad=true}}if(d.kind==='json'&&v){try{const obj=JSON.parse(v);if(!obj||Array.isArray(obj)||typeof obj!=='object'||Object.entries(obj).some(([k,v])=>!k.trim()||!['string','number','boolean'].includes(typeof v)||typeof v==='number'&&!Number.isFinite(v)))bad=true}catch{bad=true}}if(bad)errors.push({step:1,message:a.DisplayName+': invalid '+d.label+'.'});}return errors;}
  const appDocumentation={"Microsoft365Apps":"microsoft-365-apps.md","MicrosoftTeams":"microsoft-teams.md","AdobeAcrobatUnified":"adobe-acrobat.md","GoogleChromeEnterprise":"google-chrome.md","MozillaFirefoxEnterprise":"mozilla-firefox.md","CiscoWebex":"cisco-webex.md","ZoomWorkplace":"zoom-workplace.md","7Zip":"7zip.md","VisualStudioCode":"visual-studio-code.md","VisualCRedist":"runtime-prerequisites.md","DotNetRuntime":"runtime-prerequisites.md","DotNetStandaloneRuntime":"runtime-prerequisites.md","DotNetDesktopRuntime":"runtime-prerequisites.md","MicrosoftCompanyPortal":"microsoft-company-portal.md","CMTraceOpen":"cmtrace-open.md"};
  function appDocumentationUrl(id,repository=false){const file=repository?'repository.md':own(appDocumentation,id)?appDocumentation[id]:'built-in-apps.md';return 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+file;}
- return {requiredModuleParameters,moduleCompatibilityIssue,moduleCompatibilityChecks,normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
+ return {requiredModuleParameters,moduleCompatibilityIssue,moduleCompatibilityChecks,normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,registryPresets,registryPresetTarget,registryPresetFor,commandComment,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=BuilderCore;

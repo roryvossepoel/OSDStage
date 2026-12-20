@@ -8,7 +8,7 @@ const Workspace = (() => {
   const docRoot='https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
   const repoTypes={Script:'scripts',Font:'fonts',Certificate:'certificates',Driver:'drivers'};
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
-  const pageSize=36;
+  const pageSize=40;
   let catalogCategory='all', catalogSource='all', catalogArchitecture='', limit=pageSize, displayed=[];
   // A Catalog choice is only a request to open an editor. It never adds an item.
   let pendingItem=null;
@@ -207,7 +207,7 @@ const Workspace = (() => {
   function builtInItems(){
     const definitions=Object.entries(BuilderComponents.definitions);
     const fromMetadata=metadata.length?metadata:[...APPS,...definitions.filter(([,d])=>d.catalogId).map(([,d])=>({Id:d.catalogId,DisplayName:d.title,Architectures:['any'],PackageType:'Script'}))];
-    return fromMetadata.flatMap(m=>m.Id==='DotNetRuntime'?APPS.filter(a=>a.CatalogId===m.Id).map(a=>({...m,...a})):[m]).flatMap(m=>{
+    const items=fromMetadata.flatMap(m=>m.Id==='DotNetRuntime'?APPS.filter(a=>a.CatalogId===m.Id).map(a=>({...m,...a})):[m]).flatMap(m=>{
       const app=APPS.find(a=>a.Id===m.Id),route=definitions.find(([,d])=>d.catalogId===m.Id);
       if(route?.[1].repositoryType)return [];
       if(route?.[1].splitInto)return route[1].splitInto.map(key=>{
@@ -218,6 +218,18 @@ const Workspace = (() => {
       const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||(route?'../metadata/icons/'+route[1].icon+'.svg':'');
       return [{id:m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.RuntimeType?m.AddCommand+' -RuntimeType '+m.RuntimeType:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app,acquisition:m.Acquisition,cachePath:m.CachePath,syncPhase:m.SyncPhase,syncCommand:m.SyncCommand}];
     });
+    // These are shortcuts to the existing registry package, not separate Catalog packages.
+    if(page!=='browse'){
+      const settings=definitions.filter(([,d])=>d.preset).map(([route,d])=>({
+        id:d.builderId,name:d.title,source:'Built-in',type:'Configuration',route,
+        icon:'../metadata/icons/'+d.icon+'.svg',vendor:'OSDStage',arch:[],keywords:d.preset.question,
+        command:'Add-OSDStageRegistryValue',docs:BuilderComponents.documentationUrl(route),
+        description:d.description,packageId:'RegistrySettings'
+      }));
+      const registry=items.findIndex(i=>i.route==='registry');
+      items.splice(registry<0?items.length:registry,0,...settings);
+    }
+    return items;
   }
   function repositoryPlaceholders(){
     if(source)return [];
@@ -255,7 +267,7 @@ const Workspace = (() => {
   function componentHelp(item,i,openInBuilder){
     const openButton=openInBuilder?'<button type="button" class="project-action primary" data-open-builder="'+i+'">Open in Builder <span aria-hidden="true">→</span></button>':'';
     const id='help-component-'+i;
-    const rows=[['Source',item.source],['Type',item.type==='Configuration'?'Windows configuration':item.type],['Publisher',item.vendor],['Architecture',item.arch.map(a=>a==='any'?'Any architecture':a).join(', ')],['Package ID',item.id],['Version',item.version],['Acquisition',item.acquisition],['Cache path',item.cachePath],['Sync phase',item.syncPhase],['Sync command',item.syncCommand]].filter(([,v])=>v);
+    const rows=[['Source',item.source],['Type',item.type==='Configuration'?'Windows configuration':item.type],['Publisher',item.vendor],['Architecture',item.arch.map(a=>a==='any'?'Any architecture':a).join(', ')],['Package ID',item.packageId||item.id],['Version',item.version],['Acquisition',item.acquisition],['Cache path',item.cachePath],['Sync phase',item.syncPhase],['Sync command',item.syncCommand]].filter(([,v])=>v);
     const metadata='<dl class="workspace-component-meta">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>';
     const command=item.command?'<div class="workspace-component-command"><span>PowerShell command</span><code>'+esc(item.command)+'</code></div>':'';
     const variants=item.variants?'<div class="workspace-component-variants"><span>Published variants</span><ul>'+item.variants.map(r=>'<li>'+esc(r.architecture)+': '+esc(r.metadata)+(r.version?' · '+esc(r.version):'')+(r.findings.length?' · '+esc(r.findings.map(f=>f.message).join(' ')):'')+'</li>').join('')+'</ul></div>':'';
@@ -294,7 +306,7 @@ const Workspace = (() => {
       const inSource=catalogSource==='all'||catalogSource==='builtin'&&item.source==='Built-in'||catalogSource==='repository'&&item.source==='Repository';
       // A component's editor title is a searchable alias for its public catalog name.
       const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
-      return inSource&&(!browsing||!catalogArchitecture||item.arch.includes(catalogArchitecture))&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,...item.arch].join(' ').toLowerCase().includes(q));
+      return inSource&&(!browsing||!catalogArchitecture||item.arch.includes(catalogArchitecture))&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,item.keywords,...item.arch].join(' ').toLowerCase().includes(q));
     });
     const inCategory=(item,key)=>key==='all'||item.type===categoryTypes[key];
     for(const button of document.querySelectorAll('[data-workspace-category]')){
@@ -311,8 +323,11 @@ const Workspace = (() => {
     count.textContent=matches.length+(matches.length===1?' component':' components');
     const root=$('workspace-items');
     if(root.querySelector(':popover-open'))FoundationHelp.close();
+    // Replacing a long list can move the selected card behind the mobile review bar.
+    const previousTop=window.scrollY;
     root.innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+'No components match the selected filters.'+'</p>';
     FoundationHelp.mount(root);
+    if(!browsing&&window.scrollY!==previousTop)window.scrollTo({top:previousTop,behavior:'instant'});
     $('workspace-more').hidden=matches.length<=limit;
     $('workspace-more').textContent='Show '+Math.min(pageSize,Math.max(0,matches.length-limit))+' more';
   }

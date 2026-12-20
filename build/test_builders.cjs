@@ -134,6 +134,69 @@ test('registry targets accept module-supported roots, full paths and explicit vi
   assert.equal(C.importSettings({...C.defaults(),registry},apps).registry[0].view,view);
  }
 });
+test('Windows setting tiles require an explicit choice and export one named DWORD and comment',()=>{
+ assert.deepEqual(C.defaults().registry,[]);
+ assert.equal(B.definitions.presets,undefined);
+ const systemPolicy='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System';
+ for(const [id,path,name,topic] of [
+  ['fast-startup','HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power','HiberbootEnabled',/Fast Startup/i],
+  ['windows-sso','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AAD','AutoAcceptSsoPermission',/SSO/i],
+  ['first-sign-in',systemPolicy,'EnableFirstLogonAnimation',/first sign-in/i],
+  ['verbose-status',systemPolicy,'VerboseStatus',/status/i],
+  ['long-paths','HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem','LongPathsEnabled',/long paths/i]
+ ]){
+  const preset=C.registryPresets.find(p=>p.id===id);
+  assert.ok(preset,id);
+  assert.equal(B.definitions[id].title,preset.title);
+  assert.deepEqual(B.state(id,{}).registry,[]);
+  assert.throws(()=>B.generate(id,{}));
+  const comments=new Set();
+  for(const value of ['0','1']){
+   const row={path,name,type:'DWord',value,view:'Registry64'};
+   const input={registry:[row]};
+   assert.equal(C.registryPresetFor(row)?.id,id);
+   const comment=C.commandComment(B.commands(id,input)[0]);
+   assert.match(comment,/^# [^\r\n]+\r\n$/);
+   assert.match(comment,topic);
+   assert.ok(('    '+comment.trimEnd()).length<=80,id+' comment must fit on one 80-column line');
+   assert.equal(comment,'# '+preset.comments[value]+'\r\n');
+   comments.add(comment);
+   const snippet=comment+"Add-OSDStageRegistryValue -Path '"+path+"' -Name '"+name+"' -Type 'DWord' -Value ([uint32]"+value+") -Registry64\r\n";
+   assert.equal(B.generate(id,input),snippet);
+   assert.equal(B.generate('registry',input),snippet);
+   const files=C.packageFiles({...C.defaults(),...input},apps);
+   assert.ok(files['Stage-OSDStage.ps1'].includes(snippet));
+   assert.ok(!files['Prepare-OSDStage.ps1'].includes(comment));
+   const restored=C.importSettings(JSON.parse(files['OSDStage-builder-settings.json']),apps);
+   assert.deepEqual(restored.registry,[row]);
+   assert.equal(B.generate(id,restored),snippet);
+  }
+  assert.equal(comments.size,2,id+' needs a distinct comment for each choice');
+ }
+});
+test('registry aliases match presets but conflicting or edited rows cannot claim their comments',()=>{
+ for(const preset of C.registryPresets){
+  const row=preset.row, alias={...row,path:row.path.replace('HKLM:','HKEY_LOCAL_MACHINE').toLowerCase(),name:row.name.toLowerCase()};
+  assert.equal(C.registryPresetFor(alias)?.id,preset.id);
+  const changed={...alias,value:row.value==='0'?'1':'0'};
+  assert.equal(C.registryPresetFor(changed)?.id,preset.id);
+  const other=C.registryPresets.find(p=>p.id!==preset.id).row;
+  assert.throws(()=>B.generate(preset.id,{registry:[other]}),/supported Windows setting/i);
+  assert.throws(()=>B.generate(preset.id,{registry:[row,other]}));
+  for(const view of ['Registry64','Registry32','Default']){
+   assert.equal(C.registryPresetTarget({...changed,view})?.id,preset.id);
+   assert.throws(()=>B.generate('registry',{registry:[row,{...changed,view}]}),/Duplicate registry operation/);
+  }
+  assert.throws(()=>B.generate('registry',{registry:[{...row,value:'invalid'}]}),/integer/);
+  assert.ok(!C.registryPresetTarget({...row,type:'Key'}));
+  for(const custom of [{...row,value:'2'},{...row,view:'Registry32'},{...row,type:'String'},{...row,type:'Key'},{...row,name:row.name+'Other'},{...row,path:row.path+'\\Other'}]){
+   assert.ok(!C.registryPresetFor(custom));
+   assert.throws(()=>B.generate(preset.id,{registry:[custom]}));
+   const code=B.generate('registry',{registry:[{...custom,registryPresetId:preset.id,comment:'fake\r\nWrite-Host injected'}]});
+   assert.doesNotMatch(code,/^#|injected/m);
+  }
+ }
+});
 test('recognized WOW6432Node paths are translated before commands reach the module',()=>{
  const examples=[
   ['HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Example','HKLM:\\SOFTWARE\\Example'],
@@ -290,6 +353,7 @@ const componentExamples={
  startmenu:{startMode:'inline',startInlineJson:'{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":true}'},
  taskbar:{taskbarPins:[]},
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
+ ...Object.fromEntries(C.registryPresets.map(p=>[p.id,{registry:[p.row]}])),
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},
  certificates:{repositoryIds:'RootCA'},
  variables:{variables:[{name:'Example',value:'%ProgramData%\\Example',expand:true,action:'Set'},{name:'OldExample',action:'Remove'}],appendPath:'C:\\Tools'},
