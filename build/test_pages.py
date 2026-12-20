@@ -228,7 +228,10 @@ class PagesTests(unittest.TestCase):
         start=(OUT/'get-started.html').read_text()
         guide=(OUT/'guides.html').read_text()
         faq=(OUT/'faq.html').read_text()
-        self.assertIn('target PC in WinPE',start)
+        prerequisites=start.split('id="prerequisites"',1)[1].split('</section>',1)[0]
+        self.assertIn('WinPE deployment script',prerequisites)
+        self.assertRegex(prerequisites,r'after .*applied the Windows image.*before the first reboot')
+        self.assertNotIn('Pause before the first reboot',prerequisites)
         self.assertIn('<h1>Stage apps and settings in three steps</h1>',start)
         stage=start.split('id="stage">',1)[1].split('</section>',1)[0]
         snippet=stage.split('<pre><code>',1)[1].split('</code></pre>',1)[0]
