@@ -96,7 +96,7 @@ Add-OSDStageRegistryValue `
         <p>Restart into the Windows installation you just prepared. Keep the PC online and leave any USB cache connected until OOBE appears.</p>
         <p>SetupComplete runs the staged PowerShell scripts. They install Microsoft 365 Apps, provision Company Portal for new user profiles and set <code>AutoAcceptSsoPermission</code> to <code>1</code>.</p>
         <p>The scripts download the app packages or reuse verified files from a USB drive labeled <code>OSDCloud</code>. The OSDStage module is not installed or imported in the deployed copy of Windows.</p>
-        <p>Windows continues to OOBE by default, where you can complete setup or use Windows Autopilot. You can also <a href="guides.html#final-action">request a restart or shutdown</a> after a successful run.</p>
+        <p>Windows continues to OOBE automatically. You can then complete setup or use Windows Autopilot.</p>
       </section>
       <section class="quickstart-report" id="results">
         <h2>Check the delivery report</h2>
