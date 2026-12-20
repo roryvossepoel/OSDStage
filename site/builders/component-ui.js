@@ -3,6 +3,9 @@ function mountComponent(type,draft){
 const $=id=>document.getElementById(id),escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const definition=Object.hasOwn(BuilderComponents.definitions,type)?BuilderComponents.definitions[type]:null;
 let state={...BuilderCore.defaults(),repositoryIds:'',repositorySkipRefresh:false,...clone(project.parts[type] || {}),...clone(draft||{})},associationMode=state.associationInlineXml?'inline':state.associationXml?'xml':'rules';
+if(definition?.imageCommand){
+ state.allowRegistryFallback=project.parts[type]?.allowRegistryFallback===true&&state.repositoryIds===project.parts[type].repositoryIds;
+}
 if(type==='wifi'){
  state.wifi=true;
  if(!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
@@ -255,7 +258,7 @@ function desktopForm(){
  return (type==='startmenu'?['start']:type==='taskbar'?['taskbar']:['start','taskbar']).map(area=>{
   const start=area==='start',mode=desktopModes[area],key=start?'startPins':'taskbarPins';
   const label=type==='desktop'?(start?'Start menu':'Taskbar'):start?'Configuration source':'Pin list';
-  const info=start?'Apply pins once per user or reapply them at every sign-in. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Replace the default taskbar pins with the apps in this list. Requires Windows 11 business editions, build 26100.4770 or later.';
+  const info=start?'Apply pins once per user or reapply them at every sign-in. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Set the initial taskbar pins. Users can change them later. Requires Windows 11 business editions, build 26100.4770 or later.';
   const modes=[...(type==='desktop'?[['none','Not configured']]:[]),['pins','Configure pins'],...(start?[['json','Use JSON file'],['inline','Enter JSON']]:[]),['empty','Empty pin list']];
   let body=helpField(label,area+'-mode','<select id="'+area+'-mode" data-desktop-area="'+area+'">'+modes.map(([v,t])=>'<option value="'+v+'"'+(mode===v?' selected':'')+'>'+t+'</option>').join('')+'</select>',info);
   if(start&&mode!=='none'){
@@ -265,11 +268,6 @@ function desktopForm(){
     ...(usesJson?[['once','Apply once']]:[]),
     ['recurring','Reapply at every sign-in']
    ],'Apply pins once or at every sign-in. If the JSON sets applyOnce, it must match the selected mode.');
-  }
-  if(!start&&mode==='pins'){
-   body+=simpleSelect('Application mode','taskbarPinMode','taskbarPinMode',[
-    ['Initial','Initial'],['Enforced','Enforced']
-   ],'Initial lets users remove pins. Enforced restores removed pins.');
   }
   if(mode==='pins')body+=flatRows(key,'Pin','Add pin',(r,p,id)=>
    '<div class="fields component-pin-fields">'+simpleSelect('Pin type',id+'-kind',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+
@@ -303,6 +301,14 @@ function updatesForm(){
  return body+'<div class="component-short-number">'+simpleNumber('Timeout (minutes)','updateTimeout','updateTimeout',5,180,'Timeout per scan, download batch or individual update installation. Range: 5–180 minutes. Servicing may need longer to cancel safely. Default: 30 minutes.')+'</div>';
 }
 function form(){
+ if(definition.imageCommand){
+  const packages=(appPicker?.catalogRows||[]).filter(r=>r.type===definition.repositoryType&&r.status==='ready'&&r.verified===true&&!r.blocked);
+  return '<label class="field">Package ID<select data-field="repositoryIds" aria-label="Package ID"><option value="">Choose a package</option>'+
+   packages.map(r=>'<option value="'+escapeHTML(r.id)+'"'+(state.repositoryIds===r.id?' selected':'')+'>'+escapeHTML(r.id)+'</option>').join('')+
+   '</select><small>Use a '+definition.repositoryType+' package with one PNG or JPEG and the local OSDStage 1.1.0-rc1 module.</small></label>'+
+   '<div class="field"><label class="inlinecheck"><input type="checkbox" autocomplete="off" data-field="allowRegistryFallback" aria-describedby="fallback-help"'+(state.allowRegistryFallback===true?' checked':'')+'>Allow registry fallback</label>'+
+   '<small id="fallback-help">Only if the Personalization CSP does not apply and your license permits it.</small></div>';
+ }
  if(definition.preset)return registrySettingForm(definition.preset);
  switch(type){
  case 'wifi':return wifiForm();
@@ -323,13 +329,13 @@ function form(){
 function render(){
  if(!definition){$('component-title').textContent='Builder not found';$('component-form').textContent='Choose a component from All builders.';$('component-copy').disabled=true;$('component-download').disabled=true;return;}
  $('component-title').textContent=definition.title;$('component-description').textContent=definition.description;document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+definition.title+' Builder · OSDStage';
- $('component-icon').src='../metadata/icons/'+definition.icon+'.svg';$('component-icon').hidden=false;
+ $('component-icon').src=BuilderComponents.iconUrl(type);$('component-icon').hidden=false;
  const documentation=$('component-documentation');
  if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
  FoundationHelp.close();
  $('component-form').innerHTML=form()+(['variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
- if(['desktop','startmenu','taskbar','updates'].includes(type)&&project.base?.moduleSource!=='local'&&(!project.base?.moduleVersion||project.base.moduleVersion==='current')){
-  $('component-form').insertAdjacentHTML('beforeend','<p id="component-module-note" class="component-caption" hidden>Planned for 1.1.0. To test this option, choose Local module in Foundation and use OSDStage 1.0.1-preview6.</p>');
+ if(['desktop','startmenu','updates'].includes(type)&&project.base?.moduleSource!=='local'){
+  $('component-form').insertAdjacentHTML('beforeend','<p id="component-module-note" class="component-caption" hidden>This option requires OSDStage 1.1.0. Choose Local module in Foundation and use OSDStage 1.1.0-rc1.</p>');
  }
  if(type==='wifi'){
   if($('wifiPassword'))$('wifiPassword').value=state.wifiPassword||'';
@@ -352,6 +358,10 @@ function render(){
  }
  $('component-form').querySelectorAll('[data-field]').forEach(el=>{const change=el.tagName==='SELECT'||el.type==='checkbox';el[change?'onchange':'oninput']=()=>{
   const p=el.dataset.field;set(p,el.type==='checkbox'?el.checked:(p.endsWith('.timeout')||p==='updateTimeout')?Number(el.value):el.value);
+  if(definition.imageCommand&&p==='repositoryIds'){
+   state.allowRegistryFallback=false;
+   $('component-form').querySelector('[data-field="allowRegistryFallback"]').checked=false;
+  }
   if(type==='registry'&&p.endsWith('.path'))syncRegistryPath(el);
   if(['filesystem','files','folders'].includes(type)&&p.endsWith('.action')){
    const row=state.fileOperations[Number(p.split('.')[1])];row.force=false;row.recurse=false;
@@ -362,7 +372,7 @@ function render(){
   if(p==='drivers'&&!state.drivers){state.driverClassMode='all';clearDriverClasses();}
   if(p==='driverClassMode')clearDriverClasses();
   if(type==='wifi'&&!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
-  if(change&&p!=='inboxDiagnose')render();else updateOutput();
+  if(change&&p!=='inboxDiagnose'&&p!=='allowRegistryFallback')render();else updateOutput();
  }});
  if(type==='registry')$('component-form').querySelectorAll('[data-field$=".path"]').forEach(input=>{
   syncRegistryPath(input,true);
@@ -404,6 +414,9 @@ function render(){
 
 function updateOutput(){
  const errors=BuilderComponents.validate(type,draftForCommit(),project.parts);
+ if(definition.imageCommand&&state.repositoryIds&&!BuilderComponents.imagePackage(type,state.repositoryIds,appPicker?.catalogRows)){
+  errors.push({message:'Choose a verified '+definition.repositoryType+' package from your connected catalog.'});
+ }
  const moduleNote=$('component-module-note');
  if(moduleNote){
   // Use the same typed descriptors as the exporters, including modes inferred from inline JSON.
@@ -475,6 +488,7 @@ function updateOutput(){
  $('commit').disabled=!!errors.length;
  $('commit').onclick=()=>{
   if(BuilderComponents.validate(type,draftForCommit(),project.parts).length)return;
+  if(definition.imageCommand&&!BuilderComponents.imagePackage(type,state.repositoryIds,appPicker?.catalogRows))return;
   if(type==='registry')state.registry=state.registry.map(row=>{
    const target=BuilderCore.resolveRegistryTarget(row.path,row.view);
    return {...row,path:target.path,view:target.view,...(row.type==='Key'?{name:'',value:''}:{})};

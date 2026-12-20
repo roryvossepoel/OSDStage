@@ -26,7 +26,24 @@ Both runs recorded three Start pins with `ApplyOnce=false` and two taskbar pins 
 
 A separate controlled x64 recovery exercise preserved four successful packages. One manual attempt failed while the test failure was still active. A second attempt recovered the remaining package after the cause was removed. The control app ran only once. This checks package selection and reporting for that scenario.
 
-**Focused test pending.** The **`1.0.1-preview6`** x64 test combines recurring Start pins, **Enforced** taskbar pins and Windows Update with the Firmware class excluded. The two desktop settings share one package, so this test expects two package results. Verify the visible pins after first sign-in and again after signing out and back in. The earlier `Replace` result alone cannot verify the new taskbar mode.
+The **`1.0.1-preview6`** x64 check recorded two successful packages. Windows Update installed 50 of 52 offers and excluded two classified as Firmware. The Start list matched the selected pins. After unpinning and signing back in, Calculator returned to Start while Edge stayed off the taskbar. An experimental attempt to restore removed taskbar pins did not produce reliable results. The candidate supports **Initial** taskbar pins only.
+
+## Image and taskbar validation
+
+On 20 December 2026, a fresh Windows 11 x64 installation ran **`1.1.0-lab3`**. SetupComplete reported **4/4 succeeded** on Professional, build 26300.10251. After enrollment the desktop reported Enterprise. No second routing decision took place.
+
+| Check | Observation |
+| --- | --- |
+| Five machine settings | The expected values matched during OOBE and at the desktop. Fast Startup and first sign-in animation were off. Automatic Windows SSO consent, detailed status messages and Win32 long paths were on. |
+| Start | The session export matched Edge and Calculator. Both were visible. |
+| Taskbar | File Explorer and Edge appeared. The operator removed Edge, signed out and signed back in. Edge stayed unpinned. |
+| Images | Both test packages selected registry fallback after explicit opt-in on Pro. The desktop showed the green wallpaper. Locking the PC showed the distinct blue lock screen image. |
+
+Lab3 used two dedicated Script packages for the images. The [1.1.0 candidate](personalization.md#examples) uses separate `Wallpaper` and `LockScreen` repository packages.
+
+On 20 December 2026, **`1.1.0-rc1`** staged both repository packages in x64 WinPE. SetupComplete on Windows 11 Pro build 26300.10251 applied both using the explicitly enabled registry fallback. Both packages reported `RegistryVerified` and passed the OOBE check. The operator confirmed both test images after sign-in.
+
+The desktop check reported incomplete verification. The local image files still matched, but the registry paths and URLs had changed to managed branding. Compare the OOBE results with the current settings before retrying a deployment.
 
 For prior evidence, see the [RC4 Gallery acceptance](rc4-gallery-acceptance.md), the [19-package report test](delivery-report.md#broad-component-acceptance-3-november-2026) and the historical [0.45.0 cold procedure](all-apps-cold-validation.md).
 

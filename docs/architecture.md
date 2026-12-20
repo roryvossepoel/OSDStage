@@ -35,7 +35,7 @@ PowerShell inspection commands read an existing deployment or cache without perf
 
 A repository is owner-managed static content: `catalog.json`, per-app manifests and package archives. During WinPE staging the module resolves a compatible variant, downloads or reuses its `Package.zip`, checks the manifest SHA-256 and copies it to local device staging.
 
-Runner checks the selected staged archives before starting the first installer. App and Script packages run `Package/Install.ps1`. Font, Certificate and Driver packages use dedicated handlers. A hash mismatch is a queue-blocking trust failure. Runner does not contact the repository to refresh packages during SetupComplete.
+Runner checks the selected staged archives before starting the first installer. App and Script packages run `Package/Install.ps1`. Font, Certificate, Driver, Wallpaper and LockScreen packages use dedicated handlers. A hash mismatch is a queue-blocking trust failure. Runner does not contact the repository to refresh packages during SetupComplete.
 
 Full-Windows `Sync-OSDStageRepository` can also prepare media ahead of deployment. Repository variants default to the synchronization host's architecture. From 0.43.0, use `-Architecture x64` or `-Architecture arm64` to prepare another target, and use the same parameter on desired-state cache-health checks. The cache still holds one variant per Id; see [repository target selection](repository.md#preparing-content-for-another-architecture). Repository content, licensing and hosting remain the repository owner's responsibility.
 
@@ -183,11 +183,13 @@ Optional repository Vendor metadata is descriptive. It is not a signing certific
 
 ## Device manifest
 
-Repository packages can be `App`, `Script`, `Font`, `Certificate` or `Driver`. App and Script execute `Package/Install.ps1` as SYSTEM. Font, Certificate and Driver use dedicated machine-context handlers; they do not require a custom Install.ps1. All repository payloads share SHA-256 checks and one-shot failure handling. Scripts must be unattended and must not trigger a restart.
+Repository packages can be `App`, `Script`, `Font`, `Certificate`, `Driver`, `Wallpaper` or `LockScreen`. App and Script execute `Package/Install.ps1` as SYSTEM. Font, Certificate, Driver, Wallpaper and LockScreen use dedicated machine-context handlers; they do not require a custom Install.ps1. All repository payloads share SHA-256 checks and one-shot failure handling. Scripts must be unattended and must not trigger a restart.
 
 The manifest has a stable per-staging `DeploymentId` and one ordered `Packages` array containing `Source=BuiltIn` or `Source=Repository` entries. PreInstall filters the built-ins for preparation; Runner processes the full array from top to bottom and uses the identity to correlate phase results.
 
-Adding an existing ID updates its entry. Some configuration commands group multiple operations in one package. [Runtime prerequisites](runtime-prerequisites.md) precede apps and the optional [Windows Update](windows-update.md) pass runs last. Inspect the final manifest for the selected package order.
+Each [image package](personalization.md) binds the fallback choice to its selection in the device manifest. Repository content cannot grant permission. The installed Windows client determines CSP eligibility during SetupComplete.
+
+Adding an existing ID generally updates its entry. Stage each image setting only once. Some configuration commands group multiple operations in one package. [Runtime prerequisites](runtime-prerequisites.md) precede apps and the optional [Windows Update](windows-update.md) pass runs last. Inspect the final manifest for the selected package order.
 
 `Set-OSDStageConfiguration` is session-scoped. Add commands capture runtime settings in the manifest so SetupComplete does not need the module or the original PowerShell session.
 

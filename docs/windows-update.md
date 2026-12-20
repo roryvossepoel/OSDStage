@@ -30,9 +30,9 @@ For installation, use one of the following alternatives in place of `-ScanOnly`.
 | Eligible software updates only | `Add-OSDStageWindowsUpdate` |
 | Also include all eligible driver classes, including firmware | `Add-OSDStageWindowsUpdate -IncludeDrivers` |
 | Also include drivers from three named classes | `Add-OSDStageWindowsUpdate -IncludeDrivers -DriverClass Networking,Sound,Video` |
-| Also include drivers except the Firmware class (preview) | `Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware` |
+| Also include drivers except the Firmware class (1.1.0 candidate) | `Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware` |
 
-For a scan that applies the same exclusion without installing updates, use the [preview build](release-status.md).
+For a scan that applies the same exclusion without installing updates, use the [local 1.1.0 candidate](release-status.md).
 
 ```powershell
 Add-OSDStageWindowsUpdate -ScanOnly -IncludeDrivers -ExcludeDriverClass Firmware

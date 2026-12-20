@@ -1,6 +1,6 @@
 # Examples
 
-> For the Gallery examples, use the [current stable module](../docs/release-status.md). The **example for 1.1.0** below requires a compatible local build.
+> For the Gallery examples, use the [current stable module](../docs/release-status.md). Use the local **1.1.0-rc1** candidate for the image packages and the combined Start, taskbar and update example.
 
 [Project](../README.md) · [Getting started](../docs/getting-started.md) · [Documentation](../docs/README.md)
 
@@ -8,7 +8,8 @@ Choose an example for the environment you are using. The [validation matrix](../
 
 | Example | Run on | Changes made |
 | --- | --- | --- |
-| [Start, taskbar and Windows Update](#start-taskbar-and-windows-update) | WinPE after applying Windows | Stage three Builder selections in two packages using the local preview module. |
+| [Start, taskbar and Windows Update](#start-taskbar-and-windows-update) | WinPE after applying Windows | Stage three Builder selections in two packages using the local 1.1.0 candidate. |
+| [Build image packages](New-ImageRepository.ps1) | Full Windows preparation machine | Create and validate a new local x64 repository for [wallpaper or lock screen](../docs/personalization.md#repository-packages), or both. |
 | [Combined feature acceptance](../docs/combined-acceptance.md) | Full Windows preparation, then WinPE staging | Uses a pinned test module, explicit repository IDs and normal cache; stages a representative test across retained configuration families. |
 | [Prepare a USB cache](Prepare-UsbCache.md) | Full Windows preparation machine | Saves module files, optionally downloads/refreshes content, and shows explicit repository health/prune preview; does not stage apps against Windows. |
 | [Online WinPE deployment](WinPE-Online.md) | WinPE after OSDCloud has applied Windows | Loads the module from Gallery and stages apps with or without a USB flash drive; optional repository sync downloads packages. |
@@ -22,26 +23,25 @@ Add other apps only after selecting their intended configuration. For example, m
 
 ## Start, taskbar and Windows Update
 
-These options are planned for **1.1.0**. Use the local `1.0.1-preview6` build for this example. The Gallery release `1.0.0` lacks the three new parameters.
+This example uses recurring Start pins and driver class exclusions from the **1.1.0-rc1** candidate.
 
 In **WinPE**, use a fresh Windows 11 Pro or Enterprise x64 target, version 25H2 or later, after applying Windows and before its first boot. Keep the target online through SetupComplete. Edge and Calculator must be available for their pins to appear.
 
-In the Builder, select the local module. Under **Components**, set Start to **Reapply at every sign-in**, the taskbar to **Enforced**, and Windows Update to include drivers except the **Firmware** class. Alternatively, run this equivalent selection in a fresh PowerShell session. Adjust the manifest path to match the extracted module.
+In the Builder, select the local module. Under **Components**, set Start to **Reapply at every sign-in**, the taskbar to **Initial**, and Windows Update to include drivers except the **Firmware** class. Alternatively, run this equivalent selection in a fresh PowerShell session. Adjust the manifest path to match the extracted module.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $module = Import-Module 'E:\Modules\OSDStage\OSDStage.psd1' -Force -PassThru
 if (-not ($module.ExportedFunctions['Add-OSDStageStartPins'].Parameters.ContainsKey('ApplyOnce') -and
-          $module.ExportedFunctions['Add-OSDStageTaskbarPins'].Parameters.ContainsKey('Mode') -and
           $module.ExportedFunctions['Add-OSDStageWindowsUpdate'].Parameters.ContainsKey('ExcludeDriverClass'))) {
-    throw 'Import a module that supports all three options before staging.'
+    throw 'Import a module that supports both new options before staging.'
 }
 
 Add-OSDStageStartPins -ApplyOnce:$false -Pins @(
     @{ desktopAppId = 'MSEdge' }
     @{ packagedAppId = 'Microsoft.WindowsCalculator_8wekyb3d8bbwe!App' }
 )
-Add-OSDStageTaskbarPins -Mode Enforced -Pins @(
+Add-OSDStageTaskbarPins -Pins @(
     @{ desktopAppId = 'Microsoft.Windows.Explorer' }
     @{ desktopAppId = 'MSEdge' }
 )

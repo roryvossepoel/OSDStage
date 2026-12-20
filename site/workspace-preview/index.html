@@ -96,7 +96,7 @@
               <h3 id="foundation-catalog">Connect your own catalog</h3>
               <span class="catalog-optional" id="catalog-optional">Optional</span>
             </div>
-            <p id="foundation-repository-detail" role="status">Add your own applications, scripts, fonts, certificates and drivers alongside the built-in content.</p>
+            <p id="foundation-repository-detail" role="status">Add your own applications, scripts, fonts, certificates, drivers and images alongside the built-in content.</p>
             <div class="workspace-catalog-actions">
               <button type="button" class="project-action" id="foundation-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
               <span id="catalog-build-guide" data-repo-guide><a class="workspace-repository-guide-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository</a></span>
@@ -261,7 +261,7 @@
     <section class="project-category" data-category-panel="repository" aria-labelledby="repository-title" tabindex="-1" hidden>
       <h2 id="repository-title" class="builder-group-title">Repository packages</h2>
       <div id="repository-setup" class="project-empty">
-        <p>Connect your catalog to add certificates, fonts, drivers and scripts.</p>
+        <p>Connect your catalog to add certificates, fonts, drivers, scripts and images.</p>
         <a class="project-action" href="../builders/deployment.html" data-route="base" data-base-focus="source">Connect a repository</a>
       </div>
       <div id="repository-packages" class="builder-grid" hidden>
@@ -273,6 +273,16 @@
         <a class="builder-card deployment-card" href="../builders/component.html?type=fonts" data-route="fonts">
           <span class="builder-icon catalog-icon"><img src="../metadata/icons/fonts.svg" alt="" width="28" height="28"></span>
           <div><h3>Fonts</h3><p>Stage font packages from your own catalog.</p></div>
+          <svg class="builder-arrow" viewbox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+        </a>
+        <a class="builder-card deployment-card" href="../builders/component.html?type=wallpaper" data-route="wallpaper">
+          <span class="builder-icon catalog-icon"><img src="../metadata/icons/wallpaper.svg" alt="" width="28" height="28"></span>
+          <div><h3>Wallpaper</h3><p>Set the desktop background from an image package.</p></div>
+          <svg class="builder-arrow" viewbox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+        </a>
+        <a class="builder-card deployment-card" href="../builders/component.html?type=lockscreen" data-route="lockscreen">
+          <span class="builder-icon catalog-icon"><img src="../metadata/icons/lockscreen.svg" alt="" width="28" height="28"></span>
+          <div><h3>Lock screen</h3><p>Set the lock screen background from an image package.</p></div>
           <svg class="builder-arrow" viewbox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
         </a>
         <a class="builder-card deployment-card" href="../builders/component.html?type=drivers" data-route="drivers">

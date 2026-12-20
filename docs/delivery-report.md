@@ -1,6 +1,6 @@
 # Delivery report
 
-> Delivery reports ship with the stable module. Updated presentation, pin modes, driver exclusions and manual recovery history are part of the [planned 1.1.0 changes](release-status.md).
+> Delivery reports ship with the stable module. Updated presentation, Start modes, image results, driver exclusions and manual recovery history are part of the [planned 1.1.0 changes](release-status.md).
 
 OSDStage writes `DeliveryReport.json` and `DeliveryReport.html` beside the configured runtime result file at PreInstall start/outcome and after each recorded Runner checkpoint, including execution completion. The default folder is `%ProgramData%\OSDStage\Results`. `Latest.json` and the existing per-component reports remain unchanged.
 
@@ -19,19 +19,19 @@ $report.Checks | Format-Table Name, Passed, Detail -Wrap
 - Deployment identity, execution phase, UTC timestamps and runner duration.
 - HTML durations use minutes and seconds, rounded to the nearest whole second (for example, 2460.5 seconds becomes `41 min 01 sec`). JSON retains the numeric `DurationSeconds` values for analysis.
 - Staging module version, device name, manufacturer, model and Windows version/build when available.
-- App and configuration results, versions, exit codes, durations and recorded acquisition/cache outcomes. In the preview report, **USB cache available** describes the presence of the recognized cache root during PreInstall (legacy JSON field `CacheUsed`); **Content acquisition** describes the package acquisition outcome. `CacheReused` can also mean already staged local content. It does not establish that each installer was read directly from USB. Offline/fallback outcomes still require review.
+- App and configuration results, versions, exit codes, durations and recorded acquisition/cache outcomes. In the candidate report, **USB cache available** describes the presence of the recognized cache root during PreInstall (legacy JSON field `CacheUsed`); **Content acquisition** describes the package acquisition outcome. `CacheReused` can also mean already staged local content. It does not establish that each installer was read directly from USB. Offline/fallback outcomes still require review.
 - App tables use the recorded display name, falling back to the package ID. JSON keeps both fields. A successful entry without failure evidence displays `n/a` for Failure Type; genuinely unknown failure details remain `Unknown`.
 - The runner records supported MSI ProductVersion (including Chrome) and the Acrobat patch version from the executed payload. This is package-version evidence, not an independent installed-product inventory. Optional metadata failures do not fail an otherwise successful installation. Unresolved versions display `Unknown`, never the `Current` selection placeholder. Historical results without version evidence cannot be reconstructed by rendering them again.
 - Correlated Windows Update totals, individual selections and outcomes, restart requirements and follow-up scan indication.
 - Optional final action state when present; HTML omits the section if no final action was requested (`None / NotRequested`), while JSON preserves that state. A requested reboot or shutdown records the power request, not proof of actual restart or shutdown. See [final action](runtime.md#final-action).
 - Evidence checks for matching deployment identity, complete package results and matching component/Windows Update details.
-- Expandable component operations from the runtime reports, stored under `Packages[].Details` in JSON schema 1.1. In the preview report, matched FileSystem, EnvironmentVariables and DesktopSettings evidence is presented as Files/Folders, Environment variables/Extend PATH and Start menu/Taskbar respectively. These cards are presentation groups, not extra packages; the shared package outcome remains visible and the counts and JSON schema are unchanged. Where the operation cannot be classified reliably, the report keeps the original component card. Start and taskbar policy preparation does not establish the rendered layout.
+- Expandable component operations from the runtime reports, stored under `Packages[].Details` in JSON schema 1.1. In the candidate report, matched FileSystem, EnvironmentVariables and DesktopSettings evidence is presented as Files/Folders, Environment variables/Extend PATH and Start menu/Taskbar respectively. These cards are presentation groups, not extra packages; the shared package outcome remains visible and the counts and JSON schema are unchanged. Where the operation cannot be classified reliably, the report keeps the original component card. Start and taskbar policy preparation does not establish the rendered layout.
 
 The report uses an explicit field allowlist. Registry and environment values, file contents, Wi-Fi credentials, installer command lines, raw diagnostic errors and source URLs are omitted. It retains `ErrorPresent` and failure codes; consult local runtime logs for detailed errors. Device/component names, certificate subjects and thumbprints, association identifiers and target paths remain identifying information: review files before sharing them.
 
 ## Component details
 
-The report uses the available screen width with small side margins. Status, code, version, name and path cells retain their recorded values. Wide tables scroll within their panel on smaller screens. The preview adds larger labels, status colors and a dark theme that follows the system setting.
+The report uses the available screen width with small side margins. Status, code, version, name and path cells retain their recorded values. Wide tables scroll within their panel on smaller screens. The candidate adds larger labels, status colors and a dark theme that follows the system setting.
 
 All apps are grouped in one **Apps** card, with separate **Built-in apps** and **Repository apps** sections based on the recorded `Source`. Empty sections are omitted; missing or unrecognized sources appear under **Apps with unknown source**. JSON retains the original `Source` value. Each configuration component has its own card with its execution result. Expand **Recorded component details** inside that card to see individual operations. Windows Update has its own card with expandable update details:
 
@@ -44,7 +44,8 @@ All apps are grouped in one **Apps** card, with separate **Built-in apps** and *
 | Registry | Key/value name, action, registry view and result; no value data. |
 | Environment variables | Variable name, action, change outcome and appended entry count; no values. |
 | Windows features/capabilities | Component, action, before/after state, outcome and restart indication. |
-| Start and taskbar pins | Preparation outcome, pin count, Start mode (`ApplyOnce` or `ReapplyAtSignIn`) and taskbar `PinMode` (`Initial` or `Enforced`). |
+| Start and taskbar pins | Preparation outcome, pin count, Start mode (`ApplyOnce` or `ReapplyAtSignIn`) and taskbar `PinMode` (`Initial`). |
+| [Wallpaper and lock screen](personalization.md#checking-results) | Separate outcomes, Windows edition at SetupComplete, selected route and reason, fallback permission and verification. Check the actual images after signing in. |
 | Windows Update | Scan or install result, selected driver classes, exclusions, skipped offers, restart and follow-up scan requirements. |
 | Default associations | Extension/protocol, ProgId and app with the recorded import outcome; current user defaults are not verified. |
 | Wi-Fi profiles | Profile name and import outcome; connectivity is not verified. |

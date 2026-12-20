@@ -5,17 +5,19 @@
 | Version | Availability | How to use it |
 | --- | --- | --- |
 | **1.0.0** | Stable on [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage/1.0.0) and [GitHub](https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0) | Choose **PowerShell Gallery** in the Builder for the [quick start](../README.md#quick-start). |
-| **1.0.1-preview6** | Local validation build | If you have this build, choose **Local module** in Foundation and supply the path to its `OSDStage.psd1`. Keep the entire module folder together. |
+| **1.1.0-rc1** | Preview branch | Choose **Local module** in the [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start). Keep the complete module folder under `Files` beside your exported script and enter `Files\OSDStage\OSDStage.psd1`. |
 | **1.1.0** | Planned release | Read the [draft changelog](../CHANGELOG.md#110-unreleased). The Gallery does not offer this version yet. |
 
-The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start) generates a PowerShell script. It runs separately from the module. **Current** resolves to the latest stable Gallery package when the script runs. It cannot retrieve a local validation build. Check the module before staging on the target PC.
+The Builder generates a PowerShell script. To use the candidate, download the matching OSDStage module artifact from a successful [preview CI run](https://github.com/roryvossepoel/OSDStage/actions/workflows/ci.yml?query=branch%3Apreview%2Fplatform-navigation). Choosing **Current** installs the latest stable Gallery package when the script runs. Check the module before staging on the target PC.
 
 ## What's coming in 1.1.0
 
 | Use case | Existing behavior | New choice in the validation build |
 | --- | --- | --- |
 | [Start menu](desktop-settings.md#start-mode) | Apply once per user | Apply at each sign-in with `-ApplyOnce:$false` |
-| [Taskbar](desktop-settings.md#taskbar-mode) | Initial pins | Apply the enforced layout with `-Mode Enforced` |
+| [Taskbar](desktop-settings.md#taskbar-mode) | Initial pins | Keep user changes. Replace any experimental mode with Initial. |
+| [Wallpaper and lock screen](personalization.md) | No native image package types | Select either image or both. Each has a separate registry fallback switch, off by default. |
+| [Windows settings](registry-staging.md#builder-settings) | Stage registry values from PowerShell | Use five separate Builder cards to generate commented registry commands. |
 | [Windows Update](windows-update.md) | Drivers are opt-in. An inclusion list limits driver classes. | Keep eligible drivers except named classes with `-IncludeDrivers -ExcludeDriverClass Firmware` |
 | [Apps](built-in-apps.md) | Existing app versions and architectures remain available | .NET 11, ARM64 variants of Chrome Enterprise, Visual C++ and .NET, and Zoom x86 |
 | [Output locations](runtime.md#logging) | Full file paths | Choose a folder with `-LogDirectory` or `-ResultDirectory` and keep the standard filenames |

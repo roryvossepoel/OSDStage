@@ -114,9 +114,7 @@ development machine (or normal WinPE repository sync) to refresh its cached
 metadata. The existing cache archive is reused when its SHA-256 still matches.
 Previously staged `DeviceManifest.json` files are not silently rewritten.
 
-`PackageType` is optional classification/semantic metadata with five supported values:
-`App`, `Script`, `Font`, `Certificate` and `Driver`. When it is absent, OSDStage uses `App` for
-the default package type. App and Script use the same `Package/Install.ps1` entry point, SHA-256 checks,
+`PackageType` defaults to `App` when omitted. The stable module supports `App`, `Script`, `Font`, `Certificate` and `Driver`. The [local 1.1.0 candidate](release-status.md) also supports `Wallpaper` and `LockScreen`. App and Script use the same `Package/Install.ps1` entry point, SHA-256 checks,
 cache and staging paths, ordered SetupComplete queue, success codes and failure
 handling. Font uses the same repository acquisition/integrity/staging pipeline,
 but execution is owned by OSDStage and does not call package-supplied PowerShell.
@@ -165,9 +163,9 @@ CorporateFonts/
 └── <optional supporting files>
 ```
 
-Published archives always wrap source files under `Package/`. App/Script require
-`Package/Install.ps1`; Font does not. Font installation is performed by OSDStage,
-not by an archive-supplied script.
+Published archives wrap source files under `Package/`. Only App and Script require `Package/Install.ps1`. The module handles the other package types.
+
+For [wallpaper and lock screen](personalization.md#repository-packages), use a separate ID and a separate source folder for each image. Include exactly one PNG, JPG or JPEG file directly under `Package/` in each archive. The [authoring example](../Examples/New-ImageRepository.ps1) creates a new local repository using your images. A legacy Script package is a different type and cannot act as an image package.
 
 ## Deployment lifecycle
 
@@ -184,6 +182,9 @@ First boot / SetupComplete
 → extract Package.zip
 → App/Script: run Package/Install.ps1
 → Font: install supported TTF/OTF files through the OSDStage font runtime
+→ Certificate: import selected CA certificates
+→ Driver: add the selected drivers to the Windows Driver Store
+→ Wallpaper or LockScreen: check eligibility and configure that image
 ```
 
 This makes repository apps deterministic at first boot: the package that was selected and cached in WinPE is the package that SetupComplete installs.
@@ -322,7 +323,7 @@ Add-OSDStagePackage `
 
 The helper:
 
-1. validates the fixed `Package/Install.ps1` archive layout;
+1. validates the archive against the selected package type,
 2. creates `Packages/<Id>/<Version>/<Architecture>`;
 3. copies `Package.zip`;
 4. calculates SHA-256;
@@ -396,6 +397,7 @@ Repository validation checks:
 - `Package.zip` exists;
 - SHA-256 matches;
 - App/Script archives contain `Package/Install.ps1`; Font archives contain at least one `.ttf` or `.otf`;
+- Wallpaper and LockScreen archives each contain a single image under `Package/`
 - architecture is `x64`, `arm64`, or `any`;
 - package manifest Id matches the catalog app Id;
 - success codes are present and numeric;
@@ -464,4 +466,4 @@ Driver packages use the same `Package.zip`, manifest, version and cache pipeline
 
 ## Review repository results
 
-The automatic [delivery report](delivery-report.md) separates repository apps from built-in apps. Typed font, certificate and driver packages have their own component cards with matching recorded details. Generic repository scripts retain their package outcome; they do not automatically gain native component-level evidence. Review the original runtime logs for script diagnostics.
+The automatic [delivery report](delivery-report.md) separates repository apps from built-in apps. Typed font, certificate, driver and image packages have their own component cards with matching recorded details. Generic repository scripts retain their package outcome; they do not automatically gain native component-level evidence. Review the original runtime logs for script diagnostics.

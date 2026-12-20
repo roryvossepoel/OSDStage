@@ -34,7 +34,9 @@ const BuilderComponents=(()=>{
   services:{documentation:'services.md',title:'Services',icon:'services',catalogId:'Services',description:'Configure startup types and running states of existing Windows services.',keys:['services']},
   desktop:{documentation:'desktop-settings.md',title:'Start & taskbar',icon:'desktop',catalogId:'DesktopSettings',legacy:true,splitInto:['startmenu','taskbar'],description:'Configure Start menu and taskbar app pins.',keys:['startEnabled','startMode','startApplyMode','startJson','startInlineJson','startPins','taskbarEnabled','taskbarPinMode','taskbarPins']},
   startmenu:{documentation:'desktop-settings.md',title:'Start menu',icon:'startmenu',builderId:'StartMenu',description:'Configure Start menu pins for first sign-in or reapply them at every sign-in.',keys:['startEnabled','startMode','startApplyMode','startJson','startInlineJson','startPins']},
-  taskbar:{documentation:'desktop-settings.md',title:'Taskbar',icon:'taskbar',builderId:'Taskbar',description:'Choose taskbar pins and how to apply them.',keys:['taskbarEnabled','taskbarPinMode','taskbarPins']},
+  taskbar:{documentation:'desktop-settings.md',title:'Taskbar',icon:'taskbar',builderId:'Taskbar',description:'Set the initial taskbar pins for new users.',keys:['taskbarEnabled','taskbarPinMode','taskbarPins']},
+  wallpaper:{documentation:'personalization.md',title:'Wallpaper',icon:'wallpaper',builderId:'Wallpaper',imageCommand:'Add-OSDStageWallpaper',exampleId:'CompanyWallpaper',repositoryType:'Wallpaper',description:'Set the desktop background from an image package.',keys:['repositoryIds','allowRegistryFallback','repositorySkipRefresh']},
+  lockscreen:{documentation:'personalization.md',title:'Lock screen',icon:'lockscreen',builderId:'LockScreen',imageCommand:'Add-OSDStageLockScreen',exampleId:'CompanyLockScreen',repositoryType:'LockScreen',description:'Set the lock screen background from an image package.',keys:['repositoryIds','allowRegistryFallback','repositorySkipRefresh']},
   associations:{documentation:'default-associations.md',title:'Default associations',icon:'associations',catalogId:'DefaultAssociations',description:'Configure initial default applications for file types and protocols.',keys:['associations','associationXml','associationInlineXml']},
   features:{documentation:'windows-features.md',title:'Windows Optional Features',icon:'windowsfeatures',catalogId:'WindowsFeatures',description:'Enable or disable optional Windows features.',keys:['featuresEnable','featuresDisable']},
   capabilities:{documentation:'windows-capabilities.md',title:'Windows Capabilities',icon:'capabilities',catalogId:'WindowsCapabilities',description:'Add or remove Windows capabilities (Features on Demand).',keys:['capabilitiesAdd','capabilitiesRemove']},
@@ -47,6 +49,7 @@ const BuilderComponents=(()=>{
  function state(type,input){
   if(!Object.hasOwn(definitions,type))throw Error('Unknown configuration builder.');
   const s={...C.defaults(),repositoryIds:'',repositorySkipRefresh:false};
+  if(definitions[type].imageCommand)s.allowRegistryFallback=false;
   for(const k of definitions[type].keys)if(Object.hasOwn(input,k))s[k]=input[k];
   if(type==='wifi'){s.wifi=true;if(!C.hasInlineWifiPassword(s))delete s.wifiPassword;}if(type==='updates')s.updates=true;if(type==='inbox'){s.inboxEnabled=true;if(s.inboxMode==='custom')s.inboxRemove=parseInboxPackages(s.inboxRemove).join('\n');}
   if(type==='startmenu')s.startEnabled=true;
@@ -55,8 +58,19 @@ const BuilderComponents=(()=>{
   if(isRepository(type,s)){s.baseOnly=true;s.certificates=[];}
   return s;
  }
- function documentationUrl(type){return Object.hasOwn(definitions,type)?'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+definitions[type].documentation:'';}
+ function iconUrl(type){
+  const d=definitions[type];
+  return '../metadata/icons/'+d.icon+'.svg';
+ }
+ function documentationUrl(type){
+  return Object.hasOwn(definitions,type)?'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+definitions[type].documentation:'';}
  function isRepository(type,s){return !!definitions[type]?.repositoryType;}
+ // Only a canonical ID from a verified, compatible manifest can bind an image.
+ function imagePackage(type,id,rows=[]){
+  if(typeof id!=='string')return false;
+  const matches=rows.filter(row=>row.id.toLowerCase()===id.toLowerCase());
+  return matches.length===1&&matches[0].status==='ready'&&matches[0].verified===true&&!matches[0].blocked&&matches[0].type===definitions[type]?.repositoryType;
+ }
  function validate(type,input,parts={}){
   const s=state(type,input),e=C.validate(s,[]).map(x=>x.message==='Select at least one app, update or setting.'?{step:3,message:'Add at least one configuration item.'}:x);
   const add=message=>e.push({step:3,message});
@@ -71,6 +85,11 @@ const BuilderComponents=(()=>{
    }
   }
   if(isRepository(type,s)){
+   if(definitions[type].imageCommand){
+    if(typeof s.repositoryIds!=='string'||s.repositoryIds.includes('..')||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,179}$/.test(s.repositoryIds))add('Enter one image package ID from your repository.');
+    if(typeof s.allowRegistryFallback!=='boolean')add('Choose whether to allow registry fallback.');
+    return e;
+   }
    const ids=C.list(s.repositoryIds);
    if(!ids.length||ids.some(id=>!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)))add('Enter package IDs from your catalog, one per line (letters, numbers, dots, underscores and hyphens).');
    if(new Set(ids.map(id=>id.toLowerCase())).size!==ids.length)add('Each repository package ID must be unique.');
@@ -99,6 +118,17 @@ const BuilderComponents=(()=>{
  function commands(type,input){
   const s=state(type,input);
   if(!isRepository(type,s))return C.commands(s,[],'stage');
+  if(definitions[type].imageCommand){
+   const errors=validate(type,input);
+   if(errors.length)throw Error(errors.map(e=>e.message).join('\n'));
+   const params={PackageId:s.repositoryIds};
+   if(s.repositorySkipRefresh===true)params.SkipCacheRefresh=true;
+   if(s.allowRegistryFallback===true)params.AllowRegistryFallback=true;
+   return [
+    {name:'Test-OSDStageRepositoryAvailability',params:{Name:[s.repositoryIds],ThrowOnFailure:true,SkipCacheRefresh:s.repositorySkipRefresh===true},dest:true},
+    {name:definitions[type].imageCommand,params,dest:true}
+   ];
+  }
   const ids=C.list(s.repositoryIds),names={fonts:'Add-OSDStageFont',drivers:'Add-OSDStageDriver',certificates:'Add-OSDStageCertificate'};
   return [{name:'Test-OSDStageRepositoryAvailability',params:{Name:ids,ThrowOnFailure:true}},
    ...(type==='scripts'?[{name:'Add-OSDStage',params:{Name:ids,SkipCacheRefresh:s.repositorySkipRefresh}}]:ids.map(Id=>({name:names[type],params:{Id,SkipCacheRefresh:s.repositorySkipRefresh}})))].map(command=>({...command,dest:true}));
@@ -108,5 +138,5 @@ const BuilderComponents=(()=>{
   if(type==='wifi'&&C.wifiPasswordPrompt(s))a.push("$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
   a.push(...commands(type,input).map(c=>C.line(c,windowsPath,compact)));return a.join('\r\n')+'\r\n';
  }
- return {definitions,state,validate,generate,commands,isRepository,documentationUrl,parseNameList,validFeatureName,validCapabilityName,parseInboxPackages,validInboxPackage,inboxPackages};
+ return {definitions,imagePackage,state,validate,generate,commands,isRepository,iconUrl,documentationUrl,parseNameList,validFeatureName,validCapabilityName,parseInboxPackages,validInboxPackage,inboxPackages};
 })();if(typeof module!=='undefined'&&module.exports)module.exports=BuilderComponents;

@@ -109,9 +109,9 @@ function Test-OSDStageRepository {
                 [string]$manifest.PackageType
             }
             else { 'App' }
-            $packageTypeValid = $packageType -in @('App','Script','Font','Certificate','Driver')
+            $packageTypeValid = $packageType -in @('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen')
             if ($packageTypeValid) {
-                $packageType = if ($packageType -ieq 'Script') { 'Script' } elseif ($packageType -ieq 'Font') { 'Font' } elseif ($packageType -ieq 'Certificate') { 'Certificate' } elseif ($packageType -ieq 'Driver') { 'Driver' } else { 'App' }
+                $packageType = (@('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen') -eq $packageType)[0]
             }
             if ($exists -and $packageTypeValid) {
                 $testParameters=@{PackagePath=$packagePath;PackageType=$packageType}

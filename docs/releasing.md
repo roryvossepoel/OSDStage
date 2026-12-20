@@ -6,10 +6,10 @@ OSDStage uses GitHub Actions for validation and PowerShell Gallery publishing. S
 
 ## Preparing 1.1.0
 
-- Keep test records and kits on their original version. Complete the targeted sign-in, taskbar and Windows Update checks against the supplied validation build. Record the results in [testing](testing.md).
+- Verify the local candidate with `./build/Get-ReleaseVersion.ps1 -ExpectedVersion 1.1.0-rc1`. Check [image and taskbar validation](testing.md#image-and-taskbar-validation) for evidence and outstanding hardware scenarios. Keep earlier records on their tested versions.
 - For the final release build, set `ModuleVersion` to `1.1.0`, remove `Prerelease`, update the manifest release notes and change the draft heading to exactly `## 1.1.0`. Verify with `./build/Get-ReleaseVersion.ps1 -ExpectedVersion 1.1.0`. Rebuild and validate the final package.
 - Keep the stable Gallery link on the published version until the new package is verified. For the public site, confirm the Builder and Catalog routes, replace preview links across the documentation with their public equivalents and remove the upcoming section and its shortcuts. Check the menu, the Builder version guidance and Get started against the actual Gallery package.
-- Recheck exported scripts with the released module. Compare the new pin modes and driver class exclusions and the installer architecture and runtime variants with the [command reference](commands.md). Verify the release history link and [release availability](release-status.md).
+- Recheck exported scripts with the released module. Compare the image commands, initial taskbar, Start modes and driver class exclusions and the installer architecture and runtime variants with the [command reference](commands.md). Verify the release history link and [release availability](release-status.md).
 
 ## Public descriptions
 

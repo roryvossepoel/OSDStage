@@ -56,7 +56,7 @@ function Get-OSDStageReportComponent {
         $Definition.Type -eq $builtIns[[string]$Definition.Id]) {
         $kind = [string]$Definition.Id; $fileName = $kind + '-Result.json'
     }
-    elseif ($Definition.Source -eq 'Repository' -and $Definition.PackageType -in @('Font','Certificate','Driver')) {
+    elseif ($Definition.Source -eq 'Repository' -and $Definition.PackageType -in @('Font','Certificate','Driver','Wallpaper','LockScreen')) {
         $kind = [string]$Definition.PackageType
         if ([string]$Definition.Id -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]*$') { return $null }
         $fileName = '{0}-{1}-Result.json' -f $kind, $Definition.Id
@@ -67,6 +67,9 @@ function Get-OSDStageReportComponent {
     }
     if (-not $kind) { return $null }
     $fields = switch ($kind) {
+        { $_ -in @('Wallpaper','LockScreen') } {
+            @('Setting','Edition','Status','Route','RouteReason','Outcome','ProviderStatus','RegistryVerified','AllowRegistryFallback','Step','ErrorCode')
+        }
         'Font' { @('FileName','RegistrationName','Status','Outcome') }
         { $_ -in @('Certificate','Certificates') } { @('Subject','Thumbprint','Store','Status','Outcome') }
         'Driver' { @('Inf','Status','DriverStoreStatus','DeviceInstallStatus','DeviceBindingConfirmed','RestartNeeded') }
@@ -107,6 +110,21 @@ function Get-OSDStageReportComponent {
             if (@($rows | Where-Object { $_.Status -notin $allowedStates }).Count -gt 0 -or
                 ($source.Status -eq 'Succeeded' -and (@($rows | Where-Object Status -eq 'Failed').Count -gt 0 -or $rows.Count -eq 0))) { throw 'Invalid component outcomes.' }
         }
+        if ($kind -in @('Wallpaper','LockScreen')) {
+            $image = $rows[0]
+            if ($rows.Count -ne 1 -or $image.Setting -cne $kind -or $image.PackageId -cne $Definition.Id -or
+                $image.DeploymentId -ne $Result.DeploymentId -or $image.Status -ne $Package.Status -or
+                $image.AllowRegistryFallback -isnot [bool] -or $Definition.ImagePolicy.AllowRegistryFallback -isnot [bool] -or
+                $image.AllowRegistryFallback -ne $Definition.ImagePolicy.AllowRegistryFallback -or
+                $image.Succeeded -isnot [bool] -or $image.Succeeded -ne ($Package.Status -eq 'Succeeded')) {
+                throw 'Image evidence does not match the staged selection.'
+            }
+            if ($image.Succeeded -and !(($image.Route -eq 'CSP' -and $image.ProviderStatus -eq 1 -and $image.Outcome -eq 'Confirmed') -or
+                ($image.Route -eq 'Registry' -and $image.AllowRegistryFallback -and $image.RegistryVerified -is [bool] -and
+                 $image.RegistryVerified -and $image.Outcome -eq 'RegistryVerified'))) {
+                throw 'Image confirmation is missing.'
+            }
+        }
         $details.Items = @(foreach ($row in $rows) {
             $values = [ordered]@{}
             foreach ($field in $fields) {
@@ -124,6 +142,7 @@ function Get-OSDStageReportComponent {
         $details.Evidence = 'Matched'
         $details.Note = switch ($kind) {
             'DefaultAssociations' { 'Recorded import for first sign-in; current user defaults are not verified.' }
+            { $_ -in @('Wallpaper','LockScreen') } { 'SetupComplete recorded the image route. Check the displayed image after sign-in.' }
             'DesktopSettings' { 'Recorded desktop settings. The rendered user layout is not verified.' }
             'Driver' { 'Driver Store and device-install outcomes are separate; successful import does not confirm an active device binding.' }
             'WiFiProfiles' { 'Profile import results; a working Wi-Fi connection is not verified.' }

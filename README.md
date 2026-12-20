@@ -90,12 +90,13 @@ Installers come directly from their vendors. Supported architectures and options
 
 ## Repository packages and device settings
 
-Repository package types are `App`, `Script`, `Font`, `Certificate` and `Driver`. All use `Package.zip` and SHA-256 validation. App and Script packages run `Package/Install.ps1`; Font, Certificate and Driver packages use the module's type-specific handlers. Add them alongside built-ins in the order you want them processed.
+The stable module supports `App`, `Script`, `Font`, `Certificate` and `Driver` packages. The local **1.1.0-rc1** candidate adds `Wallpaper` and `LockScreen`. OSDStage checks the SHA-256 hash of every `Package.zip`. Only App and Script packages run `Package/Install.ps1`. The module handles the other types directly.
 
 | Configure | Guide |
 | --- | --- |
 | Fonts, machine CA certificates and driver packages | [Repository packages](docs/repository.md), [certificates](docs/certificate-staging.md), [drivers](docs/driver-packages.md) |
-| Registry, machine variables and services | [Registry](docs/registry-staging.md), [variables](docs/environment-variables.md), [services](docs/services.md) |
+| Desktop wallpaper and lock screen (1.1.0 candidate) | [Build and stage separate image packages](docs/personalization.md) |
+| Registry, machine variables and services | [Registry](docs/registry-staging.md), [five Builder settings](docs/registry-staging.md#builder-settings), [variables](docs/environment-variables.md), [services](docs/services.md) |
 | Files and directories | [Create, copy and remove](docs/file-system.md) |
 | Wi-Fi profiles | [XML and parameter input](docs/wifi-staging.md) |
 | Windows Update and driver selection | [Windows Update](docs/windows-update.md) |

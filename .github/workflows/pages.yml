@@ -2,10 +2,10 @@ name: GitHub Pages
 
 on:
   pull_request:
-    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', 'build/test_workspace_code.cjs', '.github/workflows/pages.yml']
+    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', 'build/test_personalization_browser.cjs', 'build/test_workspace_code.cjs', '.github/workflows/pages.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', 'build/test_workspace_code.cjs', '.github/workflows/pages.yml']
+    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', 'build/test_personalization_browser.cjs', 'build/test_workspace_code.cjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -39,7 +39,10 @@ jobs:
         shell: pwsh
         run: |
           $files = @(Get-ChildItem dist/workspace-code-tests/*.ps1)
-          $expected = @('office.ps1', 'mixed.ps1', 'long.ps1', 'wifi.ps1')
+          $expected = @(
+              'combined-preview.ps1', 'long.ps1', 'mixed.ps1', 'module-compatibility.ps1',
+              'office.ps1', 'personalization.ps1', 'wifi.ps1'
+          )
           if (Compare-Object @($files.Name | Sort-Object) @($expected | Sort-Object)) { throw 'Generated script fixtures do not match the expected coverage.' }
           foreach ($file in $files) {
               $tokens = $null; $errors = $null
@@ -57,6 +60,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Check unified workspace in Chromium
         run: node build/test_workspace_browser.cjs
+      - name: Check image selection and consent in Chromium
+        run: node build/test_personalization_browser.cjs
       - name: Upload review artifact
         uses: actions/upload-artifact@v7
         with:

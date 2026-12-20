@@ -113,6 +113,7 @@ function Test-OSDStageDeployment {
                 $appCount++
             }
             elseif (($entry.Source -eq 'BuiltIn' -and $entry.PackageType -eq 'Script') -or
+                ($entry.Source -eq 'Repository' -and $entry.PackageType -in @('Wallpaper','LockScreen')) -or
                 ($entry.Source -eq 'Repository' -and $entry.Id -eq 'RegistrySettings' -and
                  $entry.Type -eq 'RepositoryPackage' -and $entry.PackageType -eq 'Script' -and $entry.RegistryStageSchema -eq 1)) {
                 $configurationCount++
@@ -207,7 +208,7 @@ function Test-OSDStageDeployment {
         if ($queueValid) { "App queue contains $($apps.Count) unique valid entries." } else { 'App queue is empty, contains duplicate IDs, or contains an invalid ID.' }
     )
 
-    $runtimeFiles = @('OSDStageRecovery.ps1','Retry-OSDStage.ps1','OSDStageFinalAction.ps1', 'Invoke-OSDStageFinalAction.ps1', 'OSDStageOnlineApps.ps1', 'Invoke-OSDStagePreInstall.ps1', 'Invoke-OSDStageRunner.ps1', 'Restore-OSDStageCacheGeneration.ps1', 'Assert-OSDStageTransactionSpace.ps1', 'Enter-OSDStageCacheLock.ps1', 'Test-OSDStageOfficeCacheCompatibility.ps1', 'OSDStageSleepPrevention.ps1', 'OSDStagePayloadFile.ps1','OSDStage7Zip.ps1','OSDStageVisualStudioCode.ps1','OSDStagePrerequisite.ps1','OSDStageFont.ps1','OSDStageCertificate.ps1','OSDStageDriver.ps1', 'Invoke-OSDStageBuiltInCacheTransaction.ps1')
+    $runtimeFiles = @('OSDStageRecovery.ps1','Retry-OSDStage.ps1','OSDStageFinalAction.ps1', 'Invoke-OSDStageFinalAction.ps1', 'OSDStageOnlineApps.ps1', 'Invoke-OSDStagePreInstall.ps1', 'Invoke-OSDStageRunner.ps1', 'Restore-OSDStageCacheGeneration.ps1', 'Assert-OSDStageTransactionSpace.ps1', 'Enter-OSDStageCacheLock.ps1', 'Test-OSDStageOfficeCacheCompatibility.ps1', 'OSDStageSleepPrevention.ps1', 'OSDStagePayloadFile.ps1','OSDStage7Zip.ps1','OSDStageVisualStudioCode.ps1','OSDStagePrerequisite.ps1','OSDStageFont.ps1','OSDStageCertificate.ps1','OSDStageDriver.ps1','OSDStageImagePolicy.ps1','OSDStageImagePackage.ps1','OSDStagePersonalization.ps1','OSDStageDeliveryReport.ps1', 'Invoke-OSDStageBuiltInCacheTransaction.ps1')
     $runtimeMissing = @($runtimeFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $stageRoot $_) -PathType Leaf) })
     Add-DeploymentCheck -Name 'RuntimeScripts' -Passed ($runtimeMissing.Count -eq 0) -Required $true -Message $(
         if ($runtimeMissing.Count -eq 0) { 'Standalone runtime scripts and shared cache helpers are staged.' } else { "Missing runtime script(s): $($runtimeMissing -join ', ')." }
@@ -274,6 +275,15 @@ function Test-OSDStageDeployment {
             }
             if ($integrityValid -and [string]$app.PackageType -eq 'Certificate') {
                 $integrityValid=(Test-OSDStagePackage -PackagePath $archivePath -PackageType Certificate -CertificateStore ([string]$app.CertificateStore)).Valid
+            }
+            if ($app.PackageType -in @('Wallpaper','LockScreen') -or $app.PSObject.Properties['ImagePolicy']) {
+                try {
+                    Assert-OSDStageImageSelection -Manifest $manifest -Package $app
+                    if ($integrityValid) {
+                        $null = Get-OSDStageImageEntry -PackagePath $archivePath -ExpectedArchiveSha256 $app.Payload.Sha256
+                    }
+                }
+                catch { $definitionValid = $false; $integrityValid = $false }
             }
             $payloadReady = ($payloadReady -and $integrityValid)
             $detail = if ($payloadReady) { 'Repository archive is present and SHA-256 validated.' } else { 'Repository archive is missing, malformed, or failed SHA-256 validation.' }

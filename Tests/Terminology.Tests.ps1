@@ -26,6 +26,8 @@ Describe 'Canonical OSDStage terminology' {
             $source = $source -replace ('\bClient' + $script:obsoleteTerm + 'ID\b'), ''
             # The Add-Type compiler output kind is a mandatory external API enum.
             $source = $source -replace ('\bConsole' + $script:obsoleteTerm + '\b'), ''
+            # The .NET SpecialFolder member is an external enum name.
+            $source = $source -replace ('\[Environment\+SpecialFolder\]::Common' + $script:obsoleteTerm + 'Data\b'), ''
             # Windows taskbar XML uses these externally defined attribute names.
             $source = $source -replace ('Desktop' + $script:obsoleteTerm + '(ID|LinkPath)'), ''
             # Windows default-association XML, the policy key and Microsoft documentation URLs are external contracts.

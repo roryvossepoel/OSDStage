@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
   <title id="title">Your repository. Your packages.</title>
-  <desc id="desc">A static OSDStage repository contains a root catalog.json pointing to package manifests. Each schema 2 manifest declares its package type and Payload metadata for the adjacent Package.zip. App/Script payloads contain Install.ps1; Font, Certificate and Driver payloads use dedicated handlers. Publish the repository over HTTP or HTTPS while preserving its paths.</desc>
+  <desc id="desc">A static OSDStage repository contains a root catalog.json pointing to package manifests. Each schema 2 manifest declares its package type and Payload metadata for the adjacent Package.zip. App/Script payloads contain Install.ps1; Font, Certificate, Driver, Wallpaper and LockScreen payloads use dedicated handlers. Publish the repository over HTTP or HTTPS while preserving its paths.</desc>
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1 1 L6 4 L1 7" fill="none" stroke="#425c75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
   </defs>
@@ -71,8 +71,9 @@
   <text x="764" y="608" class="small">OSDStage checks the archive hash,</text>
   <text x="764" y="635" class="small">stages the selected package, then uses</text>
   <text x="764" y="662" class="small">its type-specific runtime handler.</text>
-  <rect x="764" y="694" width="356" height="44" rx="9" fill="#fff"/>
-  <text x="942" y="722" text-anchor="middle" font-size="16" font-weight="600">App · Script · Font · Certificate · Driver</text>
+  <rect x="764" y="684" width="356" height="62" rx="9" fill="#fff"/>
+  <text x="942" y="708" text-anchor="middle" font-size="16" font-weight="600">App · Script · Font · Certificate · Driver</text>
+  <text x="942" y="730" text-anchor="middle" font-size="15" font-weight="600">1.1 candidate · Wallpaper · LockScreen</text>
 
   <rect x="56" y="790" width="1088" height="70" rx="14" fill="#203e60"/>
   <g class="icon" stroke="#fff" transform="translate(80 809)"><path d="M0 12 V30 H35 V12 M17 22 V0 M9 8 L17 0 L25 8"/></g>

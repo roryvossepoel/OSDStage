@@ -6,7 +6,7 @@ const Workspace = (() => {
   const reserved=['Microsoft365Apps','MicrosoftTeams','Teams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','VisualCRedist','DotNetRuntime','VisualStudioCode','7Zip','ZoomWorkplace','WindowsInboxCleanup'];
   const docFiles={Microsoft365Apps:'microsoft-365-apps.md',MicrosoftTeams:'microsoft-teams.md',AdobeAcrobatUnified:'adobe-acrobat.md',GoogleChromeEnterprise:'google-chrome.md',MozillaFirefoxEnterprise:'mozilla-firefox.md',CiscoWebex:'cisco-webex.md',ZoomWorkplace:'zoom-workplace.md','7Zip':'7zip.md',VisualStudioCode:'visual-studio-code.md',VisualCRedist:'runtime-prerequisites.md',DotNetStandaloneRuntime:'runtime-prerequisites.md',DotNetDesktopRuntime:'runtime-prerequisites.md',MicrosoftCompanyPortal:'microsoft-company-portal.md',CMTraceOpen:'cmtrace-open.md'};
   const docRoot='https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
-  const repoTypes={Script:'scripts',Font:'fonts',Certificate:'certificates',Driver:'drivers'};
+  const repoTypes={Script:'scripts',Font:'fonts',Certificate:'certificates',Driver:'drivers',Wallpaper:'wallpaper',LockScreen:'lockscreen'};
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
   const pageSize=40;
   let catalogCategory='all', catalogSource='all', catalogArchitecture='', limit=pageSize, displayed=[];
@@ -233,7 +233,7 @@ const Workspace = (() => {
   }
   function repositoryPlaceholders(){
     if(source)return [];
-    return ['certificates','fonts','drivers','scripts'].map(route=>{
+    return ['certificates','fonts','drivers','scripts','wallpaper','lockscreen'].map(route=>{
       const d=BuilderComponents.definitions[route];
       return {id:'',name:d.title,source:'Repository',type:d.repositoryType,arch:[],vendor:'',icon:'../metadata/icons/'+d.icon+'.svg',command:'',docs:BuilderComponents.documentationUrl(route),description:d.description,route,app:false,ready:false,placeholder:true};
     });
@@ -244,7 +244,7 @@ const Workspace = (() => {
     return Array.from(group.values(),g=>{
       const pick=resolved.get(g[0].id.toLowerCase()), variant=g.find(x=>x.architecture===pick.architecture)||g.find(x=>x.metadata==='passed')||g[0],type=variant.type;
       const ready=pick.status==='ready'&&!pick.blocked;
-      const cmd={Certificate:'Add-OSDStageCertificate -Id',Font:'Add-OSDStageFont -Id',Driver:'Add-OSDStageDriver -Id'}[type]||'Add-OSDStage -Name';
+      const cmd={Certificate:'Add-OSDStageCertificate -Id',Font:'Add-OSDStageFont -Id',Driver:'Add-OSDStageDriver -Id',Wallpaper:'Add-OSDStageWallpaper -PackageId',LockScreen:'Add-OSDStageLockScreen -PackageId'}[type]||'Add-OSDStage -Name';
       return {id:variant.id,name:variant.name,source:'Repository',type,arch:[...new Set(g.map(r=>r.architecture))],vendor:variant.vendor||'Your repository',icon:repoTypes[type]?'../metadata/icons/'+BuilderComponents.definitions[repoTypes[type]].icon+'.svg':'',version:variant.version,description:[type,variant.version].filter(Boolean).join(' · '),command:ready?cmd+" '"+variant.id+"'":'',docs:repoTypes[type]?BuilderComponents.documentationUrl(repoTypes[type]):docRoot+'repository.md',app:type==='App',route:repoTypes[type],ready,variant,variants:g};
     });
   }
@@ -261,7 +261,7 @@ const Workspace = (() => {
       const match=item.type==='builtin'?builtin.find(c=>c.id===item.id):
         item.type==='repo'||BuilderComponents.isRepository(item.type)?own.find(c=>c.id.toLowerCase()===item.id?.toLowerCase()&&(item.type==='repo'?c.app:c.route===item.type)):
         builtin.find(c=>c.route===item.type);
-      return {...item,name:match?.name||item.name,icon:match?.icon||''};
+      return {...item,name:BuilderComponents.definitions[item.type]?.imageCommand?item.name:(match?.name||item.name),icon:match?.icon||''};
     });
   }
   function componentHelp(item,i,openInBuilder){
@@ -308,7 +308,7 @@ const Workspace = (() => {
       const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
       return inSource&&(!browsing||!catalogArchitecture||item.arch.includes(catalogArchitecture))&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,item.keywords,...item.arch].join(' ').toLowerCase().includes(q));
     });
-    const inCategory=(item,key)=>key==='all'||item.type===categoryTypes[key];
+    const inCategory=(item,key)=>key==='all'||item.type===categoryTypes[key]||(key==='settings'&&['Wallpaper','LockScreen'].includes(item.type));
     for(const button of document.querySelectorAll('[data-workspace-category]')){
       const count=filtered.filter(item=>inCategory(item,button.dataset.workspaceCategory)).length;
       button.querySelector('.category-count').textContent=String(count);
@@ -344,7 +344,7 @@ const Workspace = (() => {
     $('foundation-repository-state').classList.toggle('is-connected',connected);
     $('foundation-catalog-icon').innerHTML=catalogIcon(connected?'ok':'catalog');
     $('foundation-catalog-icon').classList.toggle('workspace-ok',connected);
-    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Add your own applications, scripts, fonts, certificates and drivers alongside the built-in content.';
+    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Add your own applications, scripts, fonts, certificates, drivers and images alongside the built-in content.';
     $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
     $('catalog-primary-detail').textContent=connected?'Your catalog is connected. All built-in components remain available alongside your catalog packages.':'Access built-in applications, Windows updates and device configuration without connecting your own catalog.';
     $('repository-continue').textContent=connected?'Continue to Components':'Continue without a custom catalog';
@@ -451,6 +451,10 @@ const Workspace = (() => {
       const item=displayed[Number(b.dataset.component)];if(!item)return;
       if(item.app){appPicker?.open(item.source==='Built-in'?'builtin':'repo',item.id,b);return;}
       if(item.source==='Repository'&&item.route){
+        if(BuilderComponents.definitions[item.route]?.imageCommand){
+          openWorkspaceComponent(item.route,b,{repositoryIds:item.id});
+          return;
+        }
         const prev=project.parts[item.route]||{};
         const ids=BuilderCore.list(prev.repositoryIds||'');
         const draft=ids.some(id=>id.toLowerCase()===item.id.toLowerCase())?{}:{repositoryIds:[...ids,item.id].join('\n'),repositorySkipRefresh:false};

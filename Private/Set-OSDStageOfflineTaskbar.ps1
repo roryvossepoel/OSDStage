@@ -4,7 +4,7 @@ function Set-OSDStageOfflineTaskbar {
         [Parameter(Mandatory)][string]$WindowsPath,
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Pins,
         [Parameter(Mandatory)][scriptblock]$Commit,
-        [ValidateSet('Initial','Enforced')][string]$PinMode = 'Initial'
+        [ValidateSet('Initial')][string]$PinMode = 'Initial'
     )
     $mapping=Get-OSDStageTaskbarPinsPolicy -WindowsDirectory (Join-Path $WindowsPath 'Windows')
     $xml=ConvertTo-OSDStageTaskbarXml -Pins $Pins -PinMode $PinMode

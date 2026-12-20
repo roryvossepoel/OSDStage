@@ -5,11 +5,12 @@
 ### Start, taskbar and updates
 
 - [Start pins](docs/desktop-settings.md) apply once by default. Choose every sign-in with `-ApplyOnce:$false` or a Boolean `applyOnce: false` in the imported JSON (#236).
-- [Taskbar pins](docs/desktop-settings.md#taskbar-mode) now support `-Mode Enforced`. Existing scripts and projects keep `Initial`. The report records the configured mode.
+- [Taskbar pins](docs/desktop-settings.md#taskbar-mode) provide an initial layout. Users can remove individual pins. Replace the experimental `Enforced` mode in older preview projects with `Initial` before staging.
 - [Windows Update](docs/windows-update.md) can skip specific driver classes. Use `-IncludeDrivers -ExcludeDriverClass Firmware` to exclude drivers classified as Firmware while keeping other eligible drivers. This filter uses the class reported by Windows Update (#237).
 
 ### Apps and configuration
 
+- Stage a [wallpaper or lock screen](docs/personalization.md) from separate image-only repository packages using `Add-OSDStageWallpaper` and `Add-OSDStageLockScreen`. SetupComplete checks CSP eligibility for each selection. Optional `-AllowRegistryFallback` applies only to the named image when CSP eligibility is ruled out.
 - Choose .NET 11 for the .NET Runtime or Desktop Runtime. Additional installer options include ARM64 for Chrome Enterprise, Visual C++ Redistributable and .NET, plus x86 for Zoom Workplace.
 - Accept both known Zoom publisher names while continuing to require a valid Authenticode signature.
 - Set `-LogDirectory` or `-ResultDirectory` to keep the default filenames in another folder. Existing file paths still work. Choose either a directory or a full path for each output.
@@ -22,7 +23,8 @@
 
 ### Builder
 
-- The separate web Builder exposes the new options, shows the selected pin modes and driver filters in the deployment summary and checks module compatibility for new parameters before staging. See [release availability](docs/release-status.md) for the corresponding module.
+- Select [Fast Startup, Windows SSO consent, first sign-in animation, detailed status messages and Win32 long paths](docs/registry-staging.md#builder-settings) individually. The Builder adds a short comment before each registry command.
+- Choose wallpaper and lock screen separately. Each starts with registry fallback off. Use the matching [local module](docs/release-status.md) for the new package types, recurring Start pins and driver exclusions.
 
 ## 1.0.0
 

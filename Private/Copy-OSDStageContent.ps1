@@ -10,7 +10,8 @@ function Copy-OSDStageContent {
         [Parameter(Mandatory)]
         [string]$WindowsPath,
 
-        [string]$DestinationRelativePath = 'Windows\Temp\OSDStage'
+        [string]$DestinationRelativePath = 'Windows\Temp\OSDStage',
+        [AllowNull()]$ImageSelection
     )
 
     $cacheManifestPath = Join-Path $CachePath 'CacheCatalog.json'
@@ -19,6 +20,7 @@ function Copy-OSDStageContent {
     $packages = @(
         foreach ($requestedName in $Name) {
             $match = @($manifest.Packages | Where-Object { $_.Id -eq $requestedName })
+            if ($match.Count -gt 1) { throw "Duplicate repository ID in the cache: $requestedName" }
             if ($match.Count -gt 0) {
                 $match[0]
             }
@@ -42,19 +44,6 @@ function Copy-OSDStageContent {
     $deviceManifestPath = Join-Path $destinationRoot 'DeviceManifest.json'
 
     if ($PSCmdlet.ShouldProcess($destinationRoot, 'Stage OSDStage content')) {
-        New-Item -ItemType Directory -Path $destinationPackages -Force | Out-Null
-
-        foreach ($package in $packages) {
-            $source = Join-Path $CachePath (Join-Path 'Packages' $package.Id)
-            $target = Join-Path $destinationPackages $package.Id
-
-            if (Test-Path -LiteralPath $target) {
-                Remove-Item -LiteralPath $target -Recurse -Force
-            }
-            Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
-            Write-OSDStageLog -LogPath $clientLogPath -Component 'Stage' -Event 'PackageStaged' -Message 'Package copied to offline Windows volume.' -Data @{ Id = $package.Id; Version = $package.Version; Architecture = $package.Architecture; PackageType = if ($package.PackageType) { [string]$package.PackageType } else { 'App' }; Destination = $target }
-        }
-
         if (Test-Path -LiteralPath $deviceManifestPath -PathType Leaf) {
             $deviceManifest = Get-Content -LiteralPath $deviceManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
         }
@@ -70,17 +59,70 @@ function Copy-OSDStageContent {
             $deviceManifest | Add-Member -NotePropertyName SchemaVersion -NotePropertyValue $manifest.SchemaVersion
         }
 
-        foreach ($package in @($packages)) {
-            $manifestApp = $package | Select-Object *
+        # Validate the entire selection before replacing any staged payload. Package
+        # metadata can never supply an opt-in, or change which setting was requested.
+        $deviceManifest = Set-OSDStageManifestRuntimeConfiguration -Manifest $deviceManifest
+        if ($ImageSelection -and ($packages.Count -ne 1 -or $ImageSelection.AllowRegistryFallback -isnot [bool])) {
+            throw 'An image command requires one explicit selection.'
+        }
+        foreach ($package in $packages) {
+            $isImage = $package.PackageType -in @('Wallpaper','LockScreen')
+            if ($ImageSelection) {
+                if (!$isImage -or $package.PackageType -cne $ImageSelection.Setting -or $package.Id -ine $ImageSelection.PackageId) {
+                    throw "Select the canonical ID of a $($ImageSelection.Setting) package."
+                }
+                if (@($deviceManifest.Packages | Where-Object { $_.Id -eq $package.Id -or $_.PackageType -eq $package.PackageType }).Count) {
+                    throw "This image setting or package is already staged: $($package.Id)."
+                }
+            }
+            elseif ($isImage -or @($deviceManifest.Packages | Where-Object { $_.Id -eq $package.Id -and $_.ImagePolicy }).Count) {
+                throw 'Use Add-OSDStageWallpaper or Add-OSDStageLockScreen for image packages.'
+            }
+            $manifestApp = $package | Select-Object * -ExcludeProperty ImagePolicy,AllowRegistryFallback
             $manifestApp | Add-Member -NotePropertyName Source -NotePropertyValue 'Repository' -Force
             $manifestApp | Add-Member -NotePropertyName Type -NotePropertyValue 'RepositoryPackage' -Force
+            if ($isImage) {
+                $policy = [pscustomobject]@{
+                    SchemaVersion=1; Setting=$ImageSelection.Setting; PackageId=$package.Id
+                    DeploymentId=$deviceManifest.DeploymentId; PayloadSHA256=$package.Payload.Sha256
+                    AllowRegistryFallback=$ImageSelection.AllowRegistryFallback
+                }
+                $manifestApp | Add-Member -NotePropertyName ImagePolicy -NotePropertyValue $policy
+            }
             $deviceManifest = Set-OSDStageManifestApp -Manifest $deviceManifest -App $manifestApp
+            if ($isImage) { Assert-OSDStageImageSelection -Manifest $deviceManifest -Package $manifestApp }
         }
-        $deviceManifest.StagedAt = (Get-Date).ToUniversalTime().ToString('o')
 
-        $deviceManifest |
-            ConvertTo-Json -Depth 20 |
-            Set-Content -LiteralPath $deviceManifestPath -Encoding UTF8
+        New-Item -ItemType Directory -Path $destinationPackages -Force | Out-Null
+
+        foreach ($package in $packages) {
+            $source = Join-Path $CachePath (Join-Path 'Packages' $package.Id)
+            $target = Join-Path $destinationPackages $package.Id
+
+            if (Test-Path -LiteralPath $target) {
+                Remove-Item -LiteralPath $target -Recurse -Force
+            }
+            if ($ImageSelection) {
+                New-Item -Path $target -ItemType Directory -ErrorAction Stop | Out-Null
+                $archive = Join-Path $target 'Package.zip'
+                Copy-Item -LiteralPath (Join-Path $source 'Package.zip') -Destination $archive -ErrorAction Stop
+                $null = Get-OSDStageImageEntry -PackagePath $archive -ExpectedArchiveSha256 $package.Payload.Sha256
+            }
+            else { Copy-Item -LiteralPath $source -Destination $target -Recurse -Force -ErrorAction Stop }
+            Write-OSDStageLog -LogPath $clientLogPath -Component 'Stage' -Event 'PackageStaged' -Message 'Package copied to offline Windows volume.' -Data @{ Id = $package.Id; Version = $package.Version; Architecture = $package.Architecture; PackageType = if ($package.PackageType) { [string]$package.PackageType } else { 'App' }; Destination = $target }
+        }
+
+        $deviceManifest.StagedAt = (Get-Date).ToUniversalTime().ToString('o')
+        $temp = $deviceManifestPath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+        try {
+            $deviceManifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $temp -Encoding UTF8 -ErrorAction Stop
+            if ([IO.File]::Exists($deviceManifestPath)) {
+                [IO.File]::Replace($temp, $deviceManifestPath, ($temp+'.bak'))
+                [IO.File]::Delete($temp+'.bak')
+            }
+            else { [IO.File]::Move($temp, $deviceManifestPath) }
+        }
+        finally { [IO.File]::Delete($temp) }
 
         $moduleRoot = Split-Path $PSScriptRoot -Parent
         $runtimeSource = Join-Path $moduleRoot 'Runtime\Invoke-OSDStageRunner.ps1'

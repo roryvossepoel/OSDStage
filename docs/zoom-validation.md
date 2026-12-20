@@ -18,7 +18,7 @@ temporary directory. From the extracted repository root run:
 .\tools\Test-OSDStageZoom.ps1 -Phase Stage
 ```
 
-This test helper accepts `x64` (default) or `arm64`. For a native ARM64 target, add `-Architecture arm64`. The [preview module](zoom-workplace.md) also accepts an x86 installer, which this dedicated helper does not test.
+This test helper accepts `x64` (default) or `arm64`. For a native ARM64 target, add `-Architecture arm64`. The [candidate module](zoom-workplace.md) also accepts an x86 installer, which this dedicated helper does not test.
 The script imports its adjacent source module, refuses an existing deployment
 queue, stages **only Zoom**, suppresses the desktop shortcut and configures
 `DisableZoomOnboarding=1`. It runs deployment preflight and records the deployment

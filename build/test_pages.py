@@ -277,7 +277,7 @@ class PagesTests(unittest.TestCase):
     def test_manual_recovery_is_scoped_to_the_preview_and_linked(self):
         faq=(OUT/'faq.html').read_text()
         entry=faq.split('<details id="manual-recovery">',1)[1].split('</details>',1)[0]
-        self.assertIn('1.0.1 Preview 6',entry)
+        self.assertIn('1.1.0-rc1',entry)
         self.assertIn('Retry-OSDStage.ps1" -PlanOnly',entry)
         self.assertIn('RETRY',entry)
         ref=os.environ.get('OSDSTAGE_DOCS_REF','main')

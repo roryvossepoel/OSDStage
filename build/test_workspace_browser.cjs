@@ -552,7 +552,7 @@ const server=http.createServer(async(req,res)=>{
     const listBox=await entry.locator('.catalog-results').boundingBox();
     const sidebarBox=await catalogSidebar.boundingBox();
     assert(sidebarBox.x+sidebarBox.width<listBox.x,'Categories sit beside the catalog on desktop');
-    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'32');
+    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'34');
     assert.equal(await entry.locator('.workspace-card.is-browse').first().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
     const filterBox=await entry.locator('#workspace-search').boundingBox();
     const categoryBox=await entry.locator('[data-workspace-category="all"]').boundingBox();
@@ -897,7 +897,7 @@ const server=http.createServer(async(req,res)=>{
             highlighted:e.querySelectorAll('[class^="ps-"]').length>0
           }));
         });
-        assert(code.length===(docPath==='get-started.html'?5:16)&&code.every(x=>x.unchanged&&x.lines===x.expected&&x.numbered&&x.striped&&x.highlighted),JSON.stringify(code));
+        assert(code.length===(docPath==='get-started.html'?5:18)&&code.every(x=>x.unchanged&&x.lines===x.expected&&x.numbered&&x.striped&&x.highlighted),JSON.stringify(code));
       }
       if(docPath==='get-started.html'){
         await docsPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(docsPage.url()).origin});
@@ -1017,7 +1017,7 @@ const server=http.createServer(async(req,res)=>{
       });
       for(const width of [1366,390,320]){
         await docsPage.setViewportSize({width,height:900});
-        await checkCopyButtons(docsPage,{'get-started.html':5,'guides.html':16,'faq.html':1}[docPath]);
+        await checkCopyButtons(docsPage,{'get-started.html':5,'guides.html':18,'faq.html':1}[docPath]);
       }
       for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
         await docsPage.emulateMedia({colorScheme:scheme});
@@ -1372,9 +1372,9 @@ const server=http.createServer(async(req,res)=>{
     assert(await exploreCatalog(page).isVisible(),'Components includes a local Catalog link');
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
-    assert.equal(descriptions.length,37);
+    assert.equal(descriptions.length,39);
     assert.equal(await items.locator('[data-component-key="Built-in:Certificates"]').count(),0);
-    for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script']]){
+    for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script'],['wallpaper','wallpaper'],['lockscreen','lockscreen']]){
       const placeholder=items.locator('article[data-component-key="Repository type:'+type+'"]');
       assert.equal(await placeholder.locator('[data-component]').isDisabled(),true);
       assert.equal(await placeholder.locator('.workspace-card-unavailable').textContent(),'Repository required');
@@ -1398,7 +1398,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await items.locator('[data-component-key="Built-in:RegistrySettings"]').count(),1);
     assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),0);
     await chooseCategory('all');
-    assert.equal(await cards.count(),37);
+    assert.equal(await cards.count(),39);
     assert(descriptions.every(s=>s.length>0&&s.length<=85&&!['Windows configuration','Office applications'].includes(s)),JSON.stringify(descriptions));
     assert.equal(await cards.filter({has:page.getByRole('heading',{name:'Microsoft 365 Apps',exact:true})}).locator('.workspace-card-name p').textContent(),'Microsoft 365 productivity apps');
     assert.equal(await cards.getByRole('heading',{name:'Windows Update',exact:true}).count(),1);
@@ -1409,7 +1409,7 @@ const server=http.createServer(async(req,res)=>{
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
-    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['37','14','19','1','1','1','1']);
+    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['39','14','21','1','1','1','1']);
     // Measure the usable area next to the cart. Keep the two columns of tiles.
     for(const width of [1536,1280,1366]){
       await page.setViewportSize({width,height:900});
@@ -1459,7 +1459,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#browse-category').selectOption('drivers');
     assert.equal(await cards.count(),1);
     await page.locator('#browse-category').selectOption('all');
-    assert.equal(await cards.count(),37);
+    assert.equal(await cards.count(),39);
     const mobileTiles=await layout();
     assert(mobileTiles[1].y>=mobileTiles[0].y+mobileTiles[0].height&&Math.abs(mobileTiles[0].x-mobileTiles[1].x)<1,JSON.stringify(mobileTiles));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Component cards overflow on mobile');
@@ -2131,14 +2131,13 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await field('taskbar-mode').locator('option[value="none"]').count(),0);
     assert.equal(await field('commit').isDisabled(),true);
     await aligned('taskbarPins-0-kind','taskbarPins-0-value');
-    assert.equal(await field('taskbarPinMode').inputValue(),'Initial');
+    assert.equal(await field('taskbarPinMode').count(),0);
     await field('taskbarPins-0-value').fill('MSEdge');
-    await field('taskbarPinMode').selectOption('Enforced');
     await saveSettings();
-    assert.deepEqual((await commandsFor('taskbar')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"},Mode:'Enforced'}]);
+    assert.deepEqual((await commandsFor('taskbar')).map(c=>c.params),[{Pins:{raw:"@(@{ desktopAppId = 'MSEdge' })"}}]);
     await cart.locator('li[data-selection-key="taskbar"] [data-edit]').click();
     await settingsEditor.waitFor();
-    assert.equal(await field('taskbarPinMode').inputValue(),'Enforced');
+    assert.equal(await field('taskbarPinMode').count(),0);
     assert.equal(await field('taskbarPins-0-value').inputValue(),'MSEdge');
     await field('taskbar-mode').selectOption('empty');
     assert.equal(await field('taskbarPinMode').isVisible(),false);
@@ -2193,6 +2192,11 @@ const server=http.createServer(async(req,res)=>{
     await saveSettings();
     assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,ExcludeDriverClass:['Firmware'],ScanOnly:true,TimeoutMinutes:30});
     // Validate the combined generated deployment, including required external files.
+    const previousBase=await page.evaluate(()=>{
+      const previous={...project.base};
+      project.base={...previous,moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'};
+      return previous;
+    });
     const combinedSettings=await page.evaluate(()=>WorkspaceCode.build(project,[]));
     assert.deepEqual(combinedSettings.issues,[]);
     assert(combinedSettings.files.some(f=>f.path==='Files\\config.ini'));
@@ -2219,6 +2223,7 @@ const server=http.createServer(async(req,res)=>{
       await removeDialog.waitFor({state:'hidden'});
       assert.equal(await row.count(),0);
     }
+    await page.evaluate(base=>{project.base=base;},previousBase);
     await page.locator('[data-workspace-category="apps"]').click();
     await page.locator('#workspace-search').fill('Microsoft 365 Apps');
     const officeCard=items.locator('[data-component-key="Built-in:Microsoft365Apps"]');
@@ -2743,7 +2748,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await sourceFilter.inputValue(),'all');
     await page.locator('#workspace-search').fill('');
     await chooseCategory('all');
-    assert.equal(await cards.count(),37);
+    assert.equal(await cards.count(),39);
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);

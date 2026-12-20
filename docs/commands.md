@@ -8,9 +8,10 @@ Find a command by task. In WinPE, stage components **after applying Windows and 
 
 ## Check the loaded module
 
-This reference covers the 62 commands in the **1.0.1-preview6** validation build. The following options are planned for **1.1.0** and are unavailable in Gallery 1.0.0.
+This reference covers the 64 commands in the local **1.1.0-rc1** candidate. The following options are planned for **1.1.0** and are unavailable in Gallery 1.0.0.
 
-- **Settings** — `-ApplyOnce` for Start, `-Mode` for the taskbar and `-ExcludeDriverClass` for Windows Update.
+- **Settings** — `-ApplyOnce` for Start and `-ExcludeDriverClass` for Windows Update.
+- **Images** — [Wallpaper and lock screen](personalization.md) with separate package IDs and opt-in registry fallback.
 - **Output folders** — `-LogDirectory` and `-ResultDirectory` in the session configuration.
 - **Apps and cache** — .NET channel `11.0`, ARM64 for Chrome, Visual C++ and .NET, and x86 for Zoom.
 
@@ -60,7 +61,7 @@ Get-Help Add-OSDStageWindowsUpdate -Full
 
 ## Stage device settings
 
-**WinPE on the target PC.** [Start and taskbar pins](desktop-settings.md) use separate settings. Start applies once by default. Set `-ApplyOnce:$false` to apply the list at every sign-in. The taskbar uses `Initial` by default. Choose `-Mode Enforced` to restore removed pins.
+**WinPE on the target PC.** [Start and taskbar pins](desktop-settings.md) use separate settings. Start applies once by default. Set `-ApplyOnce:$false` to apply the list at every sign-in. Taskbar pins use `Initial` only. Users can remove them.
 
 For [Windows Update](windows-update.md), drivers are off by default. With `-IncludeDrivers`, use either `-DriverClass` to select classes or `-ExcludeDriverClass` to exclude them. Windows Update runs last and needs network access.
 
@@ -83,12 +84,14 @@ For [Windows Update](windows-update.md), drivers are off by default. With `-Incl
 
 ## Stage repository packages
 
-**WinPE on the target PC.** Check [repository availability](repository-availability.md) for all selected IDs before the first staging command. The check can also run on the preparation PC. For certificates, choose a local public CA file or a repository ID.
+**WinPE on the target PC.** Check [repository availability](repository-availability.md) for all selected IDs before the first staging command. The check can also run on the preparation PC. For certificates, choose a local public CA file or a repository ID. For images, select the [matching package type](personalization.md#repository-packages) and use its dedicated command. The optional switch applies to one image.
 
 | Command | Task | Parameters |
 | --- | --- | --- |
 | `Test-OSDStageRepositoryAvailability` | Check selected packages together | **`-Name`** `-WindowsPath` `-SkipCacheRefresh` `-ThrowOnFailure` |
 | `Add-OSDStage` | Stage [repository packages](repository.md) by ID | **`-Name`** `-WindowsPath` `-SkipCacheRefresh` |
+| `Add-OSDStageWallpaper` | Stage a desktop wallpaper | **`-PackageId`** `-AllowRegistryFallback` `-WindowsPath` `-SkipCacheRefresh` |
+| `Add-OSDStageLockScreen` | Stage a lock screen image | **`-PackageId`** `-AllowRegistryFallback` `-WindowsPath` `-SkipCacheRefresh` |
 | `Add-OSDStageFont` | Install fonts for all users | **`-Id`** `-WindowsPath` `-SkipCacheRefresh` |
 | `Add-OSDStageDriver` | Import a [driver package](driver-packages.md) | **`-Id`** `-WindowsPath` `-SkipCacheRefresh` |
 | `Add-OSDStageCertificate` | Import a [CA certificate](certificate-staging.md) | *File* **`-Path`** **`-Store`** `-WindowsPath`<br>*Repository* **`-Id`** `-SkipCacheRefresh` `-WindowsPath` |

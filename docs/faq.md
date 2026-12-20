@@ -10,14 +10,14 @@ Jump to [release differences](#does-main-match-the-gallery-module), [USB prepara
 
 ## Does main match the Gallery module?
 
-The GitHub branches and the Builder can include changes before a Gallery release. Check [release availability](release-status.md) and inspect the module loaded in the current WinPE session. A locally imported preview can show a numeric version and a separate prerelease label.
+The GitHub branches and the Builder can include changes before a Gallery release. Check [release availability](release-status.md) and inspect the module loaded in the current WinPE session. A locally imported candidate can show a numeric version and a separate prerelease label.
 
 ```powershell
 Get-Module OSDStage | Select-Object Version,
     @{Name='Prerelease'; Expression={$_.PrivateData.PSData.Prerelease}}, Path
 ```
 
-For preview-only features, use **Foundation → Local module** in the [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start). Keep the entire compatible module directory with the script. Choosing **Current** under PowerShell Gallery installs the latest stable package.
+For candidate features, use **Foundation → Local module** in the [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start). Keep the entire compatible module directory with the script. Choosing **Current** under PowerShell Gallery installs the latest stable package.
 
 ## What can OSDStage stage?
 
@@ -26,8 +26,7 @@ App/Script packages, fonts, machine CA certificates, drivers, registry values,
 machine variables, services, Wi-Fi profiles, Windows optional features and
 capabilities, inbox app removal, initial file/protocol associations, Start and taskbar pins, file and directory operations and an optional final Windows Update pass.
 Nothing is selected just because another app was installed. See [feature scope](feature-status.md)
-for supported variants and recorded acceptance. Wallpaper/lock-screen branding,
-regional defaults, time zone and language-pack injection are outside the agreed scope.
+for supported variants and recorded acceptance. The local candidate adds independent [wallpaper and lock screen packages](personalization.md). Regional defaults, time zone and language-pack injection remain out of scope.
 
 ## Staging and deployment
 
@@ -37,11 +36,15 @@ Use `Test-OSDStageDeployment` before reboot and the delivery report after SetupC
 
 ## What is the difference between Start and taskbar modes?
 
-Start pins apply once per user by default. Choose **Reapply at every sign-in** to reset the Start list at each sign-in. Taskbar pins default to **Initial**. Choose **Enforced** to configure Windows to restore removed taskbar pins. Both settings share one `DesktopSettings` package. See [pin modes and requirements](desktop-settings.md) for the preview options.
+Start pins apply once per user by default. Choose **Reapply at every sign-in** to reset the Start list at each sign-in. The taskbar uses **Initial** only. The user can remove pins and keep those changes across sign-ins. Both settings share one `DesktopSettings` package. See [pin modes and requirements](desktop-settings.md) for the available options.
+
+## Why did the wallpaper use the registry on an Enterprise device?
+
+Check the edition recorded **during SetupComplete**. A PC can run Pro then upgrade to Enterprise during enrollment. OSDStage evaluates the installed system before OOBE. It never uses the registry automatically after a CSP failure. See [route selection](personalization.md#choosing-a-route).
 
 ## Can I include drivers but skip firmware?
 
-With the [preview filter](windows-update.md#selection-policy), select **Include drivers and firmware**, then **Exclude selected classes** and **Firmware**. This skips offers classified as Firmware by Windows Update. Other eligible classes can still contain firmware logic. Leave drivers disabled if you need to avoid driver-delivered firmware altogether.
+With the [driver class filter](windows-update.md#selection-policy), select **Include drivers and firmware**, then **Exclude selected classes** and **Firmware**. This skips offers classified as Firmware by Windows Update. Other eligible classes can still contain firmware logic. Leave drivers disabled if you need to avoid driver-delivered firmware altogether.
 
 ## Are Windows features, capabilities and language packs the same thing?
 
@@ -369,7 +372,7 @@ No. SetupComplete runs once. Only an explicit [manual recovery attempt](manual-r
 | File | Role |
 | --- | --- |
 | `catalog.json` | Online repository index |
-| `Packages/<Id>/<Version>/<Architecture>/manifest.json` | Schema 2 metadata: `Payload.FileName`, `Payload.Sha256`, optional Vendor and type `App`, `Script`, `Font`, `Certificate` or `Driver` |
+| `Packages/<Id>/<Version>/<Architecture>/manifest.json` | Schema 2 metadata: `Payload.FileName`, `Payload.Sha256`, optional Vendor and type `App`, `Script`, `Font`, `Certificate`, `Driver`, `Wallpaper` or `LockScreen` |
 | `CacheCatalog.json` | Local repository-cache metadata snapshot |
 | `CacheInfo.json` | Per-built-in cache metadata |
 | `DeviceManifest.json` | The selected Windows target's ordered `Packages` queue and runtime configuration |

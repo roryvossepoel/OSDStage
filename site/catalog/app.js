@@ -2,7 +2,7 @@
 const BUILTINS_URL=new URL("../metadata/builtins.json",location.href).href;
 const state={builtins:[],repository:[],filtered:[],page:1,pageSize:12,view:"tiles"};
 const $=id=>document.getElementById(id);
-const TYPES=["App","Script","Font","Certificate","Driver"];
+const TYPES=["App","Script","Font","Certificate","Driver","Wallpaper","LockScreen"];
 const DOC_ROOT="https://github.com/roryvossepoel/OSDStage/blob/main/docs/";
 const DOC_URLS={
   Microsoft365Apps:"microsoft-365-apps.md",
@@ -120,14 +120,14 @@ function normalizeRepository(app,pkg,m,url){
   if(m.Payload.FileName!=="Package.zip")throw new Error("Payload filename must be Package.zip.");
   const store=type==="Certificate"?text(m.CertificateStore):"";
   if(type==="Certificate"&&!/^(Root|CA)$/i.test(store))throw new Error("CertificateStore must be Root or CA.");
-  const command={Font:"Add-OSDStageFont",Certificate:"Add-OSDStageCertificate",Driver:"Add-OSDStageDriver"}[type]||"Add-OSDStage";
+  const command={Font:"Add-OSDStageFont",Certificate:"Add-OSDStageCertificate",Driver:"Add-OSDStageDriver",Wallpaper:"Add-OSDStageWallpaper",LockScreen:"Add-OSDStageLockScreen"}[type]||"Add-OSDStage";
   return {
     id:app.Id,manifestId:m.Id,warnings,displayName:text(m.DisplayName,app.Id),source:"Repository",vendor:text(m.Vendor,"Organization"),
     version:m.Version,architectures:[m.Architecture.toLowerCase()],packageType:type,
-    syncPhase:"WinPE sync / cache",acquisition:"Repository Package.zip",command:`${command} ${type==="App"||type==="Script"?"-Name":"-Id"} '${app.Id}'`,
+    syncPhase:"WinPE sync / cache",acquisition:"Repository Package.zip",command:`${command} ${type==="App"||type==="Script"?"-Name":(type==="Wallpaper"||type==="LockScreen")?"-PackageId":"-Id"} '${app.Id}'`,
     metadataUrl:url,packageUrl:httpUrl("Package.zip",url),iconUrl:safeUrl(m.IconUrl,url),
     aliases:strings(app.Aliases),certificateStore:store,
-    description:type==="Certificate"?`Public certificates for the computer certificate store (LocalMachine\\${store}).`:type==="Driver"?"Repository driver package. Drivers are added to the Windows Driver Store during SetupComplete.":type==="Font"?"Repository font package. Fonts are installed for the computer during SetupComplete.":"Organization-managed package. Content is synchronized/cached and staged in WinPE."
+    description:type==="Wallpaper"?"A single PNG or JPEG sets the desktop background during SetupComplete.":type==="LockScreen"?"A single PNG or JPEG sets the lock screen background during SetupComplete.":type==="Certificate"?`Public certificates for the computer certificate store (LocalMachine\\${store}).`:type==="Driver"?"Repository driver package. Drivers are added to the Windows Driver Store during SetupComplete.":type==="Font"?"Repository font package. Fonts are installed for the computer during SetupComplete.":"Organization-managed package. Content is synchronized/cached and staged in WinPE."
   };
 }
 async function loadBuiltIns(){
@@ -242,7 +242,7 @@ function listRow(x){
 
 function link(url,label){const href=safeUrl(url);return href?`<a href="${esc(href)}" target="_blank" rel="noreferrer">${esc(label)} ↗</a>`:""}
 function appIcon(x){
-  const icon={Font:"fonts",Certificate:"certificates",Driver:"drivers",Script:"script"}[x.packageType];
+  const icon={Font:"fonts",Certificate:"certificates",Driver:"drivers",Script:"script",Wallpaper:"wallpaper",LockScreen:"lockscreen"}[x.packageType];
   const fallback=icon?`<img class="type-icon" src="../metadata/icons/${icon}.svg" alt="">`:`<span class="fallback-icon">${esc(initials(x.displayName))}</span>`;
   const url=safeUrl(x.iconUrl);
   return url?`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span hidden>${fallback}</span>`:fallback;

@@ -206,12 +206,7 @@ function updateModuleNote(){
  const note=root.querySelector('[data-app-module-note]');
  if(!note)return;
  const options=s.appOptions[app.Id]||{};
- const arch=String(options.architecture||'').toLowerCase().split('+');
- const dotnet=C.isRuntimeApp(app.Id);
- const needsPreview=(arch.includes('arm64')&&(dotnet||['GoogleChromeEnterprise','VisualCRedist'].includes(app.Id)))||
-   (app.Id==='ZoomWorkplace'&&arch.includes('x86'))||
-   (dotnet&&String(options.channel).split('+').includes('11.0'));
- note.hidden=!needsPreview;
+ note.hidden=!C.rcAppParameters(app.Id,options.architecture,options.channel).length;
 }
 function renderAppSettings(){let h='';
  if(app.Id==='Microsoft365Apps')h+=officeSettings();
@@ -235,7 +230,7 @@ function renderAppSettings(){let h='';
  }
  if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetStandaloneRuntime','DotNetDesktopRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
  if(C.isRuntimeApp(app.Id)||['GoogleChromeEnterprise','VisualCRedist','ZoomWorkplace'].includes(app.Id)){
-   h+='<p class="component-caption" data-app-module-note role="status" hidden>This option is planned for 1.1.0. To test it, choose Local module in Foundation and use OSDStage 1.0.1-preview6.</p>';
+   h+='<p class="component-caption" data-app-module-note role="status" hidden>This option requires OSDStage 1.1.0. Choose Local module in Foundation and use OSDStage 1.1.0-rc1.</p>';
  }
  root.innerHTML=h;
  updateModuleNote();

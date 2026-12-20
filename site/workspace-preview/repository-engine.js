@@ -2,7 +2,7 @@
 const WorkspaceRepository = (() => {
   'use strict';
   const ARCH = ['x64','arm64','any'];
-  const TYPES = ['App','Script','Font','Certificate','Driver'];
+  const TYPES = ['App','Script','Font','Certificate','Driver','Wallpaper','LockScreen'];
   const MAX_JSON = 5 * 1024 * 1024;
   const validId = x => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x) && !x.includes('..') && x.length <= 180;
   const str = x => typeof x === 'string' ? x : '';

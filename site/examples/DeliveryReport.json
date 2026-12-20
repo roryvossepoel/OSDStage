@@ -13,7 +13,7 @@
   "Summary": "Illustrative example with fictional data. All selected packages succeeded; a restart and follow-up update scan are recorded.",
   "Module": {
     "Name": "OSDStage",
-    "Version": "1.0.1-preview6",
+    "Version": "1.1.0-rc1",
     "GalleryUrl": "https://www.powershellgallery.com/packages/OSDStage",
     "GitHubUrl": "https://github.com/roryvossepoel/OSDStage",
     "DocumentationUrl": "https://osdstage.com/"

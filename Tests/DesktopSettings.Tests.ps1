@@ -29,14 +29,12 @@
         $xml.SelectNodes("//*[local-name()='TaskbarPinList']/*").Count | Should -Be 1
         $xml.SelectSingleNode("//*[local-name()='TaskbarPinList']/*").GetAttribute('DesktopApplicationLinkPath') | Should -Be '#leaveempty'
     }
-    It 'keeps the existing initial XML and omits PinGeneration on every enforced pin' {
+    It 'keeps the existing initial XML and rejects layouts that would omit PinGeneration' {
         $pins=@(@{desktopAppId='MSEdge'},@{packagedAppId='Contoso_123!App'},@{desktopAppLink='%ProgramData%\Tools\Sample.lnk'})
         $initial=ConvertTo-OSDStageTaskbarXml -Pins $pins -PinMode Initial
         $initial | Should -BeExactly (ConvertTo-OSDStageTaskbarXml -Pins $pins)
-        $enforced=ConvertTo-OSDStageTaskbarXml -Pins $pins -PinMode Enforced
-        $enforced | Should -BeExactly ($initial.Replace(' PinGeneration="1"',''))
-        $enforced | Should -Not -Match 'PinGeneration'
-        { ConvertTo-OSDStageTaskbarXml -Pins @() -PinMode Enforced } | Should -Throw '*at least one*'
+        { ConvertTo-OSDStageTaskbarXml -Pins $pins -PinMode Enforced } | Should -Throw '*Initial*'
+        { ConvertTo-OSDStageTaskbarXml -Pins @() -PinMode Enforced } | Should -Throw '*Initial*'
     }
     It 'rejects ambiguous, unsafe, unsupported and duplicate pin inputs' {
         foreach ($pins in @(
@@ -108,7 +106,7 @@
         $result.SuccessfulOperationCount | Should -Be 1
         $result.Items[1].Detail.Outcome | Should -Be PreparedOffline
         $result.Items[1].Detail.PinMode | Should -Be Initial
-        $result.Items[1].Detail.PinGeneration | Should -Be 1
+        $result.Items[1].Detail.PinGeneration | Should -BeNullOrEmpty
         $result.RebootRequested | Should -BeFalse
         Should -Invoke Set-OSDStageStartPinsConfiguration -Exactly 1
     }
@@ -142,16 +140,14 @@
             ($config.Operations | Where-Object Kind -eq 'TaskbarPins').PinMode | Should -Be Initial
             $layout=Join-Path $target 'Windows\OEM\OSDStage\TaskbarLayoutModification.xml'
             $initialXml=[IO.File]::ReadAllText($layout)
-            Add-OSDStageTaskbarPins -Pins @(@{desktopAppId='Microsoft.Windows.Explorer'}) -Mode Enforced -WindowsPath $target | Out-Null
-            $config=Get-Content $configPath -Raw | ConvertFrom-Json
-            $config.Operations.Count | Should -Be 2
-            ($config.Operations | Where-Object Kind -eq 'TaskbarPins').PinMode | Should -Be Enforced
-            $enforcedXml=[IO.File]::ReadAllText($layout)
-            $enforcedXml | Should -Not -Match 'PinGeneration'
+            $initialConfigHash=(Get-FileHash $configPath).Hash
+            { Add-OSDStageTaskbarPins -Pins @(@{desktopAppId='MSEdge'}) -Mode Enforced -WindowsPath $target } | Should -Throw '*Initial*'
+            (Get-FileHash $configPath).Hash | Should -Be $initialConfigHash
+            [IO.File]::ReadAllText($layout) | Should -BeExactly $initialXml
             (Test-OSDStageDeployment -WindowsPath $target -RequireOfflineReady -ThrowOnFailure).OfflineReady | Should -BeTrue
-            [IO.File]::WriteAllText($layout,$initialXml)
+            [IO.File]::WriteAllText($layout,$initialXml.Replace(' PinGeneration="1"',''))
             { Test-OSDStageDeployment -WindowsPath $target -RequireOfflineReady -ThrowOnFailure } | Should -Throw
-            [IO.File]::WriteAllText($layout,$enforcedXml)
+            [IO.File]::WriteAllText($layout,$initialXml)
             { Remove-OSDStageStaging -Name DesktopSettings -WindowsPath $target -Confirm:$false } | Should -Throw '*already prepared*'
             $hash=(Get-FileHash $configPath).Hash
             Mock Add-OSDStageSetupComplete { throw 'fixture staging failure' }
@@ -195,7 +191,7 @@
         $config.Operations[0] | Add-Member NoteProperty ApplyOnce $false
         (Invoke-OSDStageDesktopConfiguration $config).Items[0].Detail.ApplyOnce | Should -BeFalse
     }
-    It 'defaults taskbar mode to Initial, preserves WindowsPath and validates Enforced before writing' {
+    It 'accepts only Initial, preserves WindowsPath and rejects unsupported modes before staging' {
         InModuleScope OSDStage {
             Mock Test-OSDStageWinPE { $true }
             Mock Save-OSDStageDesktopStaging { param($Operation,$WindowsPath) [pscustomobject]@{PinMode=$Operation.PinMode;Path=$WindowsPath} }
@@ -204,27 +200,37 @@
             $initial.Path | Should -Be 'D:\'
             $initial.PinMode | Should -BeExactly 'Initial'
             (Add-OSDStageTaskbarPins -Pins @() -Mode Initial).PinMode | Should -BeExactly 'Initial'
-            (Add-OSDStageTaskbarPins -Pins $pins -Mode enforced).PinMode | Should -BeExactly 'Enforced'
+            (Add-OSDStageTaskbarPins -Pins $pins -Mode initial).PinMode | Should -BeExactly 'Initial'
+            { Add-OSDStageTaskbarPins -Pins $pins -Mode Enforced } | Should -Throw '*Initial*'
             { Add-OSDStageTaskbarPins -Pins $pins -Mode Unknown } | Should -Throw
-            { Add-OSDStageTaskbarPins -Pins @() -Mode Enforced } | Should -Throw '*at least one*'
-            Add-OSDStageTaskbarPins -Pins $pins -Mode Enforced -WhatIf
+            { Add-OSDStageTaskbarPins -Pins @() -Mode Enforced } | Should -Throw '*Initial*'
+            Add-OSDStageTaskbarPins -Pins $pins -Mode Initial -WhatIf
             Should -Invoke Save-OSDStageDesktopStaging -Exactly 3
         }
     }
-    It 'rejects malformed or misplaced taskbar modes and records enforced preparation separately from replacement' {
-        $op=[pscustomobject]@{Kind='TaskbarPins';Pins=@(@{desktopAppId='MSEdge'});PinMode='Enforced'}
+    It 'rejects malformed or misplaced taskbar modes and reports initial generation and placement' {
+        $op=[pscustomobject]@{Kind='TaskbarPins';Pins=@(@{desktopAppId='MSEdge'});PinMode='Initial'}
         $config=[pscustomobject]@{SchemaVersion=2;DeploymentId=[guid]::NewGuid().Guid;ResultPath='C:\result.json';Operations=@($op)}
         $detail=(Invoke-OSDStageDesktopConfiguration $config).Items[0].Detail
         $detail.Outcome | Should -Be PreparedOffline
         $detail.Mode | Should -Be Replace
-        $detail.PinMode | Should -Be Enforced
-        $detail.PinGeneration | Should -BeNullOrEmpty
-        foreach ($invalid in @($null,$false,1,'','Forced',@('Initial'))) {
+        $detail.PinMode | Should -Be Initial
+        $detail.PinGeneration | Should -Be 1
+        foreach ($invalid in @($null,$false,1,'','Forced','Enforced',@('Initial'))) {
             $op.PinMode=$invalid
             { Assert-OSDStageDesktopConfiguration $config } | Should -Throw '*PinMode*'
         }
         { Assert-OSDStageDesktopOperation @{Kind='StartPins';Pins=@();PinMode='Initial'} } | Should -Throw '*PinMode*'
-        { Assert-OSDStageDesktopOperation @{Kind='TaskbarPins';Pins=@();PinMode='Enforced'} } | Should -Throw '*at least one*'
+        { Assert-OSDStageDesktopOperation @{Kind='TaskbarPins';Pins=@();PinMode='Enforced'} } | Should -Throw '*Initial*'
+    }
+    It 'rejects an obsolete staged taskbar mode before applying any Start policy' {
+        Mock Set-OSDStageStartPinsConfiguration { }
+        $config=[pscustomobject]@{SchemaVersion=2;DeploymentId=[guid]::NewGuid().Guid;ResultPath='C:\result.json';Operations=@(
+            [pscustomobject]@{Kind='StartPins';Pins=@();ApplyOnce=$false}
+            [pscustomobject]@{Kind='TaskbarPins';Pins=@(@{desktopAppId='MSEdge'});PinMode='Enforced'}
+        )}
+        { Invoke-OSDStageDesktopConfiguration $config } | Should -Throw '*Initial*'
+        Should -Invoke Set-OSDStageStartPinsConfiguration -Exactly 0
     }
     It 'rejects the preparation PC and disabled built-ins' {
         InModuleScope OSDStage {
@@ -252,7 +258,7 @@
                 & $Commit
             }
             try {
-                Add-OSDStageTaskbarPins -Pins @(@{desktopAppId='Microsoft.Windows.Explorer'}) -Mode Enforced -WindowsPath $target | Out-Null
+                Add-OSDStageTaskbarPins -Pins @(@{desktopAppId='Microsoft.Windows.Explorer'}) -Mode Initial -WindowsPath $target | Out-Null
                 $stage=Join-Path $target 'Windows\Temp\OSDStage'
                 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $stage 'Invoke-OSDStagePreInstall.ps1') -StagedPath $stage
                 $LASTEXITCODE | Should -Be 0
@@ -263,8 +269,8 @@
                 $report.Items[0].Detail.Outcome | Should -Be PreparedOffline
                 $report.OperationCount | Should -Be 1
                 $report.Items[0].Detail.PinCount | Should -Be 1
-                $report.Items[0].Detail.PinMode | Should -Be Enforced
-                $report.Items[0].Detail.PinGeneration | Should -BeNullOrEmpty
+                $report.Items[0].Detail.PinMode | Should -Be Initial
+                $report.Items[0].Detail.PinGeneration | Should -Be 1
                 Add-Content (Join-Path $stage 'BuiltIn\DesktopSettings\Install.ps1') '# tampered'
                 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $stage 'Invoke-OSDStageRunner.ps1') -StagedPath $stage
                 $LASTEXITCODE | Should -Not -Be 0
@@ -367,8 +373,8 @@ Describe 'Desktop settings native registry and transaction boundaries' {
             Set-OSDStageOfflineTaskbar -WindowsPath $target -Pins $pins -Commit { }
             $file=Join-Path $target 'Windows\OEM\OSDStage\TaskbarLayoutModification.xml'
             [IO.File]::ReadAllText($file) | Should -Be (ConvertTo-OSDStageTaskbarXml -Pins $pins)
-            Set-OSDStageOfflineTaskbar -WindowsPath $target -Pins $pins -PinMode Enforced -Commit { }
-            [IO.File]::ReadAllText($file) | Should -Be (ConvertTo-OSDStageTaskbarXml -Pins $pins -PinMode Enforced)
+            { Set-OSDStageOfflineTaskbar -WindowsPath $target -Pins @() -PinMode Enforced -Commit { } } | Should -Throw '*Initial*'
+            [IO.File]::ReadAllText($file) | Should -Be (ConvertTo-OSDStageTaskbarXml -Pins $pins -PinMode Initial)
             Invoke-OSDStageOfflineSoftware -WindowsPath $target -Action {
                 param($Software)
                 $key=$Software.OpenSubKey('Policies\Microsoft\Windows\Explorer')
@@ -377,6 +383,7 @@ Describe 'Desktop settings native registry and transaction boundaries' {
                     $key.GetValueKind('StartLayoutFile').ToString() | Should -Be ExpandString
                     $key.GetValue('LockedStartLayout') | Should -Be 1
                     $key.GetValueKind('LockedStartLayout').ToString() | Should -Be DWord
+                    $key.GetValue('ReapplyStartLayoutEveryLogon') | Should -BeNullOrEmpty
                 } finally { $key.Dispose() }
                 $Software.OpenSubKey('Microsoft\Windows\CurrentVersion\Explorer') | Should -BeNullOrEmpty
             }
@@ -388,11 +395,22 @@ Describe 'Desktop settings native registry and transaction boundaries' {
                 $key=$Software.OpenSubKey('OSDStage\DesktopSettings')
                 try { $key.GetValue('TaskbarSha256') | Should -Be $hash } finally { $key.Dispose() }
             }
+            # A pre-existing reapply policy belongs to its administrator and must be preserved.
+            Invoke-OSDStageOfflineSoftware -WindowsPath $target -Action {
+                param($Software)
+                $key=$Software.OpenSubKey('Policies\Microsoft\Windows\Explorer',$true)
+                try { $key.SetValue('ReapplyStartLayoutEveryLogon',1,[Microsoft.Win32.RegistryValueKind]::DWord) }
+                finally { $key.Dispose() }
+            }
+            { Set-OSDStageOfflineTaskbar -WindowsPath $target -Pins @() -Commit { } } | Should -Throw '*existing policy*'
+            (Get-FileHash $file).Hash | Should -Be $hash
             # Foreign policy is refused without touching layout, ownership or unrelated Start policy.
             Invoke-OSDStageOfflineSoftware -WindowsPath $target -Action {
                 param($Software)
                 $key=$Software.OpenSubKey('Policies\Microsoft\Windows\Explorer',$true)
                 try {
+                    $key.GetValue('ReapplyStartLayoutEveryLogon') | Should -Be 1
+                    $key.DeleteValue('ReapplyStartLayoutEveryLogon')
                     $key.SetValue('StartLayoutFile','C:\Other\Layout.xml')
                     $key.SetValue('ConfigureStartPins',1,[Microsoft.Win32.RegistryValueKind]::DWord)
                 } finally { $key.Dispose() }

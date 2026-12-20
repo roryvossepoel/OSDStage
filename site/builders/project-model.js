@@ -66,6 +66,10 @@ const Deployment = (() => {
   function storageProject(project) {
     const parts={...project.parts};
     if(parts.wifi)parts.wifi=C.withoutWifiPassword(parts.wifi);
+    // A saved session cannot grant permission for a future export.
+    for(const key of Object.keys(parts)){
+      if(B.definitions[key]?.imageCommand)parts[key]={...parts[key],allowRegistryFallback:false};
+    }
     return {...project,parts};
   }
   function appsForBase(saved, base) {
@@ -113,11 +117,13 @@ const Deployment = (() => {
       } catch { return 'Review configuration'; }
     }
     if (key === 'wifi') return item.wifiMode === 'xml' ? item.wifiPath : item.wifiSSID;
+    if (B.definitions[key]?.imageCommand) return item.repositoryIds+' · '+(item.allowRegistryFallback===true?'Registry fallback allowed':'CSP only');
     if (B.isRepository(key)) return C.list(item.repositoryIds).join(', ');
     if (key === 'taskbar') {
+      if (Object.hasOwn(item,'taskbarPinMode') && item.taskbarPinMode!=='Initial') return 'Remove and re-add Taskbar';
       const count=item.taskbarPins?.length||0;
       if (!count) return 'Empty pin list';
-      return count+' '+(count===1?'pin':'pins')+' · '+(item.taskbarPinMode||'Initial');
+      return count+' '+(count===1?'pin':'pins')+' · Initial';
     }
     if (key === 'desktop') return [item.startEnabled && 'Start menu', item.taskbarEnabled && 'Taskbar'].filter(Boolean).join(' · ');
     if (key === 'inbox') {
@@ -150,6 +156,8 @@ const Deployment = (() => {
           const app=state.repoItems.find(p=>p.id===id);
           result.push({key:'repo:'+id, type:'repo', id, name:app?.name || id, detail:'Repository app', editable:!!app});
         }
+      } else if (B.definitions[type]?.imageCommand) {
+        result.push({key:type,type,id:state.repositoryIds,name:title(type),detail:detail(type,state),editable:true});
       } else if (B.isRepository(type)) {
         for (const id of C.list(state.repositoryIds)) {
           result.push({key:type+':'+id, type, id, name:id, detail:B.definitions[type].repositoryType+' package', editable:true});
@@ -192,7 +200,7 @@ const Deployment = (() => {
     }
     const blocks = [], commandDescriptors = [], repositoryGroups = new Map(), packageTypes = new Map();
     for (const row of catalogRows) {
-      if (row.status !== 'ready') continue;
+      if (row.status !== 'ready' && !['Wallpaper','LockScreen'].includes(row.type)) continue;
       for (const id of [row.id, ...(row.aliases || [])]) packageTypes.set(id.toLowerCase(), row.type);
     }
     files.push(...C.requiredFiles(base, []));
@@ -207,6 +215,9 @@ const Deployment = (() => {
       const expectedType = key === 'apps' ? 'App' : B.definitions[key].repositoryType;
       const previousIssueCount = issues.length;
       for (const id of repositoryIds) {
+        if (B.definitions[key]?.imageCommand && !B.imagePackage(key,id,catalogRows)) {
+          issues.push(title(key)+' · Select a verified '+expectedType+' package from the connected catalog using its package ID.');
+        }
         const normalized = id.toLowerCase(), group = repositoryGroups.get(normalized), actualType = packageTypes.get(normalized);
         if (group && group !== key) issues.push(`${title(key)} · ${id} is also selected under ${title(group)}. Keep it in one category.`);
         repositoryGroups.set(normalized, key);
@@ -215,7 +226,7 @@ const Deployment = (() => {
         }
       }
       if (issues.length !== previousIssueCount) continue;
-      if (key !== 'apps') commandDescriptors.push(...B.commands(key, state));
+      commandDescriptors.push(...(key === 'apps' ? C.commands(S.appState(state), APPS, 'stage') : B.commands(key, state)));
       const block = key === 'apps' ? S.appCode(state, APPS, 'stage', scriptOptions) : B.generate(key, state, scriptOptions);
       blocks.push((B.definitions[key]?.preset?'':'# ' + title(key) + '\r\n') + block.trimEnd());
     }

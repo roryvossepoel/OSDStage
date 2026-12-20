@@ -27,12 +27,8 @@ function Get-OSDStageTaskbarPinMode {
     # Schema 2 files written before the mode selector used PinGeneration="1".
     $names = if ($Operation -is [System.Collections.IDictionary]) { $Operation.Keys } else { $Operation.PSObject.Properties.Name }
     if ($names -notcontains 'PinMode') { return 'Initial' }
-    if ($Operation.PinMode -isnot [string] -or $Operation.PinMode -notin @('Initial','Enforced')) {
-        throw 'PinMode must be Initial or Enforced.'
-    }
-    if ($Operation.PinMode -eq 'Enforced') {
-        if ($Operation.Pins.Count -eq 0) { throw 'Enforced mode requires at least one taskbar pin.' }
-        return 'Enforced'
+    if ($Operation.PinMode -isnot [string] -or $Operation.PinMode -ne 'Initial') {
+        throw 'Taskbar PinMode must be Initial. Remove the unsupported mode and stage the layout again.'
     }
     return 'Initial'
 }
@@ -72,10 +68,10 @@ function Assert-OSDStageDesktopConfiguration {
 function ConvertTo-OSDStageTaskbarXml {
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Pins,
-        [ValidateSet('Initial','Enforced')][string]$PinMode = 'Initial'
+        [string]$PinMode = 'Initial'
     )
+    if ($PinMode -ne 'Initial') { throw 'Taskbar PinMode must be Initial.' }
     $items = @(ConvertTo-OSDStageDesktopPins -Pins $Pins)
-    if ($PinMode -eq 'Enforced' -and $items.Count -eq 0) { throw 'Enforced mode requires at least one taskbar pin.' }
     $builder = [Text.StringBuilder]::new()
     $settings = [Xml.XmlWriterSettings]::new()
     $settings.OmitXmlDeclaration=$true
@@ -102,7 +98,7 @@ function ConvertTo-OSDStageTaskbarXml {
             $attribute=@{packagedAppId='AppUserModelID';desktopAppId='DesktopApplicationID';desktopAppLink='DesktopApplicationLinkPath'}[$name]
             $writer.WriteStartElement('taskbar',$element,$barNs)
             $writer.WriteAttributeString($attribute,[string]$pin.$name)
-            if ($PinMode -eq 'Initial') { $writer.WriteAttributeString('PinGeneration','1') }
+            $writer.WriteAttributeString('PinGeneration','1')
             $writer.WriteEndElement()
         }
         $writer.WriteEndElement();$writer.WriteEndElement();$writer.WriteEndElement();$writer.WriteEndElement()
@@ -223,7 +219,7 @@ function Invoke-OSDStageDesktopConfiguration {
                     $item.Detail=[pscustomobject]@{
                         Outcome='PreparedOffline';PinCount=@($operation.Pins).Count
                         Mode='Replace';PinMode=$pinMode
-                        PinGeneration=if ($pinMode -eq 'Initial') { 1 } else { $null }
+                        PinGeneration=if ($operation.Pins.Count -gt 0) { 1 } else { $null }
                         Note='Taskbar layout prepared in WinPE. The user layout was not verified.'
                     }
                 }

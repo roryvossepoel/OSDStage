@@ -26,7 +26,7 @@ class ChangesTests(unittest.TestCase):
         for path in [
             'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs',
             'build/test_builders.cjs', 'build/test_workspace.cjs',
-            'build/test_workspace_browser.cjs', 'build/test_workspace_code.cjs',
+            'build/test_workspace_browser.cjs', 'build/test_personalization_browser.cjs', 'build/test_workspace_code.cjs',
         ]:
             for status in ('A', 'M'):
                 with self.subTest(path=path, status=status):

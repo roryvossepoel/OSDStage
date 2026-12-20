@@ -152,7 +152,7 @@ test('conflicts between presets and custom registry values block both deployment
   assert.match(got.issues.join(' '),/already configured in Fast Startup/i);
  }
 });
-test('taskbar enforcement checks the imported module before either exporter stages pins',()=>{
+test('unsupported taskbar enforcement blocks both exporters, including the local module',()=>{
  const taskbarPins=[{kind:'desktopAppId',value:'MSEdge'}];
  for(const build of ['Deployment.build','WorkspaceCode.build']){
   const render=(base,taskbarPinMode)=>{
@@ -163,18 +163,10 @@ test('taskbar enforcement checks the imported module before either exporter stag
   assert.deepEqual(Array.from(initial.issues),[]);
   assert.match(initial.code,/Add-OSDStageTaskbarPins -Pins /);
   assert.doesNotMatch(initial.code,/ContainsKey\('Mode'\)| -Mode /);
-  for(const moduleVersion of ['1.0.0','1.0.1-preview1','1.0.1-preview5','1.0.1-preview.5','1.0.1.0-Preview-5']){
-   const blocked=render({moduleVersion},'Enforced');
+  for(const base of [{moduleVersion:'1.0.0'},{moduleVersion:'current'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+   const blocked=render(base,'Enforced');
    assert.equal(blocked.code,'');
-   assert.match(blocked.issues.join(' '),/taskbar/i);
-  }
-  for(const base of [{moduleVersion:'current'},{moduleVersion:'1.1.0'},{moduleVersion:'1.0.1-preview6'},{moduleVersion:'1.0.1-preview.6'},{moduleVersion:'1.0.1.0-Preview-10'},{moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
-   const result=render(base,'Enforced');
-   assert.deepEqual(Array.from(result.issues),[]);
-   const guard=result.code.indexOf("ContainsKey('Mode')");
-   assert(guard>result.code.indexOf('Import-Module')&&guard<result.code.indexOf('Set-OSDStageConfiguration'));
-   assert.match(result.code,/Get-Command -Name 'OSDStage\\Add-OSDStageTaskbarPins'/);
-   assert.match(result.code,/Add-OSDStageTaskbarPins -Pins .* -Mode 'Enforced'/);
+   assert.match(blocked.issues.join(' '),/initial taskbar/i);
   }
  }
 });
@@ -187,7 +179,7 @@ test('new module parameters cannot be exported with a pinned incompatible Galler
  for(const build of ['Deployment.build','WorkspaceCode.build']){
   const incompatible=evaluate(build+'(featureProject)');
   assert.equal(incompatible.code,'');
-  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.1\.0 or a compatible preview/);
+  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.1\.0.*Local module/);
  }
  // Existing defaults and inclusion filters continue to work with 1.0.0.
  context.legacyProject={base:context.featureProject.base,parts:{startmenu:{startMode:'pins',startPins:[]},updates:{drivers:true,driverClassMode:'include',driverClasses:'Sound'}}};
@@ -195,7 +187,7 @@ test('new module parameters cannot be exported with a pinned incompatible Galler
  assert.doesNotMatch(evaluate('WorkspaceCode.build(legacyProject)').code,/Verify module compatibility|ContainsKey\('ApplyOnce'\)|ContainsKey\('ExcludeDriverClass'\)/);
 });
 test('both deployment exporters guard the actual imported module before staging preview-only features',()=>{
- for(const base of [{moduleSource:'gallery',moduleVersion:'current'},{moduleSource:'gallery',moduleVersion:'1.1.0'},{moduleSource:'gallery',moduleVersion:'1.0.1-preview1'},{moduleSource:'gallery',moduleVersion:'1.0.1'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+ for(const base of [{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
   context.compatibleProject={base,parts:context.featureProject.parts};
   for(const build of ['Deployment.build','WorkspaceCode.build']){
    const got=evaluate(build+'(compatibleProject)');
@@ -223,28 +215,29 @@ test('explicit external Start mode requires a compatible module even when applyi
 test('JSON project round-trip preserves all three modes, upgrades legacy desktop parts and guards both exporters',()=>{
  const pins=[{kind:'desktopAppId',value:'MSEdge'}];
  const startmenu={startEnabled:true,startMode:'pins',startPins:pins,startApplyMode:'recurring'};
- const taskbar={taskbarEnabled:true,taskbarPins:pins,taskbarPinMode:'Enforced'};
+ const taskbar={taskbarEnabled:true,taskbarPins:pins,taskbarPinMode:'Initial'};
  const updates={drivers:true,driverClasses:'Firmware\nfirmware\nVendor Audio',driverClassMode:'exclude'};
  const base={moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'};
  for(const parts of [{startmenu,taskbar,updates},{desktop:{...startmenu,...taskbar},updates}]){
   context.inputProject={base,parts};
   context.roundTrip=evaluate('Deployment.onlineProject(JSON.parse(JSON.stringify(Deployment.storageProject(inputProject))))');
   assert.equal(context.roundTrip.parts.startmenu.startApplyMode,'recurring');
-  assert.equal(context.roundTrip.parts.taskbar.taskbarPinMode,'Enforced');
+  assert.equal(context.roundTrip.parts.taskbar.taskbarPinMode,'Initial');
   assert.equal(context.roundTrip.parts.updates.driverClassMode,'exclude');
   for(const build of ['Deployment.build','WorkspaceCode.build']){
    const result=evaluate(build+'(roundTrip)');
    assert.deepEqual(Array.from(result.issues),[]);
    assert.equal(result.code,evaluate(build+'(inputProject)').code);
    const script=result.code.replace(/\x60\r\n\s*/g,'');
-   for(const param of ['ApplyOnce','Mode','ExcludeDriverClass']){
+   for(const param of ['ApplyOnce','ExcludeDriverClass']){
     const guard="ContainsKey('"+param+"')";
     assert.equal(script.split(guard).length,2);
     assert(script.indexOf(guard)>script.indexOf('Import-Module'));
     assert(script.indexOf(guard)<script.indexOf('Set-OSDStageConfiguration'));
    }
    assert.match(script,/Add-OSDStageStartPins -Pins .* -ApplyOnce:\$false/);
-   assert.match(script,/Add-OSDStageTaskbarPins -Pins .* -Mode 'Enforced'/);
+   assert.match(script,/Add-OSDStageTaskbarPins -Pins /);
+   assert.doesNotMatch(script,/ -Mode /);
    assert.match(script,/Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass @\('Firmware',\s*'Vendor Audio'\)/);
    assert.doesNotMatch(script,/ -DriverClass /);
    if(build==='WorkspaceCode.build')fs.writeFileSync(path.join(out,'combined-preview.ps1'),'\ufeff'+result.code);
@@ -284,7 +277,8 @@ test('the full legacy script generator also checks feature compatibility before 
  const settings={...context.featureProject.parts.startmenu,...context.featureProject.parts.updates,startEnabled:true,updates:true,moduleVersion:'1.0.0'};
  context.legacySettings=settings;
  assert.throws(()=>evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")'),/require OSDStage 1\.1\.0/);
- context.legacySettings.moduleVersion='1.0.1';
+ context.legacySettings.moduleSource='local';
+ context.legacySettings.modulePath='Files\\OSDStage\\OSDStage.psd1';
  const script=evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")');
  assert(script.indexOf("ContainsKey('ApplyOnce')")<script.indexOf('Set-OSDStageConfiguration'));
  assert(script.indexOf("ContainsKey('ExcludeDriverClass')")<script.indexOf('Set-OSDStageConfiguration'));
@@ -299,4 +293,94 @@ test('cart exposes the actual exported Start mode and driver selection before do
  assert.equal(detail('updates',{drivers:true,driverClasses:'Firmware',driverClassMode:'exclude'}),'Install updates · Drivers except Firmware · 30 min');
  assert.equal(detail('updates',{drivers:true,driverClasses:'Networking',scanOnly:true}),'Scan only · Only Networking drivers · 30 min');
  assert.equal(detail('updates',{drivers:true}),'Install updates · Include drivers · 30 min');
+});
+
+const brandBase={source:'both',catalog:'https://example.test/catalog.json',moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1',windowsPath:'D:\\'};
+const brandRows=[{id:'Org-Wall',type:'Wallpaper',aliases:['WallAlias']},{id:'Org-Lock',type:'LockScreen'}].map(row=>({...row,verified:true,status:'ready',architecture:'any'}));
+const imageParts={wallpaper:{repositoryIds:'Org-Wall'},lockscreen:{repositoryIds:'Org-Lock'}};
+function withImages(build,parts=imageParts,rows=brandRows,base=brandBase){
+ context.brandProject={base,parts};
+ context.brandRows=rows;
+ return evaluate(build+'(brandProject,brandRows)');
+}
+test('image packages are independent and require a separate explicit opt-in on each selection',()=>{
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  for(const [wall,lock] of [[true,false],[false,true],[false,false],[true,true],[null,true],[false,null]]){
+   const parts={};
+   if(wall!==null)parts.wallpaper={...imageParts.wallpaper,allowRegistryFallback:wall};
+   if(lock!==null)parts.lockscreen={...imageParts.lockscreen,allowRegistryFallback:lock};
+   const result=withImages(build,parts);
+   assert.deepEqual(Array.from(result.issues),[]);
+   const script=result.code.replace(/\x60\r\n\s*/g,'');
+   const commands=script.split(/\r?\n/).map(s=>s.trim()).filter(s=>s.startsWith('Add-OSDStage'));
+   assert.equal(commands.length,Object.keys(parts).length);
+   for(const [name,id,enabled] of [['Wallpaper','Org-Wall',wall],['LockScreen','Org-Lock',lock]]){
+    const command=commands.find(c=>c.startsWith('Add-OSDStage'+name+' '));
+    if(enabled===null){assert.equal(command,undefined);continue;}
+    assert(command.includes("-PackageId '"+id+"'"),command);
+    assert(command.includes("-WindowsPath 'D:\\'"),command);
+    assert.equal(command.includes(' -AllowRegistryFallback'),enabled);
+    assert(script.includes(".Attributes.ValidValues -notcontains '"+name+"'"));
+    assert(script.indexOf("ContainsKey('PackageId')")<script.indexOf('Set-OSDStageConfiguration'));
+   }
+   assert.doesNotMatch(script,/\bAdd-OSDStage -Name|Install\.ps1|Install-Module -Name OSDStage/);
+   if(build==='WorkspaceCode.build'&&wall===true&&lock===false){
+    fs.writeFileSync(path.join(out,'personalization.ps1'),'\ufeff'+result.code);
+    assert.equal(script.split('Test-OSDStageRepositoryAvailability').length,2);
+    assert(script.includes("-Name @('Org-Wall', 'Org-Lock')"));
+   }
+   const storage=evaluate('Deployment.storageProject(brandProject)');
+   for(const k of Object.keys(parts)){
+    assert.equal(storage.parts[k].allowRegistryFallback,false);
+    assert.equal(parts[k].allowRegistryFallback,k==='wallpaper'?wall:lock);
+   }
+  }
+  const defaultScript=withImages(build).code;
+  assert(defaultScript.includes('Add-OSDStageWallpaper'));
+  assert.doesNotMatch(defaultScript,/AllowRegistryFallback/);
+ }
+});
+test('image packages reject incorrect catalogs, unverified states, ambiguous IDs and generic staging',()=>{
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const reject=(parts,rows,base)=>{
+   const got=withImages(build,parts,rows,base);
+   assert.equal(got.code,'',JSON.stringify({parts,rows}));
+   assert(got.issues.length);
+  };
+  for(const moduleVersion of ['1.0.0','current','1.1.0'])reject(imageParts,brandRows,{...brandBase,moduleSource:'gallery',moduleVersion});
+  for(const row of [{type:'Script'},{type:'LockScreen'},{status:'index'},{blocked:true},{verified:false},{verified:undefined}]){
+   reject(imageParts,[{...brandRows[0],...row},brandRows[1]]);
+  }
+  reject(imageParts,[]);
+  reject(imageParts,[...brandRows,brandRows[0]]);
+  for(const repositoryIds of ['Org-Wall','WallAlias'])reject({scripts:{repositoryIds}});
+  for(const repositoryIds of ['Org-Lock','WallAlias','Org-Wall\nOrg-Lock','A..B',"id';Write-Warning 'x",'a'.repeat(181)]){
+   reject({wallpaper:{repositoryIds}});
+  }
+  reject({wallpaper:{...imageParts.wallpaper,allowRegistryFallback:'true'}});
+ }
+});
+
+test('app compatibility checks match the Builder module notes for newly supported versions',()=>{
+ for(const [id,options] of [['DotNetDesktopRuntime',{channel:'11.0'}],['ZoomWorkplace',{architecture:'x86'}]]){
+  context.rcApp={id,options};
+  const apps=evaluate("BuilderScopes.appState({selected:[rcApp.id],appOptions:{[rcApp.id]:rcApp.options}})");
+  for(const build of ['Deployment.build','WorkspaceCode.build']){
+   context.rcProject={base:{},parts:{apps}};
+   assert.match(evaluate(build+'(rcProject)').issues.join(' '),/require OSDStage 1\.1\.0/);
+   context.rcProject.base={moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'};
+   const result=evaluate(build+'(rcProject)');
+   assert.deepEqual(Array.from(result.issues),[]);
+   assert.match(result.code,/Version -lt \[version\]'1\.1\.0'/);
+  }
+ }
+});
+test('a typed image cannot be imported as a generic application',()=>{
+ for(const image of brandRows){
+  const selection={source:'repository',catalog:brandBase.catalog,repoSelected:[image.id],repoItems:[image]};
+  context.injected=selection;
+  assert.throws(()=>evaluate('BuilderCore.commands(BuilderScopes.appState(injected),APPS,"stage")'),/dedicated Wallpaper/);
+  const apps=evaluate('BuilderScopes.appState(injected)');
+  for(const build of ['Deployment.build','WorkspaceCode.build'])assert.equal(withImages(build,{apps},[]).code,'');
+ }
 });

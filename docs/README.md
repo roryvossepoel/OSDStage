@@ -37,7 +37,9 @@ The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#
 | [Files and directories](file-system.md) | Create directories, write or copy files, and explicitly remove selected paths |
 | [Certificates](certificate-staging.md), [drivers](driver-packages.md), [fonts](repository.md) | Typed repository payloads and machine-wide installation |
 | [Wi-Fi](wifi-staging.md) | WLAN XML or parameters, profile import and credential cleanup |
-| [Start and taskbar pins](desktop-settings.md) | Set the initial layout, reapply Start pins at sign-in or enforce selected taskbar pins |
+| [Start and taskbar pins](desktop-settings.md) | Choose initial taskbar pins and apply Start pins once or at sign-in |
+| [Wallpaper and lock screen](personalization.md) | Build separate image packages, check CSP eligibility and verify each result |
+| [Windows settings in the Builder](registry-staging.md#builder-settings) | Check the five shortcuts and their registry values |
 | [Windows Update](windows-update.md) | Scan or install updates, include or exclude driver classes and interpret restart requirements |
 | [Windows features](windows-features.md), [capabilities](windows-capabilities.md), [inbox cleanup](windows-inbox-cleanup.md) | Enable/disable features, add/remove FoDs and remove explicitly selected inbox apps |
 | [Delivery report](delivery-report.md) | Offline HTML and JSON results, built-in/repository app groups and component evidence |
@@ -63,7 +65,7 @@ The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#
 
 ## Evidence and history
 
-The [December preview checks](testing.md#december-preview-checks) cover two x64 deployments and a separate controlled recovery test. They also identify the remaining taskbar and Start checks.
+The [December preview checks](testing.md#december-preview-checks) cover two x64 deployments and a separate controlled recovery test. The [image and taskbar validation](testing.md#image-and-taskbar-validation) records the observed Pro fallback and taskbar behavior after sign-in.
 
 [Published RC4 acceptance](rc4-gallery-acceptance.md) records the Gallery-to-WinPE
 and SetupComplete tests on Dell and Surface, the maintainer's subsequent OOBE and
@@ -82,7 +84,7 @@ Historical test results are not claims about every currently supported architect
 | USB cache | Content under `\OSDStage` on the volume identified by `CacheVolumeLabel` (default `OSDCloud`) |
 | Local staging | `Windows\Temp\OSDStage` under the Windows target, containing its manifest, runtime, payloads and configuration |
 | Built-in | Module-provided vendor integration or configuration handler; vendor payloads are downloaded separately |
-| Repository package | Your own `Package.zip` plus published metadata; type `App`, `Script`, `Font`, `Certificate` or `Driver` |
+| Repository package | Your own `Package.zip` plus published metadata; type `App`, `Script`, `Font`, `Certificate`, `Driver`, `Wallpaper` or `LockScreen` |
 | Payload | Content named by `Payload.FileName` and protected by `Payload.Sha256` in a schema 2 package manifest |
 | Device queue | Ordered `Packages` array in `DeviceManifest.json`; records both software and settings |
 | Staged | Queued for SetupComplete; not evidence of successful installation |

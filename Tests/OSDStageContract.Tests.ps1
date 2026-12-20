@@ -47,6 +47,8 @@ Describe 'OSDStage product and schema contract' {
             'Add-OSDStageService',
             'Add-OSDStageStartPins',
             'Add-OSDStageTaskbarPins',
+    'Add-OSDStageWallpaper',
+    'Add-OSDStageLockScreen',
             'Add-OSDStageWiFiProfile',
             'Add-OSDStageCertificate',
             'Add-OSDStageWindowsInboxCleanup',

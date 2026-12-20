@@ -35,3 +35,34 @@ Describe 'OSDStage module' {
         $configuration.Scope | Should -Be 'Session'
     }
 }
+
+Describe 'Windows PowerShell 5.1 module compatibility' {
+    It 'avoids unterminated conditional values before the next hashtable key' {
+        # PowerShell 7 accepts a newline after an if without else in a hash.
+        # Windows PowerShell can consume that newline while looking for else.
+        $root = Split-Path -Parent $PSScriptRoot
+        $problems = @(
+            foreach ($folder in 'Public','Private','Runtime') {
+                foreach ($file in Get-ChildItem (Join-Path $root $folder) -Filter '*.ps1' -File -Recurse) {
+                    $tokens = $null
+                    $parseErrors = $null
+                    $tree = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$parseErrors)
+                    foreach ($parseError in $parseErrors) { "$($file.Name) $parseError" }
+                    foreach ($table in $tree.FindAll({param($n) $n -is [System.Management.Automation.Language.HashtableAst]}, $true)) {
+                        $pairs = $table.KeyValuePairs
+                        for ($i = 0; $i + 1 -lt $pairs.Count; $i++) {
+                            $value = $pairs[$i].Item2
+                            if ($value -isnot [System.Management.Automation.Language.IfStatementAst] -or $value.ElseClause) { continue }
+                            $start = $value.Extent.EndOffset
+                            $length = $pairs[$i+1].Item1.Extent.StartOffset - $start
+                            if ($tree.Extent.Text.Substring($start, $length) -notmatch '^\s*;') {
+                                "$($file.Name) line $($value.Extent.StartLineNumber) key $($pairs[$i].Item1.Extent.Text)"
+                            }
+                        }
+                    }
+                }
+            }
+        )
+        $problems | Should -BeNullOrEmpty
+    }
+}

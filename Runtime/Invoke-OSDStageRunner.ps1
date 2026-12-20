@@ -12,6 +12,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'OSDStageFont.ps1')
 . (Join-Path $PSScriptRoot 'OSDStageCertificate.ps1')
 . (Join-Path $PSScriptRoot 'OSDStageDriver.ps1')
+. (Join-Path $PSScriptRoot 'OSDStageImagePackage.ps1')
+. (Join-Path $PSScriptRoot 'OSDStageImagePolicy.ps1')
+. (Join-Path $PSScriptRoot 'OSDStagePersonalization.ps1')
 . (Join-Path $PSScriptRoot 'OSDStageFinalAction.ps1')
 $finalActionState = New-OSDStageFinalActionState
 $sleepRequest = $null
@@ -687,12 +690,16 @@ try {
         if ($source -eq 'BuiltIn' -and [string]$app.Type -notin $supportedBuiltInTypes) {
             throw (New-RunnerFailureException -Message "Unsupported built-in app type '$($app.Type)' for '$id'." -FailureType 'ManifestInvalid' -AppId $id -Fatal)
         }
+        if ($app.PackageType -in @('Wallpaper','LockScreen') -or $app.PSObject.Properties['ImagePolicy']) {
+            try { Assert-OSDStageImageSelection -Manifest $manifest -Package $app }
+            catch { throw (New-RunnerFailureException -Message $_.Exception.Message -FailureType 'ManifestInvalid' -AppId $id -Fatal) }
+        }
         if ($source -eq 'Repository' -and [string]$app.PackageType -eq 'Certificate' -and
             [string]$app.CertificateStore -notin @('Root','CA')) {
             throw (New-RunnerFailureException -Message 'Certificate packages require CertificateStore Root or CA.' -FailureType 'ManifestInvalid' -AppId $id -Fatal)
         }
         if ($source -eq 'Repository' -and
-            [string]$app.PackageType -notin @('App','Script','Font','Certificate','Driver')) {
+            [string]$app.PackageType -notin @('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen')) {
             throw (New-RunnerFailureException -Message "Repository package '$id' has unsupported PackageType '$($app.PackageType)'." -FailureType 'ManifestInvalid' -AppId $id -Fatal)
         }
         if ($source -eq 'Repository' -and
@@ -731,6 +738,10 @@ try {
             throw (New-RunnerFailureException -Message "SHA-256 validation failed for staged package '$($app.Id)'." -FailureType 'HashMismatch' -AppId ([string]$app.Id) -Fatal)
         }
 
+        if ($app.PackageType -in @('Wallpaper','LockScreen')) {
+            try { $null = Get-OSDStageImageEntry -PackagePath $archivePath -ExpectedArchiveSha256 $app.Payload.Sha256 }
+            catch { throw (New-RunnerFailureException -Message 'Image archive validation failed.' -FailureType 'PayloadInvalid' -AppId $app.Id -Fatal) }
+        }
         $validatedRepositoryHashes[[string]$app.Id] = $actualHash
         Write-RunnerLog -LogPath $logPath -Event 'PackageIntegrityValidated' -Message 'Staged package SHA-256 validation succeeded before app execution.' -Data @{ Id=$app.Id; Sha256=$actualHash; Payload=$archivePath }
     }
@@ -949,6 +960,35 @@ try {
         New-Item -ItemType Directory -Path $packageWork -Force | Out-Null
 
         Write-RunnerLog -LogPath $logPath -Event 'PackageExtractStart' -Message 'Extracting package archive.' -Data @{ Id = $package.Id; Version = $package.Version; Payload = $archivePath }
+        if ($package.PackageType -in @('Wallpaper','LockScreen')) {
+            # No repository code is extracted or run for image packages.
+            $image = Get-OSDStageImageEntry -PackagePath $archivePath -ExpectedArchiveSha256 $package.Payload.Sha256 -DestinationDirectory $packageWork
+            $imageArgs = @{
+                Setting=$package.PackageType; ImagePath=$image.ImagePath; ExpectedImageSha256=$image.Sha256
+                DeploymentId=$manifest.DeploymentId; PackageId=$package.Id
+                AllowRegistryFallback=$package.ImagePolicy.AllowRegistryFallback
+            }
+            $row = Invoke-OSDStagePersonalization @imageArgs
+            if ($row.Succeeded -isnot [bool]) { throw 'Invalid personalization outcome.' }
+            $outcome = if ($row.Succeeded) { 'Succeeded' } else { 'Failed' }
+            $row | Add-Member -NotePropertyName Status -NotePropertyValue $outcome
+            $file = '{0}-{1}-Result.json' -f $package.PackageType,$package.Id
+            $detailPath = Join-Path (Split-Path -Path $resultPath -Parent) $file
+            [ordered]@{
+                SchemaVersion=2; DeploymentId=$manifest.DeploymentId; PackageId=$package.Id
+                Status=$outcome; OperationCount=1; Items=@($row)
+            } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $detailPath -Encoding UTF8 -ErrorAction Stop
+            Write-RunnerLog -LogPath $logPath -Event 'PersonalizationResult' -Message 'Personalization processing completed.' -Data @{
+                Id=$package.Id; Setting=$package.PackageType; Route=$row.Route; Reason=$row.RouteReason
+                Outcome=$row.Outcome; Step=$row.Step; ProviderStatus=$row.ProviderStatus
+            }
+            if (!$row.Succeeded) {
+                $message = '{0} was not confirmed ({1}, {2}, {3}).' -f $package.PackageType,$row.Route,$row.RouteReason,$row.Outcome
+                throw (New-RunnerFailureException -Message $message -FailureType 'PersonalizationFailed' -AppId $package.Id)
+            }
+            return [pscustomobject]@{ ExitCode=0; Integrity='Sha256Validated' }
+        }
+
         Expand-Archive -LiteralPath $archivePath -DestinationPath $packageWork -Force
 
         $payloadRoot = Join-Path $packageWork 'Package'

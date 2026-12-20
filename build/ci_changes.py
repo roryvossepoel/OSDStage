@@ -49,7 +49,7 @@ WEBSITE_BUILD_FILES = frozenset({
     'build/test_catalog.cjs',
     'build/test_builders.cjs',
     'build/test_workspace.cjs',
-    'build/test_workspace_browser.cjs',
+    'build/test_workspace_browser.cjs', 'build/test_personalization_browser.cjs',
     'build/test_workspace_code.cjs',
 })
 

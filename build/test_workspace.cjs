@@ -39,3 +39,14 @@ test('reports separate catalog and manifest stages',async()=>{
  assert.equal(phases[0],'catalog');assert.equal(phases.at(-1),'manifests');assert(rows.every(r=>r.metadata==='passed'));
  assert(!calls.some(([u])=>u.endsWith('.zip')));
 });
+
+test('native image manifests remain typed, and failed metadata never authorizes a package',()=>{
+ for(const PackageType of ['Wallpaper','LockScreen']){
+  const rows=R.index(catalog,base).map(r=>R.manifest(r,{...manifest(r.architecture),PackageType}));
+  const row=R.builderRows(rows)[0];
+  assert.equal(row.type,PackageType);
+  assert.equal(row.verified,true);
+  const invalid=R.index(catalog,base).map(r=>R.manifest(r,{...manifest(r.architecture),PackageType,Payload:{FileName:'one.png'}}));
+  assert.equal(R.builderRows(invalid)[0].verified,false);
+ }
+});

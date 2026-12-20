@@ -3,7 +3,7 @@ function Test-OSDStagePackage {
     param(
         [Parameter(Mandatory)][string]$PackagePath,
 
-        [ValidateSet('App','Script','Font','Certificate','Driver')]
+        [ValidateSet('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen')]
         [string]$PackageType = 'App',
 
         [ValidateSet('Root','CA')][string]$CertificateStore
@@ -19,6 +19,34 @@ function Test-OSDStagePackage {
     $WhatIfPreference = $false
     $ConfirmPreference = 'None'
 
+    if ($PackageType -in @('Wallpaper','LockScreen')) {
+        $validationError = $null
+        $entry = $null
+        try { $entry = Get-OSDStageImageEntry -PackagePath $resolved }
+        catch { $validationError = $_.Exception.Message }
+        # Keep conditional statements outside the hashtable for Windows PowerShell 5.1.
+        $imageFileName = $null
+        $imageSha256 = $null
+        if ($null -ne $entry) {
+            $imageFileName = $entry.FileName
+            $imageSha256 = $entry.Sha256
+        }
+        return [pscustomobject]@{
+            PSTypeName = 'OSDStage.PackageValidation'
+            PackagePath = $resolved
+            PackageFolderExists = $null -ne $entry
+            PackageType = $PackageType
+            InstallPs1Exists = $false
+            FontCount = 0
+            CertificateCount = 0
+            DriverInfCount = 0
+            ImageFileName = $imageFileName
+            ImageSha256 = $imageSha256
+            Error = $validationError
+            Sha256 = (Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash
+            Valid = $null -ne $entry
+        }
+    }
     try {
         New-Item -ItemType Directory -Path $temp -Force | Out-Null
         # WinPE may discover Microsoft.PowerShell.Archive without being able to
