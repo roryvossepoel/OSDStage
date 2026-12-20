@@ -80,12 +80,14 @@ Add-OSDStageRegistryValue `
           <p>Before restarting, check the target Windows installation, package queue, staged scripts and SetupComplete commands.</p>
           <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Test-OSDStageDeployment -ThrowOnFailure |
     Format-List Valid, OfflineReady, NetworkRequired, PackageCount</code></pre></div>
-          <p>With no other items staged, expect three packages. Each app counts as one package. The third is <code>RegistrySettings</code>.</p>
-          <dl class="quickstart-results">
+          <p id="validation-example">Expected results for this example without a USB cache</p>
+          <dl class="quickstart-results" aria-labelledby="validation-example">
             <div><dt>Valid</dt><dd>True</dd></div>
+            <div><dt>OfflineReady</dt><dd>False</dd></div>
+            <div><dt>NetworkRequired</dt><dd>True</dd></div>
             <div><dt>PackageCount</dt><dd>3</dd></div>
-            <div><dt>OfflineReady</dt><dd>False <small>if downloads are needed</small></dd></div>
           </dl>
+          <p>Internet access is required during SetupComplete to download the application packages.</p>
           <p>If validation fails, fix the errors and repeat this check before restarting. For an <a href="guides.html#cache">offline deployment</a>, add <code>-RequireOfflineReady</code>.</p>
         </section>
       </div>

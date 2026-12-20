@@ -242,8 +242,14 @@ class PagesTests(unittest.TestCase):
         for option in ('-Type DWord','-Value 1','-Registry64'):
             self.assertIn(option,snippet)
         self.assertIn('https://learn.microsoft.com/en-us/entra/identity/devices/sso-admin-control',stage)
-        self.assertIn('<dt>PackageCount</dt><dd>3</dd>',start)
-        self.assertIn('RegistrySettings',start)
+        validation=start.split('id="validate">',1)[1].split('</section>',1)[0]
+        self.assertIn('without a USB cache',validation)
+        fields=validation.split('Format-List ',1)[1].split('</code>',1)[0].strip().split(', ')
+        results=re.findall(r'<dt>(\w+)</dt><dd>(\w+)</dd>',validation)
+        self.assertEqual([name for name,value in results],fields)
+        self.assertEqual(results,[('Valid','True'),('OfflineReady','False'),
+                                  ('NetworkRequired','True'),('PackageCount','3')])
+        self.assertIn('Registry settings',start.split('id="results">',1)[1])
         self.assertIn('Registry-Result.json',start)
         self.assertNotIn('Step 4',start)
         self.assertNotIn('Step 5',start)
