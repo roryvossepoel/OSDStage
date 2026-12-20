@@ -47,7 +47,7 @@
       <div class="steps">
         <section class="instruction" id="install">
           <div class="quickstart-section-label"><h2>Install OSDStage</h2><span>Step 1 of 3</span></div>
-          <p>If your launcher already imported OSDStage, <a href="#stage">go to step 2</a>. Otherwise, install and import the stable module in this WinPE session.</p>
+          <p>If your deployment script already loads OSDStage in the same PowerShell session, <a href="#stage">go to step 2</a>. Otherwise, add the following commands to install and import the latest stable version from the PowerShell Gallery.</p>
           <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
 Import-Module OSDStage -Force -ErrorAction Stop</code></pre></div>
           <p>If WinPE detects multiple Windows installations, specify the correct drive root with <code>-WindowsPath</code> on each staging and validation command.</p>
