@@ -928,9 +928,33 @@ const server=http.createServer(async(req,res)=>{
       }
       if(docPath==='get-started.html'){
         await docsPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(docsPage.url()).origin});
-        const expected=await docsPage.locator('.code-block pre code').first().textContent();
-        await docsPage.locator('.copy-code').first().click();
+        const blocks=docsPage.locator('.code-block pre code');
+        const scripts=await blocks.allTextContents();
+        assert.equal(scripts.length,5);
+        const expected=scripts.slice(0,3).join('\n\n');
+        assert.doesNotMatch(expected,/DeliveryReport|Registry-Result|Latest\.json/);
+        const copySteps=docsPage.getByRole('button',{name:'Copy all 3 steps',exact:true});
+        const manual=docsPage.locator('.quickstart-copy textarea');
+        await docsPage.locator('#results details').evaluate(el=>el.open=true);
+        // Each Copy button must still write just its own snippet, including the two report examples.
+        for(const [index,snippet] of scripts.entries()){
+          await docsPage.locator('.copy-code').nth(index).click();
+          await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,snippet);
+        }
+        // Verify the exact text, including PowerShell continuations, without executing the script.
+        await copySteps.click();
         await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,expected);
+        assert.equal(await docsPage.locator('.quickstart-copy [role="status"]').textContent(),'Copied');
+        await docsPage.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true});});
+        try{
+          await copySteps.click();
+          assert(await manual.isVisible());
+          assert.equal(await manual.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),expected);
+        }finally{
+          await docsPage.evaluate(()=>{delete navigator.clipboard;});
+        }
+        await copySteps.click();
+        await manual.waitFor({state:'hidden'});
       }
       if(docPath==='faq.html'||docPath==='guides.html'){
         const topics=docsPage.locator('.docs-layout .docs-sidebar .docs-topics');
@@ -1059,7 +1083,7 @@ const server=http.createServer(async(req,res)=>{
             const nodes=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length);
             const failures=nodes.map(e=>{const a=lum(rgb(getComputedStyle(e).color)),b=lum(bg(e));return {text:e.textContent.trim().slice(0,100),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>x.ratio<4.5);
             const minFont=q=>Math.min(...[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).fontSize)));
-            const targets=[...document.querySelectorAll('main .copy-code,main .docs-topics a,main .documentation-links a,main .docs-group-toggle:not([hidden]),main summary')];
+            const targets=[...document.querySelectorAll('main .copy-code,main #copy-steps,main .docs-topics a,main .documentation-links a,main .docs-group-toggle:not([hidden]),main summary')];
             const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a,.docs-list .code-block pre')];
             return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),shortTargets:targets.filter(e=>e.getBoundingClientRect().height<44).map(e=>[e.className,e.textContent.trim().slice(0,40),e.getBoundingClientRect().height])};
           });
