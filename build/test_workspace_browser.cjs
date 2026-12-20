@@ -421,6 +421,11 @@ const server=http.createServer(async(req,res)=>{
     assert(await heroVisual.locator('.product-code-line').evaluateAll(nodes=>getComputedStyle(nodes[0]).backgroundColor!==getComputedStyle(nodes[1]).backgroundColor));
     assert.deepEqual(await heroVisual.locator('.product-code-line code').allTextContents(),['Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise','Add-OSDStageMicrosoftCompanyPortal','Add-OSDStageWindowsUpdate -IncludeDrivers']);
     assert.deepEqual(await heroVisual.locator('.product-code-number').allTextContents(),['1','2','3']);
+    const repositoryPills=entry.locator('.home-capabilities .capability').filter({hasText:'Your repository'}).locator('.capability-pills > span');
+    assert.deepEqual(await repositoryPills.allTextContents(),['Apps','Scripts','Fonts','Certificates','Drivers','Wallpaper','Lock screen']);
+    for(const [label,icon] of [['Wallpaper','wallpaper'],['Lock screen','lockscreen']]){
+      assert.equal(await repositoryPills.filter({hasText:label}).locator('img').getAttribute('src'),'metadata/icons/'+icon+'.svg');
+    }
     for(const viewport of [{width:1920,height:1080},{width:1366,height:900},{width:1024,height:768},{width:768,height:900},{width:390,height:844},{width:320,height:680}]){
       await entry.setViewportSize(viewport);
       // Wait for the resized viewport to settle, then capture all related bounds
@@ -488,7 +493,7 @@ const server=http.createServer(async(req,res)=>{
         return {readable,fits,iconCount:icons.length,iconsReady:icons.every(img=>img.complete&&img.naturalWidth>0),rowsAligned:rowTops[0].every((top,i)=>rowTops.every(row=>Math.abs(row[i]-top)<1.5))};
       });
       assert(featureLayout.fits&&featureLayout.readable,'Capability cards are readable and fit without overflow: '+JSON.stringify(featureLayout));
-      assert(featureLayout.iconCount===13&&featureLayout.iconsReady,'Capability cards use the bundled icons');
+      assert(featureLayout.iconCount===15&&featureLayout.iconsReady,'Capability cards use the bundled icons');
       if(viewport.width>850) assert(featureLayout.rowsAligned,'Capability card rows align: '+JSON.stringify(featureLayout));
       assert.equal(await entry.locator('.platform-command').count(),0,'The redundant staging example is absent from the homepage');
       assert.equal(await entry.locator('.home-start').count(),0,'The redundant installation section is absent from the homepage');
