@@ -81,12 +81,14 @@ const server=http.createServer(async(req,res)=>{
     await card('ValidFont').click();
     await save();
     await field('#review-step').click();
+    await field('#review-help li').first().waitFor({state:'visible'});
     assert.match(await field('#review-help').textContent(),/1\.0\.0.*separate catalog/);
     assert(await field('#review-output').isHidden());
     await field('#start-step').click();
     await field('#base-moduleSource').selectOption('local');
     await field('#base-modulePath').fill('Files\\OSDStage\\OSDStage.psd1');
     await field('#foundation-continue').click();
+    await field('#foundation-repository-detail').waitFor({state:'visible'});
     assert.doesNotMatch(await field('#foundation-repository-detail').textContent(),/1\.0\.0/);
     await field('#review-step').click();
     await field('#review-output').waitFor({state:'visible'});
