@@ -757,9 +757,9 @@ const server=http.createServer(async(req,res)=>{
         if(path==='report.html'){
           const report=await compare.evaluate(()=>{
             const minFont=selector=>Math.min(...[...document.querySelectorAll(selector)].map(e=>parseFloat(getComputedStyle(e).fontSize)));
-            return {rows:document.querySelectorAll('.report-preview-row').length,detail:minFont('.report-preview-row small'),metric:minFont('.report-preview-metrics span'),badge:minFont('.report-pill'),copy:minFont('.report-content article p:not(.eyebrow),.report-status-grid article p'),code:minFont('.report-access-item pre code'),cards:document.querySelectorAll('.report-content article').length,states:document.querySelectorAll('.report-status-grid article').length,access:document.querySelectorAll('.report-access-item').length,formats:document.querySelectorAll('.report-formats article').length,icons:[...document.querySelectorAll('.report-card-category img')].every(e=>e.complete&&e.naturalWidth>0)};
+            return {rows:document.querySelectorAll('.report-preview-row').length,detail:minFont('.report-preview-row small'),metric:minFont('.report-preview-metrics span'),badge:minFont('.report-pill'),copy:minFont('.report-content article p:not(.eyebrow),.report-status-grid article p'),code:minFont('.report-access-item pre code'),cards:document.querySelectorAll('.report-content article').length,states:document.querySelectorAll('.report-status-grid article').length,access:document.querySelectorAll('.report-access-item').length,examples:document.querySelectorAll('.report-access-item .text-link').length,icons:[...document.querySelectorAll('.report-card-category img')].every(e=>e.complete&&e.naturalWidth>0)};
           });
-          assert(report.rows===4&&report.cards===3&&report.states===3&&report.access===2&&report.formats===2&&report.icons,JSON.stringify(report));
+          assert(report.rows===4&&report.cards===3&&report.states===3&&report.access===2&&report.examples===2&&report.icons,JSON.stringify(report));
           assert(report.detail>=13.9&&report.metric>=13.9&&report.badge>=12.9&&report.copy>=15.9&&report.code>=14.9,JSON.stringify(report));
         }
         for(const section of ['main','nav','footer','utility']){
@@ -782,6 +782,13 @@ const server=http.createServer(async(req,res)=>{
     const reportPage=await browser.newPage({viewport:{width:1366,height:900}});
     await reportPage.goto(baseAddress+'report.html');
     assert.equal(await reportPage.locator('.report-access-item pre[tabindex="0"]').count(),2);
+    assert.equal(await reportPage.locator('#open-report > .report-access-copy code').filter({hasText:'ReportId'}).count(),1);
+    const formatLinks=await reportPage.locator('.report-access-item .report-access-copy .text-link').evaluateAll(nodes=>
+      nodes.map(a=>[a.closest('.report-access-copy').querySelector('h3').id,a.getAttribute('href'),a.hasAttribute('download')]));
+    assert.deepEqual(formatLinks,[
+      ['report-html-title','examples/DeliveryReport.html',false],
+      ['report-json-title','examples/DeliveryReport.json',true]
+    ]);
     const reportLinks=await reportPage.locator('.report-page main p a').evaluateAll(nodes=>nodes.map(a=>getComputedStyle(a).textDecorationLine));
     assert(reportLinks.length && reportLinks.every(line=>line.includes('underline')));
     for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
@@ -798,7 +805,7 @@ const server=http.createServer(async(req,res)=>{
           }
           return [255,255,255];
         };
-        const selectors=['.report-showcase-copy h1 span','.report-showcase-copy>p','.report-preview-heading>span','.report-preview-body .preview-label','.report-preview h2','.report-preview-note','.report-preview-metrics strong','.report-preview-metrics span','.report-preview-row>span','.report-preview-row small','.report-preview-link','.report-status-section>h2','.report-status-section>p','.report-status-grid h3','.report-status-grid p','.report-pill','.report-content h3','.report-content article p','.report-access-copy h3','.report-access-copy p','.report-access-item .code-heading span','.report-access-item .copy-code','.report-access-item pre code','.report-access-item pre code [class^="ps-"]','.report-context>p','.report-formats .text-link'];
+        const selectors=['.report-showcase-copy h1 span','.report-showcase-copy>p','.report-preview-heading>span','.report-preview-body .preview-label','.report-preview h2','.report-preview-note','.report-preview-metrics strong','.report-preview-metrics span','.report-preview-row>span','.report-preview-row small','.report-preview-link','.report-status-section>h2','.report-status-section>p','.report-status-grid h3','.report-status-grid p','.report-pill','.report-content h3','.report-content article p','.report-access-copy h3','.report-access-copy p','.report-access-item .code-heading span','.report-access-item .copy-code','.report-access-item pre code','.report-access-item pre code [class^="ps-"]','.report-context>p','.report-access-item .text-link'];
         const nodes=[...new Set(selectors.flatMap(q=>[...document.querySelectorAll(q)]))];
         return {count:nodes.length,failures:nodes.map(el=>{const fg=rgb(getComputedStyle(el).color),bg=background(el),a=luminance(fg),b=luminance(bg);return {text:el.textContent.trim().slice(0,85),fg,bg,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>!(x.ratio>=4.5)),codeTokens:document.querySelectorAll('.report-access-item pre code [class^="ps-"]').length};
       });
