@@ -43,7 +43,7 @@
     <div class="section-intro"><p class="eyebrow">How it works</p><h2 id="workflow-title">From Windows installation to OOBE.</h2></div>
     <ol class="workflow-steps">
       <li><span class="workflow-number" aria-hidden="true">01</span><p class="workflow-phase">Windows deployment · WinPE</p><h3>Deploy Windows</h3><p>Apply Windows using OSDCloud or another compatible deployment method.</p></li>
-      <li class="workflow-stage"><span class="workflow-number" aria-hidden="true">02</span><p class="workflow-phase">OSDStage · WinPE</p><h3>Stage components</h3><p>Use the temporary OSDStage PowerShell module in WinPE to prepare the scripts and check the queue before restarting.</p></li>
+      <li class="workflow-stage"><span class="workflow-number" aria-hidden="true">02</span><p class="workflow-phase">OSDStage · WinPE</p><h3>Stage components</h3><p>Before the first restart, OSDStage prepares the scripts for your selected apps, updates and settings.</p></li>
       <li class="workflow-execute"><span class="workflow-number" aria-hidden="true">03</span><p class="workflow-phase">Windows 11 · SetupComplete</p><h3>Execute staged commands</h3><p>After restart, SetupComplete runs the staged commands and writes the delivery report. The OSDStage module is not installed in Windows.</p></li>
       <li><span class="workflow-number" aria-hidden="true">04</span><p class="workflow-phase">Windows 11 · OOBE</p><h3>Continue setup</h3><p>Continue with Windows setup or Windows Autopilot. The delivery report is available for review.</p></li>
     </ol>

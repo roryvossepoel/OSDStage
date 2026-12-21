@@ -187,7 +187,7 @@ class PagesTests(unittest.TestCase):
         html=(OUT/'index.html').read_text()
         workflow=html.split('<section class="home-section workflow-panel"',1)[1].split('</section>',1)[0]
         self.assertIn('OSDStage · WinPE',workflow)
-        self.assertIn('temporary OSDStage PowerShell module in WinPE',workflow)
+        self.assertIn('Before the first restart, OSDStage prepares the scripts for your selected apps, updates and settings.',workflow)
         self.assertIn('Windows 11 · SetupComplete',workflow)
         self.assertIn('SetupComplete runs the staged commands',workflow)
         self.assertIn('The OSDStage module is not installed in Windows.',workflow)
