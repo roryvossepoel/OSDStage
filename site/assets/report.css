@@ -158,6 +158,7 @@ html[data-theme="dark"] .report-page{
 .report-page .report-card-category .eyebrow{margin:0;letter-spacing:.08em}
 .report-page .report-features article h3,.report-page .report-status-grid h3{font-size:clamp(1.3rem,1.65vw,1.5rem);line-height:1.3;letter-spacing:-.02em;color:var(--report-text);margin:0 0 12px}
 .report-page .report-features p:not(.eyebrow),.report-page .report-status-grid p,.report-page .report-access-copy p{font-size:1.0625rem;line-height:1.7;margin:0;color:var(--report-muted)}
+.report-page main p a{text-decoration:underline;text-underline-offset:.18em}
 .report-page .report-formats article .text-link{margin-top:auto;padding-top:22px;display:inline-flex;align-self:flex-start}
 .report-page .report-formats{padding-top:60px}
 
@@ -186,6 +187,7 @@ html[data-theme="dark"] .report-page{
 .report-page .report-access-item .copy-code{--copy-surface:var(--report-panel);--copy-edge:var(--report-border);color:var(--report-text)}
 .report-page .report-access-item pre,.report-page .report-access-item pre code{font-size:1rem;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--report-code-text)}
 .report-page .report-access-item pre{padding:20px;max-width:100%}
+.report-page .report-access-item pre:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .report-page .code-block .ps-cmdlet{color:var(--report-code-command)}
 .report-page .code-block .ps-param{color:var(--report-code-param)}
 .report-page .code-block .ps-string{color:var(--report-code-string)}

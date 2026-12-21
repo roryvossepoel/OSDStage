@@ -129,9 +129,18 @@ const WorkspaceRepository = (() => {
     for(const r of rows){const key=r.id.toLowerCase();if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
     return Array.from(groups.values(),g=>{
       const r=g.find(x=>x.architecture==='x64')||g.find(x=>x.architecture==='any');
-      if(!r)return {id:g[0].id,name:g[0].name,aliases:g[0].aliases,architecture:'',version:'',type:'Package',status:'incompatible',error:'No x64 or any variant',blocked:true,verified:false};
-      const ready=r.metadata==='passed'&&!hasError(r);
-      return {id:r.id,name:r.name,aliases:r.aliases,architecture:r.architecture,version:r.version,type:r.type,status:ready?'ready':'error',error:r.findings.map(f=>f.message).join(' '),blocked:!ready,verified:ready};
+      // OSDStage reads all manifests for an ID before choosing the target architecture.
+      const failed=g.filter(x=>hasError(x)||x.metadata==='failed');
+      const unchecked=g.filter(x=>x.metadata!=='passed'&&x.metadata!=='failed'&&!hasError(x));
+      const problems=[
+        ...failed.map(x=>x.architecture.toUpperCase()+' manifest failed validation'),
+        ...unchecked.map(x=>x.architecture.toUpperCase()+' manifest could not be verified in the browser')
+      ];
+      const status=failed.length?'error':unchecked.length?'unchecked':r?'ready':'incompatible';
+      if(!r&&!problems.length)problems.push('No x64 or any variant');
+      const image=g.find(x=>['Wallpaper','LockScreen'].includes(x.type));
+      return {id:g[0].id,name:(r||g[0]).name,aliases:g[0].aliases,architecture:r?.architecture||'',version:r?.version||'',type:r?.type||g[0].type,
+        hasImage:!!image,status,error:problems.join('. '),blocked:status!=='ready',verified:status==='ready'};
     });
   }
   // Only validator-controlled codes and enum values may cross the export boundary.

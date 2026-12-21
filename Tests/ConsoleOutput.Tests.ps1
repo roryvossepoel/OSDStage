@@ -93,9 +93,11 @@ Describe 'Compact default console output' {
                 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $cache 'CacheInfo.json') -Encoding UTF8
 
                 foreach ($action in 'Ignore','SilentlyContinue') {
-                    $quiet = @(Add-OSDStage7Zip @options -WarningAction $action 3>&1)
+                    $quiet = @(Add-OSDStage7Zip @options -WarningAction $action -WarningVariable captured 3>&1)
                     $quiet.Count | Should -Be 1
                     $quiet[0].CacheAvailable | Should -BeTrue
+                    $captured.Count | Should -Be 1
+                    [string]$captured[0] | Should -Match 'Keep the USB flash drive connected'
                     $script:OSDStageCacheMediaWarningShown | Should -BeFalse
                 }
                 $first = @(Add-OSDStage7Zip @options -WarningAction Continue 3>&1)

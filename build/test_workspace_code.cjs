@@ -384,3 +384,34 @@ test('a typed image cannot be imported as a generic application',()=>{
   for(const build of ['Deployment.build','WorkspaceCode.build'])assert.equal(withImages(build,{apps},[]).code,'');
  }
 });
+test('Gallery 1.0.0 cannot look up fonts, certificates or drivers in a catalog containing image manifests',()=>{
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  for(const [key,type] of [['fonts','Font'],['certificates','Certificate'],['drivers','Driver']]){
+   const parts={[key]:{repositoryIds:'MyPackage'}};
+   const row={id:'MyPackage',type,status:'ready',architecture:'any',verified:true};
+   for(const moduleVersion of ['1.0.0','current']){
+    const gallery={...brandBase,moduleSource:'gallery',moduleVersion};
+    assert(withImages(build,parts,[row],gallery).code);
+    for(const image of brandRows){
+     const rows=[row,image];
+     const result=withImages(build,parts,rows,gallery);
+     assert.equal(result.code,'');
+     assert.match(result.issues.join(' '),/1\.0\.0.*separate catalog.*Local module/);
+     assert(withImages(build,parts,rows,brandBase).code);
+     assert(withImages(build,{startmenu:{startMode:'pins',startPins:[{kind:'desktopAppId',value:'MSEdge'}]}},rows,gallery).code);
+    }
+   }
+  }
+ }
+});
+test('a blocked package cannot be exported by ID or alias, including from a restored selection',()=>{
+ const rows=[{id:'Broken',aliases:['OldName'],type:'Font',status:'error',blocked:true,error:'ARM64 manifest failed validation'},{id:'Valid',type:'Font',status:'ready'}];
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  for(const id of ['Broken','oldname']){
+   const result=withImages(build,{fonts:{repositoryIds:id}},rows);
+   assert.equal(result.code,'');
+   assert.match(result.issues.join(' '),/ARM64/);
+  }
+  assert(withImages(build,{fonts:{repositoryIds:'Valid'}},rows).code);
+ }
+});

@@ -30,6 +30,15 @@ const server=http.createServer(async(req,res)=>{
       if(url.origin!==origin)return route.abort();
       if(url.pathname.endsWith('.zip')){archiveRequests.push(url.href);return route.abort();}
       const Id=url.pathname.split('/')[1];
+      if(['/mixed.json','/Broken/x64','/Broken/arm64','/ValidFont/any'].includes(url.pathname)){
+        const architecture=url.pathname.split('/')[2];
+        const fixture=url.pathname==='/mixed.json'?{SchemaVersion:2,Packages:[
+          catalog.Packages[0],
+          {Id:'Broken',Architectures:['x64','arm64'].map(Architecture=>({Architecture,Manifest:'Broken/'+Architecture}))},
+          {Id:'ValidFont',Architectures:[{Architecture:'any',Manifest:'ValidFont/any'}]}
+        ]}:{SchemaVersion:2,Id:architecture==='arm64'?'Mismatch':Id,Architecture:architecture,Version:'1.0',PackageType:'Font',SuccessCodes:[0],Payload:{FileName:'Package.zip',Sha256:hash}};
+        return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify(fixture)});
+      }
       const body=url.pathname==='/catalog.json'?catalog:{SchemaVersion:2,Id,Architecture:'any',Version:'1.0',PackageType:images[Id],SuccessCodes:[0],Payload:{FileName:'Package.zip',Sha256:hash}};
       await route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify(body)});
     });
@@ -49,7 +58,41 @@ const server=http.createServer(async(req,res)=>{
       await field('#repository-continue').click();
       await field('[data-workspace-category="settings"]').click();
     };
+    await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/#/browse');
+    const packageIds={StartMenu:'DesktopSettings',Taskbar:'DesktopSettings',Files:'FileSystem',Folders:'FileSystem',ExtendPath:'EnvironmentVariables',DotNetStandaloneRuntime:'DotNetRuntime',DotNetDesktopRuntime:'DotNetRuntime'};
+    for(const [id,expected] of Object.entries(packageIds)){
+      const meta=field('[data-component-key="Built-in:'+id+'"] .workspace-component-meta');
+      assert.equal(await meta.getByText('Package ID',{exact:true}).evaluate(el=>el.nextElementSibling.textContent),expected,id);
+    }
     await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/#/start');
+    await field('#foundation-continue').click();
+    await field('#foundation-connect').click();
+    await field('#workspace-url').fill(origin+'/mixed.json');
+    await field('#workspace-load').click();
+    await field('#workspace-use').click();
+    assert.match(await field('#workspace-integrity-copy').textContent(),/1\.0\.0.*separate catalog/);
+    await field('#workspace-use').click();
+    assert.match(await field('#foundation-repository-detail').textContent(),/1\.0\.0/);
+    await field('#repository-continue').click();
+    await field('[data-workspace-category="fonts"]').click();
+    assert(await card('Broken').isDisabled());
+    assert.match(await field('[data-component-key="Repository:Broken"] p').first().textContent(),/ARM64/);
+    assert(await card('ValidFont').isEnabled());
+    await card('ValidFont').click();
+    await save();
+    await field('#review-step').click();
+    assert.match(await field('#review-help').textContent(),/1\.0\.0.*separate catalog/);
+    assert(await field('#review-output').isHidden());
+    await field('#start-step').click();
+    await field('#base-moduleSource').selectOption('local');
+    await field('#base-modulePath').fill('Files\\OSDStage\\OSDStage.psd1');
+    await field('#foundation-continue').click();
+    assert.doesNotMatch(await field('#foundation-repository-detail').textContent(),/1\.0\.0/);
+    await field('#review-step').click();
+    await field('#review-output').waitFor({state:'visible'});
+    assert.match(await field('#review-code').textContent(),/Add-OSDStageFont[\s\S]*ValidFont/);
+    await page.reload();
+    await field('#start-step').click();
     await field('#base-moduleSource').selectOption('local');
     await field('#base-modulePath').fill('Files\\OSDStage\\OSDStage.psd1');
     await field('#foundation-continue').click();

@@ -6,7 +6,7 @@ Describe 'Website PowerShell examples' {
         $blocks = 0
         foreach ($file in Get-ChildItem (Join-Path $root 'site') -Filter '*.html' -Recurse) {
             $html = Get-Content $file.FullName -Raw -Encoding UTF8
-            foreach ($match in [regex]::Matches($html,'(?s)<pre><code>(.*?)</code></pre>')) {
+            foreach ($match in [regex]::Matches($html,'(?s)<pre(?:\s[^>]*)?><code>(.*?)</code></pre>')) {
                 $blocks++
                 $code = [System.Net.WebUtility]::HtmlDecode($match.Groups[1].Value)
                 $tokens = $null; $errors = $null

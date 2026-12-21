@@ -135,6 +135,10 @@ const Workspace = (() => {
   function catalogSummary(stats){
     return stats.count+' packages · '+stats.valid+' of '+stats.variants+' manifests validated';
   }
+  function catalogNotice(){
+    const warning=D.imageCatalogWarning(BuilderScopes.baseState(project.base||{}),rows);
+    return warning?' '+warning:'';
+  }
   function applyCandidate(){
     if(!candidate?.ready||source)return;
     const snapshot=candidate;
@@ -146,7 +150,7 @@ const Workspace = (() => {
     drawChecks();
     const stats=summary(rows);
     status('Catalog connected · '+catalogSummary(stats)+(stats.errors||stats.unverified?' · Some variants are unavailable':'')+'.');
-    $('workspace-integrity-copy').textContent=(stats.valid===stats.variants?'Catalog metadata has been validated.':'Only the successfully validated catalog variants are available.')+' Package integrity is checked separately by OSDStage during staging.';
+    $('workspace-integrity-copy').textContent=(stats.valid===stats.variants?'Catalog metadata has been validated.':'Only packages with all manifests verified are available.')+' Package integrity is checked separately by OSDStage during staging.'+catalogNotice();
     $('workspace-use').textContent='Done';
     $('workspace-use').disabled=false;
     $('workspace-cancel').hidden=true;
@@ -156,11 +160,11 @@ const Workspace = (() => {
   }
   function showCandidate(value,data){
     const stats=summary(data);
-    candidate={url:value,rows:data,report:R.validationReport(data),ready:data.length===0||stats.valid>0,applied:false};
+    candidate={url:value,rows:data,report:R.validationReport(data),ready:data.length===0||R.builderRows(data).some(r=>r.status==='ready'||r.status==='incompatible'),applied:false};
     setReport('workspace-',candidate.report);
     scanState={catalog:{state:'ok',detail:'Schema 2 catalog loaded · '+stats.count+' package IDs'},manifests:stateFor(data),connection:'pending'};
     drawChecks();showFindings(data);
-    if(!candidate.ready){status('No valid package metadata was found. The catalog was not connected.');return;}
+    if(!candidate.ready){status('No package has a complete set of verified manifests. The catalog was not connected.');return;}
     if(stats.valid===stats.variants){applyCandidate();return;}
     status(stats.valid+' of '+stats.variants+' manifests validated. Review the findings before connecting.');
     $('workspace-use').textContent='Connect valid packages';
@@ -240,10 +244,10 @@ const Workspace = (() => {
       if(route?.[1].splitInto)return route[1].splitInto.map(key=>{
         const d=BuilderComponents.definitions[key];
         const cmd={path:'Add-OSDStageEnvironmentVariable -AppendPath',files:'Add-OSDStageFile',folders:'Add-OSDStageDirectory',startmenu:'Add-OSDStageStartPins',taskbar:'Add-OSDStageTaskbarPins'}[key]||m.AddCommand||'';
-        return {id:d.builderId||d.catalogId,name:d.title,source:'Built-in',type:'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon:'../metadata/icons/'+d.icon+'.svg',command:cmd,docs:BuilderComponents.documentationUrl(key),description:d.description,route:key,app:false};
+        return {id:d.builderId||d.catalogId,packageId:m.Id,name:d.title,source:'Built-in',type:'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon:'../metadata/icons/'+d.icon+'.svg',command:cmd,docs:BuilderComponents.documentationUrl(key),description:d.description,route:key,app:false};
       });
       const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||(route?'../metadata/icons/'+route[1].icon+'.svg':'');
-      return [{id:m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.RuntimeType?m.AddCommand+' -RuntimeType '+m.RuntimeType:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app,acquisition:m.Acquisition,cachePath:m.CachePath,syncPhase:m.SyncPhase,syncCommand:m.SyncCommand}];
+      return [{id:m.Id,packageId:m.CatalogId||m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.RuntimeType?m.AddCommand+' -RuntimeType '+m.RuntimeType:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):docRoot+(docFiles[m.Id]||'built-in-apps.md'),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app,acquisition:m.Acquisition,cachePath:m.CachePath,syncPhase:m.SyncPhase,syncCommand:m.SyncCommand}];
     });
     // These are shortcuts to the existing registry package, not separate Catalog packages.
     if(page!=='browse'){
@@ -272,7 +276,7 @@ const Workspace = (() => {
       const pick=resolved.get(g[0].id.toLowerCase()), variant=g.find(x=>x.architecture===pick.architecture)||g.find(x=>x.metadata==='passed')||g[0],type=variant.type;
       const ready=pick.status==='ready'&&!pick.blocked;
       const cmd={Certificate:'Add-OSDStageCertificate -Id',Font:'Add-OSDStageFont -Id',Driver:'Add-OSDStageDriver -Id',Wallpaper:'Add-OSDStageWallpaper -PackageId',LockScreen:'Add-OSDStageLockScreen -PackageId'}[type]||'Add-OSDStage -Name';
-      return {id:variant.id,name:variant.name,source:'Repository',type,arch:[...new Set(g.map(r=>r.architecture))],vendor:variant.vendor||'Your repository',icon:repoTypes[type]?'../metadata/icons/'+BuilderComponents.definitions[repoTypes[type]].icon+'.svg':'',version:variant.version,description:[type,variant.version].filter(Boolean).join(' · '),command:ready?cmd+" '"+variant.id+"'":'',docs:repoTypes[type]?BuilderComponents.documentationUrl(repoTypes[type]):docRoot+'repository.md',app:type==='App',route:repoTypes[type],ready,variant,variants:g};
+      return {id:variant.id,name:variant.name,source:'Repository',type,arch:[...new Set(g.map(r=>r.architecture))],vendor:variant.vendor||'Your repository',icon:repoTypes[type]?'../metadata/icons/'+BuilderComponents.definitions[repoTypes[type]].icon+'.svg':'',version:variant.version,description:pick.error||[type,variant.version].filter(Boolean).join(' · '),command:ready?cmd+" '"+variant.id+"'":'',docs:repoTypes[type]?BuilderComponents.documentationUrl(repoTypes[type]):docRoot+'repository.md',app:type==='App',route:repoTypes[type],ready,variant,variants:g};
     });
   }
   function selected(item,selection){
@@ -326,14 +330,14 @@ const Workspace = (() => {
     architectureFilter.value=catalogArchitecture;
     const stats=summary(rows),validation=$('catalog-validation-summary');
     validation.hidden=!browsing||!source;
-    $('catalog-validation-text').textContent=source?stats.count+' package IDs · '+stats.valid+' / '+stats.variants+' manifests validated · '+stats.errors+' failed · '+stats.unverified+' unverified. Archive integrity is not checked in the browser.':'';
+    $('catalog-validation-text').textContent=source?stats.count+' package IDs · '+stats.valid+' / '+stats.variants+' manifests validated · '+stats.errors+' failed · '+stats.unverified+' unverified. Archive integrity is not checked in the browser.'+catalogNotice():'';
     $('workspace-arch-note').hidden=browsing;
     $('browse-repo-guide').hidden=!!source||!browsing;
     const filtered=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()].filter(item=>{
       const inSource=catalogSource==='all'||catalogSource==='builtin'&&item.source==='Built-in'||catalogSource==='repository'&&item.source==='Repository';
       // A component's editor title is a searchable alias for its public catalog name.
       const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
-      return inSource&&(!browsing||!catalogArchitecture||item.arch.includes(catalogArchitecture))&&(!q||[item.id,item.name,editorTitle,item.vendor,item.type,item.command,item.description,item.keywords,...item.arch].join(' ').toLowerCase().includes(q));
+      return inSource&&(!browsing||!catalogArchitecture||item.arch.includes(catalogArchitecture))&&(!q||[item.id,item.packageId,item.name,editorTitle,item.vendor,item.type,item.command,item.description,item.keywords,...item.arch].join(' ').toLowerCase().includes(q));
     });
     const inCategory=(item,key)=>key==='all'||item.type===categoryTypes[key]||(key==='settings'&&['Wallpaper','LockScreen'].includes(item.type));
     for(const button of document.querySelectorAll('[data-workspace-category]')){
@@ -371,7 +375,7 @@ const Workspace = (() => {
     $('foundation-repository-state').classList.toggle('is-connected',connected);
     $('foundation-catalog-icon').innerHTML=catalogIcon(connected?'ok':'catalog');
     $('foundation-catalog-icon').classList.toggle('workspace-ok',connected);
-    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':''):'Add your own applications, scripts, fonts, certificates, drivers and images alongside the built-in content.';
+    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':'')+catalogNotice():'Add your own applications, scripts, fonts, certificates, drivers and images alongside the built-in content.';
     $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
     $('catalog-primary-detail').textContent=connected?'Your catalog is connected. All built-in components remain available alongside your catalog packages.':'Access built-in applications, Windows updates and device configuration without connecting your own catalog.';
     $('repository-continue').textContent=connected?'Continue to Components':'Continue without a custom catalog';

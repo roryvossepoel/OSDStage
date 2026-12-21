@@ -97,3 +97,26 @@ test('native image manifests remain typed, and failed metadata never authorizes 
   assert.equal(R.builderRows(invalid)[0].verified,false);
  }
 });
+test('a bad or unreadable sibling manifest blocks just its package ID before x64 selection',async()=>{
+ const entries={...catalog,Packages:[...catalog.Packages,{Id:'Other',Architectures:[{Architecture:'any',Manifest:'other.json'}]}]};
+ for(const unreadable of [false,true]){
+  const fetcher=async u=>{
+   if(u===base)return Response.json(entries);
+   if(u.endsWith('/other.json'))return Response.json({...manifest('any'),Id:'Other'});
+   if(u.includes('/arm/')){
+    if(unreadable)throw Error('Network unavailable');
+    return Response.json({...manifest('arm64'),Id:'Wrong'});
+   }
+   return Response.json(manifest(u.includes('/neutral/')?'any':'x64'));
+  };
+  const rows=await R.scan(base,new AbortController().signal,()=>{},[],fetcher);
+  const [blocked,valid]=R.builderRows(rows);
+  assert.equal(blocked.status,unreadable?'unchecked':'error');
+  assert.equal(blocked.blocked,true);
+  assert.equal(blocked.verified,false);
+  assert.match(blocked.error,unreadable?/ARM64.*could not be verified/:/ARM64.*failed validation/);
+  assert.equal(valid.status,'ready');
+  assert.equal(valid.id,'Other');
+  assert.equal(rows.find(r=>r.architecture==='x64').metadata,'passed');
+ }
+});

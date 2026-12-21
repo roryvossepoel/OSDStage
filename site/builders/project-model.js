@@ -180,6 +180,11 @@ const Deployment = (() => {
     }
     delete parts[item.type];
   }
+  function imageCatalogWarning(base,rows) {
+    if (base.moduleSource !== 'gallery' || !['current','1.0.0'].includes(base.moduleVersion)) return '';
+    if (!rows.some(row=>row.hasImage||['Wallpaper','LockScreen'].includes(row.type))) return '';
+    return 'OSDStage 1.0.0 cannot stage fonts, certificates or drivers from a catalog containing wallpaper or lock screen packages. Use a separate catalog without these packages or choose Local module in Foundation and use 1.1.0-rc1.';
+  }
   function build(project, catalogRows, {targetArchitecture}={}) {
     const base = S.baseState(project.base || {}), apps = project.parts.apps;
     const items = executionRows(project), files = [], issues = [];
@@ -199,7 +204,15 @@ const Deployment = (() => {
       else if (apps && C.repos(apps).length && apps.catalog.trim() !== base.catalog.trim()) issues.push('Choose the same catalog URL in Apps and Deployment settings.');
     }
     const blocks = [], commandDescriptors = [], repositoryGroups = new Map(), packageTypes = new Map();
+    const unavailable = new Map();
+    if (items.some(([key])=>['fonts','certificates','drivers'].includes(key))) {
+      const warning = imageCatalogWarning(base,catalogRows);
+      if (warning) issues.push(warning);
+    }
     for (const row of catalogRows) {
+      if (row.blocked || ['error','unchecked','incompatible'].includes(row.status)) {
+        for (const id of [row.id, ...(row.aliases || [])]) unavailable.set(id.toLowerCase(), row);
+      }
       if (row.status !== 'ready' && !['Wallpaper','LockScreen'].includes(row.type)) continue;
       for (const id of [row.id, ...(row.aliases || [])]) packageTypes.set(id.toLowerCase(), row.type);
     }
@@ -215,6 +228,11 @@ const Deployment = (() => {
       const expectedType = key === 'apps' ? 'App' : B.definitions[key].repositoryType;
       const previousIssueCount = issues.length;
       for (const id of repositoryIds) {
+        const blocked = unavailable.get(id.toLowerCase());
+        if (blocked) {
+          issues.push(title(key)+' · '+id+' is unavailable. '+(blocked.error||'Check the package manifests.'));
+          continue;
+        }
         if (B.definitions[key]?.imageCommand && !B.imagePackage(key,id,catalogRows)) {
           issues.push(title(key)+' · Select a verified '+expectedType+' package from the connected catalog using its package ID.');
         }
@@ -240,6 +258,6 @@ const Deployment = (() => {
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
     return {issues, files, requiredParameters, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
-  return {types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
+  return {imageCatalogWarning, types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
     build: (project, catalogRows = [], options={}) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows, options))};
 })();

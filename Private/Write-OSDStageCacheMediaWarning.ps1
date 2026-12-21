@@ -33,8 +33,9 @@ function Write-OSDStageCacheMediaWarning {
     if ($null -eq $available -or $available.Value -isnot [bool] -or -not $available.Value) { return }
     $message = '[{0}] [WARN] Keep the USB flash drive connected until OOBE to retain USB cache use.' -f (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
     if ($WarningPreference -in @('Ignore','SilentlyContinue')) {
-        # Preserve -WarningVariable and leave the next visible warning eligible.
-        Write-Warning $message
+        # Windows PowerShell 5.1 rejects an inherited Ignore preference.
+        # Explicit suppression still populates -WarningVariable without consuming the reminder.
+        Write-Warning $message -WarningAction SilentlyContinue
         return
     }
     $style = Get-OSDStageCacheWarningStyle

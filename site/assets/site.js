@@ -202,7 +202,12 @@ document.querySelectorAll('.copy-code').forEach(button => {
 function openGuide() {
   let id; try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   const target = document.getElementById(id);
-  if (target && target.matches('details')) { target.open = true; target.scrollIntoView({block:'start'}); }
+  if (target && target.matches('details')) {
+    if (target.hidden && target.matches('.guide')) document.querySelector('.docs-search-clear')?.click();
+    target.open = true;
+    if (target.matches('.guide')) target.querySelector('summary')?.focus({preventScroll:true});
+    target.scrollIntoView({block:'start'});
+  }
 }
 window.addEventListener('hashchange', openGuide);
 openGuide();
@@ -641,7 +646,7 @@ function initDocsSearch(itemName) {
     if (event.key === 'Escape' && input.value) { event.preventDefault(); input.value = ''; filterDocs(); }
   });
   // A shortcut to a filtered-out guide must still open its destination.
-  document.querySelectorAll('.documentation-links a[href^="#"]').forEach(link => {
+  document.querySelectorAll('.documentation-links a[href^="#"], .guide-body a[href^="#"]').forEach(link => {
     link.addEventListener('click', () => {
       if (searching) { input.value = ''; filterDocs(); }
       if (link.hash === location.hash) openGuide();

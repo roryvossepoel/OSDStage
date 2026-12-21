@@ -224,6 +224,33 @@ class PagesTests(unittest.TestCase):
         for name in ['index.html','get-started.html','guides.html','faq.html','catalog/index.html']:
             self.assertIn('report.html', (OUT/name).read_text())
 
+    def test_report_example_matches_component_evidence_schema(self):
+        data=json.loads((OUT/'examples/DeliveryReport.json').read_text())
+        html=(OUT/'examples/DeliveryReport.html').read_text()
+        details={p['Id']:p['Details'] for p in data['Packages'] if 'Details' in p}
+        checks={c['Name'] for c in data['Checks'] if c['Name'].startswith('ComponentEvidence')}
+        self.assertEqual(checks,{'ComponentEvidence:'+key for key in details})
+        self.assertTrue(all(c['Passed'] is True for c in data['Checks']))
+        for key, fields in {
+            'ExampleCertificate':['Subject','Thumbprint','Store','Status','Outcome'],
+            'FileSystem':['Kind','Action','Path','Status','Outcome'],
+            'ExampleFonts':['FileName','RegistrationName','Status','Outcome'],
+        }.items():
+            item=details[key]
+            self.assertEqual(item['Evidence'],'Matched')
+            self.assertEqual(item['Fields'],fields)
+            self.assertTrue(item['Items'])
+            for row in item['Items']:
+                self.assertEqual(set(row),set(fields))
+            self.assertIn('ComponentEvidence:'+key,html)
+        cert=details['ExampleCertificate']['Items'][0]
+        self.assertEqual((cert['Store'],cert['Status'],cert['Outcome']),(r'LocalMachine\Root','Succeeded','Imported'))
+        self.assertEqual({row['Kind'] for row in details['FileSystem']['Items']},{'File','Directory'})
+        for row in details['FileSystem']['Items']:
+            self.assertEqual((row['Action'],row['Status'],row['Outcome']),('Create','Succeeded','Created'))
+        for heading in ('Files','Folders'):
+            self.assertIn(f'<h2>{heading}</h2>',html)
+
     def test_documentation_matches_current_deployment_contract(self):
         start=(OUT/'get-started.html').read_text()
         guide=(OUT/'guides.html').read_text()

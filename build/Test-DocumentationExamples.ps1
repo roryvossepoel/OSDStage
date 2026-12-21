@@ -4,13 +4,13 @@ $root = Split-Path $PSScriptRoot -Parent
 $manifest = Import-PowerShellDataFile (Join-Path $root 'OSDStage.psd1')
 $common = @('Verbose','Debug','ErrorAction','WarningAction','InformationAction','ProgressAction',
     'ErrorVariable','WarningVariable','InformationVariable','OutVariable','OutBuffer','PipelineVariable','WhatIf','Confirm')
-$paths = @('site/get-started.html','site/guides.html','site/faq.html',
+$paths = @('site/get-started.html','site/guides.html','site/faq.html','site/report.html',
     'Examples/WinPE-Online.md','docs/getting-started.md','docs/repository-availability.md')
 $count = 0
 $checkedCommands = 0
 foreach ($relative in $paths) {
     $source = Get-Content -LiteralPath (Join-Path $root $relative) -Raw -Encoding UTF8
-    $pattern = if ($relative.EndsWith('.html')) { '(?s)<pre><code>(.*?)</code></pre>' }
+    $pattern = if ($relative.EndsWith('.html')) { '(?s)<pre(?:\s[^>]*)?><code>(.*?)</code></pre>' }
         else { '(?s)```powershell\s*\r?\n(.*?)\r?\n```' }
     foreach ($match in [regex]::Matches($source, $pattern)) {
         $snippet = if ($relative.EndsWith('.html')) { [Net.WebUtility]::HtmlDecode($match.Groups[1].Value) } else { $match.Groups[1].Value }

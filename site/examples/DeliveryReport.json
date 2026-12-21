@@ -1,16 +1,15 @@
 {
-  "SampleData": true,
   "SchemaVersion": "1.1",
   "ReportId": "11111111-1111-4111-8111-111111111111",
-  "DeploymentId": "22222222-2222-4222-8222-222222222222",
   "GeneratedAtUtc": "2026-11-03T10:06:23Z",
-  "StartedAtUtc": "2026-11-03T10:00:00Z",
-  "CompletedAtUtc": "2026-11-03T10:06:23Z",
-  "DurationSeconds": 383,
+  "DeploymentId": "22222222-2222-4222-8222-222222222222",
   "Phase": "SetupComplete",
   "Status": "Attention",
   "ExecutionStatus": "Succeeded",
-  "Summary": "Illustrative example with fictional data. All selected packages succeeded; a restart and follow-up update scan are recorded.",
+  "Summary": "Execution succeeded. A restart was required at the recorded completion. A follow-up Windows Update scan is recommended.",
+  "StartedAtUtc": "2026-11-03T10:00:00Z",
+  "CompletedAtUtc": "2026-11-03T10:06:23Z",
+  "DurationSeconds": 383,
   "Module": {
     "Name": "OSDStage",
     "Version": "1.1.0-rc1",
@@ -27,6 +26,9 @@
     "Revision": 9711,
     "CollectionStatus": "Available"
   },
+  "Recovery": null,
+  "RecoveryHistory": null,
+  "RecoveryAvailable": false,
   "Counts": {
     "Expected": 7,
     "Succeeded": 7,
@@ -34,74 +36,194 @@
     "Skipped": 0,
     "UnknownOrNotRun": 0
   },
+  "FinalAction": {
+    "Action": "None",
+    "Status": "NotRequested",
+    "RequestedAtUtc": null,
+    "Reason": "No final action configured."
+  },
   "RebootRequired": true,
+  "WindowsUpdate": {
+    "Status": "Succeeded",
+    "Outcome": "RebootRequired",
+    "Phase": "LastWithinSetupComplete",
+    "ScanOnly": false,
+    "IncludeDrivers": true,
+    "SelectionPolicy": "QualityAndDriversV5",
+    "DriverClassMode": "All",
+    "FoundCount": 3,
+    "SelectedCount": 3,
+    "InstalledCount": 3,
+    "RebootRequired": true,
+    "RebootStateKnown": true,
+    "InstallationBlockedByReboot": false,
+    "RebootRequested": false,
+    "FurtherScanRequired": true,
+    "DurationSeconds": 145,
+    "ReleaseUnchanged": true,
+    "DriverClass": [],
+    "ExcludeDriverClass": [],
+    "Items": [
+      {
+        "UpdateId": "33333333-3333-4333-8333-333333333330",
+        "Revision": 1,
+        "Title": "Example security update",
+        "Type": 1,
+        "DriverClass": null,
+        "Selected": true,
+        "SelectionReason": "AllowedQualityClassification",
+        "Status": "Installed",
+        "DownloadResultCode": 2,
+        "DownloadHResult": 0,
+        "InstallResultCode": 2,
+        "InstallHResult": 0,
+        "RebootRequired": false
+      },
+      {
+        "UpdateId": "33333333-3333-4333-8333-333333333331",
+        "Revision": 1,
+        "Title": "Example Defender update",
+        "Type": 1,
+        "DriverClass": null,
+        "Selected": true,
+        "SelectionReason": "AllowedQualityClassification",
+        "Status": "Installed",
+        "DownloadResultCode": 2,
+        "DownloadHResult": 0,
+        "InstallResultCode": 2,
+        "InstallHResult": 0,
+        "RebootRequired": false
+      },
+      {
+        "UpdateId": "33333333-3333-4333-8333-333333333332",
+        "Revision": 1,
+        "Title": "Example network driver",
+        "Type": 2,
+        "DriverClass": "Networking",
+        "Selected": true,
+        "SelectionReason": "OptedInHardwareDriver",
+        "Status": "Installed",
+        "DownloadResultCode": 2,
+        "DownloadHResult": 0,
+        "InstallResultCode": 2,
+        "InstallHResult": 0,
+        "RebootRequired": true
+      }
+    ],
+    "SkippedCount": 0
+  },
   "Packages": [
     {
       "Id": "Microsoft365Apps",
       "DisplayName": "Microsoft 365 Apps",
       "Source": "BuiltIn",
+      "Type": "OfficeDeploymentTool",
       "PackageType": "App",
       "Version": "Example",
+      "Architecture": "x64",
       "Status": "Succeeded",
       "ExitCode": 0,
+      "RebootRequired": false,
       "DurationSeconds": 188,
       "AcquisitionOutcome": "CacheReused",
-      "RebootRequired": false,
+      "CacheUsed": true,
+      "PackageUpdated": false,
       "FailureType": null,
+      "WindowsUpdateStatus": null,
+      "WindowsUpdateOutcome": null,
+      "RecoveryDisposition": null,
+      "EvidenceStartedAtUtc": null,
+      "EvidenceCompletedAtUtc": null,
+      "EvidencePhase": null,
       "ErrorPresent": false
     },
     {
       "Id": "7Zip",
       "DisplayName": "7-Zip",
       "Source": "BuiltIn",
+      "Type": "7ZipExe",
       "PackageType": "App",
       "Version": "Example",
+      "Architecture": "x64",
       "Status": "Succeeded",
       "ExitCode": 0,
+      "RebootRequired": false,
       "DurationSeconds": 3,
       "AcquisitionOutcome": "CacheReused",
-      "RebootRequired": false,
+      "CacheUsed": true,
+      "PackageUpdated": false,
       "FailureType": null,
+      "WindowsUpdateStatus": null,
+      "WindowsUpdateOutcome": null,
+      "RecoveryDisposition": null,
+      "EvidenceStartedAtUtc": null,
+      "EvidenceCompletedAtUtc": null,
+      "EvidencePhase": null,
       "ErrorPresent": false
     },
     {
       "Id": "ExampleBusinessApp",
       "DisplayName": "Example business app",
       "Source": "Repository",
+      "Type": "RepositoryPackage",
       "PackageType": "App",
       "Version": "Example",
+      "Architecture": "x64",
       "Status": "Succeeded",
       "ExitCode": 0,
+      "RebootRequired": false,
       "DurationSeconds": 42,
       "AcquisitionOutcome": "NotApplicable",
-      "RebootRequired": false,
+      "CacheUsed": null,
+      "PackageUpdated": null,
       "FailureType": null,
+      "WindowsUpdateStatus": null,
+      "WindowsUpdateOutcome": null,
+      "RecoveryDisposition": null,
+      "EvidenceStartedAtUtc": null,
+      "EvidenceCompletedAtUtc": null,
+      "EvidencePhase": null,
       "ErrorPresent": false
     },
     {
       "Id": "ExampleFonts",
       "DisplayName": "Fonts",
       "Source": "Repository",
+      "Type": "RepositoryPackage",
       "PackageType": "Font",
       "Version": "1.0.0",
+      "Architecture": "any",
       "Status": "Succeeded",
       "ExitCode": 0,
+      "RebootRequired": false,
       "DurationSeconds": 2,
       "AcquisitionOutcome": "NotApplicable",
-      "RebootRequired": false,
+      "CacheUsed": null,
+      "PackageUpdated": null,
       "FailureType": null,
+      "WindowsUpdateStatus": null,
+      "WindowsUpdateOutcome": null,
+      "RecoveryDisposition": null,
+      "EvidenceStartedAtUtc": null,
+      "EvidenceCompletedAtUtc": null,
+      "EvidencePhase": null,
       "ErrorPresent": false,
       "Details": {
+        "Kind": "Font",
         "Evidence": "Matched",
-        "Note": "Illustrative font registration result.",
+        "Note": "Recorded operations from this deployment execution.",
         "Fields": [
           "FileName",
-          "Status"
+          "RegistrationName",
+          "Status",
+          "Outcome"
         ],
         "Items": [
           {
             "FileName": "ExampleSans-Regular.ttf",
-            "Status": "Installed"
+            "RegistrationName": "Example Sans (TrueType)",
+            "Status": "Installed",
+            "Outcome": "Installed"
           }
         ]
       }
@@ -110,30 +232,43 @@
       "Id": "ExampleCertificate",
       "DisplayName": "Certificates",
       "Source": "Repository",
+      "Type": "RepositoryPackage",
       "PackageType": "Certificate",
       "Version": "1.0.0",
+      "Architecture": "any",
       "Status": "Succeeded",
       "ExitCode": 0,
+      "RebootRequired": false,
       "DurationSeconds": 1,
       "AcquisitionOutcome": "NotApplicable",
-      "RebootRequired": false,
+      "CacheUsed": null,
+      "PackageUpdated": null,
       "FailureType": null,
+      "WindowsUpdateStatus": null,
+      "WindowsUpdateOutcome": null,
+      "RecoveryDisposition": null,
+      "EvidenceStartedAtUtc": null,
+      "EvidenceCompletedAtUtc": null,
+      "EvidencePhase": null,
       "ErrorPresent": false,
       "Details": {
+        "Kind": "Certificate",
         "Evidence": "Matched",
-        "Note": "Illustrative certificate import result; no real certificate is included.",
+        "Note": "Recorded operations from this deployment execution.",
         "Fields": [
           "Subject",
-          "StoreLocation",
-          "StoreName",
-          "Status"
+          "Thumbprint",
+          "Store",
+          "Status",
+          "Outcome"
         ],
         "Items": [
           {
             "Subject": "CN=Example Test CA",
-            "StoreLocation": "LocalMachine",
-            "StoreName": "Root",
-            "Status": "Imported"
+            "Thumbprint": "0000000000000000000000000000000000000000",
+            "Store": "LocalMachine\\Root",
+            "Status": "Succeeded",
+            "Outcome": "Imported"
           }
         ]
       }
@@ -142,33 +277,50 @@
       "Id": "FileSystem",
       "DisplayName": "Files and directories",
       "Source": "BuiltIn",
+      "Type": "FileSystemScript",
       "PackageType": "Script",
       "Version": "1.0.0",
+      "Architecture": "any",
       "Status": "Succeeded",
       "ExitCode": 0,
+      "RebootRequired": false,
       "DurationSeconds": 2,
       "AcquisitionOutcome": "NotApplicable",
-      "RebootRequired": false,
+      "CacheUsed": null,
+      "PackageUpdated": null,
       "FailureType": null,
+      "WindowsUpdateStatus": null,
+      "WindowsUpdateOutcome": null,
+      "RecoveryDisposition": null,
+      "EvidenceStartedAtUtc": null,
+      "EvidenceCompletedAtUtc": null,
+      "EvidencePhase": null,
       "ErrorPresent": false,
       "Details": {
+        "Kind": "FileSystem",
         "Evidence": "Matched",
-        "Note": "Illustrative file operations.",
+        "Note": "Recorded operations from this deployment execution.",
         "Fields": [
-          "Operation",
+          "Kind",
+          "Action",
           "Path",
-          "Status"
+          "Status",
+          "Outcome"
         ],
         "Items": [
           {
-            "Operation": "CreateDirectory",
+            "Kind": "Directory",
+            "Action": "Create",
             "Path": "C:\\ProgramData\\Example",
-            "Status": "Created"
+            "Status": "Succeeded",
+            "Outcome": "Created"
           },
           {
-            "Operation": "WriteFile",
+            "Kind": "File",
+            "Action": "Create",
             "Path": "C:\\ProgramData\\Example\\Deployment.txt",
-            "Status": "Written"
+            "Status": "Succeeded",
+            "Outcome": "Created"
           }
         ]
       }
@@ -177,14 +329,24 @@
       "Id": "WindowsUpdate",
       "DisplayName": "Windows Update",
       "Source": "BuiltIn",
+      "Type": "WindowsUpdateScript",
       "PackageType": "Script",
       "Version": "1.0.0",
+      "Architecture": "any",
       "Status": "Succeeded",
       "ExitCode": 3010,
+      "RebootRequired": true,
       "DurationSeconds": 145,
       "AcquisitionOutcome": "NotApplicable",
-      "RebootRequired": true,
+      "CacheUsed": null,
+      "PackageUpdated": null,
       "FailureType": null,
+      "WindowsUpdateStatus": "Succeeded",
+      "WindowsUpdateOutcome": "RebootRequired",
+      "RecoveryDisposition": null,
+      "EvidenceStartedAtUtc": null,
+      "EvidenceCompletedAtUtc": null,
+      "EvidencePhase": null,
       "ErrorPresent": false
     }
   ],
@@ -192,72 +354,57 @@
     {
       "Name": "DeploymentIdentity",
       "Passed": true,
-      "Detail": "Illustrative matching deployment identity."
+      "Detail": "Result and staged manifest identify the same deployment."
     },
     {
       "Name": "PackageResultsComplete",
       "Passed": true,
-      "Detail": "One example result for every selected package."
+      "Detail": "Exactly one result is present for every staged package."
     },
     {
-      "Name": "ComponentEvidence",
+      "Name": "ComponentEvidence:ExampleFonts",
       "Passed": true,
-      "Detail": "Illustrative component evidence; not a real validation run."
+      "Detail": "Recorded operations from this deployment execution."
+    },
+    {
+      "Name": "ComponentEvidence:ExampleCertificate",
+      "Passed": true,
+      "Detail": "Recorded operations from this deployment execution."
+    },
+    {
+      "Name": "ComponentEvidence:FileSystem",
+      "Passed": true,
+      "Detail": "Recorded operations from this deployment execution."
+    },
+    {
+      "Name": "PackageStatesKnown",
+      "Passed": true,
+      "Detail": "Every execution result has a recognized terminal state."
+    },
+    {
+      "Name": "WindowsUpdateEvidence",
+      "Passed": true,
+      "Detail": "Windows Update details match this execution, its timestamps and package outcome; missing or stale details are not imported."
+    },
+    {
+      "Name": "RestartEvidence",
+      "Passed": true,
+      "Detail": "A restart required by Windows Update is reflected in the deployment result."
+    },
+    {
+      "Name": "ModuleMetadata",
+      "Passed": true,
+      "Detail": "The staging module version was recorded in the manifest."
+    },
+    {
+      "Name": "CacheCurrency",
+      "Passed": true,
+      "Detail": "Fallback/offline cache use requires review; successful installation alone does not confirm current content."
     }
   ],
-  "ErrorPresent": false,
   "FailureType": null,
-  "Scope": "FICTIONAL EXAMPLE — this page demonstrates the report layout, not results from a real device. Execution evidence does not certify that Windows is fully patched or Autopilot enrollment succeeded. Updates may become available after restart.",
-  "Privacy": "No real device reports, credentials or customer configuration are used in this example. Actual reports contain identifying names and paths; review them before sharing.",
-  "WindowsUpdate": {
-    "Status": "Succeeded",
-    "Outcome": "RebootRequired",
-    "Phase": "LastWithinSetupComplete",
-    "ScanOnly": false,
-    "IncludeDrivers": true,
-    "FoundCount": 3,
-    "SelectedCount": 3,
-    "InstalledCount": 3,
-    "SkippedCount": 0,
-    "RebootRequired": true,
-    "RebootRequested": false,
-    "InstallationBlockedByReboot": false,
-    "FurtherScanRequired": true,
-    "DurationSeconds": 145,
-    "ReleaseUnchanged": true,
-    "DriverClass": [],
-    "Items": [
-      {
-        "Title": "Example security update",
-        "Type": 1,
-        "DriverClass": null,
-        "Selected": true,
-        "SelectionReason": "AllowedQualityClassification",
-        "Status": "Installed",
-        "InstallResultCode": 2,
-        "InstallHResult": 0
-      },
-      {
-        "Title": "Example Defender update",
-        "Type": 1,
-        "DriverClass": null,
-        "Selected": true,
-        "SelectionReason": "AllowedQualityClassification",
-        "Status": "Installed",
-        "InstallResultCode": 2,
-        "InstallHResult": 0
-      },
-      {
-        "Title": "Example network driver",
-        "Type": 2,
-        "DriverClass": "Networking",
-        "Selected": true,
-        "SelectionReason": "OptedInHardwareDriver",
-        "Status": "Installed",
-        "InstallResultCode": 2,
-        "InstallHResult": 0,
-        "RebootRequired": true
-      }
-    ]
-  }
+  "ErrorPresent": false,
+  "Scope": "Fictional example. Execution evidence only. This report does not certify that Windows is fully patched or that Autopilot enrollment succeeded. Updates may become available after restart. Windows Update content is not cached by OSDStage.",
+  "Privacy": "Registry/environment values, file content, Wi-Fi credentials, raw errors, command lines and source URLs are omitted. Device, component and certificate names and target paths remain; review before sharing. Consult local logs for diagnostics.",
+  "SampleData": true
 }

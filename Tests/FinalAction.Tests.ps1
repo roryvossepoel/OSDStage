@@ -103,7 +103,7 @@ Describe 'Final action ordering and failure isolation' {
         $id = [guid]::NewGuid().Guid
         $report.DeploymentId=$id
         $state = New-OSDStageFinalActionState -Action Shutdown -Status Waiting
-        $report | Add-Member NoteProperty FinalAction $state
+        $report.FinalAction = $state
         $result = [pscustomobject]@{
             DeploymentId=$id;StartedAtUtc=$report.StartedAtUtc;CompletedAtUtc=$report.CompletedAtUtc
             Status='Succeeded';ExpectedPackageCount=@($report.Packages).Count;SuccessfulPackageCount=@($report.Packages).Count

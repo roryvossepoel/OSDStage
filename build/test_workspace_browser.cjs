@@ -781,6 +781,9 @@ const server=http.createServer(async(req,res)=>{
     // The report page has its own accessible palette, including syntax tokens.
     const reportPage=await browser.newPage({viewport:{width:1366,height:900}});
     await reportPage.goto(baseAddress+'report.html');
+    assert.equal(await reportPage.locator('.report-access-item pre[tabindex="0"]').count(),2);
+    const reportLinks=await reportPage.locator('.report-page main p a').evaluateAll(nodes=>nodes.map(a=>getComputedStyle(a).textDecorationLine));
+    assert(reportLinks.length && reportLinks.every(line=>line.includes('underline')));
     for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
       await reportPage.emulateMedia({colorScheme:scheme});
       await reportPage.locator('[data-theme-mode="'+preference+'"]').evaluate(el=>el.click());
@@ -1043,6 +1046,13 @@ const server=http.createServer(async(req,res)=>{
         await docsPage.locator('.documentation-links a[href="#repository"]').click();
         assert.equal(await search.inputValue(),'','A direct guide link clears a conflicting search');
         assert(await list.locator('#repository[open]').isVisible());
+        for (const [term,id] of [['Intune','cache'],['CompanyFonts','repository']]) {
+          await search.fill(term);
+          await list.locator('a[href="#'+id+'"]:visible').click();
+          await list.locator('#'+id+'[open]').waitFor({state:'visible',timeout:5000});
+          assert.equal(await search.inputValue(),'');
+          assert(await list.locator('#'+id+' > summary').evaluate(el=>el===document.activeElement));
+        }
       }
       await docsPage.locator('main details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
       // A section can still be translating after the anchor/clipboard interactions.
@@ -2144,11 +2154,13 @@ const server=http.createServer(async(req,res)=>{
     await settingsEditor.getByRole('button',{name:'Move pin 2 up',exact:true}).click();
     assert.equal(await field('startPins-0-value').inputValue(),'Microsoft.Windows.Explorer');
     await field('start-mode').selectOption('json');
+    assert.match(await field('start-json-compatibility').textContent(),/1\.0\.0.*applyOnce: false.*1\.1\.0-rc1/);
     await field('startJson').fill('Files\\Start.txt');
     assert.equal(await field('commit').isDisabled(),true);
     await field('startJson').fill('Files\\Start.json');
     assert.equal(await field('commit').isEnabled(),true);
     await field('start-mode').selectOption('inline');
+    assert.equal(await field('start-json-compatibility').count(),0);
     await field('startInlineJson').fill('{"pinnedList":[],"applyOnce":false}');
     assert.equal(await field('commit').isEnabled(),true);
     await field('startApplyMode').selectOption('once');

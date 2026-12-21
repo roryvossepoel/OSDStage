@@ -10,7 +10,7 @@ function Add-OSDStageCertificate {
 
     if ($PSCmdlet.ParameterSetName -eq 'Repository') {
         Assert-OSDStageSourceEnabled -Source Repository
-        $matches=@(Get-OSDStage -Name $Id | Where-Object { [string]$_.Source -eq 'Repository' -and [string]$_.Id -ieq $Id })
+        $matches=@(Get-OSDStage -Name $Id -Offline:$SkipCacheRefresh | Where-Object { [string]$_.Source -eq 'Repository' -and [string]$_.Id -ieq $Id })
         if ($matches.Count -ne 1) { throw "Repository certificate package '$Id' was not found uniquely in the configured catalog/cache." }
         if ([string]$matches[0].PackageType -ne 'Certificate') { throw "Repository package '$Id' is not Certificate." }
         if (-not $PSCmdlet.ShouldProcess($Id,'Stage repository certificate package for SetupComplete')) { return }

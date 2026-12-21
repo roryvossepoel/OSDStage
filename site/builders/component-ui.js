@@ -273,6 +273,7 @@ function desktopForm(){
    '<div class="fields component-pin-fields">'+simpleSelect('Pin type',id+'-kind',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+
    simpleText(r.kind==='desktopAppLink'?'Shortcut path':'Application ID',id+'-value',p+'.value',r.kind==='desktopAppLink'?'%ProgramData%\\...\\App.lnk':r.kind==='packagedAppId'?'PackageFamilyName!App':'MSEdge',help)+'</div>',{reorder:true});
   if(start&&mode==='json')body+=simpleText('JSON file path','startJson','startJson','Files\\Start.json',sourcePathHelp+' The JSON must contain pinnedList. If applyOnce is omitted, the selected mode applies.');
+  if(start&&mode==='json'&&project.base?.moduleSource!=='local')body+='<p class="component-caption" id="start-json-compatibility">With OSDStage 1.0.0, omit <code>applyOnce</code> or set it to <code>true</code>. For <code>applyOnce: false</code>, choose Local module in Foundation and use OSDStage 1.1.0-rc1.</p>';
   if(start&&mode==='inline')body+=simpleTextarea('Start layout JSON','startInlineJson','startInlineJson','{\n  "pinnedList": [\n    { "desktopAppId": "MSEdge" }\n  ],\n  "applyOnce": true\n}','Paste the Windows Start layout JSON. The Builder validates supported pin types, duplicates and the Boolean applyOnce property, then converts the list and mode to native module parameters.',9);
   return '<section class="component-desktop-section">'+body+'</section>';
  }).join('');
