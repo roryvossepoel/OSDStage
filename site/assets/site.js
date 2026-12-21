@@ -199,37 +199,6 @@ document.querySelectorAll('.copy-code').forEach(button => {
     setTimeout(() => { button.textContent = 'Copy'; }, 2500);
   });
 });
-
-// Only the three WinPE steps belong in the script. Report examples run later in Windows.
-const quickstartCopy = document.querySelector('.quickstart-copy');
-if (quickstartCopy) {
-  const sources = ['install', 'stage', 'validate'].map(id =>
-    document.querySelector('#' + id + ' .code-block pre code')?.textContent
-  );
-  if (sources.every(source => source?.trim())) {
-    const script = sources.join('\n\n');
-    const status = quickstartCopy.querySelector('[role="status"]');
-    const manual = quickstartCopy.querySelector('textarea');
-    let reset;
-    quickstartCopy.hidden = false;
-    quickstartCopy.querySelector('#copy-steps').addEventListener('click', async () => {
-      clearTimeout(reset);
-      try {
-        await navigator.clipboard.writeText(script);
-        manual.hidden = true;
-        status.textContent = 'Copied';
-        reset = setTimeout(() => { status.textContent = ''; }, 2500);
-      } catch {
-        status.textContent = 'Copy the selected script manually.';
-        manual.value = script;
-        manual.hidden = false;
-        manual.focus();
-        manual.select();
-      }
-    });
-  }
-}
-
 function openGuide() {
   let id; try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   const target = document.getElementById(id);

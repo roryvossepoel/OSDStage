@@ -229,9 +229,10 @@ class PagesTests(unittest.TestCase):
         guide=(OUT/'guides.html').read_text()
         faq=(OUT/'faq.html').read_text()
         prerequisites=start.split('id="prerequisites"',1)[1].split('</section>',1)[0]
-        self.assertIn('WinPE deployment script',prerequisites)
-        self.assertRegex(prerequisites,r'after .*applied the Windows image.*before the first reboot')
-        self.assertNotIn('Pause before the first reboot',prerequisites)
+        self.assertIn('Windows 11 is deployed from WinPE',prerequisites)
+        self.assertIn('connected to the internet throughout the deployment',prerequisites)
+        self.assertEqual(prerequisites.count('<p>'),1)
+        self.assertNotIn('Copy all 3 steps',start)
         self.assertIn('<h1>Stage apps and settings in three steps</h1>',start)
         stage=start.split('id="stage">',1)[1].split('</section>',1)[0]
         snippet=stage.split('<pre><code>',1)[1].split('</code></pre>',1)[0]
@@ -254,7 +255,7 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('Step 4',start)
         self.assertNotIn('Step 5',start)
         self.assertIn('module is not installed or imported',start)
-        self.assertIn('Windows 11 x64',start)
+        self.assertEqual(snippet.count('-Architecture x64'),2)
         self.assertEqual(start.count('class="instruction"'),3)
         self.assertIn('id="results"',start)
         self.assertIn('DeliveryReport.html',start)

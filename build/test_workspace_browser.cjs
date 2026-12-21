@@ -931,30 +931,16 @@ const server=http.createServer(async(req,res)=>{
         const blocks=docsPage.locator('.code-block pre code');
         const scripts=await blocks.allTextContents();
         assert.equal(scripts.length,5);
-        const expected=scripts.slice(0,3).join('\n\n');
-        assert.doesNotMatch(expected,/DeliveryReport|Registry-Result|Latest\.json/);
-        const copySteps=docsPage.getByRole('button',{name:'Copy all 3 steps',exact:true});
-        const manual=docsPage.locator('.quickstart-copy textarea');
+        assert.equal(await docsPage.locator('.copy-code').count(),scripts.length);
+        const labels=docsPage.locator('#prerequisites li');
+        assert.deepEqual(await labels.allTextContents(),['Windows 11','Windows PE','Internet access']);
+        assert.equal(await labels.locator('svg[aria-hidden="true"]').count(),3);
         await docsPage.locator('#results details').evaluate(el=>el.open=true);
         // Each Copy button must still write just its own snippet, including the two report examples.
         for(const [index,snippet] of scripts.entries()){
           await docsPage.locator('.copy-code').nth(index).click();
           await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,snippet);
         }
-        // Verify the exact text, including PowerShell continuations, without executing the script.
-        await copySteps.click();
-        await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,expected);
-        assert.equal(await docsPage.locator('.quickstart-copy [role="status"]').textContent(),'Copied');
-        await docsPage.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true});});
-        try{
-          await copySteps.click();
-          assert(await manual.isVisible());
-          assert.equal(await manual.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),expected);
-        }finally{
-          await docsPage.evaluate(()=>{delete navigator.clipboard;});
-        }
-        await copySteps.click();
-        await manual.waitFor({state:'hidden'});
       }
       if(docPath==='faq.html'||docPath==='guides.html'){
         const topics=docsPage.locator('.docs-layout .docs-sidebar .docs-topics');
@@ -1069,6 +1055,14 @@ const server=http.createServer(async(req,res)=>{
       for(const width of [1366,390,320]){
         await docsPage.setViewportSize({width,height:900});
         await checkCopyButtons(docsPage,{'get-started.html':5,'guides.html':18,'faq.html':1}[docPath]);
+        if(docPath==='get-started.html'){
+          const icons=await docsPage.locator('#prerequisites li svg').evaluateAll(nodes=>nodes.map(el=>{
+            const {x,y,width,height}=el.getBoundingClientRect();
+            return {x,y,width,height};
+          }));
+          assert(icons.length===3&&icons.every((icon,i)=>icon.width>0&&icon.height>0&&
+            Math.abs(icon.y-icons[0].y)<1&&(!i||icon.x>icons[i-1].x)),JSON.stringify({width,icons}));
+        }
       }
       for(const [preference,scheme] of [['light','dark'],['dark','light'],['system','light'],['system','dark']]){
         await docsPage.emulateMedia({colorScheme:scheme});
@@ -1079,11 +1073,11 @@ const server=http.createServer(async(req,res)=>{
             const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);
             const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
             const bg=e=>{for(let n=e;n;n=n.parentElement){let c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]>=.99)return c}return [255,255,255]};
-            const selectors='.page-intro .eyebrow,.instruction p,.instruction .where,.guide-body p,.guide-body li,.guide-body .where,.guide summary strong,.guide summary small,.faq-list summary,.faq-list details>p,.docs-topics a,.documentation-links a,.docs-group-toggle,.docs-search-label,.quickstart-context li,.quickstart-context-aside p,.quickstart-requirements dt,.quickstart-requirements dd,.quickstart-toc a,.quickstart-resources a,.quickstart-note,.quickstart-section-label>span:first-child,.quickstart-section-label .where,.quickstart-results dt,.quickstart-results dd,.quickstart-results small,.quickstart-report p,.quickstart-next p,.code-heading span,.copy-code,.code-block pre code,.code-block pre code [class^="ps-"]';
+            const selectors='.page-intro .eyebrow,.instruction p,.instruction .where,.guide-body p,.guide-body li,.guide-body .where,.guide summary strong,.guide summary small,.faq-list summary,.faq-list details>p,.docs-topics a,.documentation-links a,.docs-group-toggle,.docs-search-label,.quickstart-context li,.quickstart-context p,.quickstart-toc a,.quickstart-resources a,.quickstart-note,.quickstart-section-label>span:first-child,.quickstart-section-label .where,.quickstart-results dt,.quickstart-results dd,.quickstart-results small,.quickstart-report p,.quickstart-next p,.code-heading span,.copy-code,.code-block pre code,.code-block pre code [class^="ps-"]';
             const nodes=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length);
             const failures=nodes.map(e=>{const a=lum(rgb(getComputedStyle(e).color)),b=lum(bg(e));return {text:e.textContent.trim().slice(0,100),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};}).filter(x=>x.ratio<4.5);
             const minFont=q=>Math.min(...[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).fontSize)));
-            const targets=[...document.querySelectorAll('main .copy-code,main #copy-steps,main .docs-topics a,main .documentation-links a,main .docs-group-toggle:not([hidden]),main summary')];
+            const targets=[...document.querySelectorAll('main .copy-code,main .docs-topics a,main .documentation-links a,main .docs-group-toggle:not([hidden]),main summary')];
             const panels=[...document.querySelectorAll('.instruction,.quickstart-context,.quickstart-next,.quickstart-report,.guide,.faq-list details,.documentation-links a,.docs-list .code-block pre')];
             return {fits:document.documentElement.scrollWidth<=innerWidth+1,clipped:panels.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),failures,count:nodes.length,copy:minFont('.instruction p,.guide-body p,.faq-list details>p'),code:minFont('.code-block pre code'),shortTargets:targets.filter(e=>e.getBoundingClientRect().height<44).map(e=>[e.className,e.textContent.trim().slice(0,40),e.getBoundingClientRect().height])};
           });
