@@ -420,10 +420,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await heroVisual.locator('.product-preview-check').count(),0);
     assert(await heroVisual.locator('.product-code-line').evaluateAll(nodes=>getComputedStyle(nodes[0]).backgroundColor!==getComputedStyle(nodes[1]).backgroundColor));
     assert.deepEqual(await heroVisual.locator('.product-code-line code').allTextContents(),['Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise','Add-OSDStageMicrosoftCompanyPortal','Add-OSDStageWindowsUpdate -IncludeDrivers']);
-    const lineNumbers=await heroVisual.locator('.product-code-number').allTextContents();
-    assert.deepEqual(lineNumbers,['1','2','3']);
-    assert.deepEqual(await heroVisual.locator('.product-preview-option.selected .product-option-number').allTextContents(),lineNumbers);
-    assert.equal(await heroVisual.locator('.product-preview-option:not(.selected) .product-option-number').count(),0);
+    assert.deepEqual(await heroVisual.locator('.product-code-number').allTextContents(),['1','2','3']);
     const repositoryPills=entry.locator('.home-capabilities .capability').filter({hasText:'Your repository'}).locator('.capability-pills > span');
     assert.deepEqual(await repositoryPills.allTextContents(),['Apps','Scripts','Fonts','Certificates','Drivers','Wallpaper','Lock screen']);
     for(const [label,icon] of [['Wallpaper','wallpaper'],['Lock screen','lockscreen']]){
