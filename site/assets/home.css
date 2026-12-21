@@ -719,11 +719,15 @@ html[data-theme="dark"] .repository-copy{
 .catalog-sample{display:inline-flex;align-items:center;gap:5px;margin-left:auto;min-height:36px;font-size:var(--type-compact);font-weight:650;white-space:nowrap}
 .product-preview-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;padding:20px 22px 74px}
 .product-preview-option{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;min-height:68px;padding:11px 12px;border:1px solid var(--edge);border-radius:11px;background:var(--paper);color:var(--ink);font-size:var(--type-compact);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
-.product-preview-option.selected{background:color-mix(in srgb,var(--paper) 91%,var(--accent));border-color:color-mix(in srgb,var(--edge) 52%,var(--accent))}
+.product-preview-option.selected{position:relative;background:color-mix(in srgb,var(--paper) 91%,var(--accent));border-color:color-mix(in srgb,var(--edge) 52%,var(--accent))}
+.product-option-number{position:absolute;top:8px;right:9px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#13755c;color:#fff;font-size:11px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+@media(max-width:1300px){
+  .product-option-number{top:-6px;right:1px;width:16px;height:16px;font-size:10px}
+}
 .product-preview-option img{width:clamp(25px,2.4vw,36px);height:clamp(25px,2.4vw,36px);object-fit:contain;display:block}
 .product-preview-code{position:relative;z-index:1;align-self:stretch;min-width:0;margin:-56px 0 0 clamp(12px,1.8vw,26px);padding:17px 16px;background:#22312f;color:#f0faf5;border:1px solid #344843;border-radius:15px;box-shadow:0 12px 30px #173f3526}
 .product-code-line{display:grid;grid-template-columns:3ch minmax(0,1fr);align-items:start;gap:10px;font-family:var(--type-mono);font-size:clamp(.73rem,1.04vw,.90rem);line-height:1.85}
-.product-code-number{color:#a1b6ae;font-variant-numeric:tabular-nums;text-align:center;border-right:1px solid #4b625b;padding-right:7px}
+.product-code-number{color:#80dfc0;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;border-right:1px solid #4b625b;padding-right:7px}
 .product-code-line code{font:inherit;min-width:0;white-space:normal;overflow-wrap:anywhere;color:inherit}
 .product-code-parameter{color:#9edccd;white-space:nowrap}
 .product-code-value{color:#d7e5b3}
