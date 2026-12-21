@@ -163,8 +163,9 @@ class PagesTests(unittest.TestCase):
         lead=hero.split('class="home-lead">',1)[1].split('</div>',1)[0]
         self.assertIn('PowerShell module',lead)
         self.assertIn('WinPE',lead)
-        self.assertRegex(lead,r'WinPE after the Windows image has been applied\b.*\bSetupComplete, before OOBE\b')
-        self.assertIn('Deployment Builder helps you create the PowerShell script',lead)
+        self.assertIn('after the Windows image is applied in WinPE.',lead)
+        self.assertIn('SetupComplete takes care of the installation and configuration before OOBE.',lead)
+        self.assertIn('The Builder helps you generate the deployment script.',lead)
         self.assertEqual(hero.count('#/browse'),1)
         visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
         heading=visual.split('class="product-preview-heading">',1)[1].split('</div>',1)[0]
