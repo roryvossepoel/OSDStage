@@ -1051,7 +1051,8 @@ const server=http.createServer(async(req,res)=>{
           await list.locator('a[href="#'+id+'"]:visible').click();
           await list.locator('#'+id+'[open]').waitFor({state:'visible',timeout:5000});
           assert.equal(await search.inputValue(),'');
-          assert(await list.locator('#'+id+' > summary').evaluate(el=>el===document.activeElement));
+          // Clearing the filter can reveal the guide before hashchange moves focus.
+          await list.locator('#'+id+'[open] > summary:focus').waitFor({state:'visible',timeout:5000});
         }
       }
       await docsPage.locator('main details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
