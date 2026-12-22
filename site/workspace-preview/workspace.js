@@ -2,6 +2,10 @@
 const Workspace = (() => {
   'use strict';
   const R=WorkspaceRepository, $=id=>document.getElementById(id);
+  const repositoryDetail=$('foundation-repository-detail');
+  const repositoryInstructions=[...repositoryDetail.childNodes];
+  const integrityCopy=$('workspace-integrity-copy');
+  const integrityInstructions=integrityCopy.textContent;
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const reserved=['Microsoft365Apps','MicrosoftTeams','Teams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','VisualCRedist','DotNetRuntime','VisualStudioCode','7Zip','ZoomWorkplace','WindowsInboxCleanup'];
   const docFiles={Microsoft365Apps:'microsoft-365-apps.md',MicrosoftTeams:'microsoft-teams.md',AdobeAcrobatUnified:'adobe-acrobat.md',GoogleChromeEnterprise:'google-chrome.md',MozillaFirefoxEnterprise:'mozilla-firefox.md',CiscoWebex:'cisco-webex.md',ZoomWorkplace:'zoom-workplace.md','7Zip':'7zip.md',VisualStudioCode:'visual-studio-code.md',VisualCRedist:'runtime-prerequisites.md',DotNetStandaloneRuntime:'runtime-prerequisites.md',DotNetDesktopRuntime:'runtime-prerequisites.md',MicrosoftCompanyPortal:'microsoft-company-portal.md',CMTraceOpen:'cmtrace-open.md'};
@@ -129,7 +133,7 @@ const Workspace = (() => {
     $('workspace-findings').hidden=true;
     $('workspace-findings').open=false;
     $('workspace-findings-list').replaceChildren();
-    $('workspace-integrity-copy').textContent='Catalog and manifest metadata are checked here. Package integrity is checked separately by OSDStage during staging.';
+    integrityCopy.textContent=integrityInstructions;
     drawChecks();
   }
   function catalogSummary(stats){
@@ -150,7 +154,8 @@ const Workspace = (() => {
     drawChecks();
     const stats=summary(rows);
     status('Catalog connected · '+catalogSummary(stats)+(stats.errors||stats.unverified?' · Some variants are unavailable':'')+'.');
-    $('workspace-integrity-copy').textContent=(stats.valid===stats.variants?'Catalog metadata has been validated.':'Only packages with all manifests verified are available.')+' Package integrity is checked separately by OSDStage during staging.'+catalogNotice();
+    const availability=stats.valid===stats.variants?'':'Only packages with all manifests verified are available. ';
+    integrityCopy.textContent=availability+integrityInstructions+catalogNotice();
     $('workspace-use').textContent='Done';
     $('workspace-use').disabled=false;
     $('workspace-cancel').hidden=true;
@@ -311,10 +316,13 @@ const Workspace = (() => {
     const chosen=selected(item,selection);
     const available=item.source==='Built-in'?base.enableBuiltIns&&(item.app||item.route)&&(!BuilderComponents.isRepository(item.route)||!!source):item.ready&&(item.app||item.route);
     const reason=item.placeholder?'Repository required':'Unavailable';
+    const hint=item.placeholder&&!browsing
+      ? 'Connect your catalog in <a href="#/repository">Content sources</a>.'
+      : esc(reason);
     const label=available?(chosen?'Edit':'Add'):reason;
-    const icon=componentIcon(item);
-    const action=browsing?'':'<button type="button" class="workspace-component-action" data-component="'+i+'" data-action="'+(available?(chosen?'edit':'add'):'unavailable')+'" aria-label="'+esc(label+' '+item.name)+'" aria-describedby="component-description-'+i+'"'+(chosen?' aria-description="Selected for deployment"':'')+(available?' aria-haspopup="dialog"':' disabled title="'+esc(reason)+'"')+'></button>';
-    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':available?' is-interactive':' is-unavailable')+'" data-component-key="'+esc(componentKey(item))+'">'+action+'<div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p id="component-description-'+i+'">'+esc(item.description)+'</p>'+(!browsing&&!available||item.placeholder?'<small class="workspace-card-unavailable">'+esc(reason)+'</small>':'')+'</div></div>'+componentHelp(item,i,browsing&&available)+'</article>';
+    const icon=componentIcon(item)+(chosen&&!browsing?'<span class="workspace-card-check workspace-ok">'+catalogIcon('ok')+'</span>':'');
+    const action=browsing?'':'<button type="button" class="workspace-component-action" data-component="'+i+'" data-action="'+(available?(chosen?'edit':'add'):'unavailable')+'" aria-label="'+esc(label+' '+item.name)+'" aria-describedby="component-description-'+i+'"'+(chosen?' aria-description="Selected for deployment"':'')+(available?' aria-haspopup="dialog"':item.placeholder?' disabled':' disabled title="'+esc(reason)+'"')+'></button>';
+    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':available?' is-interactive':' is-unavailable')+'" data-component-key="'+esc(componentKey(item))+'">'+action+'<div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p id="component-description-'+i+'">'+esc(item.description)+'</p>'+(!browsing&&!available||item.placeholder?'<small class="workspace-card-unavailable">'+hint+'</small>':'')+'</div></div>'+componentHelp(item,i,browsing&&available)+'</article>';
   }
   function drawCatalog(){
     const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
@@ -332,6 +340,7 @@ const Workspace = (() => {
     validation.hidden=!browsing||!source;
     $('catalog-validation-text').textContent=source?stats.count+' package IDs · '+stats.valid+' / '+stats.variants+' manifests validated · '+stats.errors+' failed · '+stats.unverified+' unverified. Archive integrity is not checked in the browser.'+catalogNotice():'';
     $('workspace-arch-note').hidden=browsing;
+    $('workspace-arch-catalog').hidden=!source;
     $('browse-repo-guide').hidden=!!source||!browsing;
     const filtered=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()].filter(item=>{
       const inSource=catalogSource==='all'||catalogSource==='builtin'&&item.source==='Built-in'||catalogSource==='repository'&&item.source==='Repository';
@@ -356,7 +365,10 @@ const Workspace = (() => {
     if(root.querySelector(':popover-open'))FoundationHelp.close();
     // Replacing a long list can move the selected card behind the mobile review bar.
     const previousTop=window.scrollY;
-    root.innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||'<p class="workspace-empty">'+'No components match the selected filters.'+'</p>';
+    const empty=browsing
+      ? '<p class="workspace-empty">No components match the selected filters.</p>'
+      : '<div class="workspace-empty"><p>No components found.</p><button type="button" class="project-action" id="workspace-clear-filters">Clear search and filters</button></div>';
+    root.innerHTML=displayed.map((item,i)=>card(item,i,selection,base,browsing)).join('')||empty;
     FoundationHelp.mount(root);
     if(!browsing&&window.scrollY!==previousTop)window.scrollTo({top:previousTop,behavior:'instant'});
     $('workspace-more').hidden=matches.length<=limit;
@@ -375,10 +387,10 @@ const Workspace = (() => {
     $('foundation-repository-state').classList.toggle('is-connected',connected);
     $('foundation-catalog-icon').innerHTML=catalogIcon(connected?'ok':'catalog');
     $('foundation-catalog-icon').classList.toggle('workspace-ok',connected);
-    $('foundation-repository-detail').textContent=connected?host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':'')+catalogNotice():'Add your own applications, scripts, fonts, certificates, drivers and images alongside the built-in content.';
+    if(connected)repositoryDetail.textContent=host(source)+' · '+catalogSummary(stats)+(problems?' · '+problems+' unavailable':'')+catalogNotice();
+    else if(!repositoryDetail.contains(repositoryInstructions[0]))repositoryDetail.replaceChildren(...repositoryInstructions);
     $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
-    $('catalog-primary-detail').textContent=connected?'Your catalog is connected. All built-in components remain available alongside your catalog packages.':'Access built-in applications, Windows updates and device configuration without connecting your own catalog.';
-    $('repository-continue').textContent=connected?'Continue to Components':'Continue without a custom catalog';
+    $('catalog-primary-detail').textContent=connected?'In the next step, you can combine built-in components with packages from your catalog. Select “Your catalog” in the source filter to see only your packages.':'In the next step, you can select apps such as Microsoft 365 Apps and Company Portal, configure Windows SSO consent and include Windows Update.';
     $('catalog-optional').hidden=connected;
     for(const id of ['foundation-connect','catalog-connect']){
       const button=$(id);
@@ -460,22 +472,30 @@ const Workspace = (() => {
     $('workspace-architecture-filter').onchange=e=>{catalogArchitecture=e.target.value;limit=pageSize;drawCatalog();};
     const categories=[...document.querySelectorAll('[data-workspace-category]')];
     const picker=$('browse-category');
+    function selectCategory(key){
+      picker.value=catalogCategory=key;
+      limit=pageSize;
+      categories.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.workspaceCategory===key)));
+      drawCatalog();
+    }
     for(const button of categories){
       const key=button.dataset.workspaceCategory;
       picker.add(new Option(key==='all'?'All components':button.textContent,key));
-      button.onclick=()=>{
-        picker.value=catalogCategory=key;
-        limit=pageSize;
-        categories.forEach(x=>x.setAttribute('aria-pressed',String(x===button)));
-        drawCatalog();
-      };
+      button.onclick=()=>selectCategory(key);
     }
-    picker.onchange=()=>categories[picker.selectedIndex].click();
+    picker.onchange=()=>selectCategory(picker.value);
     $('workspace-more').onclick=()=>{limit+=pageSize;drawCatalog();};
     $('workspace-items').onclick=e=>{
       if(page==='browse'){
         const open=e.target.closest('[data-open-builder]');
         if(open)continueInBuilder(displayed[Number(open.dataset.openBuilder)]);
+        return;
+      }
+      if(e.target.closest('#workspace-clear-filters')){
+        $('workspace-search').value='';
+        catalogSource='all';
+        selectCategory('all');
+        $('workspace-search').focus();
         return;
       }
       const b=e.target.closest('[data-component]');if(!b||b.disabled||page!=='home')return;

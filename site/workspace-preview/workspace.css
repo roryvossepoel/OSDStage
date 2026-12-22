@@ -64,8 +64,11 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-card.selected{background:light-dark(#e0f0e7,#234438);border-color:light-dark(#7cb49d,#548773)}
 .workspace-card.selected:hover{border-color:var(--accent)}
 .workspace-card-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
-.workspace-card-icon{height:36px;width:36px;flex:none;display:grid;place-items:center;color:var(--accent)}
+.workspace-card-icon{position:relative;height:36px;width:36px;flex:none;display:grid;place-items:center;color:var(--accent)}
 .workspace-card-icon :is(img,svg){width:32px;height:32px;object-fit:contain}
+.workspace-card-check{position:absolute;right:-4px;bottom:-4px;pointer-events:none}
+.workspace-card-check svg{display:block;width:20px;height:20px;stroke-width:2.5}
+.workspace-card-check circle{fill:var(--step-surface)}
 .workspace-card-name{min-width:0;flex:1}
 .workspace-card-name h3{margin:0;color:var(--ink);font-size:1rem;font-weight:650;letter-spacing:0;line-height:1.4;overflow-wrap:anywhere}
 .workspace-card-name p{font-size:.875rem;line-height:1.5;color:var(--soft);margin:3px 0 0;overflow-wrap:anywhere}
@@ -74,6 +77,8 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-card .workspace-component-action:disabled{cursor:not-allowed}
 .workspace-card>.field-help-toggle{position:relative;z-index:2;justify-self:end;align-self:start;margin:0}
 .workspace-card-unavailable{display:block;color:var(--soft);font-size:var(--type-label);margin-top:3px}
+.workspace-card-unavailable a{position:relative;z-index:2;display:inline-block;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.workspace-card-unavailable a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .workspace-component-meta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:9px 0 12px;font-size:var(--type-label)}
 .workspace-component-meta dt{color:var(--soft)}
 .workspace-component-meta dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
@@ -110,6 +115,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #workspace-more{margin-top:14px}
 #workspace-legacy-controls[hidden]{display:none!important}
 .workspace-empty{padding:18px 0;color:var(--soft);font-size:var(--type-compact)}
+.workspace-empty p{margin:0 0 12px}
 @media(max-width:680px){.workspace-guide{flex-wrap:wrap}.workspace-connect-form .workspace-connect-row{flex-direction:column}.workspace-connect-form input{flex:auto}.workspace-connect-form .workspace-connect-row button{align-self:flex-end}.workspace-tabs a{padding:8px;font-size:var(--type-label)}.workspace-foundation .foundation-row{padding:10px 0}}
 
 /* Guided foundation, optional repository and persistent deployment cart. */
@@ -293,6 +299,8 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
   content:"";width:4px;height:1em;flex:none;border-radius:4px;background:light-dark(#178064,#79dabb)
 }
 #workspace-catalog-count{margin:0;font-size:var(--type-compact);font-variant-numeric:tabular-nums}
+#components-intro{flex-basis:100%;margin:0 0 6px;font-size:var(--type-compact);line-height:1.55;color:var(--soft)}
+.workspace-browse-page #components-intro{display:none}
 .catalog-results{grid-area:2/2}
 .workspace-browse-page .catalog-validation-summary{margin:0 0 14px}
 
@@ -353,6 +361,10 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
   column-gap:1.25rem
 }
 .workspace-deployment-page .workspace-categories button{gap:8px;padding-inline:10px}
+/* Give both desktop headings room for the introduction above the filters. */
+@container choices (width >= 58rem) and (width >= 928px){
+  .workspace-deployment-page #workspace-catalog :is(.workspace-section-head,.catalog-sidebar h2){min-height:4rem}
+}
 @media(min-height:520px){
   .workspace-deployment-page .catalog-sidebar{position:sticky;top:1.5rem}
 }

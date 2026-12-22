@@ -576,6 +576,8 @@ const server=http.createServer(async(req,res)=>{
     for(const width of [1920,1366,1024,768,390,320])await checkCatalogToolbar(entry,width,2);
     await entry.setViewportSize({width:1366,height:900});
     const catalogSidebar=entry.locator('.catalog-sidebar');
+    assert.equal(await entry.locator('#components-intro').isVisible(),false);
+    assert.equal(await entry.locator('#workspace-arch-note').isVisible(),false);
     const listBox=await entry.locator('.catalog-results').boundingBox();
     const sidebarBox=await catalogSidebar.boundingBox();
     assert(sidebarBox.x+sidebarBox.width<listBox.x,'Categories sit beside the catalog on desktop');
@@ -596,6 +598,8 @@ const server=http.createServer(async(req,res)=>{
     await entry.locator('#browse-category').selectOption('drivers');
     assert.equal(await entry.locator('#workspace-catalog-title').textContent(),'Drivers');
     assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1);
+    assert.equal(await entry.locator('#workspace-items .workspace-card-unavailable').textContent(),'Repository required');
+    assert.equal(await entry.locator('#workspace-items .workspace-card-unavailable a').count(),0);
     assert.equal(await entry.locator('#workspace-items [data-open-builder]').count(),0,'Repository placeholders are never added');
     await entry.locator('#browse-category').selectOption('all');
     await entry.setViewportSize({width:1366,height:900});
@@ -1197,12 +1201,29 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#foundation-title').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
     assert.equal(await page.locator('#foundation-view').evaluate(el=>document.activeElement===el),false);
     await page.keyboard.press('Tab');
+    const helpModuleSource=page.getByRole('button',{name:'Help: Module source',exact:true});
+    assert(await helpModuleSource.evaluate(el=>document.activeElement===el));
+    await page.keyboard.press('Enter');
+    const moduleSourcePopup=page.locator('#help-moduleSource');
+    await page.locator('#help-moduleSource[data-positioned="true"]:popover-open').waitFor();
+    assert.match(await moduleSourcePopup.textContent(),/PowerShell Gallery downloads OSDStage during Windows deployment in WinPE/);
+    assert.match(await moduleSourcePopup.textContent(),/Local module loads OSDStage from a module folder you provide/);
+    await page.keyboard.press('Escape');
+    assert(await moduleSourcePopup.isHidden());
+    assert(await helpModuleSource.evaluate(el=>document.activeElement===el));
+    await page.keyboard.press('Tab');
     assert.equal(await page.locator('#base-moduleSource').evaluate(el=>document.activeElement===el),true);
     assert.notEqual(await page.locator('#base-moduleSource').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
     assert.equal(await page.locator('#base-version-choice option[value="current"]').textContent(),'Current');
     assert.equal(await page.locator('#base-final option[value="None"]').textContent(),'None');
-    assert.match(await page.locator('#help-version-choice').textContent(),/latest stable Gallery release/);
-    assert.match(await page.locator('#help-final').textContent(),/None \(default\) leaves the session running/);
+    const moduleVersionHelp=await page.locator('#help-version-choice').textContent();
+    assert.match(moduleVersionHelp,/Current installs the latest stable version of OSDStage from PowerShell Gallery when the script runs/);
+    assert.match(moduleVersionHelp,/Specific version installs the exact version you specify/);
+    const finalActionHelp=await page.locator('#help-final').textContent();
+    assert.match(finalActionHelp,/None \(default\) leaves the device running, even if an update requires a restart/);
+    assert.match(finalActionHelp,/Reboot restarts the device after a successful deployment/);
+    assert.match(finalActionHelp,/Shutdown turns off the device after a successful deployment/);
+    assert.match(finalActionHelp,/If deployment fails, OSDStage skips the selected action/);
     assert.equal(await page.locator('#project-aside').isVisible(),true);
     assert.equal(await page.locator('#base-moduleSource').isVisible(),true);
     assert.equal(await page.locator('#base-enableBuiltIns').count(),0);
@@ -1217,6 +1238,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#workspace-page-title').textContent(),'Create a deployment');
     assert.equal(await page.locator('#workspace-deployment-eyebrow').isVisible(),true);
     assert.equal(await page.locator('#cart-foundation').textContent(),'Default settings');
+    const emptySelection=page.locator('#selection-empty');
+    assert.equal(await emptySelection.innerText(),'Components you add in step 3 will appear here.');
+    assert.ok(await emptySelection.isVisible());
     const wizardStyle=await pageStyle(page);
     for(const key of ['main','intro','eyebrow','title']){
       for(const field of ['x','width','font','size','weight','letterSpacing','lineHeight','padding','color']){
@@ -1297,7 +1321,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await intro.isVisible(),false);
     await advanced.locator('summary').click();
     assert.equal(await intro.isVisible(),true);
-    assert.equal(await intro.textContent(),'The default settings are recommended for most deployments. Only change these values if your deployment requires it.');
+    assert.equal(await intro.textContent(),'The default settings are recommended for most deployments.');
     assert.equal(await advanced.locator('.default-tag,#advanced-status').count(),0);
     assert.equal(await page.locator('#base-cleanup option[value="OnSuccess"]').textContent(),'Clean up');
     assert.equal(await page.locator('#base-cleanup').inputValue(),'OnSuccess');
@@ -1310,21 +1334,48 @@ const server=http.createServer(async(req,res)=>{
     const cleanupHelp=page.getByRole('button',{name:'Help: Staged files after success',exact:true});
     await cleanupHelp.click();
     await opened('#help-cleanup');
-    assert((await page.locator('#help-cleanup').textContent()).includes('%SystemRoot%\\Temp\\OSDStage'));
+    const cleanupCopy=await page.locator('#help-cleanup').textContent();
+    assert(cleanupCopy.includes('%SystemRoot%\\Temp\\OSDStage'));
+    assert.match(cleanupCopy,/Clean up \(default\) removes temporary deployment files/);
+    assert.match(cleanupCopy,/Keep for inspection retains these files for troubleshooting/);
+    assert.match(cleanupCopy,/The staging folder is retained after a failed deployment or manual recovery/);
+    assert.match(cleanupCopy,/The USB cache remains unaffected/);
     assert.equal(await page.locator('#help-cleanup').getByRole('link',{name:/View cleanup policy/}).getAttribute('href'),docsBase+'docs/runtime.md#cleanup-policy');
     assert.equal(await cleanupHelp.locator('svg').evaluate(el=>getComputedStyle(el).width),'22px');
     assert.equal(await page.locator('#help-cleanup').evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);
     await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:'Help: Log file path',exact:true}).click();
+    await opened('#help-logPath');
+    const logPathHelp=page.locator('#help-logPath');
+    assert.equal(await logPathHelp.locator('code').textContent(),await page.locator('#base-logPath').inputValue());
+    assert.match(await logPathHelp.textContent(),/Leave this field empty to use the module’s configured log path/);
+    assert.equal(await logPathHelp.getByRole('link',{name:/Log locations and troubleshooting/}).getAttribute('href'),docsBase+'docs/runtime.md#logging');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:'Help: Result file path',exact:true}).click();
+    await opened('#help-resultPath');
+    const resultPathHelp=page.locator('#help-resultPath');
+    assert.deepEqual(await resultPathHelp.locator('code').allTextContents(),[
+      await page.locator('#base-resultPath').inputValue(),'DeliveryReport.html','DeliveryReport.json'
+    ]);
+    assert.match(await resultPathHelp.textContent(),/Leave this field empty to use the module’s configured result path/);
+    assert.equal(await resultPathHelp.getByRole('link',{name:/Report location/}).getAttribute('href'),'../report.html#open-report');
+    assert.equal(await resultPathHelp.getByRole('link',{name:/View example HTML report/}).getAttribute('href'),'../examples/DeliveryReport.html');
+    await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Help: Keep the device awake',exact:true}).click();
     await opened('#help-preventSleep');
     assert.equal(await awake.isChecked(),true,'Opening help must not change the checkbox');
-    assert.match(await page.locator('#help-preventSleep').textContent(),/automatic idle sleep/);
+    const sleepHelpCopy=await page.locator('#help-preventSleep').textContent();
+    assert.match(sleepHelpCopy,/Prevents Windows from automatically going to sleep while SetupComplete installs apps, runs scripts and applies settings/);
+    assert.match(sleepHelpCopy,/The screen can still turn off\. Your power plan remains unchanged/);
+    assert.match(sleepHelpCopy,/Keep the device connected to AC power during deployment/);
     assert.equal(await page.locator('#help-preventSleep').getByRole('link',{name:/View sleep prevention/}).getAttribute('href'),docsBase+'docs/runtime.md#automatic-sleep-prevention');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#help-preventSleep').isVisible(),false);
     await page.getByRole('button',{name:'Help: USB cache volume label',exact:true}).click();
     const cacheHelp=page.locator('#help-cache');
     await opened('#help-cache');
+    assert.match(await cacheHelp.textContent(),/OSDStage automatically detects the USB cache by its volume label/);
+    assert.equal(await cacheHelp.locator('code').textContent(),await page.locator('#base-cache').inputValue());
     const cacheLink=cacheHelp.getByRole('link',{name:/How caching works/});
     assert.equal(await cacheLink.getAttribute('href'),'../guides.html#cache');
     await page.keyboard.press('Tab');
@@ -1371,6 +1422,14 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await exact.count(),0);
     await page.locator('#base-moduleSource').selectOption('local');
     assert.equal(await page.locator('#base-modulePath').isVisible(),true);
+    await page.getByRole('button',{name:'Help: Module manifest',exact:true}).click();
+    await opened('#help-modulePath');
+    const manifestHelp=page.locator('#help-modulePath');
+    assert.match(await manifestHelp.textContent(),/Relative paths are resolved from the folder containing your deployment script/);
+    const manifestExample=await page.locator('#base-modulePath').getAttribute('placeholder');
+    assert.equal(manifestExample,'Files\\OSDStage\\OSDStage.psd1');
+    assert.equal(await manifestHelp.locator('code').last().textContent(),manifestExample);
+    await page.keyboard.press('Escape');
     await page.locator('#base-moduleSource').selectOption('gallery');
     await page.locator('#base-final').selectOption('Reboot');
     await page.locator('#foundation-continue').click();
@@ -1379,9 +1438,11 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#project-aside').isVisible(),true);
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
     assert.equal(await page.locator('#repository-step').textContent(),'2 Content sources');
-    assert.equal(await page.locator('#repository-continue').textContent(),'Continue without a custom catalog');
-    assert.equal(await page.locator('#catalog-intro').textContent(),'Choose built-in content or extend your deployment with your own catalog.');
+    assert.equal(await page.locator('#repository-continue').textContent(),'Continue to Components');
+    assert.equal(await page.locator('#catalog-intro').textContent(),'Built-in apps, Windows updates and settings are available by default. Connect your own catalog to include additional content from your repository.');
     assert.equal(await page.locator('#catalog-primary-title').textContent(),'Use built-in content');
+    const builtInExamples='In the next step, you can select apps such as Microsoft 365 Apps and Company Portal, configure Windows SSO consent and include Windows Update.';
+    assert.equal(await page.locator('#catalog-primary-detail').textContent(),builtInExamples);
     assert.equal(await page.locator('#catalog-optional').isVisible(),true);
     assert.equal(await page.locator('#workspace-repository').getByText('No catalog required',{exact:true}).count(),0);
     const guide=page.locator('#catalog-build-guide');
@@ -1394,6 +1455,11 @@ const server=http.createServer(async(req,res)=>{
     assert(order.introBottom<order.primaryTop&&order.ctaTop>order.primaryTop&&order.ctaBottom<order.primaryBottom&&order.primaryBottom<order.connectTop&&order.connectBottom<order.nextTop,JSON.stringify(order));
     assert.equal(await page.locator('#workspace-repository .workspace-next').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
     assert.equal(await page.locator('#foundation-catalog').textContent(),'Connect your own catalog');
+    const repositoryDetail=page.locator('#foundation-repository-detail');
+    const repositoryInstructions=await repositoryDetail.innerText();
+    assert.match(repositoryInstructions,/URL of your catalog\.json file/);
+    assert.match(repositoryInstructions,/wallpapers and lock screen images/);
+    assert.equal(await repositoryDetail.locator('code').textContent(),'catalog.json');
     const headingStyle=sel=>page.locator(sel).evaluate(el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing];});
     assert.deepEqual(await headingStyle('#workspace-repository-title'),await headingStyle('#foundation-title'));
     // Modal footer actions must use the same style as the Builder navigation.
@@ -1455,6 +1521,20 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-continue').click();
     const items=page.locator('#workspace-items'),cards=items.locator('.workspace-card');
     await cards.first().waitFor();
+    const checkEmptyReview=async()=>{
+      const help=page.locator('#review-help');
+      await help.locator('.project-empty p').waitFor();
+      assert.equal(await help.locator('.project-empty p').innerText(),'Add at least one component to generate your PowerShell script.');
+      assert.equal(await page.locator('#review-intro').isVisible(),false);
+      assert.equal(await page.locator('#review-output').isVisible(),false);
+      assert.equal(await page.locator('#review-code').textContent(),'');
+      const choose=help.getByRole('link',{name:'Choose components',exact:true});
+      assert.equal(await choose.getAttribute('href'),'#/home');
+      await choose.click();
+      await page.locator('#choose-view').waitFor();
+    };
+    await page.locator('#review-step').click();
+    await checkEmptyReview();
     assert(await exploreCatalog(page).isVisible(),'Components includes a local Catalog link');
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
@@ -1463,7 +1543,8 @@ const server=http.createServer(async(req,res)=>{
     for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script'],['wallpaper','wallpaper'],['lockscreen','lockscreen']]){
       const placeholder=items.locator('article[data-component-key="Repository type:'+type+'"]');
       assert.equal(await placeholder.locator('[data-component]').isDisabled(),true);
-      assert.equal(await placeholder.locator('.workspace-card-unavailable').textContent(),'Repository required');
+      assert.equal(await placeholder.locator('.workspace-card-unavailable').textContent(),'Connect your catalog in Content sources.');
+      assert.equal(await placeholder.getByRole('link',{name:'Content sources',exact:true}).getAttribute('href'),'#/repository');
       assert.equal(await placeholder.locator('.workspace-card-icon img').getAttribute('src'),'../metadata/icons/'+icon+'.svg');
       assert.equal(await placeholder.locator('.field-help-toggle').isEnabled(),true);
     }
@@ -1491,6 +1572,12 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await cards.getByRole('heading',{name:'Windows Update (experimental)',exact:true}).count(),0);
     assert.equal(await items.locator('details,.workspace-selected').count(),0);
     assert.deepEqual(await headingStyle('#workspace-catalog-title'),await headingStyle('#foundation-title'));
+    const componentsIntro=page.locator('#components-intro');
+    assert.equal(await componentsIntro.innerText(),'Select a component to review its settings before adding it to your deployment.');
+    assert.ok(await componentsIntro.isVisible());
+    const architectureNote=page.locator('#workspace-arch-note');
+    const architectureText='The Builder generates scripts for Windows 11 x64. Some built-in apps also offer a 32-bit (x86) version.';
+    assert.equal(await architectureNote.innerText(),architectureText);
     const layout=()=>cards.evaluateAll(nodes=>nodes.slice(0,2).map(el=>{
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
@@ -1541,9 +1628,15 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await firstHelp.evaluate(el=>document.activeElement===el),true);
     await page.setViewportSize({width:390,height:844});
     assert(await page.locator('#browse-category').isVisible());
+    assert.ok(await componentsIntro.isVisible());
     assert(!await page.locator('.workspace-categories').isVisible());
     await page.locator('#browse-category').selectOption('drivers');
     assert.equal(await cards.count(),1);
+    await cards.getByRole('link',{name:'Content sources',exact:true}).click();
+    await page.locator('#workspace-repository').waitFor();
+    assert.equal(await page.locator('#repository-step').getAttribute('aria-current'),'step');
+    await page.locator('#repository-continue').click();
+    await page.locator('#choose-view').waitFor();
     await page.locator('#browse-category').selectOption('all');
     assert.equal(await cards.count(),39);
     const mobileTiles=await layout();
@@ -1682,6 +1775,7 @@ const server=http.createServer(async(req,res)=>{
     await page.evaluate(value=>{project.parts.inbox=value;},savedInbox.state);
     const cart=page.locator('#selection-list'),removeDialog=page.locator('#selection-remove-confirm');
     const inboxRow=cart.locator('li').filter({has:page.getByText('Windows Inbox App Cleanup',{exact:true})});
+    assert.equal(await emptySelection.isVisible(),false);
     assert.equal(await inboxRow.locator('.selection-label strong').textContent(),'Windows Inbox App Cleanup');
     assert.equal(await inboxRow.locator('.selection-component-icon img').getAttribute('src'),await inboxCard.locator('.workspace-card-icon img').getAttribute('src'));
     assert.equal(await inboxRow.locator('button').count(),2);
@@ -1724,6 +1818,7 @@ const server=http.createServer(async(req,res)=>{
     await removeDialog.waitFor({state:'hidden'});
     assert.equal(await inboxCard.locator('[data-action="add"]').count(),1);
     assert.equal(await inboxRow.count(),0);
+    assert.ok(await emptySelection.isVisible());
     // Optional Features reuses the Inbox Cleanup list inputs and help controls.
     await page.locator('#workspace-search').fill('Windows optional features');
     const featureCard=cards.filter({has:page.getByRole('heading',{name:'Windows optional features',exact:true})});
@@ -1943,7 +2038,13 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     assert.match(await page.locator('#review-code').textContent(),/-Password 'Example''123\$!'/);
-    assert.match(await page.locator('#review-help').textContent(),/clear-text Wi-Fi password/);
+    const wifiWarning=page.locator('#review-help .wifi-credential-warning');
+    assert.ok(await wifiWarning.isVisible());
+    assert.equal(await wifiWarning.locator('strong').innerText(),'Wi-Fi password included');
+    assert.equal(await wifiWarning.locator('p').innerText(),'This script contains your Wi-Fi password in plain text. Anyone with a copy can read it.');
+    assert.ok(await wifiWarning.locator('svg').isVisible());
+    assert.ok(await wifiWarning.evaluate(el=>el.getBoundingClientRect().bottom<=document.getElementById('copy-script').getBoundingClientRect().top));
+    assert.equal((await wifiWarning.textContent()).includes(wifiSecret),false);
     await page.locator('#choose-step').click();
     await page.locator('#choose-view').waitFor({state:'visible'});
     assert.equal(await page.locator('#review-code').textContent(),'');
@@ -2346,6 +2447,9 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     const nativeOffice=await page.locator('#review-code').textContent();
+    assert.equal(await wifiWarning.count(),0);
+    assert.ok(await page.locator('#review-intro').isVisible());
+    assert.equal(await page.locator('#review-help').getByText('Files to supply',{exact:true}).count(),0);
     assert.match(nativeOffice,/Add-OSDStageMicrosoft365Apps/);
     assert.match(nativeOffice,/-ExcludeApp @\('Access',\s*'Teams'\)/);
     assert.doesNotMatch(nativeOffice,/ConfigurationXml|\$officeXmlPath|WriteAllText|<Configuration>|OfficeDeploymentToolUri/);
@@ -2363,16 +2467,20 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     assert.match(await page.locator('#review-help').textContent(),/Office configuration.*Files\\Office\.xml/);
+    const filesNote=page.locator('#review-help .project-empty p');
+    assert.equal(await filesNote.innerText(),'The download includes only the PowerShell script. Supply the listed files separately. For relative paths, place the Files folder next to your deployment script. Absolute paths must be accessible in WinPE.');
+    assert.equal(await filesNote.locator('code').innerText(),'Files');
     const suppliedOffice=await page.locator('#review-code').textContent();
     assert.match(suppliedOffice,/-ConfigurationXml \(Join-Path \$stageFilesRoot 'Files\\Office\.xml'\)/);
     assert.doesNotMatch(suppliedOffice,/\$officeXmlPath|WriteAllText|<Configuration>|-IncludeVisio|-ProductId|-Language|OfficeDeploymentToolUri/);
-    await page.locator('#choose-step').click();
+    // Removing the final component in Review must also clear the script and file instructions.
     const officeRow=cart.locator('li[data-selection-key="builtin:Microsoft365Apps"]');
     await officeRow.locator('[data-remove-item]').click();
     await removeDialog.waitFor({state:'visible'});
     await page.locator('#selection-remove-accept').click();
     await removeDialog.waitFor({state:'hidden'});
     assert.equal(await officeRow.count(),0);
+    await checkEmptyReview();
     await page.locator('[data-workspace-category="apps"]').click();
     await page.locator('#workspace-search').fill('Microsoft Teams');
     const teamsCard=items.locator('[data-component-key="Built-in:MicrosoftTeams"]'),teamsDialog=page.locator('#app-dialog[open]');
@@ -2578,6 +2686,8 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#workspace-search').fill('7-Zip');
     assert.equal(await items.locator('article').count(),1);
     const beforeSelect=(await layout())[0];
+    const selectionCheck=cards.first().locator('.workspace-card-icon .workspace-card-check');
+    assert.equal(await selectionCheck.count(),0);
     // Activate the card at its icon edge, not at a separate visible action button.
     await cards.first().locator('[data-action="add"]').click({position:{x:24,y:24}});
     await page.locator('#app-dialog[open]').waitFor();
@@ -2594,6 +2704,13 @@ const server=http.createServer(async(req,res)=>{
     const afterSelect=(await layout())[0];
     assert.equal(afterSelect.height,beforeSelect.height);
     assert.equal(afterSelect.width,beforeSelect.width);
+    assert.ok(await selectionCheck.isVisible());
+    assert.ok(await selectionCheck.evaluate(check=>{
+      const icon=check.parentElement.getBoundingClientRect(),mark=check.getBoundingClientRect();
+      return mark.left>icon.left && mark.left<icon.right && mark.right>=icon.right &&
+        mark.top>icon.top && mark.top<icon.bottom && mark.bottom>=icon.bottom &&
+        check.closest('[aria-hidden="true"]')!==null;
+    }));
     assert.equal(afterSelect.background,'rgb(224, 240, 231)');
     assert.notEqual(afterSelect.border,beforeSelect.border);
     const editCard=cards.first().getByRole('button',{name:'Edit 7-Zip',exact:true});
@@ -2614,6 +2731,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#selection-remove-accept').click();
     await removeDialog.waitFor({state:'hidden'});
     assert.equal(await zipRow.count(),0);
+    assert.equal(await selectionCheck.count(),0);
     await cards.first().locator('[data-action="add"]').click();
     await page.locator('#app-dialog[open]').waitFor();
     await page.locator('#app-save').click();
@@ -2622,6 +2740,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('[data-workspace-category="all"]').click();
     await page.locator('#repository-step').click();
     const connect=page.locator('#foundation-connect'),connectDialog=page.locator('#workspace-repo-dialog');
+    const integrityInstructions='The Builder does not download packages. In WinPE, OSDStage verifies each selected package against the SHA-256 hash in its manifest.';
     const catalogUrl=origin+'/catalog.json';
     const downloadMetadata=async button=>{
       const [download]=await Promise.all([page.waitForEvent('download'),page.locator(button).click()]);
@@ -2640,6 +2759,8 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await connect.textContent(),'Connect catalog');
       await connect.click();
       await page.locator('#workspace-repo-dialog[open]').waitFor();
+      assert.equal(await connectDialog.locator('.dialog-body > p').first().textContent(),'Enter the HTTPS URL of your catalog.json file. The Builder validates the catalog and package manifests before connecting.');
+      assert.equal(await page.locator('#workspace-integrity-copy').textContent(),integrityInstructions);
       assert.equal(await page.locator('#workspace-url').inputValue(),'');
       const connectionLayout=await page.locator('.workspace-connect-row').evaluate(el=>{
         const a=el.querySelector('input').getBoundingClientRect(),b=el.querySelector('button').getBoundingClientRect();
@@ -2650,7 +2771,7 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(connectionLayout.statusText,'');
       assert.equal(connectionLayout.statusHeight,0);
       assert.equal(await connectDialog.getByRole('button',{name:'Disconnect catalog',exact:true}).count(),0);
-      assert.match(await connectDialog.textContent(),/does not collect, track or store your input/);
+      assert.equal(await connectDialog.getByText('Your data stays yours',{exact:true}).locator('..').locator('p').textContent(),'Your deployment settings and selections stay in this browser tab. Reloading or closing the tab clears your workspace. Your browser requests the catalog and package manifests directly from their hosts, which may log these requests.');
       assert.equal(await page.locator('#workspace-download-report').isVisible(),false);
       await page.locator('#workspace-url').fill(catalogUrl);
       assert.equal(await page.locator('#workspace-status').textContent(),'');
@@ -2659,7 +2780,7 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await page.locator('#workspace-checks .workspace-ok').count(),3);
       assert.equal(await page.locator('#workspace-checks .workspace-ok svg').count(),3);
       assert.match(await page.locator('#workspace-status').textContent(),/Catalog connected/);
-      assert.equal(await page.locator('#workspace-integrity-copy').textContent(),'Catalog metadata has been validated. Package integrity is checked separately by OSDStage during staging.');
+      assert.equal(await page.locator('#workspace-integrity-copy').textContent(),integrityInstructions);
       assert.equal(await page.locator('#workspace-url').getAttribute('readonly'),'');
       assert.equal(await page.locator('#workspace-load').isVisible(),false);
       connectedReport=await downloadMetadata('#workspace-download-report');
@@ -2674,6 +2795,7 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await page.locator('#workspace-url').isVisible(),false);
       assert.equal(await page.locator('#repository-continue').textContent(),'Continue to Components');
       assert.equal(await page.locator('#catalog-primary-title').textContent(),'Use built-in and custom content');
+      assert.equal(await page.locator('#catalog-primary-detail').textContent(),'In the next step, you can combine built-in components with packages from your catalog. Select “Your catalog” in the source filter to see only your packages.');
       assert.equal(await page.locator('#catalog-optional').isVisible(),false);
     };
     // Technical help uses the Foundation popover, including inside the dialog.
@@ -2702,7 +2824,10 @@ const server=http.createServer(async(req,res)=>{
     // With no own packages selected, disconnect immediately, without a modal.
     await connect.click();
     assert.equal(await guide.isVisible(),true);
-    assert.equal(await page.locator('#repository-continue').textContent(),'Continue without a custom catalog');
+    assert.equal(await page.locator('#catalog-primary-detail').textContent(),builtInExamples);
+    assert.equal(await repositoryDetail.innerText(),repositoryInstructions);
+    assert.equal(await repositoryDetail.locator('code').textContent(),'catalog.json');
+    assert.equal(await page.locator('#repository-continue').textContent(),'Continue to Components');
     assert.equal(await page.locator('#catalog-optional').isVisible(),true);
     assert.equal(await connect.textContent(),'Connect catalog');
     assert.equal(await page.locator('#workspace-disconnect-confirm').isVisible(),false);
@@ -2712,6 +2837,8 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-continue').click();
     await page.locator('#workspace-items .workspace-card').first().waitFor();
     assert.equal(await sourceFilter.isVisible(),true);
+    assert.equal(await architectureNote.innerText(),architectureText+' Packages from your catalog must include an x64 or any variant.');
+    assert.deepEqual(await architectureNote.locator('code').allInnerTexts(),['x64','any']);
     assert.equal(await sourceFilter.inputValue(),'all');
     await page.locator('#workspace-search').fill('');
     await chooseCategory('apps');
@@ -2729,7 +2856,20 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await cards.first().getAttribute('data-component-key'),'Repository:FixtureFont');
     await chooseCategory('settings');
     assert.equal(await cards.count(),0);
-    assert.match(await items.textContent(),/No components match the selected filters/);
+    assert.equal(await items.locator('.workspace-empty p').textContent(),'No components found.');
+    await page.locator('#workspace-search').fill('FixtureFont');
+    const clearFilters=items.getByRole('button',{name:'Clear search and filters',exact:true});
+    await clearFilters.click();
+    assert.equal(await clearFilters.count(),0);
+    assert.equal(await page.locator('#workspace-search').inputValue(),'');
+    assert.equal(await page.locator('#workspace-search').evaluate(el=>el===document.activeElement),true);
+    assert.equal(await page.locator('#browse-category').inputValue(),'all');
+    assert.equal(await page.locator('[data-workspace-category="all"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await sourceFilter.inputValue(),'all');
+    assert.equal(await cards.count(),35);
+    assert.equal(await page.locator('#cart-repository').textContent(),'2 packages available');
+    assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
+    await sourceFilter.selectOption('repository');
     await chooseCategory('all');
     assert.equal(await cards.count(),2);
     await sourceFilter.selectOption('all');
@@ -2788,9 +2928,11 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await page.locator('#review-step').textContent(),/Review & Download/);
     assert.equal(await page.locator('#review-title').textContent(),'Review & Download');
     assert.equal(await page.locator('#review-view .review-intro').count(),1);
-    assert.match(await page.locator('#review-view .review-intro').textContent(),/after Windows has been applied and before the first reboot/);
+    assert.equal(await page.locator('#review-view .review-intro').textContent(),'Configure your Windows deployment to run the generated PowerShell script in WinPE after the Windows image is applied and before the first reboot.');
     assert.equal(await page.locator('#review-view details').count(),0);
     assert.equal(await page.locator('#review-code').isVisible(),true);
+    assert.equal(await page.locator('#copy-script').innerText(),'Copy script');
+    assert.equal(await page.locator('#download-script').innerText(),'Download script');
     const reviewLayout=await page.locator('#review-output').evaluate(el=>{
       const actions=el.querySelector('.review-actions'),download=el.querySelector('#download-script'),copy=el.querySelector('#copy-script'),codebox=el.querySelector('.codebox');
       const a=actions.getBoundingClientRect(),d=download.getBoundingClientRect(),c=copy.getBoundingClientRect(),b=codebox.getBoundingClientRect();
@@ -2801,6 +2943,11 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(reviewLayout.actionsBorder,'0px');
     assert.equal(reviewLayout.boxTopBorder,'0px');
     assert.equal(reviewLayout.boxBottomBorder,'0px');
+    const reviewViewport=page.viewportSize();
+    await page.setViewportSize({width:320,height:780});
+    const [copyBox,downloadBox]=await Promise.all(['#copy-script','#download-script'].map(id=>page.locator(id).boundingBox()));
+    assert(Math.abs(copyBox.y-downloadBox.y)<1&&copyBox.x>=0&&copyBox.x+copyBox.width<=downloadBox.x&&downloadBox.x+downloadBox.width<=320,'Both script actions fit on one row at 320px');
+    await page.setViewportSize(reviewViewport);
     const code=await page.locator('#review-code').textContent();
     assert(code.includes('    Add-OSDStage7Zip'));assert(code.includes('Add-OSDStageFont'));assert(code.includes('FixtureApp'));assert(code.includes('Test-OSDStageDeployment'));
     assert.equal((code.match(/Test-OSDStageRepositoryAvailability/g)||[]).length,1);
@@ -2848,6 +2995,7 @@ const server=http.createServer(async(req,res)=>{
     assert(!disconnectedCode.includes('FixtureApp')&&!disconnectedCode.includes('FixtureFont')&&!disconnectedCode.includes(catalogUrl));
     await page.locator('#choose-step').click();
     await page.locator('#choose-view').waitFor({state:'visible'});
+    assert.equal(await architectureNote.innerText(),architectureText);
     assert.equal(await sourceFilter.isVisible(),false);
     assert.equal(await sourceFilter.inputValue(),'all');
     await page.locator('#workspace-search').fill('');

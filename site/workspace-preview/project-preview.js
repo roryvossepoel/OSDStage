@@ -180,25 +180,27 @@ function reviewIssue(issue) {
 function renderReview() {
   const out = WorkspaceCode.build(project, appPicker?.catalogRows), feedback = byId('review-help');
   out.issues.push(...Workspace.reviewIssues(project));
-  byId('review-output').hidden = !!out.issues.length;
-  if (out.issues.length) {
+  const empty = D.selections(project).length === 0;
+  const unavailable = empty || out.issues.length > 0;
+  byId('review-intro').hidden = empty;
+  byId('review-output').hidden = unavailable;
+  if (unavailable) {
     byId('review-code').replaceChildren();
     byId('copy-script').onclick=null;
     byId('download-script').onclick=null;
-    feedback.innerHTML = '<div class="project-empty"><ul>' + out.issues.map(reviewIssue).join('') + '</ul></div>';
+    feedback.innerHTML = empty
+      ? '<div class="project-empty"><p>Add at least one component to generate your PowerShell script.</p><a class="text-link" href="' + link('home') + '">Choose components <span aria-hidden="true">→</span></a></div>'
+      : '<div class="project-empty"><ul>' + out.issues.map(reviewIssue).join('') + '</ul></div>';
     return;
   }
   feedback.replaceChildren();
   if (out.files.length) {
     feedback.innerHTML = '<div class="project-empty"><strong>Files to supply</strong><ul>' +
       out.files.map(file => '<li>' + h(file.purpose) + ' <code>' + h(file.path) + '</code></li>').join('') +
-      '</ul><p>Keep relative paths next to the saved script. When pasting the script, first change to the directory containing those files.</p></div>';
+      '</ul><p>The download includes only the PowerShell script. Supply the listed files separately. For relative paths, place the <code>Files</code> folder next to your deployment script. Absolute paths must be accessible in WinPE.</p></div>';
   }
   if(BuilderCore.hasInlineWifiPassword(BuilderComponents.state('wifi',project.parts.wifi||{}))){
-    const warning=document.createElement('p');
-    warning.className='wifi-script-warning';
-    warning.textContent='This script contains a clear-text Wi-Fi password. Keep the script and any copies secure.';
-    feedback.append(warning);
+    feedback.append(byId('review-wifi-warning').content.cloneNode(true));
   }
   BuilderCodeView.render(byId('review-code'), out.code);
   byId('copy-script').onclick = async () => {

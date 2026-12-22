@@ -3,9 +3,9 @@
 <link rel="stylesheet" href="../assets/report.css">
 <link id="editor-style" rel="stylesheet" href="../builders/builder.css?v=ps-rows-2">
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
-<link rel="stylesheet" href="../builders/project.css?v=win-settings-1">
+<link rel="stylesheet" href="../builders/project.css?v=win-settings-2">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=36">
+<link rel="stylesheet" href="workspace.css?v=40">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="#/start" aria-current="page" data-workspace-nav="builder">Builder</a><a href="../guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="workspace-intro-row">
@@ -63,7 +63,7 @@
     <section id="foundation-view" class="project-content" aria-labelledby="foundation-title" tabindex="-1">
       <header class="foundation-heading">
         <h2 id="foundation-title" tabindex="-1" class="builder-group-title">Deployment foundation</h2>
-        <p>Choose how OSDStage is installed and what happens after deployment. The defaults are ready to use.</p>
+        <p>Choose how the script loads OSDStage in WinPE and what happens after a successful deployment.</p>
       </header>
       <div id="base-form" class="workspace-base-form"></div>
       <div id="base-errors" class="project-messages" role="status"></div>
@@ -76,15 +76,15 @@
     <section id="workspace-repository" class="project-content" aria-labelledby="workspace-repository-title" tabindex="-1" hidden>
       <header class="foundation-heading">
         <h2 id="workspace-repository-title" tabindex="-1" class="builder-group-title">Content sources</h2>
-        <p id="catalog-intro">Choose built-in content or extend your deployment with your own catalog.</p>
+        <p id="catalog-intro">Built-in apps, Windows updates and settings are available by default. Connect your own catalog to include additional content from your repository.</p>
       </header>
       <div class="workspace-source-card workspace-catalog-primary" id="catalog-primary-card">
         <span class="workspace-catalog-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v8l9 5 9-5v-8M12 13v8M7.5 5.5l9 5"/></svg></span>
         <div class="workspace-catalog-copy">
           <h3 id="catalog-primary-title">Use built-in content</h3>
-          <p id="catalog-primary-detail">Access built-in applications, Windows updates and device configuration without connecting your own catalog.</p>
+          <p id="catalog-primary-detail">In the next step, you can select apps such as Microsoft 365 Apps and Company Portal, configure Windows SSO consent and include Windows Update.</p>
           <div class="workspace-catalog-actions">
-            <button type="button" class="project-action primary" id="repository-continue">Continue without a custom catalog</button>
+            <button type="button" class="project-action primary" id="repository-continue">Continue to Components</button>
           </div>
         </div>
       </div>
@@ -96,7 +96,7 @@
               <h3 id="foundation-catalog">Connect your own catalog</h3>
               <span class="catalog-optional" id="catalog-optional">Optional</span>
             </div>
-            <p id="foundation-repository-detail" role="status">Add your own applications, scripts, fonts, certificates, drivers and images alongside the built-in content.</p>
+            <p id="foundation-repository-detail" role="status">Connect your repository using the URL of your <code>catalog.json</code> file to add your own apps, scripts, fonts, certificates, drivers, wallpapers and lock screen images.</p>
             <div class="workspace-catalog-actions">
               <button type="button" class="project-action" id="foundation-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
               <span id="catalog-build-guide" data-repo-guide><a class="workspace-repository-guide-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository</a></span>
@@ -113,6 +113,7 @@
         <div class="workspace-section-head">
           <h2 id="workspace-catalog-title" class="builder-group-title">Choose components</h2>
           <p class="workspace-muted" id="workspace-catalog-count" role="status"></p>
+          <p id="components-intro">Select a component to review its settings before adding it to your deployment.</p>
         </div>
         <div class="catalog-sidebar">
           <h2>Categories</h2>
@@ -159,7 +160,7 @@
         </div>
         <div class="workspace-items" id="workspace-items" aria-live="polite"></div>
         <button id="workspace-more" type="button" class="project-action" hidden>Show more</button>
-          <p class="workspace-note" id="workspace-arch-note">Target: Windows 11 x64. Compatible x86 apps are supported. Repository metadata is checked for all published architectures.</p>
+        <p class="workspace-note" id="workspace-arch-note">The Builder generates scripts for Windows 11 x64. Some built-in apps also offer a 32-bit (x86) version.<span id="workspace-arch-catalog" hidden> Packages from your catalog must include an <code>x64</code> or <code>any</code> variant.</span></p>
         </div>
       </section>
       <div id="workspace-legacy-controls" hidden>
@@ -308,12 +309,18 @@
   </section>
   <section id="review-view" class="project-content project-review" aria-labelledby="review-title" tabindex="-1" hidden>
     <h2 id="review-title" tabindex="-1" class="builder-group-title">Review &amp; Download</h2>
-    <p class="review-intro">Review your deployment and the generated x64 PowerShell script. Run the script in WinPE after Windows has been applied and before the first reboot.</p>
+    <p class="review-intro" id="review-intro">Configure your Windows deployment to run the generated PowerShell script in WinPE after the Windows image is applied and before the first reboot.</p>
     <div id="review-help"></div>
+    <template id="review-wifi-warning">
+      <div class="wifi-credential-warning" role="note" aria-labelledby="review-wifi-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
+        <div><strong id="review-wifi-title">Wi-Fi password included</strong><p>This script contains your Wi-Fi password in plain text. Anyone with a copy can read it.</p></div>
+      </div>
+    </template>
     <div id="review-output" hidden>
       <div class="project-actions review-actions">
         <button type="button" class="project-action" id="copy-script">Copy script</button>
-        <button type="button" class="project-action primary" id="download-script">Download PowerShell script</button>
+        <button type="button" class="project-action primary" id="download-script">Download script</button>
       </div>
       <div class="codebox">
         <div class="codebar"><span>Stage-OSDStage.ps1</span></div>
@@ -330,7 +337,7 @@
   <div id="selection-panel" class="selection-panel">
     <dl id="workspace-cart-base" class="workspace-cart-base"><div><dt>Foundation</dt><dd id="cart-foundation">Default settings</dd></div><div><dt>Catalog</dt><dd id="cart-repository">Built-in only</dd></div></dl>
     <ul id="selection-list" class="project-list" aria-label="Selected items" hidden></ul>
-    <p id="selection-empty">Selected apps and settings will appear here.</p>
+    <p id="selection-empty">Components you add in step 3 will appear here.</p>
     <a id="selection-review" class="project-action primary" href="#/review" hidden>Review &amp; Download</a>
   </div>
 </section></aside></div>
@@ -340,7 +347,7 @@
 <dialog id="workspace-repo-dialog" class="builder-dialog workspace-repo-dialog" aria-labelledby="workspace-repo-title">
   <div class="dialog-head"><h2 id="workspace-repo-title">Connect your catalog</h2><button class="dialog-close" id="workspace-repo-close" type="button" aria-label="Close catalog dialog">×</button></div>
   <div class="dialog-body">
-    <p>Enter the URL of your published <code>catalog.json</code> to include your own packages in OSDStage.</p>
+    <p>Enter the HTTPS URL of your <code>catalog.json</code> file. The Builder validates the catalog and package manifests before connecting.</p>
     <form id="workspace-connect-form" class="workspace-connect-form" autocomplete="off">
       <label for="workspace-url">Catalog URL</label>
       <div class="workspace-connect-row">
@@ -362,11 +369,11 @@
         <div><div class="workspace-message-heading"><strong>Package integrity</strong>
           <button type="button" class="field-help-toggle" aria-label="Help: Catalog validation" aria-expanded="false" aria-controls="help-catalog-validation" popovertarget="help-catalog-validation"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button>
           <div class="field-help-popover" id="help-catalog-validation" popover="auto" role="group" tabindex="-1" aria-labelledby="help-title-catalog-validation" aria-describedby="help-body-catalog-validation"><div class="field-help-body"><strong id="help-title-catalog-validation">Catalog validation</strong><div id="help-body-catalog-validation" class="field-help-copy">HTTPS and CORS are required. No package archives are downloaded by the Builder. For SHA-256 and archive validation use <code>Test-OSDStageRepository</code> or <code>Test-OSDStagePackage</code>.<br><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/repository.md" target="_blank" rel="noopener noreferrer">Repository documentation →</a></div></div></div>
-        </div><p id="workspace-integrity-copy">Catalog and manifest metadata are checked here. Package integrity is checked separately by OSDStage during staging.</p></div>
+        </div><p id="workspace-integrity-copy">The Builder does not download packages. In WinPE, OSDStage verifies each selected package against the SHA-256 hash in its manifest.</p></div>
       </div>
       <div class="workspace-catalog-message">
         <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
-        <div><strong>Your data stays yours</strong><p>Your catalog URL, deployment settings and selections remain in this browser tab. The Builder does not collect, track or store your input. Reloading or closing the tab clears your workspace. Catalog requests go directly to your repository host, which may log them.</p></div>
+        <div><strong>Your data stays yours</strong><p>Your deployment settings and selections stay in this browser tab. Reloading or closing the tab clears your workspace. Your browser requests the catalog and package manifests directly from their hosts, which may log these requests.</p></div>
       </div>
     </div>
   </div>
@@ -409,12 +416,12 @@
 <script defer src="../builders/project-model.js?v=win-settings-2"></script>
 <script defer src="../builders/project-views.js?v=documentation-1"></script>
 <script defer src="../builders/field-help.js?v=1"></script>
-<script defer src="base-preview.js?v=release110-1"></script>
+<script defer src="base-preview.js?v=release110-2"></script>
 <script defer src="../builders/component-ui.js?v=win-settings-2"></script>
 <script defer src="repository-engine.js?v=win-settings-2"></script>
-<script defer src="workspace.js?v=win-settings-2"></script>
+<script defer src="workspace.js?v=win-settings-6"></script>
 <script defer src="../builders/app-options-ui.js?v=release110-1"></script>
 <script defer src="deployment-preview.js?v=architecture-1"></script>
 <script defer src="workspace-code.js?v=win-settings-1"></script>
-<script defer src="project-preview.js?v=preview-catalog-3"></script>
+<script defer src="project-preview.js?v=preview-catalog-6"></script>
 </body></html>
