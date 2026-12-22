@@ -4,7 +4,7 @@
     <div class="page-intro">
       <p class="eyebrow">Module history</p>
       <h1>Release notes</h1>
-      <p class="lead">Preview the next version and browse the 20 most recent releases and pre-releases from GitHub.</p>
+      <p class="lead">See what’s planned for the next release and what changed in recent versions of OSDStage.</p>
     </div>
     <div class="docs-search" hidden><label class="docs-search-label" for="release-search">Search release notes</label><div class="docs-search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="release-search" type="search" placeholder="Search versions and changes…" autocomplete="off" aria-controls="release-list"><button class="docs-search-clear" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><p class="docs-search-status" role="status" aria-live="polite"></p></div>
   </div>
@@ -30,22 +30,24 @@
         <details id="upcoming" class="release-card" data-tag="v1.1.0">
           <summary><span class="release-card-header"><span class="release-card-title"><strong>OSDStage 1.1.0</strong></span><span class="release-kind is-preview">In development</span></span></summary>
           <div class="release-body">
-            <p>These options are in testing. PowerShell Gallery still provides the stable release. If you have the local <strong>1.1.0-rc1</strong> candidate, choose <strong>Local module</strong> in the Builder under Foundation.</p>
+            <p>OSDStage 1.1.0 introduces new desktop customization options, more control over driver updates and the ability to retry failed packages during OOBE.</p>
             <ul>
-              <li>Apply Start pins once or at every sign-in. Set initial taskbar pins that users can remove.</li>
-              <li>Choose <a href="guides.html#personalization">wallpaper and lock screen</a> separately. Each uses an image package with its own optional registry fallback.</li>
-              <li>Choose from <a href="guides.html#windows-settings">five Windows settings</a> in the Builder. Each selection adds a one-line comment and a registry command.</li>
-              <li>Exclude specific driver classes such as Firmware from the Windows Update pass.</li>
-              <li>Select .NET 11, ARM64 installers for Chrome, Visual C++ and .NET, or x86 for Zoom Workplace.</li>
-              <li>Save a catalog metadata report as JSON or copy the summary. Package contents and hashes require separate verification.</li>
-              <li>Choose log and result directories. Review progress, restart requirements and recovery history in the delivery report.</li>
+              <li>You can now reapply Start menu pins at every sign-in. By default, Windows applies them only once per user.</li>
+              <li>Set the <a href="guides.html#personalization">desktop wallpaper, the lock screen background or both</a> using images from your repository.</li>
+              <li>The Builder now generates registry commands for <a href="guides.html#windows-settings">five common Windows settings</a>, including Fast Startup and Windows SSO consent.</li>
+              <li>When you include drivers from Windows Update, you can now exclude specific driver classes, such as Firmware.</li>
+              <li>OSDStage now supports .NET 11 for both the .NET Runtime and Desktop Runtime. New installer options include ARM64 for Google Chrome Enterprise, Visual C++ Redistributable and both .NET runtimes, plus x86 for Zoom Workplace.</li>
+              <li>After the Builder checks your catalog metadata, you can download a JSON report or copy a summary of the results.</li>
+              <li>Choose custom folders for log files and deployment results while keeping the default filenames.</li>
+              <li>The <a href="report.html">delivery report</a> now shows deployment progress and the results of manual recovery attempts. It also distinguishes between a required restart and a recommended follow-up Windows Update scan.</li>
+              <li>During OOBE, you can <a href="faq.html#manual-recovery">retry failed or skipped packages</a> without reinstalling Windows. OSDStage preserves successful package results and lets you review the recovery plan before proceeding.</li>
             </ul>
-            <p><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/release-status.md">Check module compatibility</a> · <a href="https://github.com/roryvossepoel/OSDStage/blob/main/CHANGELOG.md#110-unreleased">Full draft on GitHub</a></p>
+            <p><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/release-status.md">Check release availability</a> · <a href="https://github.com/roryvossepoel/OSDStage/blob/main/CHANGELOG.md#110-unreleased">View the full changelog on GitHub</a></p>
           </div>
         </details>
       </section>
-      <p id="release-status" role="status">View the release history on GitHub or enable JavaScript to read it here.</p>
-      <div class="docs-empty" hidden><h2>No matching releases</h2><p>Try a different version or keyword. For older releases, see the full history on GitHub.</p></div>
+      <p id="release-status" role="status">Enable JavaScript to view published releases here or <a class="text-link" href="https://github.com/roryvossepoel/OSDStage/releases">view all releases on GitHub<span aria-hidden="true">↗</span></a>.</p>
+      <div class="docs-empty" hidden><h2>No matching releases</h2><p>Try a different version or keyword, or <a class="text-link" href="https://github.com/roryvossepoel/OSDStage/releases">browse all releases on GitHub</a>.</p></div>
     </div>
   </div>
   <template id="release-month">

@@ -731,6 +731,13 @@ if (releaseList) {
     if (!body.hasChildNodes()) body.append(element('p','No release description was supplied.'));
     return body;
   };
+  function showReleaseFallback(message) {
+    const link=element('a','View all releases on GitHub','text-link');
+    link.href=repository+'/releases';
+    addLinkIndicator(link);
+    status.hidden=false;
+    status.replaceChildren(message+' ',link);
+  }
   async function loadReleaseNotes() {
     status.textContent='Loading published releases…';
     const controller=new AbortController();
@@ -745,7 +752,10 @@ if (releaseList) {
       const releases=data.filter(r=>r && !r.draft && typeof r.tag_name==='string' && r.tag_name.trim())
         .map(release=>({release, timestamp:Date.parse(release.published_at)}))
         .sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
-      if (!releases.length) {status.textContent='No published releases returned. View GitHub for the complete history.';return;}
+      if (!releases.length) {
+        showReleaseFallback('No published releases to display.');
+        return;
+      }
       const topics=document.querySelector('.docs-topics');
       const monthTemplate=document.getElementById('release-month');
       const fragment=document.createDocumentFragment();
@@ -804,8 +814,7 @@ if (releaseList) {
       if (location.hash.startsWith('#releases-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
       else openGuide();
     } catch {
-      status.hidden=false;
-      status.textContent='Release notes could not be loaded. View the current release history on GitHub.';
+      showReleaseFallback('We couldn’t load the published releases.');
     } finally {clearTimeout(timer);}
   }
   loadReleaseNotes();
