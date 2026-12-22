@@ -293,7 +293,9 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Add-OSDStageWindowsUpdate',guide)
         self.assertIn('FinalAction Shutdown',guide)
         self.assertIn('FinalAction Reboot',faq)
-        self.assertIn('ARM64 has not received',faq)
+        arm64=next(item for item in faq.split('</details>') if 'Windows 11 ARM64?' in item)
+        self.assertIn('7-Zip supports ARM64, x64 and x86',arm64)
+        self.assertIn('Visual Studio Code supports ARM64 and x64',arm64)
         self.assertNotIn('No. Staging and SetupComplete do not force',faq)
         ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
         prefix=f'https://github.com/roryvossepoel/OSDStage/blob/{ref}/'
@@ -324,12 +326,18 @@ class PagesTests(unittest.TestCase):
         self.assertIn("docs+'commands.md'",(OUT/'assets/site.js').read_text())
         self.assertTrue((ROOT/'docs/commands.md').is_file())
 
-    def test_manual_recovery_is_scoped_to_the_preview_and_linked(self):
+    def test_manual_recovery_explains_oobe_and_previews_the_plan(self):
         faq=(OUT/'faq.html').read_text()
         entry=faq.split('<details id="manual-recovery">',1)[1].split('</details>',1)[0]
-        self.assertIn('1.1.0-rc1',entry)
+        self.assertIn('automatically prepares a recovery script',entry)
+        self.assertIn('during Windows OOBE, before the first user signs in',entry)
+        steps=re.findall(r'<li>(.*?)</li>',entry,re.S)
+        self.assertEqual(len(steps),4)
+        for step, instruction in zip(steps,('SetupComplete','Shift + F10','powershell.exe -NoProfile','review the recovery plan')):
+            self.assertIn(instruction,step)
         self.assertIn('Retry-OSDStage.ps1" -PlanOnly',entry)
-        self.assertIn('RETRY',entry)
+        self.assertLess(entry.index('</ol>'),entry.index('-PlanOnly'))
+        self.assertLess(entry.index('-PlanOnly'),entry.index('RETRY'))
         ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
         self.assertIn(f'/blob/{ref}/docs/manual-recovery.md',entry)
         self.assertTrue((ROOT/'docs/manual-recovery.md').is_file())
