@@ -1,72 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="640" viewBox="0 0 1100 640" role="img" aria-labelledby="title desc">
-  <title id="title">OSDStage 0.29.1 cold versus warm cache benchmark</title>
-  <desc id="desc">Stacked bars comparing PreInstall refresh and Runner installation time for cold and warm cache deployments.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="738" viewBox="0 0 1200 738" role="img" aria-labelledby="title desc">
+  <title id="title">OSDStage — Cold cache vs. warm cache</title>
+  <desc id="desc">On the same hardware and USB drive, the measured Windows phases took 455.9 seconds with a cold cache and 368.0 seconds with a warm cache. PreInstall saved 84.6 seconds and Runner saved 3.3 seconds.</desc>
   <style>
-    .title{font:700 30px 'Segoe UI',Arial,sans-serif;fill:#1f2937}
-    .subtitle{font:400 16px 'Segoe UI',Arial,sans-serif;fill:#4b5563}
-    .axis{font:400 15px 'Segoe UI',Arial,sans-serif;fill:#374151}
-    .label{font:600 17px 'Segoe UI',Arial,sans-serif;fill:#111827}
-    .small{font:400 14px 'Segoe UI',Arial,sans-serif;fill:#4b5563}
-    .value{font:700 18px 'Segoe UI',Arial,sans-serif;fill:#111827}
-    .legend{font:400 15px 'Segoe UI',Arial,sans-serif;fill:#374151}
-    .grid{stroke:#e5e7eb;stroke-width:1}
-    .pre{fill:#3b82f6}
-    .run{fill:#94a3b8}
-    .card{fill:#f8fafc;stroke:#e2e8f0;stroke-width:1}
-    .good{fill:#166534}
+    text { font-family: 'Segoe UI', Arial, sans-serif; fill: #12362f; }
+    .kicker { fill:#116e57; font-weight:700; font-size:20px; letter-spacing:2px; }
+    .title { font-size:42px; font-weight:700; letter-spacing:-1.3px; }
+    .head { font-size:29px; font-weight:700; letter-spacing:-.6px; }
+    .label { font-size:23px; font-weight:700; }
+    .body { font-size:22px; fill:#36564f; }
+    .small { font-size:20px; fill:#426059; }
+    .accent { fill:#0d705a; }
+    .white { fill:#fff; }
+    .mint { fill:#c4f4e3; }
+    .phase { font-weight:700; font-size:20px; }
+    .compact { display:none; }
+    @media (max-width:640px) {
+      .detail { display:none; }
+      .compact { display:inline; }
+    }
+    .compact .title { font-size:52px; }
+    .compact .head { font-size:42px; }
+    .compact .body { font-size:37px; }
+    .compact .label { font-size:37px; }
   </style>
+  <rect x="1" y="1" width="1198" height="736" rx="24" fill="#f3faf6" stroke="#cde4d9" stroke-width="2"/>
+  <g class="detail">
+    <g transform="translate(48 34) scale(1.35)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></g>
+    <text x="94" y="57" class="kicker">OSDSTAGE  /  BENCHMARK   /   0.29.1</text>
+    <text x="48" y="117" class="title">Cold cache vs. warm cache</text>
 
-  <rect width="1100" height="640" fill="#ffffff"/>
-  <text x="60" y="55" class="title">OSDStage 0.29.1 — cold vs warm cache</text>
-  <text x="60" y="84" class="subtitle">Same USB flash drive, same hardware, same app set</text>
+    <text x="49" y="162" class="body">Both runs used the same device, USB drive and six apps in the same order.</text>
+    <rect x="48" y="198" width="1104" height="338" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <rect x="82" y="230" width="20" height="20" rx="4" fill="#83deba"/>
+    <text x="116" y="248" class="small">PreInstall</text>
+    <rect x="275" y="230" width="20" height="20" rx="4" fill="#19574e"/>
+    <text x="309" y="248" class="small">Runner</text>
+    <text x="1118" y="248" class="small" text-anchor="end">Combined time</text>
+    <!-- Both bars share a baseline and a scale of 1.86 units per second. -->
+    <text x="82" y="296" class="label">Cold cache</text>
+    <clipPath id="cold"><rect x="82" y="316" width="847.974" height="66" rx="8"/></clipPath>
+    <g clip-path="url(#cold)">
+      <rect x="82" y="316" width="232.872" height="66" rx="0" fill="#83deba"/>
+      <rect x="314.872" y="316" width="615.102" height="66" rx="0" fill="#19574e"/>
+    </g>
+    <text x="198.436" y="357" class="phase" text-anchor="middle">125.2 s</text>
+    <text x="622.423" y="357" class="phase white" text-anchor="middle">330.7 s</text>
+    <text x="1118" y="344" class="head" text-anchor="end">455.9 s</text>
+    <text x="1118" y="376" class="small" text-anchor="end">7 min 36 s</text>
+    <text x="82" y="418" class="label">Warm cache</text>
+    <clipPath id="warm"><rect x="82" y="438" width="684.48" height="66" rx="8"/></clipPath>
+    <g clip-path="url(#warm)">
+      <rect x="82" y="438" width="75.516" height="66" rx="0" fill="#83deba"/>
+      <rect x="157.51600000000002" y="438" width="608.964" height="66" rx="0" fill="#19574e"/>
+    </g>
+    <text x="119.758" y="479" class="phase" text-anchor="middle">40.6 s</text>
+    <text x="461.998" y="479" class="phase white" text-anchor="middle">327.4 s</text>
+    <text x="1118" y="466" class="head" text-anchor="end">368.0 s</text>
+    <text x="1118" y="498" class="small" text-anchor="end">6 min 08 s</text>
 
-  <rect x="760" y="34" width="280" height="82" rx="12" class="card"/>
-  <text x="785" y="66" class="small">Warm-cache improvement</text>
-  <text x="785" y="96" class="value good">87.9 s faster · ~19%</text>
+    <rect x="48" y="564" width="1104" height="112" rx="18" fill="#103f36"/>
+    <g transform="translate(76 596) scale(2)" fill="none" stroke="#90edc9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></g>
+    <text x="152" y="610" class="head white">The warm cache saved 87.9 seconds (19%)</text>
+    <text x="152" y="646" class="body mint">PreInstall accounted for 84.6 seconds of the savings and Runner for 3.3 seconds.</text>
+    <text x="600" y="714" class="small" text-anchor="middle">Microsoft 365 Apps  ·  Teams  ·  Chrome  ·  Horizon Client  ·  Notepad++  ·  Acrobat</text>
+  </g>
 
-  <line x1="120" y1="510" x2="710" y2="510" class="grid"/>
-  <line x1="120" y1="422" x2="710" y2="422" class="grid"/>
-  <line x1="120" y1="334" x2="710" y2="334" class="grid"/>
-  <line x1="120" y1="246" x2="710" y2="246" class="grid"/>
-  <line x1="120" y1="158" x2="710" y2="158" class="grid"/>
-
-  <text x="72" y="516" class="axis">0 s</text>
-  <text x="55" y="428" class="axis">100 s</text>
-  <text x="55" y="340" class="axis">200 s</text>
-  <text x="55" y="252" class="axis">300 s</text>
-  <text x="55" y="164" class="axis">400 s</text>
-
-  <!-- scale: 0.88 px per second, baseline 510 -->
-  <!-- cold runner 330.7 = 291.0 px; pre 125.2 = 110.2 px -->
-  <rect x="205" y="108.8" width="170" height="110.2" rx="6" class="pre"/>
-  <rect x="205" y="219.0" width="170" height="291.0" rx="6" class="run"/>
-  <text x="290" y="92" text-anchor="middle" class="value">455.9 s</text>
-  <text x="290" y="574" text-anchor="middle" class="label">Cold cache</text>
-  <text x="290" y="603" text-anchor="middle" class="small">7 min 36 s</text>
-
-  <!-- warm runner 327.4 = 288.1 px; pre 40.6 = 35.7 px -->
-  <rect x="455" y="186.2" width="170" height="35.7" rx="6" class="pre"/>
-  <rect x="455" y="221.9" width="170" height="288.1" rx="6" class="run"/>
-  <text x="540" y="169" text-anchor="middle" class="value">368.0 s</text>
-  <text x="540" y="574" text-anchor="middle" class="label">Warm cache</text>
-  <text x="540" y="603" text-anchor="middle" class="small">6 min 08 s</text>
-
-  <rect x="775" y="170" width="18" height="18" rx="3" class="pre"/>
-  <text x="805" y="184" class="legend">PreInstall / refresh</text>
-  <rect x="775" y="205" width="18" height="18" rx="3" class="run"/>
-  <text x="805" y="219" class="legend">Runner / installations</text>
-
-  <rect x="760" y="260" width="280" height="190" rx="12" class="card"/>
-  <text x="785" y="292" class="label">What changed?</text>
-  <text x="785" y="327" class="small">PreInstall</text>
-  <text x="1000" y="327" text-anchor="end" class="value">125.2 → 40.6 s</text>
-  <text x="785" y="365" class="small">Runner</text>
-  <text x="1000" y="365" text-anchor="end" class="value">330.7 → 327.4 s</text>
-  <text x="785" y="403" class="small">Main result</text>
-  <text x="785" y="430" class="small">Cache savings occur almost entirely</text>
-  <text x="785" y="452" class="small">before installation starts.</text>
-
-  <text x="760" y="515" class="small">Validated app set:</text>
-  <text x="760" y="541" class="small">Microsoft 365 Apps · Teams · Chrome</text>
-  <text x="760" y="563" class="small">Horizon Client · Notepad++ · Adobe Acrobat</text>
+  <!-- Keep the main steps legible when GitHub scales the diagram down. -->
+  <g class="compact" display="none">
+    <text x="48" y="89" class="title">Cold vs. warm cache  ·  OSDStage 0.29.1</text>
+    <rect x="52" y="139" width="36" height="36" rx="6" fill="#83deba"/>
+    <text x="112" y="169" class="body">PreInstall</text>
+    <rect x="410" y="139" width="36" height="36" rx="6" fill="#19574e"/>
+    <text x="470" y="169" class="body">Runner</text>
+    <text x="50" y="267" class="head">Cold cache</text>
+    <text x="1150" y="267" class="head" text-anchor="end">455.9 s</text>
+    <rect x="50" y="292" width="299.228" height="78" rx="0" fill="#83deba"/>
+    <rect x="349.228" y="292" width="790.373" height="78" rx="0" fill="#19574e"/>
+    <text x="50" y="451" class="head">Warm cache</text>
+    <text x="1150" y="451" class="head" text-anchor="end">368.0 s</text>
+    <rect x="50" y="476" width="97.034" height="78" rx="0" fill="#83deba"/>
+    <rect x="147.034" y="476" width="782.486" height="78" rx="0" fill="#19574e"/>
+    <rect x="48" y="594" width="1104" height="100" rx="18" fill="#103f36"/>
+    <text x="600" y="657" class="label white" text-anchor="middle">The warm cache saved 87.9 seconds (19%).</text>
+  </g>
 </svg>

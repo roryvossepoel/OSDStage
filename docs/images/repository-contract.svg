@@ -1,82 +1,97 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
-  <title id="title">Your repository. Your packages.</title>
-  <desc id="desc">A static OSDStage repository contains a root catalog.json pointing to package manifests. Each schema 2 manifest declares its package type and Payload metadata for the adjacent Package.zip. App/Script payloads contain Install.ps1; Font, Certificate, Driver, Wallpaper and LockScreen payloads use dedicated handlers. Publish the repository over HTTP or HTTPS while preserving its paths.</desc>
-  <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1 1 L6 4 L1 7" fill="none" stroke="#425c75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="908" viewBox="0 0 1200 908" role="img" aria-labelledby="title desc">
+  <title id="title">OSDStage — How a repository is structured</title>
+  <desc id="desc">The catalog points to a manifest for each architecture. Each manifest identifies its Package.zip archive and SHA-256 hash. Keep the two files together. For App and Script packages, use Package/Install.ps1 inside the archive.</desc>
   <style>
-    text { font-family: 'Segoe UI', Arial, sans-serif; fill: #172b42; }
-    .brand { font-size: 18px; font-weight: 700; fill: #203e60; letter-spacing: 2px; }
-    .headline { font-size: 42px; font-weight: 700; }
-    .body { font-size: 21px; fill: #425c75; }
-    .label { font-size: 25px; font-weight: 700; }
-    .small { font-size: 18px; fill: #425c75; }
-    .mono { font-family: Consolas, 'DejaVu Sans Mono', monospace; font-size: 18px; }
-    .icon { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-    .connector { fill: none; stroke: #425c75; stroke-width: 2.5; marker-end: url(#arrow); }
+    text { font-family: 'Segoe UI', Arial, sans-serif; fill: #12362f; }
+    .kicker { fill:#116e57; font-weight:700; font-size:20px; letter-spacing:2px; }
+    .title { font-size:42px; font-weight:700; letter-spacing:-1.3px; }
+    .head { font-size:29px; font-weight:700; letter-spacing:-.6px; }
+    .label { font-size:23px; font-weight:700; }
+    .body { font-size:22px; fill:#36564f; }
+    .small { font-size:20px; fill:#426059; }
+    .accent { fill:#0d705a; }
+    .white { fill:#fff; }
+    .mint { fill:#c4f4e3; }
+    .mono { font-family: Consolas, 'Liberation Mono', monospace; font-weight:600; font-size:21px; }
+    .compact { display:none; }
+    @media (max-width:640px) {
+      .detail { display:none; }
+      .compact { display:inline; }
+    }
+    .compact .title { font-size:52px; }
+    .compact .head { font-size:42px; }
+    .compact .body { font-size:37px; }
+    .compact .label { font-size:37px; }
   </style>
-  <rect x="1" y="1" width="1198" height="898" rx="20" fill="#f6f8fb" stroke="#cad6e3"/>
-  <rect x="56" y="44" width="5" height="22" rx="2.5" fill="#8db69d"/>
-  <text x="76" y="62" class="brand">OSDStage / REPOSITORY</text>
-  <text x="56" y="119" class="headline">Your repository. Your packages.</text>
-  <text x="58" y="157" class="body">Static files. Versioned content. Five package types. One catalog.</text>
+  <rect x="1" y="1" width="1198" height="906" rx="24" fill="#f3faf6" stroke="#cde4d9" stroke-width="2"/>
+  <g class="detail">
+    <g transform="translate(48 34) scale(1.35)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></g>
+    <text x="94" y="57" class="kicker">OSDSTAGE  /  REPOSITORY</text>
+    <text x="48" y="117" class="title">How a repository is structured</text>
 
-  <!-- Equal cards separate the three files and their responsibilities. -->
-  <rect x="56" y="196" width="320" height="260" rx="16" fill="#eaf5ee" stroke="#8db69d"/>
-  <g class="icon" stroke="#426c53" transform="translate(80 220)">
-    <rect width="44" height="46" rx="6"/><path d="M12 13 H32 M12 23 H32 M12 33 H25"/>
+    <rect x="48" y="160" width="332" height="236" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <g transform="translate(72 182) scale(1.55)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="18" height="20" rx="2.5"/><path d="M7 7h1m3 0h6M7 12h1m3 0h6M7 17h1m3 0h4"/></g>
+    <text x="127" y="211" class="kicker">01  /  INDEX</text>
+    <text x="72" y="265" class="head">catalog.json</text>
+    <text x="72" y="308" class="small">Links each package to</text>
+    <text x="72" y="337" class="small">the manifest for the</text>
+    <text x="72" y="366" class="small">selected architecture.</text>
+    <g transform="translate(388 261) scale(1.45)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19m-7-7 7 7-7 7"/></g>
+    <rect x="434" y="160" width="332" height="236" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <g transform="translate(458 182) scale(1.55)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 12h8m-8 5h5"/></g>
+    <text x="513" y="211" class="kicker">02  /  METADATA</text>
+    <text x="458" y="265" class="head">manifest.json</text>
+    <text x="458" y="308" class="small">Defines the ID, version,</text>
+    <text x="458" y="337" class="small">type, architecture and</text>
+    <text x="458" y="366" class="small">SHA-256 archive hash.</text>
+    <g transform="translate(774 261) scale(1.45)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19m-7-7 7 7-7 7"/></g>
+    <rect x="820" y="160" width="332" height="236" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <g transform="translate(844 182) scale(1.55)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></g>
+    <text x="899" y="211" class="kicker">03  /  CONTENT</text>
+    <text x="844" y="265" class="head">Package.zip</text>
+    <text x="844" y="308" class="small">Stores files in Package/.</text>
+    <text x="844" y="337" class="small">App and Script packages</text>
+    <text x="844" y="366" class="small">run Package/Install.ps1.</text>
+
+    <rect x="48" y="420" width="1104" height="308" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <text x="80" y="473" class="head">Published files</text>
+    <text x="80" y="521" class="mono">Repository/</text>
+    <path d="M90 535V605H113M90 561H113M130 620V689H153M130 648H153" stroke="#70b298" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="122" y="568" class="mono">catalog.json</text>
+    <text x="122" y="612" class="mono">Packages/&lt;Id&gt;/&lt;Version&gt;/&lt;Architecture&gt;/</text>
+    <text x="162" y="656" class="mono accent">manifest.json</text>
+    <text x="162" y="697" class="mono accent">Package.zip</text>
+    <path d="M669 452V696" stroke="#ccdfd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="704" y="473" class="head">Package types</text>
+    <text x="704" y="523" class="body">App, Script, Font, Certificate</text>
+    <text x="704" y="554" class="body">and Driver</text>
+    <text x="704" y="622" class="label accent">Also in the 1.1.0 candidate</text>
+    <text x="704" y="664" class="body">Wallpaper and LockScreen</text>
+
+    <rect x="48" y="752" width="1104" height="112" rx="18" fill="#103f36"/>
+    <g transform="translate(76 784) scale(2)" fill="none" stroke="#90edc9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></g>
+    <text x="152" y="798" class="head white">Publish to a static HTTP or HTTPS host</text>
+    <text x="152" y="834" class="body mint">Keep each manifest beside its archive. Publish the catalog last.</text>
   </g>
-  <text x="140" y="248" class="small">01 / INDEX</text>
-  <text x="80" y="310" class="label">catalog.json</text>
-  <text x="80" y="350" class="small">Packages with Architectures.</text>
-  <text x="80" y="380" class="small">Points to the current manifest</text>
-  <text x="80" y="407" class="small">for each architecture.</text>
 
-  <path d="M389 326 H426" class="connector"/>
-  <rect x="440" y="196" width="320" height="260" rx="16" fill="#eef2fa" stroke="#9caed0"/>
-  <g class="icon" stroke="#203e60" transform="translate(464 220)">
-    <path d="M8 0 H29 L44 15 V46 H8 Z M29 0 V15 H44 M18 26 H34 M18 36 H29"/>
+  <!-- Keep the main steps legible when GitHub scales the diagram down. -->
+  <g class="compact" display="none">
+    <text x="48" y="89" class="title">How a repository is structured</text>
+    <rect x="48" y="133" width="1104" height="202" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <g transform="translate(88 167) scale(2)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="18" height="20" rx="2.5"/><path d="M7 7h1m3 0h6M7 12h1m3 0h6M7 17h1m3 0h4"/></g>
+    <text x="166" y="199" class="head">1. catalog.json</text>
+    <text x="88" y="253" class="body">Points to the package manifest for each</text>
+    <text x="88" y="306" class="body">supported architecture.</text>
+    <rect x="48" y="354" width="1104" height="202" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <g transform="translate(88 388) scale(2)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 12h8m-8 5h5"/></g>
+    <text x="166" y="420" class="head">2. manifest.json</text>
+    <text x="88" y="474" class="body">Identifies the package, its version, its type</text>
+    <text x="88" y="527" class="body">and the SHA-256 hash of the archive.</text>
+    <rect x="48" y="575" width="1104" height="202" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <g transform="translate(88 609) scale(2)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></g>
+    <text x="166" y="641" class="head">3. Package.zip</text>
+    <text x="88" y="695" class="body">Contains the Package/ folder. App and Script</text>
+    <text x="88" y="748" class="body">packages run Package/Install.ps1.</text>
+    <text x="50" y="854" class="body accent">Publish archives and manifests before the catalog.</text>
   </g>
-  <text x="524" y="248" class="small">02 / METADATA</text>
-  <text x="464" y="310" class="label">manifest.json</text>
-  <text x="464" y="350" class="small">ID, version and architecture.</text>
-  <text x="464" y="380" class="small">Type and success codes.</text>
-  <text x="464" y="410" class="small">Payload filename and SHA-256.</text>
-
-  <path d="M773 326 H810" class="connector"/>
-  <rect x="824" y="196" width="320" height="260" rx="16" fill="#fff6e6" stroke="#cfb57f"/>
-  <g class="icon" stroke="#856a36" transform="translate(848 220)">
-    <rect width="44" height="46" rx="6"/><path d="M22 0 V27 M17 9 H22 M22 16 H27 M17 23 H22"/><rect x="17" y="28" width="10" height="9" rx="2"/>
-  </g>
-  <text x="908" y="248" class="small">03 / CONTENT</text>
-  <text x="848" y="310" class="label">Package.zip</text>
-  <text x="848" y="350" class="mono">Package/</text>
-  <path d="M858 363 V411 M858 380 H872 M858 411 H872" stroke="#cfb57f" stroke-width="2" fill="none"/>
-  <text x="884" y="385" class="mono">Typed content</text>
-  <text x="884" y="416" class="small">App/Script: Install.ps1</text>
-
-  <rect x="56" y="484" width="660" height="282" rx="16" fill="#fff" stroke="#cad6e3"/>
-  <text x="80" y="526" class="label">Published structure</text>
-  <text x="80" y="562" class="small">Keep the manifest and archive together.</text>
-  <text x="80" y="606" class="mono">Repository/</text>
-  <path d="M91 620 V665 M91 633 H110 M91 665 H110 M132 678 V735 M132 701 H151 M132 735 H151" stroke="#9caed0" stroke-width="2" fill="none"/>
-  <text x="122" y="639" class="mono">catalog.json</text>
-  <text x="122" y="671" class="mono">Packages/&lt;Id&gt;/&lt;Version&gt;/&lt;Architecture&gt;/</text>
-  <text x="163" y="707" class="mono">manifest.json</text>
-  <text x="163" y="741" class="mono">Package.zip</text>
-
-  <rect x="740" y="484" width="404" height="282" rx="16" fill="#e5edf7"/>
-  <text x="764" y="526" class="label">You own the lifecycle.</text>
-  <text x="764" y="568" class="small">Choose versions and publish updates.</text>
-  <text x="764" y="608" class="small">OSDStage checks the archive hash,</text>
-  <text x="764" y="635" class="small">stages the selected package, then uses</text>
-  <text x="764" y="662" class="small">its type-specific runtime handler.</text>
-  <rect x="764" y="684" width="356" height="62" rx="9" fill="#fff"/>
-  <text x="942" y="708" text-anchor="middle" font-size="16" font-weight="600">App · Script · Font · Certificate · Driver</text>
-  <text x="942" y="730" text-anchor="middle" font-size="15" font-weight="600">1.1 candidate · Wallpaper · LockScreen</text>
-
-  <rect x="56" y="790" width="1088" height="70" rx="14" fill="#203e60"/>
-  <g class="icon" stroke="#fff" transform="translate(80 809)"><path d="M0 12 V30 H35 V12 M17 22 V0 M9 8 L17 0 L25 8"/></g>
-  <text x="136" y="819" style="fill:#fff;font-size:21px;font-weight:600">Publish to a static HTTP/HTTPS location.</text>
-  <text x="136" y="845" style="fill:#dce7f3;font-size:18px">Preserve the paths. No separate repository service required.</text>
 </svg>

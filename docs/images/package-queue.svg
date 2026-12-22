@@ -1,18 +1,110 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="610" viewBox="0 0 1200 610" role="img" aria-labelledby="title desc">
-  <rect width="100%" height="100%" rx="16" fill="#f6f8fb"/>
-<title id="title">OSDStage package queue</title><desc id="desc">The order of Add commands becomes the exact DeviceManifest Packages array and Runner installation order.</desc>
-<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#172033}.h{font-size:28px;font-weight:700}.sh{font-size:20px;font-weight:700}.cmd{font-size:15px;font-family:Consolas,monospace}.t{font-size:16px;font-weight:600}.s{font-size:14px}.box{fill:#fff;stroke:#9fb1c8;stroke-width:2}.repo{fill:#f4f7fb;stroke:#6b83a3;stroke-width:2}.built{fill:#eef7f2;stroke:#6a9a7d;stroke-width:2}.arrow{stroke:#4a5a73;stroke-width:3;fill:none;marker-end:url(#a)}</style>
-<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5a73"/></marker></defs>
-<text x="600" y="42" text-anchor="middle" class="h">Add order becomes execution order</text>
-<text x="275" y="92" text-anchor="middle" class="sh">PowerShell</text><text x="865" y="92" text-anchor="middle" class="sh">DeviceManifest.json · Packages[]</text>
-<rect x="70" y="120" width="410" height="345" rx="12" class="box"/>
-<text x="95" y="160" class="cmd">Add-OSDStageMicrosoft365Apps</text><text x="95" y="205" class="cmd">Add-OSDStageMicrosoftTeams</text><text x="95" y="250" class="cmd">Add-OSDStageGoogleChromeEnterprise</text><text x="95" y="295" class="cmd">Add-OSDStage OmnissaHorizonClient</text><text x="95" y="340" class="cmd">Add-OSDStage NotepadPlusPlus</text><text x="95" y="385" class="cmd">Add-OSDStageAdobeAcrobatUnified</text><text x="95" y="430" class="s">Re-adding a package moves it to the end.</text>
-<path d="M480 292 H585" class="arrow"/>
-<rect x="610" y="120" width="500" height="55" rx="10" class="built"/><text x="635" y="153" class="t">1 · Microsoft365Apps</text>
-<rect x="610" y="185" width="500" height="55" rx="10" class="built"/><text x="635" y="218" class="t">2 · MicrosoftTeams</text>
-<rect x="610" y="250" width="500" height="55" rx="10" class="built"/><text x="635" y="283" class="t">3 · GoogleChromeEnterprise</text>
-<rect x="610" y="315" width="500" height="55" rx="10" class="repo"/><text x="635" y="348" class="t">4 · OmnissaHorizonClient</text>
-<rect x="610" y="380" width="500" height="55" rx="10" class="repo"/><text x="635" y="413" class="t">5 · NotepadPlusPlus</text>
-<rect x="610" y="445" width="500" height="55" rx="10" class="built"/><text x="635" y="478" class="t">6 · AdobeAcrobatUnified</text>
-<path d="M860 500 V545" class="arrow"/><text x="860" y="582" text-anchor="middle" class="sh">Runner executes top → bottom</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="810" viewBox="0 0 1200 810" role="img" aria-labelledby="title desc">
+  <title id="title">OSDStage — From PowerShell to the package queue</title>
+  <desc id="desc">This example stages Microsoft 365 Apps, Teams, Chrome, two repository apps and Acrobat in that order. Runner processes the Packages array in DeviceManifest.json from top to bottom.</desc>
+  <style>
+    text { font-family: 'Segoe UI', Arial, sans-serif; fill: #12362f; }
+    .kicker { fill:#116e57; font-weight:700; font-size:20px; letter-spacing:2px; }
+    .title { font-size:42px; font-weight:700; letter-spacing:-1.3px; }
+    .head { font-size:29px; font-weight:700; letter-spacing:-.6px; }
+    .label { font-size:23px; font-weight:700; }
+    .body { font-size:22px; fill:#36564f; }
+    .small { font-size:20px; fill:#426059; }
+    .accent { fill:#0d705a; }
+    .white { fill:#fff; }
+    .mint { fill:#c4f4e3; }
+    .mono { font-family: Consolas, 'Liberation Mono', monospace; font-size:21px; }
+    .compact { display:none; }
+    @media (max-width:640px) {
+      .detail { display:none; }
+      .compact { display:inline; }
+    }
+    .compact .title { font-size:52px; }
+    .compact .head { font-size:42px; }
+    .compact .body { font-size:37px; }
+    .compact .label { font-size:37px; }
+  </style>
+  <rect x="1" y="1" width="1198" height="808" rx="24" fill="#f3faf6" stroke="#cde4d9" stroke-width="2"/>
+  <g class="detail">
+    <g transform="translate(48 34) scale(1.35)" fill="none" stroke="#11745b" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></g>
+    <text x="94" y="57" class="kicker">OSDSTAGE  /  EXECUTION ORDER</text>
+    <text x="48" y="117" class="title">From PowerShell to the package queue</text>
+
+    <rect x="48" y="158" width="1104" height="474" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <text x="79" y="208" class="label accent">#</text>
+    <text x="149" y="208" class="label">PowerShell in WinPE</text>
+    <text x="686" y="208" class="label">Package ID</text>
+    <text x="1120" y="208" class="label" text-anchor="end">Source</text>
+    <path d="M49 232H1151" stroke="#ccdfd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="96" y="274" class="label accent" text-anchor="middle">01</text>
+    <text x="149" y="274" class="mono">Add-OSDStageMicrosoft365Apps</text>
+    <g transform="translate(614 251) scale(1.3)" fill="none" stroke="#488c76" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19m-7-7 7 7-7 7"/></g>
+    <text x="686" y="274" class="mono">Microsoft365Apps</text>
+    <text x="1120" y="274" class="small accent" text-anchor="end">Built-in</text>
+    <path d="M79 301H1120" stroke="#dfede6" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="96" y="339" class="label accent" text-anchor="middle">02</text>
+    <text x="149" y="339" class="mono">Add-OSDStageMicrosoftTeams</text>
+    <g transform="translate(614 316) scale(1.3)" fill="none" stroke="#488c76" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19m-7-7 7 7-7 7"/></g>
+    <text x="686" y="339" class="mono">MicrosoftTeams</text>
+    <text x="1120" y="339" class="small accent" text-anchor="end">Built-in</text>
+    <path d="M79 366H1120" stroke="#dfede6" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="96" y="404" class="label accent" text-anchor="middle">03</text>
+    <text x="149" y="404" class="mono">Add-OSDStageGoogleChromeEnterprise</text>
+    <g transform="translate(614 381) scale(1.3)" fill="none" stroke="#488c76" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19m-7-7 7 7-7 7"/></g>
+    <text x="686" y="404" class="mono">GoogleChromeEnterprise</text>
+    <text x="1120" y="404" class="small accent" text-anchor="end">Built-in</text>
+    <path d="M79 431H1120" stroke="#dfede6" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="96" y="469" class="label accent" text-anchor="middle">04</text>
+    <text x="149" y="469" class="mono">Add-OSDStage OmnissaHorizonClient</text>
+    <g transform="translate(614 446) scale(1.3)" fill="none" stroke="#488c76" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19m-7-7 7 7-7 7"/></g>
+    <text x="686" y="469" class="mono">OmnissaHorizonClient</text>
+    <text x="1120" y="469" class="small" text-anchor="end">Repository</text>
+    <path d="M79 496H1120" stroke="#dfede6" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="96" y="534" class="label accent" text-anchor="middle">05</text>
+    <text x="149" y="534" class="mono">Add-OSDStage NotepadPlusPlus</text>
+    <g transform="translate(614 511) scale(1.3)" fill="none" stroke="#488c76" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19m-7-7 7 7-7 7"/></g>
+    <text x="686" y="534" class="mono">NotepadPlusPlus</text>
+    <text x="1120" y="534" class="small" text-anchor="end">Repository</text>
+    <path d="M79 561H1120" stroke="#dfede6" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="96" y="599" class="label accent" text-anchor="middle">06</text>
+    <text x="149" y="599" class="mono">Add-OSDStageAdobeAcrobatUnified</text>
+    <g transform="translate(614 576) scale(1.3)" fill="none" stroke="#488c76" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19m-7-7 7 7-7 7"/></g>
+    <text x="686" y="599" class="mono">AdobeAcrobatUnified</text>
+    <text x="1120" y="599" class="small accent" text-anchor="end">Built-in</text>
+
+    <rect x="48" y="656" width="1104" height="112" rx="18" fill="#103f36"/>
+    <g transform="translate(76 688) scale(2)" fill="none" stroke="#90edc9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="18" height="20" rx="2.5"/><path d="M7 7h1m3 0h6M7 12h1m3 0h6M7 17h1m3 0h4"/></g>
+    <text x="152" y="702" class="head white">Runner follows the queue in DeviceManifest.json</text>
+    <text x="152" y="738" class="body mint">Adding the same app ID again replaces its entry without creating a duplicate.</text>
+  </g>
+
+  <!-- Keep the main steps legible when GitHub scales the diagram down. -->
+  <g class="compact" display="none">
+    <text x="48" y="89" class="title">Example package execution order</text>
+    <rect x="48" y="133" width="1104" height="505" rx="18" fill="#fff" stroke="#d6e7de" stroke-width="2"/>
+    <text x="83" y="198" class="label accent">01</text>
+    <text x="186" y="198" class="body">Microsoft365Apps</text>
+    <text x="1110" y="198" class="body accent" text-anchor="end">Built-in</text>
+    <path d="M80 225H1120" stroke="#ccdfd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="83" y="279" class="label accent">02</text>
+    <text x="186" y="279" class="body">MicrosoftTeams</text>
+    <text x="1110" y="279" class="body accent" text-anchor="end">Built-in</text>
+    <path d="M80 306H1120" stroke="#ccdfd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="83" y="360" class="label accent">03</text>
+    <text x="186" y="360" class="body">GoogleChromeEnterprise</text>
+    <text x="1110" y="360" class="body accent" text-anchor="end">Built-in</text>
+    <path d="M80 387H1120" stroke="#ccdfd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="83" y="441" class="label accent">04</text>
+    <text x="186" y="441" class="body">OmnissaHorizonClient</text>
+    <text x="1110" y="441" class="body accent" text-anchor="end">Repository</text>
+    <path d="M80 468H1120" stroke="#ccdfd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="83" y="522" class="label accent">05</text>
+    <text x="186" y="522" class="body">NotepadPlusPlus</text>
+    <text x="1110" y="522" class="body accent" text-anchor="end">Repository</text>
+    <path d="M80 549H1120" stroke="#ccdfd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="83" y="603" class="label accent">06</text>
+    <text x="186" y="603" class="body">AdobeAcrobatUnified</text>
+    <text x="1110" y="603" class="body accent" text-anchor="end">Built-in</text>
+    <rect x="48" y="666" width="1104" height="100" rx="18" fill="#103f36"/>
+    <text x="600" y="729" class="label white" text-anchor="middle">Runner follows the queue in DeviceManifest.json.</text>
+  </g>
 </svg>
