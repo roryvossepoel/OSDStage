@@ -976,6 +976,7 @@ const server=http.createServer(async(req,res)=>{
     // Check fully expanded documentation as well as the collapsed navigation.
     const docsPage=await browser.newPage({viewport:{width:1366,height:900}});
     for(const docPath of ['get-started.html','guides.html','faq.html']){
+      const expectedCodeBlocks={'get-started.html':5,'guides.html':23,'faq.html':1}[docPath];
       await docsPage.emulateMedia({colorScheme:'light'});
       await docsPage.goto(baseAddress+docPath);
       if(docPath==='get-started.html'){
@@ -1023,7 +1024,7 @@ const server=http.createServer(async(req,res)=>{
             highlighted:e.querySelectorAll('[class^="ps-"]').length>0
           }));
         });
-        assert(code.length===(docPath==='get-started.html'?5:18)&&code.every(x=>x.unchanged&&x.lines===x.expected&&x.numbered&&x.striped&&x.highlighted),JSON.stringify(code));
+        assert(code.length===expectedCodeBlocks&&code.every(x=>x.unchanged&&x.lines===x.expected&&x.numbered&&x.striped&&x.highlighted),JSON.stringify(code));
       }
       if(docPath==='get-started.html'){
         await docsPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(docsPage.url()).origin});
@@ -1139,6 +1140,21 @@ const server=http.createServer(async(req,res)=>{
         await search.fill('Add-OSDStageWiFiProfile');
         assert.equal(await list.locator('details:visible').count(),1);
         assert(await list.locator('#wifi[open]').isVisible(),'Search includes the Wi-Fi command in guide code');
+        const wifi=list.locator('#wifi[open]');
+        const wifiWarning=wifi.locator('[role="note"]');
+        assert(await wifiWarning.isVisible());
+        assert.match(await wifiWarning.locator('strong').innerText(),/Not recommended for production/);
+        assert.match(await wifiWarning.innerText(),/plain text during staging/);
+        const wifiExamples=wifi.locator('[role="note"] ~ .code-block');
+        assert.equal(await wifiExamples.count(),2,'Warn before both Wi-Fi examples');
+        await docsPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(docsPage.url()).origin});
+        for(const [index,parameter] of ['-Password $WiFiPassword','-Path "$PSScriptRoot\\Files\\WiFi.xml"'].entries()){
+          const block=wifiExamples.nth(index);
+          const snippet=await block.locator('pre code').textContent();
+          assert(snippet.includes(parameter));
+          await block.locator('.copy-code').click();
+          await docsPage.waitForFunction(async value=>(await navigator.clipboard.readText())===value,snippet);
+        }
         await docsPage.getByRole('button',{name:'Clear search'}).click();
         assert.equal(await list.locator('details:visible').count(),all);
         assert.equal(await list.locator('details[open]').count(),0,'Clearing search restores collapsed guides');
@@ -1174,7 +1190,7 @@ const server=http.createServer(async(req,res)=>{
       });
       for(const width of [1366,390,320]){
         await docsPage.setViewportSize({width,height:900});
-        await checkCopyButtons(docsPage,{'get-started.html':5,'guides.html':18,'faq.html':1}[docPath]);
+        await checkCopyButtons(docsPage,expectedCodeBlocks);
         if(docPath==='get-started.html'){
           const icons=await docsPage.locator('#prerequisites li svg').evaluateAll(nodes=>nodes.map(el=>{
             const {x,y,width,height}=el.getBoundingClientRect();
@@ -1489,23 +1505,39 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await cleanupHelp.locator('svg').evaluate(el=>getComputedStyle(el).width),'22px');
     assert.equal(await page.locator('#help-cleanup').evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);
     await page.keyboard.press('Escape');
-    await page.getByRole('button',{name:'Help: Log file path',exact:true}).click();
-    await opened('#help-logPath');
-    const logPathHelp=page.locator('#help-logPath');
-    assert.equal(await logPathHelp.locator('code').textContent(),await page.locator('#base-logPath').inputValue());
-    assert.match(await logPathHelp.textContent(),/Leave this field empty to use the module’s configured log path/);
-    assert.equal(await logPathHelp.getByRole('link',{name:/Log locations and troubleshooting/}).getAttribute('href'),docsBase+'docs/runtime.md#logging');
+    const logFolder=page.locator('#base-logDirectory'),resultsFolder=page.locator('#base-resultDirectory');
+    assert.equal(await logFolder.inputValue(),'');
+    assert.equal(await resultsFolder.inputValue(),'');
+    assert.equal(await logFolder.getAttribute('placeholder'),'%ProgramData%\\OSDStage\\Logs');
+    assert.equal(await resultsFolder.getAttribute('placeholder'),'%ProgramData%\\OSDStage\\Results');
+    await page.getByRole('button',{name:'Help: Log folder',exact:true}).click();
+    await opened('#help-logDirectory');
+    const logHelp=page.locator('#help-logDirectory');
+    assert.deepEqual(await logHelp.locator('code').allTextContents(),[await logFolder.getAttribute('placeholder'),'Runtime.log']);
+    assert.match(await logHelp.textContent(),/Leave it empty to keep the default location/);
+    assert.equal(await logHelp.getByRole('link',{name:/Log locations and troubleshooting/}).getAttribute('href'),docsBase+'docs/runtime.md#logging');
     await page.keyboard.press('Escape');
-    await page.getByRole('button',{name:'Help: Result file path',exact:true}).click();
-    await opened('#help-resultPath');
-    const resultPathHelp=page.locator('#help-resultPath');
-    assert.deepEqual(await resultPathHelp.locator('code').allTextContents(),[
-      await page.locator('#base-resultPath').inputValue(),'DeliveryReport.html','DeliveryReport.json'
+    await page.getByRole('button',{name:'Help: Results folder',exact:true}).click();
+    await opened('#help-resultDirectory');
+    const resultsHelp=page.locator('#help-resultDirectory');
+    assert.deepEqual(await resultsHelp.locator('code').allTextContents(),[
+      await resultsFolder.getAttribute('placeholder'),'Latest.json','DeliveryReport.html','DeliveryReport.json'
     ]);
-    assert.match(await resultPathHelp.textContent(),/Leave this field empty to use the module’s configured result path/);
-    assert.equal(await resultPathHelp.getByRole('link',{name:/Report location/}).getAttribute('href'),'../report.html#open-report');
-    assert.equal(await resultPathHelp.getByRole('link',{name:/View example HTML report/}).getAttribute('href'),'../examples/DeliveryReport.html');
+    assert.match(await resultsHelp.textContent(),/Leave it empty to keep the default location/);
+    assert.equal(await resultsHelp.getByRole('link',{name:/Report location/}).getAttribute('href'),'../report.html#open-report');
+    assert.equal(await resultsHelp.getByRole('link',{name:/View example HTML report/}).getAttribute('href'),'../examples/DeliveryReport.html');
     await page.keyboard.press('Escape');
+    await logFolder.fill('C:\\Logs\\Runtime.log');
+    assert(await page.locator('#foundation-continue').isDisabled());
+    assert.match(await page.locator('#base-errors').textContent(),/Log folder: enter a folder without a file name/);
+    await logFolder.fill('C:\\Logs\\');
+    assert(await page.locator('#foundation-continue').isEnabled());
+    await resultsFolder.fill('relative\\Results');
+    assert(await page.locator('#foundation-continue').isDisabled());
+    await resultsFolder.fill('%ProgramData%\\Deployment\\Results');
+    assert(await page.locator('#foundation-continue').isEnabled());
+    await logFolder.clear();
+    await resultsFolder.clear();
     await page.getByRole('button',{name:'Help: Keep the device awake',exact:true}).click();
     await opened('#help-preventSleep');
     assert.equal(await awake.isChecked(),true,'Opening help must not change the checkbox');

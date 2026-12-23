@@ -259,7 +259,7 @@
         'Add-OSDStageWindowsUpdate' = @{
             Synopsis = 'Stage one Windows Update pass at the end of the SetupComplete queue.'
             Description = 'Uses Windows Update Agent (WUA) and the configured update source. By default, OSDStage installs eligible software updates. Drivers require -IncludeDrivers. Use -ScanOnly to record selection decisions without installing anything. The last staging call replaces earlier options. This step never restarts Windows or schedules another scan.'
-            Environment = 'Stage in WinPE after applying Windows and before first boot. Runs as SYSTEM in 64-bit Windows 11 25H2 or later during SetupComplete. Requires access to the configured update source.'
+            Environment = 'Stage in WinPE after applying Windows and before first boot. Runs as SYSTEM during SetupComplete on 64-bit Windows 11 24H2 or later (client build 26100+). Requires access to the configured update source.'
             Output = 'OSDStage.StagedApp. Runtime writes WindowsUpdate-Result.json and a progress log; deferred work and reboot requirements remain explicit.'
             Parameters = @{
                 IncludeDrivers = 'Consider all eligible driver classes, including Firmware and optional drivers. Use DriverClass to include or ExcludeDriverClass to exclude specific classes. Installation requests silent operation without an interactive fallback.'

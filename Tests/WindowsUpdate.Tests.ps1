@@ -35,8 +35,9 @@ Describe 'Conservative Windows Update selection and execution' {
         $script:session | Add-Member ScriptMethod CreateUpdateSearcher { [pscustomobject]@{ServerSelection=0} }
         $script:session | Add-Member ScriptMethod CreateUpdateInstaller { $script:installer }
         $script:session | Add-Member ScriptMethod CreateUpdateDownloader { $script:downloader }
-        Mock Assert-OSDStageWindowsUpdateContext {}
-        Mock Get-OSDStageWindowsUpdateRelease { [pscustomobject]@{DisplayVersion='25H2';Build='26200';Revision=100;InstallationType='Client'} }
+        Mock Assert-OSDStageWindowsUpdateHost {}
+        $script:release=[pscustomobject]@{DisplayVersion='25H2';Build='26200';Revision=100;InstallationType='Client'}
+        Mock Get-OSDStageWindowsUpdateRelease { $script:release }
         Mock Write-OSDStageWindowsUpdateMessage {}
         Mock New-OSDStageWindowsUpdateComObject {
             if ($ProgId -eq 'Microsoft.Update.Session') { return $script:session }
@@ -56,6 +57,31 @@ Describe 'Conservative Windows Update selection and execution' {
             }
             [pscustomobject]@{Result=$result;TimedOut=$script:timedOut;DurationSeconds=1}
         }
+    }
+    It 'allows Windows 11 24H2 build 26100 with ScanOnly=<ScanOnly>' -ForEach @(
+        @{ScanOnly=$true;ExpectedInstalled=0}
+        @{ScanOnly=$false;ExpectedInstalled=1}
+    ) {
+        $script:release.DisplayVersion='24H2'
+        $script:release.Build='26100'
+        $script:config.ScanOnly=$ScanOnly
+        $r=Invoke-OSDStageWindowsUpdateConfiguration $script:config
+        $r.Status | Should -Be Succeeded
+        $r.InstalledCount | Should -Be $ExpectedInstalled
+        Should -Invoke Invoke-OSDStageWindowsUpdateAsync -Times 1 -Exactly -ParameterFilter { $Phase -eq 'Search' }
+    }
+    It 'rejects <InstallationType> build <Build> before opening a Windows Update session' -ForEach @(
+        @{InstallationType='Client';Build='22631'}
+        @{InstallationType='Client';Build='26099'}
+        @{InstallationType='Server';Build='26100'}
+        @{InstallationType='Server Core';Build='26200'}
+    ) {
+        $script:release.InstallationType=$InstallationType
+        $script:release.Build=$Build
+        $r=Invoke-OSDStageWindowsUpdateConfiguration $script:config
+        $r.Status | Should -Be Failed
+        $r.Error | Should -BeLike '*Windows 11 24H2*26100*'
+        Should -Invoke New-OSDStageWindowsUpdateComObject -Times 0 -Exactly
     }
     It 'permits security, critical and definition classifications independently of display language' {
         foreach ($category in @('0fa1201d-4330-4fa8-8ae9-b877473b6441','e6cf1350-c01b-414d-a61f-263d14d133b4','e0789628-ce08-4437-be74-2495b842f43b')) {
@@ -372,7 +398,7 @@ Describe 'Conservative Windows Update selection and execution' {
         $r=Invoke-OSDStageWindowsUpdateConfiguration $script:config -OobeTest
         $r.Phase | Should -Be ManualOobeTest
         $r.RebootRequested | Should -BeFalse
-        Should -Invoke Assert-OSDStageWindowsUpdateContext -Times 1 -Exactly -ParameterFilter { $OobeTest }
+        Should -Invoke Assert-OSDStageWindowsUpdateHost -Times 1 -Exactly -ParameterFilter { $OobeTest }
         Should -Invoke Invoke-OSDStageWindowsUpdateAsync -Times 1 -Exactly
     }
     It 'handles an empty scan without invoking download or install' {
@@ -491,16 +517,13 @@ Describe 'Conservative Windows Update selection and execution' {
         (Invoke-OSDStageWindowsUpdateConfiguration $script:config).Error | Should -Be 'Source unreachable'
     }
     It 'accepts a quality revision change but rejects a Windows release change' {
-        $script:read=0
         Mock Get-OSDStageWindowsUpdateRelease {
-            $script:read++
-            [pscustomobject]@{DisplayVersion='25H2';Build='26200';Revision=$script:read}
+            [pscustomobject]@{DisplayVersion='25H2';Build='26200';Revision=$script:installOrder.Count;InstallationType='Client'}
         }
         (Invoke-OSDStageWindowsUpdateConfiguration $script:config).ReleaseUnchanged | Should -BeTrue
-        $script:read=0
+        $script:installOrder.Clear()
         Mock Get-OSDStageWindowsUpdateRelease {
-            $script:read++
-            [pscustomobject]@{DisplayVersion=if ($script:read -eq 1) {'25H2'} else {'26H2'};Build='26200';Revision=1}
+            [pscustomobject]@{DisplayVersion=if ($script:installOrder.Count) {'26H2'} else {'25H2'};Build='26200';Revision=1;InstallationType='Client'}
         }
         (Invoke-OSDStageWindowsUpdateConfiguration $script:config).Outcome | Should -Be ReleaseChanged
     }

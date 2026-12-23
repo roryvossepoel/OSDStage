@@ -18,7 +18,7 @@ The Builder generates a PowerShell script. To use the candidate, download the ma
 | [Taskbar](desktop-settings.md#taskbar-mode) | Initial pins | Keep user changes. Replace any experimental mode with Initial. |
 | [Wallpaper and lock screen](personalization.md) | No native image package types | Select either image or both. Each has a separate registry fallback switch, off by default. |
 | [Windows settings](registry-staging.md#builder-settings) | Stage registry values from PowerShell | Use five separate Builder cards to generate commented registry commands. |
-| [Windows Update](windows-update.md) | Drivers are opt-in. An inclusion list limits driver classes. | Keep eligible drivers except named classes with `-IncludeDrivers -ExcludeDriverClass Firmware` |
+| [Windows Update](windows-update.md) | Requires Windows 11 25H2 or later. Drivers are opt-in. An inclusion list limits driver classes. | Scan for or install updates on Windows 11 24H2 (client build 26100) or later. Exclude specific driver classes with `-IncludeDrivers -ExcludeDriverClass Firmware`. |
 | [Apps](built-in-apps.md) | Existing app versions and architectures remain available | .NET 11, ARM64 variants of Chrome Enterprise, Visual C++ and .NET, and Zoom x86 |
 | [Output locations](runtime.md#logging) | Full file paths | Choose a folder with `-LogDirectory` or `-ResultDirectory` and keep the standard filenames |
 | [Delivery report](delivery-report.md) | HTML and JSON after execution | Progress snapshots, clearer restart, scan and cache explanations, and recovery history |

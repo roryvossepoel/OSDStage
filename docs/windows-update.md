@@ -41,7 +41,9 @@ Test-OSDStageDeployment -ThrowOnFailure
 
 In the Builder, choose **Scan only** or **Install updates**. Enable **Include drivers and firmware** and choose **Exclude selected classes** under **Driver selection**. Select **Firmware** to reproduce the last example. In **Foundation**, select **Local module** and supply a [compatible build](release-status.md). The generated deployment script checks that the imported module exposes `-ExcludeDriverClass` before staging.
 
-The pass runs as native 64-bit SYSTEM on Windows 11 25H2 or later. Installation mode applies selected updates to the target PC during SetupComplete.
+The update pass runs as SYSTEM in native 64-bit PowerShell during SetupComplete. Both scan and installation modes require Windows 11 client build 26100 (24H2) or later. Windows Server is excluded.
+
+For Windows 11 24H2, use a [local module](release-status.md) that includes the lower build requirement. The stable Gallery release still requires Windows 11 25H2 or later.
 
 To check the selection on an installed test PC before another deployment, run the read-only diagnostic from the source checkout.
 

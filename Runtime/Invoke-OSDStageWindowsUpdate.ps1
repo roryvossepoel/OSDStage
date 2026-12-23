@@ -44,7 +44,7 @@ function Get-OSDStageWindowsUpdateRelease {
     [pscustomobject]@{DisplayVersion=[string]$cv.DisplayVersion;Build=[string]$cv.CurrentBuildNumber;Revision=$cv.UBR;InstallationType=[string]$cv.InstallationType}
 }
 
-function Assert-OSDStageWindowsUpdateContext {
+function Assert-OSDStageWindowsUpdateHost {
     param([switch]$OobeTest)
     if ((Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\MiniNT') -or
         -not [Environment]::Is64BitProcess) {
@@ -56,9 +56,14 @@ function Assert-OSDStageWindowsUpdateContext {
         -not ($OobeTest -and $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))) {
         throw 'Use native 64-bit PowerShell as SYSTEM for SetupComplete, or an elevated console for the explicit OOBE test.'
     }
+}
+
+function Assert-OSDStageWindowsUpdateContext {
+    param([switch]$OobeTest)
+    Assert-OSDStageWindowsUpdateHost -OobeTest:$OobeTest
     $release=Get-OSDStageWindowsUpdateRelease
-    if ($release.InstallationType -ne 'Client' -or [int]$release.Build -lt 26200) {
-        throw 'Windows Update requires Windows 11 25H2 or later (client build 26200+).'
+    if ($release.InstallationType -ne 'Client' -or [int]$release.Build -lt 26100) {
+        throw 'OSDStage Windows Update requires Windows 11 24H2 or later (client build 26100+).'
     }
 }
 

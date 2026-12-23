@@ -38,17 +38,15 @@ function render(){
    '<b>Keep for inspection</b> retains these files for troubleshooting.<br><br>'+
    'The staging folder is retained after a failed deployment or manual recovery. The USB cache remains unaffected.<br>'+
    helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#cleanup-policy','View cleanup policy'))+
- field('Log file path','logPath',
-   'Specify where OSDStage saves the deployment log on the Windows device.<br><br>'+
-   '<b>Default location</b><br><code>%ProgramData%\\OSDStage\\Logs\\<wbr>Runtime.log</code><br><br>'+
-   'Leave this field empty to use the module’s configured log path.<br>'+
-   helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#logging','Log locations and troubleshooting'))+
- field('Result file path','resultPath',
-   'Specify where OSDStage saves the deployment results on the Windows device.<br><br>'+
-   '<b>Default location</b><br><code>%ProgramData%\\OSDStage\\Results\\<wbr>Latest.json</code><br><br>'+
-   'The delivery report (<code>DeliveryReport.html</code> and <code>DeliveryReport.json</code>) is saved in the same folder.<br><br>'+
-   'Leave this field empty to use the module’s configured result path.<br>'+
-   helpLink('../report.html#open-report','Report location')+' · '+helpLink('../examples/DeliveryReport.html','View example HTML report'))+
+ C.outputFolders.map(({key,label,folder,file})=>field(label,key,
+   'Enter a folder on the deployed PC. Leave it empty to keep the default location.<br><br>'+
+   '<b>Default folder</b><br><code>'+folder+'</code><br><br>'+
+   (key==='logDirectory'?
+     'OSDStage saves <code>'+file+'</code> in this folder.<br>'+
+     helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#logging','Log locations and troubleshooting'):
+     'OSDStage saves <code>'+file+'</code> and both delivery report files (<code>DeliveryReport.html</code> and <code>DeliveryReport.json</code>) here.<br>'+
+     helpLink('../report.html#open-report','Report location')+' · '+helpLink('../examples/DeliveryReport.html','View example HTML report')),
+   folder)).join('')+
  `<div class="base-awake"><label class="inlinecheck" for="base-preventSleep"><input id="base-preventSleep" type="checkbox" data-key="preventSleep" ${s.preventSleep?'checked':''}>Keep the device awake</label>${helpControl('Keep the device awake','preventSleep','Prevents Windows from automatically going to sleep while SetupComplete installs apps, runs scripts and applies settings.<br><br>The screen can still turn off. Your power plan remains unchanged.<br><br>Keep the device connected to AC power during deployment.<br>'+helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#automatic-sleep-prevention','View sleep prevention'))}</div>`+
  '</div></details>';
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;if(!advancedOpen)FoundationHelp.close();});

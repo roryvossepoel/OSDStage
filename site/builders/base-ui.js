@@ -4,7 +4,7 @@ const C=BuilderCore,S=BuilderScopes,$=id=>document.getElementById(id),esc=v=>Str
 const initial=S.baseState({});
 let s=S.baseState(project.base || {}),advancedOpen=false;
 if (connectRepository && s.source === 'builtin') s.source = 'both';
-const advancedKeys=['cache','cleanup','preventSleep','logPath','resultPath'];
+const advancedKeys=['cache','cleanup','preventSleep',...C.outputFolders.map(item=>item.key)];
 function helpLink(url,label){return `<a href="${url}" target="_blank" rel="noopener">${label} →</a>`;}
 function fieldShell(label,key,control,hint='',badge=false){return `<div class="base-field"><div class="field-heading"><label for="base-${key}">${label}</label>${badge?`<span class="default-tag" data-default-state="${key}">${s[key]===initial[key]?'Default':'Custom'}</span>`:''}${hint?`<button type="button" class="field-help-toggle" aria-label="Help: ${label}" aria-expanded="false" aria-controls="help-${key}">Help</button>`:''}</div>${control}${hint?`<div class="field-explanation" id="help-${key}" hidden>${hint}</div>`:''}</div>`;}
 function field(label,key,hint='',placeholder='',badge=false){return fieldShell(label,key,`<input id="base-${key}" type="text" data-key="${key}" value="${esc(s[key])}" placeholder="${esc(placeholder)}">`,hint,badge);}
@@ -21,11 +21,24 @@ function render(){
 
  field('USB cache volume label','cache','Used only when a matching USB drive is connected. Default: <code>OSDCloud</code>. '+helpLink('../guides.html#cache','How caching works'),'',true)+
  select('Staged files after success','cleanup',[['OnSuccess','Clean up (default)'],['Never','Keep for inspection']])+
- field('Log file path','logPath','Default: <code>%ProgramData%\\OSDStage\\Logs\\Runtime.log</code>. Path on the deployed Windows installation. Leave empty to keep the module setting. '+helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#logging','Log locations and troubleshooting'),'',true)+
- field('Result file path','resultPath','Default: <code>%ProgramData%\\OSDStage\\Results\\Latest.json</code>. JSON result on the deployed Windows installation. Leave empty to keep the module setting. The HTML report (<code>DeliveryReport.html</code>) is saved in the same folder. '+helpLink('../report.html#open-report','Report location')+' · '+helpLink('../examples/DeliveryReport.html','View example HTML report'),'',true)+
+ C.outputFolders.map(({key,label,folder,file,path})=>field(label,key,
+   'Enter a folder on the deployed PC. Leave it empty to keep the default location.<br><br>'+
+   '<b>Default folder</b><br><code>'+folder+'</code><br><br>'+
+   (key==='logDirectory'?
+     'OSDStage saves <code>'+file+'</code> in this folder.<br>'+
+     helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#logging','Log locations and troubleshooting'):
+     'OSDStage saves <code>'+file+'</code> and both delivery report files (<code>DeliveryReport.html</code> and <code>DeliveryReport.json</code>) here.<br>'+
+     helpLink('../report.html#open-report','Report location')+' · '+helpLink('../examples/DeliveryReport.html','View example HTML report')),
+   folder,true)+(s[path]?'<p class="small" id="saved-'+key+'">Saved file: <code>'+esc(s[path])+'</code>. Enter a folder to replace it.</p>':'')).join('')+
  `<label class="inlinecheck"><input type="checkbox" data-key="preventSleep" ${s.preventSleep?'checked':''}>Keep the device awake <span class="default-tag">Default: on</span></label>`+
  '</div></details>';
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;});
+ for(const {key,path} of C.outputFolders){
+   if(s[path])$('base-'+key).addEventListener('input',()=>{
+     s[path]='';
+     $('saved-'+key)?.remove();
+   },{once:true});
+ }
  $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{s[el.dataset.key]=el.type==='checkbox'?el.checked:el.dataset.key==='enableBuiltIns'?el.value==='true':el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else{$('base-form').querySelectorAll('[data-default-state]').forEach(tag=>{const key=tag.dataset.defaultState;tag.textContent=s[key]===initial[key]?'Default':s[key]===''?'Module setting':'Custom';});output();}};});
  $('base-form').querySelectorAll('.field-help-toggle').forEach(button=>{const detail=$(button.getAttribute('aria-controls'));if(openHelp.has(detail.id)){detail.hidden=false;button.setAttribute('aria-expanded','true');}button.onclick=()=>{detail.hidden=!detail.hidden;button.setAttribute('aria-expanded',String(!detail.hidden));};});
  $('base-version-choice')?.addEventListener('change',e=>{s.moduleVersion=e.target.value==='current'?'current':'1.0.0';render();});

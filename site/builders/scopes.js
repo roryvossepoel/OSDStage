@@ -1,10 +1,22 @@
 /* Website-only separation between module setup and optional app components. */
 const BuilderScopes=(()=>{
  const C=typeof BuilderCore!=='undefined'?BuilderCore:require('./core.js');
- const baseKeys=['mode','moduleSource','moduleVersion','modulePath','cache','windowsPath','source','catalog','final','cleanup','preventSleep','enableBuiltIns','logPath','resultPath'];
+ const baseKeys=['mode','moduleSource','moduleVersion','modulePath','cache','windowsPath','source','catalog','final','cleanup','preventSleep','enableBuiltIns','logDirectory','resultDirectory','logPath','resultPath'];
  const appKeys=['mode','source','catalog','repoSelected','repoItems','selected','skipRefresh','appOptions','officeMode','officeFallback','officeXmlPath','officeVersion','officeRemoveMsi','officeAcceptEula','officeFileFormat','officeExtraLanguages','officeDevice','officeUpdates','officeArchitecture','officeAddonLanguage','officeChannel','officeProduct','officeLanguages','officeShared','officeVisio','officeProject','officeExclude','firefoxChannel','firefoxLanguage','dotnetType','dotnetChannel','dotnetRuntime','dotnetDesktop'];
  function pick(input,keys){const s=C.defaults();for(const k of keys)if(Object.hasOwn(input,k))s[k]=input[k];return s;}
- function baseState(input){return {...pick({moduleVersion:'current',logPath:'%ProgramData%\\OSDStage\\Logs\\Runtime.log',resultPath:'%ProgramData%\\OSDStage\\Results\\Latest.json',...input},baseKeys),baseOnly:true};}
+ function baseState(input){
+  const s={...pick({moduleVersion:'current',...input},baseKeys),baseOnly:true};
+  // Older sessions stored full paths. Preserve nonstandard file names until
+  // the user explicitly changes that folder.
+  for(const {key,path,folder,file} of C.outputFolders){
+   const saved=s[path];
+   if(!saved||typeof saved!=='string'||s[key]||!saved.endsWith('\\'+file))continue;
+   const parent=saved.slice(0,-file.length-1);
+   s[key]=parent===folder?'':/^[a-z]:$/i.test(parent)?parent+'\\':parent;
+   s[path]='';
+  }
+  return s;
+ }
  function appState(input){
   const s=pick(input,appKeys),defaults=C.defaults().appOptions,options={...s.appOptions};
   for(const id of Object.keys(defaults)){

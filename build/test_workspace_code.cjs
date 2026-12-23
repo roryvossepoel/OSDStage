@@ -415,3 +415,55 @@ test('a blocked package cannot be exported by ID or alias, including from a rest
   assert(withImages(build,{fonts:{repositoryIds:'Valid'}},rows).code);
  }
 });
+
+test('Foundation only supplies changed output folders in both deployment scripts',()=>{
+ const modules=[{}, {moduleSource:'gallery',moduleVersion:'1.1.0'}, {moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}];
+ for(const source of modules){
+  for(const name of ['Deployment','WorkspaceCode']){
+   const build=folders=>{
+    const project={base:{...source,...folders},parts:{updates:{scanOnly:true}}};
+    const result=evaluate(name+'.build('+JSON.stringify(project)+')');
+    assert.deepEqual(Array.from(result.issues),[]);
+    return result.code;
+   };
+   for(const defaults of [{},{logDirectory:' ',resultDirectory:''},{logDirectory:'%ProgramData%\\OSDStage\\Logs\\',resultDirectory:'%ProgramData%\\OSDStage\\Results'}]){
+    assert.doesNotMatch(build(defaults),/-(?:Log|Result)(?:Directory|Path)\b/);
+   }
+   const log=build({logDirectory:"%ProgramData%/Team's Logs/"});
+   assert(log.includes("-LogDirectory '%ProgramData%\\Team''s Logs'"));
+   assert.doesNotMatch(log,/-ResultDirectory|-LogPath|-ResultPath|Runtime\.log/);
+   const results=build({resultDirectory:'D:\\'});
+   assert(results.includes("-ResultDirectory 'D:\\'"));
+   assert.doesNotMatch(results,/-LogDirectory|-LogPath|-ResultPath|Latest\.json/);
+   const both=build({logDirectory:'C:\\Deployment.v1\\Logs\\',resultDirectory:'%ProgramData%\\Deployment\\Results'});
+   assert(both.includes("-LogDirectory 'C:\\Deployment.v1\\Logs'"));
+   assert(both.includes("-ResultDirectory '%ProgramData%\\Deployment\\Results'"));
+   assert.equal((both.match(/Set-OSDStageConfiguration/g)||[]).length,1);
+   const legacy=build({logPath:'C:\\Logs\\custom.log',resultPath:'C:\\Shared\\Latest.json'});
+   assert(legacy.includes("-LogPath 'C:\\Logs\\custom.log'"));
+   assert(legacy.includes("-ResultDirectory 'C:\\Shared'"));
+  }
+ }
+ const folders={logDirectory:'C:\\Logs',resultDirectory:'D:\\Results'};
+ assert.doesNotMatch(evaluate('BuilderScopes.baseCode('+JSON.stringify(folders)+',"prepare")'),/-(?:Log|Result)(?:Directory|Path)\b/);
+});
+test('pinned older Gallery releases receive equivalent file paths',()=>{
+ for(const name of ['Deployment','WorkspaceCode']){
+  const base={moduleSource:'gallery',moduleVersion:'1.0.0',logDirectory:'D:\\',resultDirectory:'%ProgramData%\\Deployment\\Results\\'};
+  const result=evaluate(name+'.build('+JSON.stringify({base,parts:{updates:{scanOnly:true}}})+')');
+  assert.deepEqual(Array.from(result.issues),[]);
+  assert(result.code.includes("-LogPath 'D:\\Runtime.log'"));
+  assert(result.code.includes("-ResultPath '%ProgramData%\\Deployment\\Results\\Latest.json'"));
+  assert.doesNotMatch(result.code,/-(?:Log|Result)Directory\b/);
+ }
+});
+test('Foundation rejects file names and invalid output folders before script generation',()=>{
+ for(const key of ['logDirectory','resultDirectory']){
+  for(const value of ['C:\\Logs\\Runtime.log','C:\\Results\\Latest.json','C:\\DeliveryReport.html','relative','C:','C:\\..\\Logs','%ProgramData%\\Bad*Name','D:\\NUL','C:\\Logs\nBad']){
+   const project={base:{[key]:value},parts:{updates:{scanOnly:true}}};
+   const result=evaluate('WorkspaceCode.build('+JSON.stringify(project)+')');
+   assert.equal(result.code,'',value);
+   assert(result.issues.some(error=>error.startsWith(key==='logDirectory'?'Log folder:':'Results folder:')),value);
+  }
+ }
+});

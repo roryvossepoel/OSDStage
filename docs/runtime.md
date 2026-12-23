@@ -75,12 +75,12 @@ Set-OSDStageConfiguration `
     -ResultPath '%ProgramData%\OSDStage\Results\Latest.json'
 ```
 
-The [candidate module](release-status.md) accepts directory parameters. In WinPE, use these when you want the default file names in another directory.
+To keep the default file names in another folder, set the directory parameters in WinPE before staging any components.
 
 ```powershell
 Set-OSDStageConfiguration `
-    -LogDirectory '%ProgramData%\Contoso\OSDStage\Logs' `
-    -ResultDirectory '%ProgramData%\Contoso\OSDStage\Results'
+    -LogDirectory '%ProgramData%\Deployment\Logs' `
+    -ResultDirectory '%ProgramData%\Deployment\Results'
 ```
 
 - `LogDirectory` appends `Runtime.log` (the runtime keeps the usual numbered log rotations).
@@ -88,7 +88,7 @@ Set-OSDStageConfiguration `
 - Use a fully qualified Windows directory or a directory rooted at an environment variable, such as `%ProgramData%`. Environment variables are not expanded on the preparation machine and no directories are created by this command. Use persistent locations outside the staging cleanup tree, writable by SYSTEM during SetupComplete. Network paths also depend on runtime connectivity and permissions.
 - `LogPath` and `ResultPath` remain supported for custom file names. Do not specify both the directory and file-path parameter for the same output in a single call. The effective file paths returned by `Get-OSDStageConfiguration` and written into the device manifest are unchanged in structure. A later configuration call can replace an earlier path before staging.
 
-The Builder's advanced settings accept full file paths. Set **Log file path** and **Result file path** there to use custom destinations.
+In the Builder, open **Foundation** and expand **Advanced settings**. Leave **Log folder** and **Results folder** empty to keep the module defaults. To move just the log, enter a folder such as `%ProgramData%\Deployment\Logs` in **Log folder**. The script uses `-LogDirectory` and `-ResultDirectory` only for the folders you change. If you select an older Gallery version without these parameters, the Builder supplies the equivalent full file paths. Both delivery report files follow the results folder.
 
 Configure a real `CatalogUri` in the same session when staging online repository apps. It is not needed for built-ins-only deployment.
 

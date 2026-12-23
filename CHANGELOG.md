@@ -4,6 +4,7 @@
 
 ### Start, taskbar and updates
 
+- [Windows Update](docs/windows-update.md) now accepts Windows 11 24H2 (client build 26100) for both scans and installations. Windows Server remains excluded.
 - [Start pins](docs/desktop-settings.md) apply once by default. Choose every sign-in with `-ApplyOnce:$false` or a Boolean `applyOnce: false` in the imported JSON (#236).
 - [Taskbar pins](docs/desktop-settings.md#taskbar-mode) provide an initial layout. Users can remove individual pins. Replace the experimental `Enforced` mode in older preview projects with `Initial` before staging.
 - [Windows Update](docs/windows-update.md) can skip specific driver classes. Use `-IncludeDrivers -ExcludeDriverClass Firmware` to exclude drivers classified as Firmware while keeping other eligible drivers. This filter uses the class reported by Windows Update (#237).
