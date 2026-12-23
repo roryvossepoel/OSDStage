@@ -24,7 +24,7 @@ function Add-OSDStageEnvironmentVariable {
     }
     Assert-OSDStageEnvironmentOperation -Operation $operation
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\EnvironmentVariables'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

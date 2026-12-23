@@ -8,7 +8,7 @@ function Add-OSDStageOnlineApp {
         [int]$InstallTimeoutMinutes=10
     )
     Assert-OSDStageSourceEnabled -Source BuiltIn
-    $target = Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target = Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage = Join-Path $target 'Windows\Temp\OSDStage'
     $relative = 'BuiltIn\' + $Id + '\' + $Architecture
     $destination = Join-Path $stage $relative

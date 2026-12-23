@@ -19,7 +19,7 @@ function Save-OSDStageRepositorySelection {
         Write-Verbose 'OSDCloud cache not available; using the offline Windows disk.'
     }
 
-    $resolvedWindowsPath = Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $resolvedWindowsPath = Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     if (-not $cachePath) {
         $cachePath = Join-Path $resolvedWindowsPath 'Windows\Temp\OSDStage\RepositoryCache'
         Write-Verbose ("Local repository cache: {0}" -f $cachePath)

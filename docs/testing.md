@@ -8,6 +8,8 @@ This page separates the build used in each test, the recorded execution result a
 
 ## December preview checks
 
+On 23 December 2026 an x64 PC running Windows 11 24H2 (build 26100.4349) completed an **OSDStage 1.1.0-rc1** test. Windows Update was listed first in the staging manifest. The runtime log confirmed that 7-Zip and Google Chrome Enterprise both finished successfully before Windows Update started. The scan found 40 offers with drivers excluded from selection. All four selected updates installed. SetupComplete returned 3010 and left the restart to the operator. Both delivery reports passed validation. This test preceded the additional output path and recovery safeguards.
+
 On 19 December 2026 two x64 PCs completed a Builder-generated deployment with **`1.0.1-preview5`**, a local test build. Both ran Windows 11 build 26300. These results describe that build and selection. See [release availability](release-status.md) for the published module and the planned 1.1.0 release.
 
 | Recorded result | Desktop | Laptop |

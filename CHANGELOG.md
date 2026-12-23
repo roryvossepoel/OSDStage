@@ -18,6 +18,8 @@
 
 ### Deployment results and recovery
 
+- Protect log and result files from automatic staging cleanup. Staging now rejects a change of results directory during a deployment. Validation checks for component results that would be written elsewhere.
+- Manual recovery copies only the deployment's own evidence from the results folder. Unrelated files in a shared folder stay in place.
 - [Delivery reports](docs/delivery-report.md) show progress snapshots during execution, distinct restart and follow-up scan reasons, cache fallback and UTC timestamps. A checkpoint alone cannot establish whether the runner is still active.
 - App summaries show the staged source or pending acquisition state. A USB cache warning appears once per session when a staged app has cache evidence (#195).
 - The offline delivery report embeds the website logo in the header, execution overview and footer (#196).

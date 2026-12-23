@@ -27,7 +27,7 @@ $attemptPhase = "Preparation"
 function Get-RecoveryPlanDigest {
     param([string[]]$Paths)
     $hashes = @(foreach ($path in $Paths) {
-        if (Test-Path -LiteralPath $path -PathType Leaf) {
+        if (Get-OSDStageRecoveryFile -Path $path) {
             (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash
         } else { 'MISSING' }
     })
@@ -40,6 +40,7 @@ function Get-RecoveryPlanDigest {
 function Initialize-RecoveryRoot {
     param([string]$Directory)
     $root = Join-Path $Directory 'Recovery'
+    $null = Get-OSDStageRecoveryFile -Path (Join-Path $root 'Recovery.lock')
     $item = New-Item -ItemType Directory -Path $root -Force
     if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Recovery directory must not be a reparse point.' }
     $acl = [Security.AccessControl.DirectorySecurity]::new()
@@ -251,15 +252,11 @@ try {
         exit 0
     }
     $attempt = Join-Path (Join-Path $directory 'Recovery') ('Attempt-' + [datetime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8))
-    New-Item -ItemType Directory -Path $attempt -Force | Out-Null
-    # Immutable local evidence for the preceding attempt; keep logs with results.
-    Get-ChildItem -LiteralPath $directory -File | Where-Object Name -ne 'Recovery.lock' | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination $attempt -ErrorAction Stop
-    }
-    if ($previous) { Copy-Item -LiteralPath $resultPath -Destination (Join-Path $attempt 'PreviousRunner.json') }
+    New-Item -ItemType Directory -Path $attempt -ErrorAction Stop | Out-Null
+    Copy-OSDStageRecoveryEvidence -Manifest $manifest -AttemptPath $attempt
+    $snapshotFiles = @($manifestPath,(Join-Path $attempt 'PreviousRunner.json'),(Join-Path $attempt 'PreInstall.json'))
+    if ((Get-RecoveryPlanDigest $snapshotFiles) -ne $digest) { throw 'Deployment evidence changed during recovery snapshot.' }
     (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash | Set-Content -LiteralPath (Join-Path $attempt 'Manifest.sha256') -Encoding ASCII
-    $logPath = [Environment]::ExpandEnvironmentVariables([string]$manifest.Runtime.LogPath)
-    if (Test-Path -LiteralPath $logPath -PathType Leaf) { Copy-Item -LiteralPath $logPath -Destination (Join-Path $attempt 'PreviousRuntime.log') }
     $plan = Get-OSDStageRecoverySnapshotPlan -StagedPath $stage -AttemptPath $attempt
     $attemptRecord=[ordered]@{
         SchemaVersion=1;DeploymentId=[string]$manifest.DeploymentId;Attempt=(Split-Path $attempt -Leaf)

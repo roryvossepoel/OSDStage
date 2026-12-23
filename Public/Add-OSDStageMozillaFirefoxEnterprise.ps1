@@ -37,7 +37,7 @@ function Add-OSDStageMozillaFirefoxEnterprise {
     }
 
     if ($VerbosePreference -ne 'SilentlyContinue') { Write-OSDStageConsole -Level Info -Component 'Windows' -Message 'Resolving offline Windows installation' }
-    $resolvedWindowsPath = Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $resolvedWindowsPath = Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     if ($VerbosePreference -ne 'SilentlyContinue') { Write-OSDStageConsole -Level Success -Component 'Windows' -Message ("Windows installation found at {0}" -f $resolvedWindowsPath) }
 
     if ($VerbosePreference -ne 'SilentlyContinue') { Write-OSDStageConsole -Level Info -Component 'Cache' -Message "Detecting configured cache volume" }

@@ -7,7 +7,7 @@ function Save-OSDStageDesktopStaging {
     if (-not (Test-OSDStageWinPE)) { throw 'Stage desktop settings in WinPE after OSDCloud, not on the preparation PC.' }
     Assert-OSDStageDesktopOperation -Operation $Operation
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\DesktopSettings'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

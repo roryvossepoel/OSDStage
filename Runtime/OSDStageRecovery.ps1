@@ -60,10 +60,101 @@ function Get-OSDStageRecoveryPlan {
     }
 }
 
+function Get-OSDStageRecoveryFile {
+    param([Parameter(Mandatory)][string]$Path)
+    # Reject redirected files and ancestors before hashing, reading or copying evidence.
+    $file = [IO.FileInfo]::new($Path)
+    for ($parent = $file.Directory; $null -ne $parent; $parent = $parent.Parent) {
+        if ($parent.Exists -and ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Recovery evidence must not use a reparse point: $($parent.FullName)"
+        }
+    }
+    if ($file.Exists) {
+        if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "Recovery evidence must not use a reparse point: $Path"
+        }
+        $file
+    }
+}
+
 function Read-OSDStageRecoveryJson {
     param([string]$Path)
-    if (Test-Path -LiteralPath $Path -PathType Leaf) {
-        Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    if (Get-OSDStageRecoveryFile -Path $Path) {
+        Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    }
+}
+
+function Copy-OSDStageRecoveryEvidence {
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$AttemptPath)
+    $resultPath = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables([string]$Manifest.Runtime.ResultPath))
+    $directory = Split-Path $resultPath -Parent
+    $logPath = [Environment]::ExpandEnvironmentVariables([string]$Manifest.Runtime.LogPath)
+
+    # These are the confirmed plan inputs. Fixed archive names also keep custom
+    # file names from colliding with Attempt.json or other recovery metadata.
+    $sources = @{
+        'PreviousRunner.json' = $resultPath
+        'PreInstall.json' = Join-Path $directory 'PreInstall.json'
+        'PreviousRuntime.log' = $logPath
+    }
+    foreach ($name in $sources.Keys) {
+        $path = $sources[$name]
+        if ($path -and (Get-OSDStageRecoveryFile -Path $path)) {
+            [IO.File]::Copy($path, (Join-Path $AttemptPath $name))
+        }
+    }
+
+    # Never enumerate a shared results folder. Only consider files that this
+    # deployment can produce, without following a path supplied by a package.
+    $builtIns = @('Certificates','Services','FileSystem','EnvironmentVariables','DesktopSettings',
+        'WindowsFeatures','WindowsCapabilities','DefaultAssociations','WiFiProfiles','WindowsUpdate')
+    $names = @{ 'DeliveryReport.json' = $null }
+    foreach ($package in $Manifest.Packages) {
+        $id = [string]$package.Id
+        if ($package.Source -eq 'BuiltIn' -and $id -in $builtIns) {
+            $names["$id-Result.json"] = $null
+        }
+        elseif ($package.Source -eq 'Repository' -and $id -eq 'RegistrySettings' -and $package.RegistryStageSchema -eq 1) {
+            $names['Registry-Result.json'] = $null
+        }
+        elseif ($package.Source -eq 'Repository' -and $package.PackageType -in @('Font','Certificate','Driver','Wallpaper','LockScreen') -and
+            $id -match '^[A-Za-z0-9][A-Za-z0-9_.-]*$') {
+            $names[('{0}-{1}-Result.json' -f $package.PackageType,$id)] = $id
+        }
+    }
+    foreach ($name in $names.Keys) {
+        $path = Join-Path $directory $name
+        $file = Get-OSDStageRecoveryFile -Path $path
+        if (-not $file -or $file.Length -gt 10MB) { continue }
+        try { $record = Read-OSDStageRecoveryJson $path }
+        catch { continue } # An unreadable optional report is not evidence for the plan.
+        if (-not $record -or [string]$record.DeploymentId -ne [string]$Manifest.DeploymentId) { continue }
+        if ($name -eq 'DeliveryReport.json') {
+            $reportId = [guid]::Empty
+            if (-not [guid]::TryParse([string]$record.ReportId, [ref]$reportId) -or $reportId -eq [guid]::Empty) { continue }
+        }
+        elseif ($record.SchemaVersion -ne 2) { continue }
+        if ($names[$name]) {
+            $packageId = if ($name -like 'Font-*') { $record.Id } else { $record.PackageId }
+            if ($packageId -ne $names[$name]) { continue }
+        }
+        [IO.File]::Copy($path, (Join-Path $AttemptPath $name))
+
+        if ($name -eq 'WindowsUpdate-Result.json') {
+            $log = Join-Path $directory 'WindowsUpdate-Result.log'
+            if ($record.LogPath -eq $log -and (Get-OSDStageRecoveryFile -Path $log)) {
+                [IO.File]::Copy($log, (Join-Path $AttemptPath 'WindowsUpdate-Result.log'))
+            }
+        }
+        elseif ($name -eq 'DeliveryReport.json') {
+            $html = Get-OSDStageRecoveryFile -Path (Join-Path $directory 'DeliveryReport.html')
+            if ($html -and $html.Length -le 10MB) {
+                $text = [IO.File]::ReadAllText($html.FullName)
+                if ($text.Contains([string]$record.ReportId) -and $text.Contains([string]$Manifest.DeploymentId)) {
+                    [IO.File]::Copy($html.FullName, (Join-Path $AttemptPath 'DeliveryReport.html'))
+                }
+            }
+        }
     }
 }
 

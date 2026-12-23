@@ -14,7 +14,7 @@ function Add-OSDStageService {
     $operation = [pscustomobject]@{Name=$Name;StartupType=$StartupType;State=$State;TimeoutSeconds=$TimeoutSeconds}
     Assert-OSDStageServiceOperation -Operation $operation
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\Services'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

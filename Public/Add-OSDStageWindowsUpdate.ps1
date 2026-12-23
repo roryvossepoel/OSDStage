@@ -17,7 +17,7 @@ function Add-OSDStageWindowsUpdate {
     Assert-OSDStageSourceEnabled -Source BuiltIn
     if (-not (Test-OSDStageWinPE)) { throw 'Stage Windows Update in WinPE after OSDCloud, not on the preparation PC.' }
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\WindowsUpdate'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

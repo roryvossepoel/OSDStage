@@ -2,7 +2,7 @@ function Save-OSDStageRegistryStaging {
     [CmdletBinding()]
     param([Parameter(Mandatory)]$Operation, [string]$WindowsPath)
     if (-not (Test-OSDStageWinPE)) { throw 'Stage registry changes in WinPE after OSDCloud, not on the preparation PC.' }
-    $target = Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target = Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage = Join-Path $target 'Windows\Temp\OSDStage'
     $manifestPath = Join-Path $stage 'DeviceManifest.json'
     $packageRoot = Join-Path $stage 'Packages\RegistrySettings'
@@ -27,16 +27,8 @@ function Save-OSDStageRegistryStaging {
             (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash -ne $entry.Payload.Sha256) {
             throw 'Existing RegistrySettings is not an intact locally staged registry script. Nothing was replaced.'
         }
-        $zip = [IO.Compression.ZipFile]::OpenRead($archivePath)
-        try {
-            $configEntry = $zip.GetEntry('Package/config.json')
-            if ($null -eq $configEntry -or $configEntry.Length -gt 16MB) { throw 'Missing or oversized registry configuration in script package.' }
-            $reader = [IO.StreamReader]::new($configEntry.Open(),[Text.Encoding]::UTF8)
-            try { $config = $reader.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop }
-            finally { $reader.Dispose() }
-            Assert-OSDStageRegistryConfiguration -Configuration $config
-            $operations = @($config.Operations)
-        } finally { $zip.Dispose() }
+        $config = Read-OSDStageRegistryArchive -ArchivePath $archivePath
+        $operations = @($config.Operations)
     }
     elseif (Test-Path -LiteralPath $packageRoot) { throw 'Unowned RegistrySettings staging directory exists. Nothing was replaced.' }
     $operations = @($operations | Where-Object {
@@ -107,4 +99,20 @@ function Save-OSDStageRegistryStaging {
         WindowsPath=$target; StagedPath=$packageRoot; Version='1.0.0'; OperationCount=$operations.Count
         RegistryPath=$Operation.Path; RegistryView=$Operation.View; Action=$Operation.Action
     }
+}
+
+function Read-OSDStageRegistryArchive {
+    param([Parameter(Mandatory)][string]$ArchivePath)
+    Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+    $zip = [IO.Compression.ZipFile]::OpenRead($archivePath)
+    try {
+        $configEntry = $zip.GetEntry('Package/config.json')
+        if ($null -eq $configEntry -or $configEntry.Length -gt 16MB) { throw 'Missing or oversized registry configuration in script package.' }
+        $reader = [IO.StreamReader]::new($configEntry.Open(),[Text.Encoding]::UTF8)
+        try { $config = $reader.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop }
+        finally { $reader.Dispose() }
+        Assert-OSDStageRegistryConfiguration -Configuration $config
+        $config
+    } finally { $zip.Dispose() }
 }

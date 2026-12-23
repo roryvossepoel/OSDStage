@@ -422,8 +422,8 @@
                 CacheVolumeLabel = 'Label used to find the cache volume; default configuration is OSDCloud. Does not rename or format a volume.'
                 LogPath = 'Complete runtime log file path recorded during staging. Default: %ProgramData%\OSDStage\Logs\Runtime.log. Cannot be combined with LogDirectory in the same call.'
                 ResultPath = 'Complete machine-readable final deployment result file path. Default: %ProgramData%\OSDStage\Results\Latest.json. Cannot be combined with ResultDirectory in the same call.'
-                LogDirectory = 'Target Windows directory for runtime logging. Appends Runtime.log automatically; environment variables are preserved until runtime. Use LogPath instead for a custom file name. Does not create directories during configuration.'
-                ResultDirectory = 'Target Windows directory for deployment results. Appends Latest.json automatically; delivery reports are saved in the same directory. Environment variables are preserved until runtime. Use ResultPath instead for a custom result file name.'
+                LogDirectory = 'Target Windows directory for runtime logging. Appends Runtime.log automatically; environment variables are preserved until runtime. Use LogPath instead for a custom file name. Does not create directories during configuration. Keep logs outside the staging folder when cleanup runs.'
+                ResultDirectory = 'Target Windows directory for deployment results. Appends Latest.json automatically; delivery reports are saved in the same directory. Environment variables are preserved until runtime. Use ResultPath for a custom result file name. Choose a persistent directory outside staging before adding the first package. Keep it unchanged for that deployment.'
                 PassThru = 'Return effective configuration after updating it.'
             }
             Examples = @(

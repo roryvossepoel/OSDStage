@@ -95,6 +95,8 @@ function Set-OSDStageConfiguration {
         $current.ResultPath = Join-OSDStageOutputDirectory -Directory $ResultDirectory -FileName 'Latest.json'
     }
 
+    Assert-OSDStageOutputLocation -Runtime $current
+
     $script:OSDStageConfiguration = [pscustomobject]@{
         CatalogUri       = $current.CatalogUri
         EnableBuiltIns   = [bool]$current.EnableBuiltIns

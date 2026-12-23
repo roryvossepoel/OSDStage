@@ -196,6 +196,12 @@ function Test-OSDStageDeployment {
             ($manifest.Runtime.FinalAction -is [string] -and $manifest.Runtime.FinalAction -in @('None','Reboot','Shutdown'))) -and
         ($null -eq $manifest.Runtime.PSObject.Properties['PreventSleep'] -or $manifest.Runtime.PreventSleep -is [bool])
     )
+    if ($runtimeValid) {
+        try { Assert-OSDStageOutputLocation -Runtime $manifest.Runtime }
+        catch {
+            Add-DeploymentCheck -Name 'CleanupOutputLocation' -Passed $false -Required $true -Message $_.Exception.Message
+        }
+    }
     Add-DeploymentCheck -Name 'RuntimeConfiguration' -Passed $runtimeValid -Required $true -Message $(
         if ($runtimeValid) { 'Runtime configuration is complete.' } else { 'Runtime configuration is incomplete or unsupported.' }
     )
@@ -263,6 +269,8 @@ function Test-OSDStageDeployment {
         $integrityValid = $null
         $detail = $null
         $appNetworkRequired = $false
+        $componentResult = $null
+        $componentId = $id
 
         if ($source -eq 'Repository') {
             $archivePath = Join-Path $stageRoot (Join-Path 'Packages' (Join-Path $id 'Package.zip'))
@@ -272,6 +280,14 @@ function Test-OSDStageDeployment {
             $integrityValid = $false
             if ($definitionValid -and $payloadReady) {
                 $integrityValid = Test-OSDStageFileHash -Path $archivePath -ExpectedSha256 ([string]$app.Payload.Sha256)
+            }
+            if ($integrityValid -and $id -eq 'RegistrySettings' -and $app.RegistryStageSchema -eq 1) {
+                try {
+                    $registryConfig = Read-OSDStageRegistryArchive -ArchivePath $archivePath
+                    $componentResult = [string]$registryConfig.ResultPath
+                    $componentId = 'Registry'
+                }
+                catch { $integrityValid = $false }
             }
             if ($integrityValid -and [string]$app.PackageType -eq 'Certificate') {
                 $integrityValid=(Test-OSDStagePackage -PackagePath $archivePath -PackageType Certificate -CertificateStore ([string]$app.CertificateStore)).Valid
@@ -342,6 +358,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $featureConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$featureConfig.ResultPath
                             $integrityValid = (
                                 [int]$featureConfig.SchemaVersion -eq 2 -and
                                 @($featureConfig.Operations).Count -gt 0
@@ -376,6 +393,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $capabilityConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$capabilityConfig.ResultPath
                             Assert-OSDStageWindowsCapabilityConfiguration -Configuration $capabilityConfig
                             $integrityValid = ([string]$capabilityConfig.DeploymentId -eq [string]$manifest.DeploymentId)
                         }
@@ -410,6 +428,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $updateConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$updateConfig.ResultPath
                             Assert-OSDStageWindowsUpdateConfiguration -Configuration $updateConfig
                             $integrityValid = ([string]$updateConfig.DeploymentId -eq [string]$manifest.DeploymentId)
                         }
@@ -444,6 +463,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $featureConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$featureConfig.ResultPath
                             Assert-OSDStageDefaultAssociationConfiguration -Configuration $featureConfig
                             $integrityValid = ([string]$featureConfig.DeploymentId -eq [string]$manifest.DeploymentId)
                         }
@@ -476,6 +496,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $featureConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$featureConfig.ResultPath
                             Assert-OSDStageEnvironmentConfiguration -Configuration $featureConfig
                             $integrityValid = ([string]$featureConfig.DeploymentId -eq [string]$manifest.DeploymentId)
                         }
@@ -508,6 +529,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $featureConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$featureConfig.ResultPath
                             Assert-OSDStageFileSystemConfiguration -Configuration $featureConfig
                             $integrityValid = ([string]$featureConfig.DeploymentId -eq [string]$manifest.DeploymentId)
                         }
@@ -540,6 +562,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $featureConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$featureConfig.ResultPath
                             Assert-OSDStageServiceConfiguration -Configuration $featureConfig
                             $integrityValid = ([string]$featureConfig.DeploymentId -eq [string]$manifest.DeploymentId)
                         }
@@ -572,6 +595,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $featureConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$featureConfig.ResultPath
                             Assert-OSDStageDesktopConfiguration -Configuration $featureConfig
                             $integrityValid = ([string]$featureConfig.DeploymentId -eq [string]$manifest.DeploymentId)
                             foreach ($op in @($featureConfig.Operations | Where-Object Kind -eq 'TaskbarPins')) {
@@ -610,6 +634,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $featureConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$featureConfig.ResultPath
                             $integrityValid = (
                                 [int]$featureConfig.SchemaVersion -eq 2 -and
                                 @($featureConfig.Operations).Count -gt 0
@@ -644,6 +669,7 @@ function Test-OSDStageDeployment {
                     if ($integrityValid) {
                         try {
                             $featureConfig = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                            $componentResult = [string]$featureConfig.ResultPath
                             $integrityValid = (
                                 [int]$featureConfig.SchemaVersion -eq 2 -and
                                 @($featureConfig.Operations).Count -gt 0
@@ -698,6 +724,14 @@ function Test-OSDStageDeployment {
             $detail = "Unsupported app source '$source'."
         }
 
+        if ($null -ne $componentResult -and $integrityValid -and $runtimeValid) {
+            $resultKey = ConvertTo-OSDStageOutputKey -Path $manifest.Runtime.ResultPath
+            $expected = $resultKey.Substring(0, $resultKey.LastIndexOf('\') + 1) + "$componentId-Result.json"
+            if (!$componentResult -or (ConvertTo-OSDStageOutputKey -Path $componentResult) -ne $expected) {
+                $payloadReady = $false
+                $detail = 'Component result path does not match the deployment results directory. Restage with a single results directory.'
+            }
+        }
         if ($id -in @('MicrosoftCompanyPortal','CMTraceOpen') -and $definitionValid -and -not $payloadReady) { $networkRequired = $true }
         $offlinePayloadReady = $payloadReady -and -not $appNetworkRequired
         if (-not $offlinePayloadReady) { $allPayloadsReady = $false }

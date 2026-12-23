@@ -3,7 +3,7 @@ function Save-OSDStageFileSystemStaging {
     param([Parameter(Mandatory)][object[]]$Operations, [string]$WindowsPath)
     $OperationsToAdd = @($Operations)
     foreach ($op in $OperationsToAdd) { Assert-OSDStageFileSystemOperation -Operation $op }
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\FileSystem'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

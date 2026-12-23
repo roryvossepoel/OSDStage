@@ -7,7 +7,7 @@ function Add-OSDStageVisualCRedist {
     )
 
     Assert-OSDStageSourceEnabled -Source BuiltIn
-    $target = Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target = Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $cachePath = $null
     try { $cachePath = Get-OSDStageCachePath } catch { Write-Verbose 'No USB cache; acquisition will use the OS disk.' }
     foreach ($arch in @($Architecture | Select-Object -Unique)) {

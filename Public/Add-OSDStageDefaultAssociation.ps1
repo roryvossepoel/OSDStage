@@ -18,7 +18,7 @@ function Add-OSDStageDefaultAssociation {
         ConvertTo-OSDStageDefaultAssociations -Associations $items
     })
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\DefaultAssociations'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

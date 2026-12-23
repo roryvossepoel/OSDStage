@@ -22,7 +22,7 @@ function Add-OSDStageCertificate {
     if (-not (Test-OSDStageWinPE)) { throw 'Stage certificates in WinPE after OSDCloud, not on the preparation PC.' }
     $newOperations=@(foreach($file in $Path) { Read-OSDStageCertificate -LiteralPath $file -Store $Store })
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\Certificates'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

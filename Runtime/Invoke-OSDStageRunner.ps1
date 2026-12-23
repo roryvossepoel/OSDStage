@@ -494,6 +494,9 @@ try {
         throw "Unsupported CleanupMode '$cleanupMode'."
     }
 
+    if ($cleanupMode -eq 'OnSuccess') {
+        Assert-OSDStageCleanupOutput -StagedPath $StagedPath -LogPath $manifest.Runtime.LogPath -ResultPath $resultPath
+    }
     $logPath = Initialize-RunnerLog -ConfiguredPath ([string]$manifest.Runtime.LogPath)
     $preventSleep = Get-OSDStagePreventSleep -Runtime $manifest.Runtime
     $sleepLog = {

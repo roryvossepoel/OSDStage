@@ -70,4 +70,6 @@ Each recorded attempt has a folder under `Recovery\Attempt-*` in the result dire
 
 ## What stays on disk?
 
+Each attempt saves the previous Runner result as `PreviousRunner.json`, the preparation result as `PreInstall.json` and the configured log as `PreviousRuntime.log` when available. It also keeps matching delivery reports and package results for this deployment. Each optional JSON or HTML report can be up to 10 MiB. Files from other tools, unrelated subfolders and component reports without a matching deployment ID stay out of the snapshot. Use regular files and directories for recovery evidence. Recovery stops if a selected file or its parent redirects through a symbolic link or junction.
+
 A normal successful deployment with `CleanupMode OnSuccess` removes temporary staging. OSDStage retains staging after a manual recovery, including a successful one. A Wi-Fi import can remove its credential-bearing configuration even on failure. Confirm that required inputs still exist before another attempt. See [runtime and cleanup](runtime.md#cleanup-policy).
