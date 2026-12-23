@@ -17,7 +17,8 @@ const server=http.createServer(async(req,res)=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let browser;
   try{
-    browser=await chromium.launch({headless:true,executablePath:process.env.OSDSTAGE_CHROMIUM||undefined});
+    // Measure the real scrollbar gutter when comparing short and long pages.
+    browser=await chromium.launch({headless:true,executablePath:process.env.OSDSTAGE_CHROMIUM||undefined,ignoreDefaultArgs:['--hide-scrollbars']});
     const page=await browser.newPage({viewport:{width:1366,height:900}});
     const errors=[],archiveRequests=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -590,10 +591,16 @@ const server=http.createServer(async(req,res)=>{
     const browseOfficeCard=entry.locator('.workspace-card.is-browse[data-component-key="Built-in:Microsoft365Apps"]');
     await browseOfficeCard.click();
     await browseOfficeCard.locator('[data-positioned="true"]:popover-open').waitFor();
-    const checkCatalogDetails=async stacked=>{
-      assert.equal(await browseOfficeCard.locator('.component-heading + .field-help-copy > .workspace-component-command + .workspace-component-meta').count(),1,
-        'The Catalog puts the PowerShell command before the technical details');
-      const fits=await browseOfficeCard.locator('.workspace-component-meta').evaluate((list,stacked)=>{
+    const checkComponentDetails=async (card,stacked)=>{
+      const panel=card.locator('[data-positioned="true"]:popover-open');
+      assert(await panel.evaluate(el=>Math.abs(el.getBoundingClientRect().width-Math.min(420,innerWidth-24))<1));
+      assert.equal(await panel.locator('.component-heading + .field-help-copy > .workspace-component-command + .workspace-component-meta').count(),1,
+        'The command precedes the technical details in both views');
+      assert(await panel.getByRole('link',{name:'Documentation',exact:true}).evaluate(link=>{
+        const area=link.closest('.field-help-body').getBoundingClientRect(),b=link.getBoundingClientRect();
+        return b.top>=area.top-1&&b.bottom<=area.bottom+1&&b.bottom<=innerHeight;
+      }),'Documentation is visible without scrolling through metadata');
+      const fits=await panel.locator('.workspace-component-meta').evaluate((list,stacked)=>{
         const bounds=list.getBoundingClientRect();
         return [...list.querySelectorAll('dt')].every(label=>{
           const value=label.nextElementSibling;
@@ -602,29 +609,28 @@ const server=http.createServer(async(req,res)=>{
             (stacked ? b.top>=a.bottom-1 && Math.abs(b.width-bounds.width)<1 : b.left>=a.right && Math.abs(b.top-a.top)<1);
         });
       },stacked);
-      assert(fits,stacked?'Catalog values use the full width below their labels':'Desktop Catalog keeps two columns');
+      assert(fits,stacked?'Values use the full width below their labels':'Desktop details keep two columns');
     };
-    await checkCatalogDetails(false);
+    const checkCommandCopy=async (p,card,expected)=>{
+      await p.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(p.url()).origin});
+      await p.bringToFront();
+      const copyCommand=card.getByRole('button',{name:'Copy PowerShell command',exact:true});
+      await copyCommand.click();
+      await copyCommand.locator('svg').waitFor();
+      assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),expected);
+      assert.equal(await card.locator('.workspace-component-command [role="status"]').textContent(),'PowerShell command copied.');
+      assert.equal(await card.locator(':popover-open').count(),1);
+    };
+    await checkComponentDetails(browseOfficeCard,false);
     assert.equal(await browseOfficeCard.locator('dt:text-is("Sync phase") + dd').textContent(),'PreInstall (SetupComplete)');
     assert.equal(await browseOfficeCard.locator('dt:text-is("Acquisition") + dd').textContent(),'Office Deployment Tool');
     assert.equal(await entry.locator('#workspace-items [data-open-builder]').count(),0);
-    assert(await browseOfficeCard.getByRole('link',{name:'Documentation',exact:true}).evaluate(link=>{
-      const area=link.closest('.field-help-body').getBoundingClientRect(),b=link.getBoundingClientRect();
-      return b.top>=area.top-1&&b.bottom<=area.bottom+1&&b.bottom<=innerHeight;
-    }),'Documentation is visible without scrolling through metadata');
-    await entry.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(entry.url()).origin});
-    await entry.bringToFront();
-    const copyCommand=browseOfficeCard.getByRole('button',{name:'Copy PowerShell command',exact:true});
-    await copyCommand.click();
-    await copyCommand.locator('svg').waitFor();
-    assert.equal(await entry.evaluate(()=>navigator.clipboard.readText()),'Add-OSDStageMicrosoft365Apps');
-    assert.equal(await browseOfficeCard.locator('.workspace-component-command [role="status"]').textContent(),'PowerShell command copied.');
-    assert.equal(await browseOfficeCard.locator(':popover-open').count(),1);
+    await checkCommandCopy(entry,browseOfficeCard,'Add-OSDStageMicrosoft365Apps');
     await entry.keyboard.press('Escape');
     await entry.setViewportSize({width:390,height:844});
     await browseOfficeCard.click();
     await browseOfficeCard.locator('[data-positioned="true"]:popover-open').waitFor();
-    await checkCatalogDetails(true);
+    await checkComponentDetails(browseOfficeCard,true);
     await entry.keyboard.press('Escape');
     await entry.locator('#browse-category').selectOption('drivers');
     await entry.locator('#workspace-search').fill('Drivers');
@@ -726,12 +732,12 @@ const server=http.createServer(async(req,res)=>{
         const el=document.querySelector(selector),s=getComputedStyle(el),b=el.getBoundingClientRect();
         return {x:b.x,width:b.width,font:s.fontFamily,size:s.fontSize,weight:s.fontWeight,letterSpacing:s.letterSpacing,lineHeight:s.lineHeight,padding:s.padding,margin:s.margin,color:s.color};
       };
-      return {main:measure('main'),intro:measure('.page-intro'),eyebrow:measure('.page-intro .eyebrow:not([hidden])'),title:measure('.page-intro h1'),lead:measure('.page-intro .lead'),callout:measure('.report-callout'),calloutTitle:measure('.report-callout h2')};
+      return {main:measure('main'),intro:measure('.page-intro'),eyebrow:measure('.page-intro .eyebrow:not([hidden])'),title:measure('.page-intro h1'),lead:measure('.page-intro .lead')};
     });
     const [landingStyle,guideStyle]=await Promise.all([pageStyle(page),pageStyle(guides)]);
     // The title shares the Guides intro row with search. Compare the full row to Builder.
     assert.equal((await guides.locator('.docs-intro').boundingBox()).width,landingStyle.intro.width,'Guides intro width');
-    for(const key of ['main','intro','eyebrow','title','lead','callout','calloutTitle']){
+    for(const key of ['main','intro','eyebrow','title','lead']){
       for(const field of ['x','width','font','size','weight','letterSpacing','lineHeight','padding','color']){
         if(field==='width'&&['intro','eyebrow','title','lead'].includes(key))continue;
         if(key==='lead'&&field==='color'){
@@ -1118,6 +1124,18 @@ const server=http.createServer(async(req,res)=>{
         const search=docsPage.getByRole('searchbox',{name:'Search documentation'}),list=docsPage.locator('.guide-list');
         assert.equal(await docsPage.locator('.documentation-links a').count(),6);
         const all=await list.locator('details').count();
+        assert.equal(await docsPage.locator('main > .reference-note, main > .report-callout').count(),0);
+        const results=list.locator('.docs-group[aria-labelledby="deployment-completion"] > #deployment-results');
+        assert(await results.isVisible());
+        assert.equal(await results.getAttribute('open'),null);
+        await search.fill('DeliveryReport.json');
+        assert.equal(await list.locator('details:visible').count(),1);
+        assert(await results.locator('a[href="report.html"]').isVisible());
+        assert(await results.locator('a[href$="#failures-and-recovery"]').isVisible());
+        await docsPage.getByRole('button',{name:'Clear search'}).click();
+        await search.fill('Get-Help');
+        assert(await list.locator('#apps[open]').isVisible());
+        await docsPage.getByRole('button',{name:'Clear search'}).click();
         await search.fill('Add-OSDStageWiFiProfile');
         assert.equal(await list.locator('details:visible').count(),1);
         assert(await list.locator('#wifi[open]').isVisible(),'Search includes the Wi-Fi command in guide code');
@@ -1205,6 +1223,37 @@ const server=http.createServer(async(req,res)=>{
         })};
       });
       assert(labels.loaded&&labels.whole,'Load the local font and keep Builder step names intact at '+width+'px');
+      if(width>=500){
+        const tops=await docsPage.locator('#workspace-steps a').evaluateAll(steps=>steps.map(step=>{
+          const label=document.createRange();
+          label.selectNodeContents(step.lastChild);
+          return [step.firstElementChild.getBoundingClientRect().top,label.getBoundingClientRect().top];
+        }));
+        for(const top of tops)assert.deepEqual(top,tops[0],'Align badges and first lines at '+width+'px');
+      }
+    }
+    // On desktops some steps scroll and others fit. Neither the active step
+    // nor the scrollbar should change the layout of the navigation.
+    assert.equal(await docsPage.evaluate(()=>getComputedStyle(document.documentElement).scrollbarGutter),'stable');
+    const stepPositions=new Map();
+    for(const [step,action] of [['start'],['repository','#foundation-continue'],['choose','#repository-continue'],['review','#review-step']]){
+      if(action)await docsPage.locator(action).click();
+      await docsPage.locator('#'+step+'-step[aria-current="step"]').waitFor();
+      for(const width of [1092,1552]){
+        await docsPage.setViewportSize({width,height:1450});
+        const layout=await docsPage.locator('#workspace-steps a').evaluateAll(steps=>steps.map(step=>{
+          const box=step.getBoundingClientRect(),badge=step.firstElementChild.getBoundingClientRect();
+          const range=document.createRange();
+          range.selectNodeContents(step.lastChild);
+          const text=range.getBoundingClientRect(),center=box.top+box.height/2;
+          return {x:box.x,y:box.y+scrollY,width:box.width,height:box.height,
+            centered:[badge,text].every(b=>Math.abs(b.top+b.height/2-center)<0.6)};
+        }));
+        assert.equal(layout.length,4);
+        assert(layout.every(b=>b.centered&&b.y===layout[0].y),'Center all step labels in one row at '+width+'px '+step);
+        if(step==='start')stepPositions.set(width,layout);
+        else assert.deepEqual(layout,stepPositions.get(width),'Stable step positions at '+width+'px '+step);
+      }
     }
     await docsPage.close();
     const cardLayout=await page.locator('.workspace-choice').evaluateAll(nodes=>nodes.map(el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
@@ -1516,8 +1565,22 @@ const server=http.createServer(async(req,res)=>{
     await page.setViewportSize({width:1366,height:900});
     await page.locator('#base-version-choice').selectOption('current');
     assert.equal(await exact.count(),0);
+    const dropdowns=page.locator('#base-moduleSource, #base-version-choice, #base-final');
+    const chevrons=await dropdowns.evaluateAll(fields=>fields.map(field=>{
+      const s=getComputedStyle(field);
+      return s.appearance==='none'&&s.backgroundImage.includes('image/svg+xml')&&
+        s.backgroundPositionX==='calc(100% - 12px)'&&s.backgroundPositionY==='50%'&&
+        parseFloat(s.paddingRight)>=12+parseFloat(s.backgroundSize);
+    }));
+    assert.deepEqual(chevrons,[true,true,true],'Center each dropdown chevron with room for its label');
+    await page.emulateMedia({forcedColors:'active'});
+    assert(await dropdowns.evaluateAll(fields=>fields.every(field=>getComputedStyle(field).appearance!=='none')),'Use native arrows in high contrast');
+    await page.emulateMedia({forcedColors:'none'});
+    const finalPosition=()=>page.locator('#base-final').evaluate(el=>el.getBoundingClientRect().top+scrollY);
+    const galleryFinal=await finalPosition();
     await page.locator('#base-moduleSource').selectOption('local');
     assert.equal(await page.locator('#base-modulePath').isVisible(),true);
+    assert.equal(await finalPosition(),galleryFinal,'Changing the module source must not move Final action');
     await page.getByRole('button',{name:'Help: Module manifest',exact:true}).click();
     await opened('#help-modulePath');
     const manifestHelp=page.locator('#help-modulePath');
@@ -1714,8 +1777,11 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#inline-editor[open]').count(),0);
     assert.equal(await page.locator('#selection-count').textContent(),'0 items');
     const cardHelp=page.locator('#help-component-0');
-    assert.equal(await cardHelp.getByRole('link',{name:'Documentation'}).isVisible(),true);
-    assert.match(await cardHelp.textContent(),/Source.*Built-in.*Architecture.*PowerShell command/);
+    await checkComponentDetails(cards.first(),false);
+    assert.match(await cardHelp.textContent(),/Documentation.*PowerShell command.*Source.*Built-in.*Architecture/);
+    await checkCommandCopy(page,cards.first(),'Add-OSDStageMicrosoft365Apps');
+    assert.equal(await page.locator('#app-dialog[open], #inline-editor[open]').count(),0);
+    assert.equal(await page.locator('#selection-count').textContent(),'0 items');
     assert.equal(await firstHelp.locator('svg').evaluate(el=>getComputedStyle(el).width),'22px');
     // Move off the card so its intentional hover border does not affect the measurement.
     await page.mouse.move(0,0);
@@ -1729,6 +1795,15 @@ const server=http.createServer(async(req,res)=>{
     assert(!await page.locator('.workspace-categories').isVisible());
     await page.locator('#browse-category').selectOption('drivers');
     assert.equal(await cards.count(),1);
+    await cards.locator('.field-help-toggle').click();
+    await opened('#help-component-0');
+    assert.equal(await cardHelp.locator('.workspace-copy-command').count(),0);
+    assert(await cardHelp.getByRole('link',{name:'Documentation'}).isVisible());
+    await cardHelp.getByRole('button',{name:'Connect catalog',exact:true}).click();
+    await page.locator('#workspace-url').waitFor();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>document.activeElement.matches('#workspace-items .field-help-toggle'));
+    assert.equal(await page.locator('#browse-category').inputValue(),'drivers');
     await cards.getByRole('link',{name:'Content sources',exact:true}).click();
     await page.locator('#workspace-repository').waitFor();
     assert.equal(await page.locator('#repository-step').getAttribute('aria-current'),'step');
@@ -1741,6 +1816,7 @@ const server=http.createServer(async(req,res)=>{
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Component cards overflow on mobile');
     await firstHelp.click();
     await opened('#help-component-0');
+    await checkComponentDetails(cards.first(),true);
     const mobileHelp=await cardHelp.boundingBox();
     assert(mobileHelp.x>=0&&mobileHelp.x+mobileHelp.width<=390&&mobileHelp.y>=0&&mobileHelp.y+mobileHelp.height<=844,JSON.stringify(mobileHelp));
     await page.keyboard.press('Escape');
@@ -1836,7 +1912,6 @@ const server=http.createServer(async(req,res)=>{
     await inboxInput.fill(selectedNames.join(';')+';MICROSOFT.BINGWEATHER');
     await inboxEditor.locator('[data-field="inboxDiagnose"]').check();
     assert.equal(await inboxInput.inputValue(),selectedNames.join('\n'));
-    await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(page.url()).origin});
     await inboxInput.press('Control+a');
     await inboxInput.press('Control+c');
     await page.waitForFunction(async expected=>(await navigator.clipboard.readText())===expected,selectedNames.join('\n'));

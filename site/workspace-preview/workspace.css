@@ -3,6 +3,8 @@
 .workspace-kicker span{color:var(--soft);font-size:var(--type-caption);font-weight:500}
 /* Keep the landing shell on the same shared main, page-intro and eyebrow rules as Guides.
    The wider editor layout is retained for subsequent routes. */
+/* Keep the same content origin when a longer step needs a vertical scrollbar. */
+html:has(body.workspace-preview-page){scrollbar-gutter:stable}
 body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 .workspace-preview-page>main{flex:1 0 auto;width:100%;margin-block:0;min-width:0}
 .workspace-preview-page>.site-header,.workspace-preview-page>.site-footer{flex-shrink:0}
@@ -19,7 +21,9 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .choice-icon svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:680px){.workspace-choices{grid-template-columns:minmax(0,1fr);gap:12px}.workspace-choice{grid-template-columns:36px minmax(0,1fr);gap:14px;padding:20px}.choice-icon svg{width:36px;height:36px}}
 .workspace-back{display:inline-block;font-size:var(--type-label);color:var(--soft);margin:0 0 10px}
-.workspace-tabs{margin-top:0}.workspace-tabs ol{gap:8px}.workspace-tabs a{font-size:var(--type-compact);padding:8px 14px}
+.workspace-tabs{margin-top:0}
+.workspace-tabs ol{gap:8px}
+.workspace-tabs a{display:flex;line-height:1.4;font-size:var(--type-compact);padding:8px 14px}
 #workspace-columns.workspace-single{grid-template-columns:minmax(0,1fr);max-width:none}
 #foundation-view{max-width:900px;border:0;border-radius:0;background:transparent}
 /* Navigation focus is announced by non-interactive headings; preserve control focus rings. */
@@ -86,7 +90,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-component-command,.workspace-component-variants{margin:10px 0}
 .workspace-component-command>span,.workspace-component-variants>span{display:block;font-weight:600;color:var(--ink);font-size:var(--type-label)}
 .workspace-component-command code{display:block;padding:8px;margin:5px 0 0;background:var(--wash);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--type-label)}
-.is-browse .workspace-component-command>span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.workspace-component-command>span{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .workspace-copy-command{
   display:inline-grid;place-items:center;flex:none;min-width:4rem;min-height:44px;
   padding:4px 8px;border:4px solid transparent;border-radius:12px;
@@ -132,31 +136,31 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #workspace-legacy-controls[hidden]{display:none!important}
 .workspace-empty{padding:18px 0;color:var(--soft);font-size:var(--type-compact)}
 .workspace-empty p{margin:0 0 12px}
-@media(max-width:680px){.workspace-guide{flex-wrap:wrap}.workspace-connect-form .workspace-connect-row{flex-direction:column}.workspace-connect-form input{flex:auto}.workspace-connect-form .workspace-connect-row button{align-self:flex-end}.workspace-tabs a{padding:8px;font-size:var(--type-label)}.workspace-foundation .foundation-row{padding:10px 0}}
+@media(max-width:680px){.workspace-guide{flex-wrap:wrap}.workspace-connect-form .workspace-connect-row{flex-direction:column}.workspace-connect-form input{flex:auto}.workspace-connect-form .workspace-connect-row button{align-self:flex-end}.workspace-foundation .foundation-row{padding:10px 0}}
 
 /* Guided foundation, optional repository and persistent deployment cart. */
 #foundation-view{grid-column:auto;max-width:none}
 .workspace-base-form{width:100%;max-width:none;min-width:0}
 .workspace-base-form .base-source-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:20px}
 .workspace-base-form .base-source-column{min-width:0}
-.workspace-deployment-page #workspace-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;padding-bottom:.875rem;border-bottom:1px solid var(--edge)}
-.workspace-deployment-page #workspace-steps{flex:1;min-width:0;border:0;padding:0}
+/* Move the shortcuts together before a step can be pushed onto its own row. */
+.workspace-deployment-page #workspace-navigation{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding-bottom:.875rem;border-bottom:1px solid var(--edge)}
+.workspace-deployment-page #workspace-steps{flex:1 1 max-content;min-width:0;border:0;padding:0}
 .workspace-shortcuts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .workspace-shortcuts a{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:7px 10px;color:var(--soft);border-radius:8px;font-size:var(--type-label);font-weight:600;white-space:nowrap}
 .workspace-shortcuts #workspace-explore{color:var(--accent)}
 .workspace-shortcuts svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .workspace-shortcuts a:hover{background:var(--wash);text-decoration:none;color:var(--accent)}
-@media(max-width:1080px){
-  .workspace-deployment-page #workspace-navigation{flex-wrap:wrap}
+@media(max-width:70rem){
   .workspace-deployment-page #workspace-steps{flex:1 0 100%}
   .workspace-shortcuts{width:100%;justify-content:space-between}
   .workspace-shortcuts a{padding-inline:3px;gap:4px}
 }
 @media(max-width:680px){.workspace-base-form .base-source-grid{display:block}}
-@media(max-width:760px){
+@media(max-width:50rem){
   #workspace-steps ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
   #workspace-steps a{
-    display:flex;flex-direction:column;justify-content:center;min-width:0;height:100%;
+    flex-direction:column;justify-content:flex-start;min-width:0;height:100%;
     white-space:normal;overflow-wrap:normal;padding:8px 4px;gap:6px;
     font-size:var(--type-label);line-height:1.3;text-align:center
   }
@@ -173,7 +177,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-base-form .base-field{margin:0 0 16px}
 .workspace-base-form .field-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-bottom:6px;min-height:28px;flex-wrap:wrap}
 .workspace-base-form .field-heading label{font-size:1rem;font-weight:650}
-.workspace-base-form input:not([type=checkbox]),.workspace-base-form select{display:block;width:100%;min-height:44px;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:6px;padding:9px 12px;font:inherit;font-size:var(--type-compact)}
+.workspace-base-form input:not([type=checkbox]),.workspace-base-form select{display:block;width:100%;min-height:44px;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:6px;padding:9px 12px;font:inherit;line-height:1.5}
 .workspace-base-form .base-advanced{border:0;padding:12px 0}
 .workspace-base-form .base-advanced summary{cursor:pointer;font-size:var(--type-compact);font-weight:650;color:var(--ink)}
 .workspace-base-form .advanced-fields{padding-top:12px}
@@ -241,6 +245,9 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 #selection-remove-name{overflow-wrap:anywhere}
 #review-view .review-intro{font-size:.95rem;line-height:1.6;color:var(--soft);margin:12px 0}
 #review-view .review-actions{justify-content:flex-end;margin-top:1rem}
+@media(max-width:22rem){
+  #review-view .review-actions .project-action{padding-inline:.5rem}
+}
 #review-view .codebox{margin-top:12px}
 #review-view #review-code.ps-code{white-space:normal;line-height:1.55;font-size:var(--type-label);padding:10px 0;overflow:auto;max-height:68vh}
 #review-code .ps-line{min-height:1.55em;grid-template-columns:3.4em minmax(0,1fr)}
@@ -322,8 +329,24 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-browse-page .catalog-validation-summary{margin:0 0 14px}
 
 #workspace-catalog :is(#workspace-search,#workspace-architecture-filter,#workspace-source-filter,#browse-category){
-  background:var(--step-surface);border:1px solid var(--step-edge);border-radius:12px;
+  background-color:var(--step-surface);border:1px solid var(--step-edge);border-radius:12px;
   box-shadow:0 3px 12px #16463408
+}
+/* Single-select controls keep their native menu and use the system arrow in high contrast. */
+@media(forced-colors:none){
+  .workspace-preview-page{
+    --select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 5.5 5 5 5-5' fill='none' stroke='%23375656' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --select-chevron-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 5.5 5 5 5-5' fill='none' stroke='%23c9dfd6' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  }
+  html[data-theme="dark"] .workspace-preview-page{--select-chevron:var(--select-chevron-dark)}
+  @media(prefers-color-scheme:dark){
+    html:not([data-theme]) .workspace-preview-page{--select-chevron:var(--select-chevron-dark)}
+  }
+  .workspace-preview-page :is(.workspace-base-form,.builder-dialog,#workspace-catalog) select:not([multiple],[size]:not([size="1"])){
+    appearance:none;padding-inline:12px 36px;line-height:1.5;
+    background-image:var(--select-chevron);background-position:right 12px center;
+    background-repeat:no-repeat;background-size:16px 16px
+  }
 }
 .workspace-component-search svg{color:var(--accent)}
 .workspace-card.is-browse{
@@ -336,22 +359,24 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-card.is-browse>.field-help-toggle{position:static;align-self:center;color:var(--accent)}
 .workspace-card.is-browse>.field-help-toggle::after{content:"";position:absolute;inset:0;border-radius:12px}
 .workspace-card.is-browse:has(>.field-help-toggle:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
-.workspace-card.is-browse .field-help-popover{width:min(420px,calc(100vw - 24px));border-radius:12px}
-.workspace-card.is-browse .field-help-body strong{font-size:var(--type-body)}
+
+/* Component details share one layout in the Catalog and Builder. */
+.workspace-card .field-help-popover{width:min(420px,calc(100vw - 24px));border-radius:12px}
+.workspace-card .field-help-body strong{font-size:var(--type-body)}
 @media(max-width:30rem){
-  .workspace-card.is-browse .workspace-component-meta{grid-template-columns:minmax(0,1fr);gap:0}
-  .workspace-card.is-browse .workspace-component-meta dt{font-weight:600}
-  .workspace-card.is-browse .workspace-component-meta dd+dt{margin-top:8px}
+  .workspace-card .workspace-component-meta{grid-template-columns:minmax(0,1fr);gap:0}
+  .workspace-card .workspace-component-meta dt{font-weight:600}
+  .workspace-card .workspace-component-meta dd+dt{margin-top:8px}
 }
-.workspace-card.is-browse .component-links{
+.workspace-card .component-links{
   display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
   margin:10px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--step-edge)
 }
-.workspace-card.is-browse .component-links a{color:var(--accent);font-weight:600}
-.workspace-card.is-browse .component-links a:focus-visible{outline-offset:1px}
-.workspace-card.is-browse .component-heading{justify-content:space-between;margin-top:0;gap:4px 14px}
-.workspace-card.is-browse .component-heading strong{margin:0}
-.workspace-card.is-browse .component-links button{font-size:var(--type-label);padding-inline:10px}
+.workspace-card .component-links a{color:var(--accent);font-weight:600}
+.workspace-card .component-links a:focus-visible{outline-offset:1px}
+.workspace-card .component-heading{justify-content:space-between;margin-top:0;gap:4px 14px}
+.workspace-card .component-heading strong{margin:0}
+.workspace-card .component-links button{font-size:var(--type-label);padding-inline:10px}
 @media(max-width:980px){
   .workspace-browse-page #workspace-catalog{display:flex;flex-direction:column;align-items:stretch}
   .workspace-browse-page .catalog-sidebar{position:static;order:-1;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-bottom:18px}

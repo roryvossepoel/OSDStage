@@ -382,16 +382,15 @@ const Workspace = (() => {
       ['Sync command',item.syncCommand]
     ].filter(([,v])=>v);
     const metadata='<dl class="workspace-component-meta">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>';
-    const copy=page==='browse'?'<button type="button" class="workspace-copy-command" aria-label="Copy PowerShell command">Copy</button>':'';
-    const command=item.command?'<div class="workspace-component-command"><span>PowerShell command'+copy+'</span><code>'+esc(item.command)+'</code>'+(copy?'<div role="status"></div>':'')+'</div>':'';
+    const copy='<button type="button" class="workspace-copy-command" aria-label="Copy PowerShell command">Copy</button>';
+    const command=item.command?'<div class="workspace-component-command"><span>PowerShell command'+copy+'</span><code>'+esc(item.command)+'</code><div role="status"></div></div>':'';
     const variants=item.variants?'<div class="workspace-component-variants"><span>Published variants</span><ul>'+item.variants.map(publishedVariant).join('')+'</ul></div>':'';
     const docs='<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>';
     const connect='<button type="button" class="project-action primary" data-connect-catalog aria-haspopup="dialog" aria-controls="workspace-repo-dialog">Connect catalog</button>';
-    const heading=page==='browse'
-      ? (item.placeholder?title+'<div class="component-links">'+connect+docs+'</div>'
-        : '<div class="component-links component-heading">'+title+docs+'</div>')
-      : title;
-    const content=page==='browse'?command+metadata+variants:metadata+command+variants+docs;
+    const heading=item.placeholder
+      ? title+'<div class="component-links">'+connect+docs+'</div>'
+      : '<div class="component-links component-heading">'+title+docs+'</div>';
+    const content=command+metadata+variants;
     return '<button type="button" class="field-help-toggle" aria-label="Help: '+esc(item.name)+'" aria-expanded="false" aria-controls="'+id+'" popovertarget="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button><div class="field-help-popover" id="'+id+'" popover="auto" role="group" tabindex="-1" aria-labelledby="'+id+'-title"><div class="field-help-body">'+heading+'<div class="field-help-copy">'+content+'</div></div></div>';
   }
   function card(item,i,selection,base,browsing){
@@ -503,7 +502,7 @@ const Workspace = (() => {
       resetCandidate();$('workspace-url').value='';status('');
       // Connecting replaces the placeholder cards, including their focus targets.
       if(trigger?.isConnected)trigger.focus({preventScroll:true});
-      else if(page==='browse')$('workspace-search').focus();
+      else if(page==='browse'||page==='home')$('workspace-search').focus();
       trigger=null;
     };
     $('workspace-use').onclick=useRepo;
@@ -543,17 +542,14 @@ const Workspace = (() => {
         $('workspace-search').focus();
         return;
       }
-      if(page==='browse'){
-        const connect=e.target.closest('[data-connect-catalog]');
-        if(connect){
-          const toggle=connect.closest('.workspace-card').querySelector('.field-help-toggle');
-          FoundationHelp.close();
-          return openRepo(toggle);
-        }
-        const copy=e.target.closest('.workspace-copy-command');
-        if(copy)return copyComponentCommand(copy);
-        return;
+      const connect=e.target.closest('[data-connect-catalog]');
+      if(connect){
+        const toggle=connect.closest('.workspace-card').querySelector('.field-help-toggle');
+        FoundationHelp.close();
+        return openRepo(toggle);
       }
+      const copy=e.target.closest('.workspace-copy-command');
+      if(copy)return copyComponentCommand(copy);
       const b=e.target.closest('[data-component]');if(!b||b.disabled||page!=='home')return;
       const item=displayed[Number(b.dataset.component)];if(!item)return;
       if(item.app){appPicker?.open(item.source==='Built-in'?'builtin':'repo',item.id,b);return;}
