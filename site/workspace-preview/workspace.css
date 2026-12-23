@@ -263,6 +263,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
   border-bottom:1px solid var(--step-edge)
 }
 .workspace-browse-page .workspace-intro-row .page-intro{min-width:0}
+.workspace-browse-page #workspace-intro{max-width:none}
 #browse-create{flex:none;padding-inline:18px;border-radius:10px;font-size:var(--type-compact)}
 .workspace-browse-page #workspace-columns{padding-block:30px 48px}
 #workspace-catalog{
@@ -346,15 +347,11 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
   display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
   margin:10px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--step-edge)
 }
-.workspace-card.is-browse .component-links a{margin-top:0}
+.workspace-card.is-browse .component-links a{color:var(--accent);font-weight:600}
+.workspace-card.is-browse .component-links a:focus-visible{outline-offset:1px}
+.workspace-card.is-browse .component-heading{justify-content:space-between;margin-top:0;gap:4px 14px}
+.workspace-card.is-browse .component-heading strong{margin:0}
 .workspace-card.is-browse .component-links button{font-size:var(--type-label);padding-inline:10px}
-#catalog-handoff{
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:12px 16px;margin-top:20px;border:1px solid var(--step-edge);border-radius:12px;
-  background:var(--step-surface);color:var(--soft);font-size:var(--type-compact)
-}
-#catalog-handoff p{margin:0;overflow-wrap:anywhere}
-#catalog-handoff strong{color:var(--ink)}
 @media(max-width:980px){
   .workspace-browse-page #workspace-catalog{display:flex;flex-direction:column;align-items:stretch}
   .workspace-browse-page .catalog-sidebar{position:static;order:-1;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
@@ -371,7 +368,6 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
   .workspace-browse-page #workspace-catalog #workspace-catalog-title{font-size:var(--type-card);gap:8px}
   #workspace-catalog-count{font-size:var(--type-label)}
   .workspace-browse-page .workspace-items{gap:10px}
-  #catalog-handoff{flex-wrap:wrap}
 }
 
 /* Preserve the cart track. Measure only the remaining space for Components. */

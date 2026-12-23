@@ -33,8 +33,6 @@ const Workspace = (() => {
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
   const pageSize=40;
   let catalogCategory='all', catalogSource='all', catalogArchitecture='', limit=pageSize, displayed=[];
-  // A Catalog choice is only a request to open an editor. It never adds an item.
-  let pendingItem=null;
   const categoryTypes={apps:'App',settings:'Configuration',drivers:'Driver',fonts:'Font',certificates:'Certificate',scripts:'Script'};
   let scanState={catalog:'pending',manifests:'pending',connection:'pending'};
   const descriptions={
@@ -97,7 +95,6 @@ const Workspace = (() => {
   function setSource(value){
     const next=value?R.url(value):'';
     if(next===source)return;
-    if(pendingItem?.source==='Repository')cancelHandoff();
     source=next;
     catalogSource='all';limit=pageSize;
     const snapshot=candidate?.url===next&&candidate.ready?candidate:null;
@@ -369,11 +366,9 @@ const Workspace = (() => {
     const details=[architectureLabel(row.architecture),row.version,status,row.findings.map(f=>f.message).join(' ')];
     return '<li>'+esc(details.filter(Boolean).join(' · '))+'</li>';
   }
-  function componentHelp(item,i,openInBuilder){
-    const openButton=item.placeholder
-      ? '<button type="button" class="project-action primary" data-connect-catalog aria-haspopup="dialog" aria-controls="workspace-repo-dialog">Connect catalog</button>'
-      : openInBuilder?'<button type="button" class="project-action primary" data-open-builder="'+i+'">Open in Builder <span aria-hidden="true">→</span></button>':'';
+  function componentHelp(item,i){
     const id='help-component-'+i;
+    const title='<strong id="'+id+'-title">'+esc(item.name)+'</strong>';
     const rows=[
       ['Source',item.source],
       ['Type',item.type==='Configuration'?'Windows configuration':item.type],
@@ -391,10 +386,13 @@ const Workspace = (() => {
     const command=item.command?'<div class="workspace-component-command"><span>PowerShell command'+copy+'</span><code>'+esc(item.command)+'</code>'+(copy?'<div role="status"></div>':'')+'</div>':'';
     const variants=item.variants?'<div class="workspace-component-variants"><span>Published variants</span><ul>'+item.variants.map(publishedVariant).join('')+'</ul></div>':'';
     const docs='<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>';
-    const content=page==='browse'
-      ? '<div class="component-links">'+openButton+docs+'</div>'+command+metadata+variants
-      : metadata+command+variants+docs;
-    return '<button type="button" class="field-help-toggle" aria-label="Help: '+esc(item.name)+'" aria-expanded="false" aria-controls="'+id+'" popovertarget="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button><div class="field-help-popover" id="'+id+'" popover="auto" role="group" tabindex="-1" aria-labelledby="'+id+'-title"><div class="field-help-body"><strong id="'+id+'-title">'+esc(item.name)+'</strong><div class="field-help-copy">'+content+'</div></div></div>';
+    const connect='<button type="button" class="project-action primary" data-connect-catalog aria-haspopup="dialog" aria-controls="workspace-repo-dialog">Connect catalog</button>';
+    const heading=page==='browse'
+      ? (item.placeholder?title+'<div class="component-links">'+connect+docs+'</div>'
+        : '<div class="component-links component-heading">'+title+docs+'</div>')
+      : title;
+    const content=page==='browse'?command+metadata+variants:metadata+command+variants+docs;
+    return '<button type="button" class="field-help-toggle" aria-label="Help: '+esc(item.name)+'" aria-expanded="false" aria-controls="'+id+'" popovertarget="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button><div class="field-help-popover" id="'+id+'" popover="auto" role="group" tabindex="-1" aria-labelledby="'+id+'-title"><div class="field-help-body">'+heading+'<div class="field-help-copy">'+content+'</div></div></div>';
   }
   function card(item,i,selection,base,browsing){
     const chosen=selected(item,selection);
@@ -406,7 +404,7 @@ const Workspace = (() => {
     const label=available?(chosen?'Edit':'Add'):reason;
     const icon=componentIcon(item)+(chosen&&!browsing?'<span class="workspace-card-check workspace-ok">'+catalogIcon('ok')+'</span>':'');
     const action=browsing?'':'<button type="button" class="workspace-component-action" data-component="'+i+'" data-action="'+(available?(chosen?'edit':'add'):'unavailable')+'" aria-label="'+esc(label+' '+item.name)+'" aria-describedby="component-description-'+i+'"'+(chosen?' aria-description="Selected for deployment"':'')+(available?' aria-haspopup="dialog"':item.placeholder?' disabled':' disabled title="'+esc(reason)+'"')+'></button>';
-    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':available?' is-interactive':' is-unavailable')+'" data-component-key="'+esc(componentKey(item))+'">'+action+'<div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p id="component-description-'+i+'">'+esc(item.description)+'</p>'+(!browsing&&!available||item.placeholder?'<small class="workspace-card-unavailable">'+hint+'</small>':'')+'</div></div>'+componentHelp(item,i,browsing&&available)+'</article>';
+    return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':available?' is-interactive':' is-unavailable')+'" data-component-key="'+esc(componentKey(item))+'">'+action+'<div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p id="component-description-'+i+'">'+esc(item.description)+'</p>'+(!browsing&&!available||item.placeholder?'<small class="workspace-card-unavailable">'+hint+'</small>':'')+'</div></div>'+componentHelp(item,i)+'</article>';
   }
   function drawCatalog(){
     const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
@@ -437,10 +435,6 @@ const Workspace = (() => {
       button.querySelector('.category-count').textContent=String(count);
     }
     const matches=filtered.filter(item=>inCategory(item,catalogCategory));
-    if(page==='home'&&pendingItem){
-      const position=matches.findIndex(item=>componentKey(item)===pendingItem.key);
-      if(position>=limit)limit=pageSize*(1+Math.floor(position/pageSize));
-    }
     displayed=matches.slice(0,limit);
     const count=$('workspace-catalog-count');
     count.textContent=matches.length+(matches.length===1?' component':' components');
@@ -497,37 +491,7 @@ const Workspace = (() => {
     }
     return issues;
   }
-  function cancelHandoff(){
-    pendingItem=null;
-    $('catalog-handoff').hidden=true;
-    $('handoff-name').textContent='';
-  }
-  function continueInBuilder(item){
-    pendingItem={key:componentKey(item),source:item.source};
-    $('handoff-name').textContent=item.name;
-    FoundationHelp.close();
-    location.hash=link(!foundationConfirmed?'start':!repositoryConfirmed?'repository':'home');
-  }
-  function resumeHandoff(){
-    if(!pendingItem)return;
-    if(page==='start'||page==='repository'){
-      $('catalog-handoff').hidden=false;
-      return;
-    }
-    const {key}=pendingItem;
-    cancelHandoff();
-    if(page!=='home')return;
-    const card=[...$('workspace-items').children].find(el=>el.dataset.componentKey===key);
-    const button=card?.querySelector('[data-component]:enabled');
-    if(!button){say('This component is no longer available. Choose another component.');return;}
-    button.focus({preventScroll:true});
-    button.click();
-  }
   function init(){
-    $('cancel-handoff').onclick=()=>{
-      cancelHandoff();
-      $(page==='start'?'foundation-title':'workspace-repository-title').focus();
-    };
     document.querySelectorAll('[data-repo-open]').forEach(b=>b.onclick=()=>source?disconnect(b):openRepo(b));
     FoundationHelp.mount($('workspace-repo-dialog'));
     $('workspace-connect-form').onsubmit=e=>{e.preventDefault();loadRepo();};
@@ -588,8 +552,6 @@ const Workspace = (() => {
         }
         const copy=e.target.closest('.workspace-copy-command');
         if(copy)return copyComponentCommand(copy);
-        const open=e.target.closest('[data-open-builder]');
-        if(open)continueInBuilder(displayed[Number(open.dataset.openBuilder)]);
         return;
       }
       const b=e.target.closest('[data-component]');if(!b||b.disabled||page!=='home')return;
@@ -609,7 +571,7 @@ const Workspace = (() => {
     fetch('../metadata/builtins.json',{credentials:'omit',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Metadata unavailable');return r.json();}).then(data=>{if(Array.isArray(data.Packages)){metadata=data.Packages;sidebar();}}).catch(()=>{});
     render();
   }
-  return {init,render,resumeHandoff,setSource,builderLoad,reviewIssues,connectionLabel,presentSelections,componentIcon};
+  return {init,render,setSource,builderLoad,reviewIssues,connectionLabel,presentSelections,componentIcon};
 })();
 const AppCatalog={
   load:(...args)=>Workspace.builderLoad(...args),

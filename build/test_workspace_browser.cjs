@@ -591,8 +591,8 @@ const server=http.createServer(async(req,res)=>{
     await browseOfficeCard.click();
     await browseOfficeCard.locator('[data-positioned="true"]:popover-open').waitFor();
     const checkCatalogDetails=async stacked=>{
-      assert.equal(await browseOfficeCard.locator('.component-links + .workspace-component-command + .workspace-component-meta').count(),1,
-        'The Catalog shows the PowerShell command directly after the actions and before the technical details');
+      assert.equal(await browseOfficeCard.locator('.component-heading + .field-help-copy > .workspace-component-command + .workspace-component-meta').count(),1,
+        'The Catalog puts the PowerShell command before the technical details');
       const fits=await browseOfficeCard.locator('.workspace-component-meta').evaluate((list,stacked)=>{
         const bounds=list.getBoundingClientRect();
         return [...list.querySelectorAll('dt')].every(label=>{
@@ -607,10 +607,11 @@ const server=http.createServer(async(req,res)=>{
     await checkCatalogDetails(false);
     assert.equal(await browseOfficeCard.locator('dt:text-is("Sync phase") + dd').textContent(),'PreInstall (SetupComplete)');
     assert.equal(await browseOfficeCard.locator('dt:text-is("Acquisition") + dd').textContent(),'Office Deployment Tool');
-    assert(await browseOfficeCard.locator('[data-open-builder]').evaluate(button=>{
-      const area=button.closest('.field-help-body').getBoundingClientRect(),b=button.getBoundingClientRect();
+    assert.equal(await entry.locator('#workspace-items [data-open-builder]').count(),0);
+    assert(await browseOfficeCard.getByRole('link',{name:'Documentation',exact:true}).evaluate(link=>{
+      const area=link.closest('.field-help-body').getBoundingClientRect(),b=link.getBoundingClientRect();
       return b.top>=area.top-1&&b.bottom<=area.bottom+1&&b.bottom<=innerHeight;
-    }),'The Builder action is visible without scrolling through metadata');
+    }),'Documentation is visible without scrolling through metadata');
     await entry.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(entry.url()).origin});
     await entry.bringToFront();
     const copyCommand=browseOfficeCard.getByRole('button',{name:'Copy PowerShell command',exact:true});
@@ -678,34 +679,37 @@ const server=http.createServer(async(req,res)=>{
     await entry.locator('#browse-create').click();
     await entry.locator('#foundation-view').waitFor({state:'visible'});
     assert.equal(await entry.locator('#workspace-architecture-filter').isVisible(),false);
-    // A component handoff must go through the normal confirmations. Keep the
-    // Foundation draft private and add nothing until the user actually saves.
+    // Visiting the Catalog never queues an editor or bypasses Foundation.
     await entry.locator('#base-final').selectOption('Reboot');
     await exploreCatalog(entry).click();
     await entry.locator('#workspace-architecture-filter').selectOption('');
-    const fromCatalog=async(p,key)=>{
+    const inspectComponent=async(p,key)=>{
       const card=p.locator('[data-component-key="'+key+'"].is-browse');
       await card.locator('.field-help-toggle').click();
-      await card.locator('[data-open-builder]').click();
+      const panel=card.locator('[data-positioned="true"]:popover-open');
+      await panel.waitFor();
+      assert.equal(await panel.getByRole('button',{name:/Open in Builder/i}).count(),0);
+      assert.equal(await panel.locator('.component-links button').count(),0);
+      assert(await panel.getByRole('link',{name:'Documentation',exact:true}).isVisible());
+      assert(await panel.getByRole('button',{name:'Copy PowerShell command',exact:true}).isVisible());
+      await p.keyboard.press('Escape');
+      await panel.waitFor({state:'hidden'});
     };
-    await fromCatalog(entry,'Built-in:7Zip');
-    await entry.locator('#catalog-handoff').waitFor({state:'visible'});
-    assert.equal(await entry.locator('#handoff-name').textContent(),'7-Zip');
+    await inspectComponent(entry,'Built-in:ZoomWorkplace');
+    await entry.locator('#browse-create').click();
+    await entry.locator('#foundation-view').waitFor();
     assert.equal(await entry.locator('#base-final').inputValue(),'Reboot');
     await entry.locator('#foundation-continue').click();
     await entry.locator('#repository-continue').click();
-    await entry.locator('#app-dialog[open]').waitFor();
-    assert.equal(await entry.locator('#app-dialog-title').textContent(),'7-Zip');
-    assert.equal(await entry.locator('#catalog-handoff').isVisible(),false);
-    await entry.locator('#app-cancel').click();
+    await entry.locator('#choose-view').waitFor();
+    assert.equal(await entry.locator('#app-dialog[open], #inline-editor[open]').count(),0);
     assert.equal(await entry.locator('#selection-count').textContent(),'0 items');
     await exploreCatalog(entry).click();
     await entry.locator('#workspace-search').fill('Taskbar');
-    await fromCatalog(entry,'Built-in:Taskbar');
-    await entry.locator('#inline-editor[open]').waitFor();
-    assert.equal(await entry.locator('#component-title').textContent(),'Taskbar');
-    await entry.keyboard.press('Escape');
-    await entry.locator('#inline-editor').waitFor({state:'detached'});
+    await inspectComponent(entry,'Built-in:Taskbar');
+    await entry.locator('#browse-create').click();
+    await entry.locator('#choose-view').waitFor();
+    assert.equal(await entry.locator('#app-dialog[open], #inline-editor[open]').count(),0);
     assert.equal(await entry.locator('#selection-count').textContent(),'0 items');
     await entry.goto(homeUrl);
     await entry.locator('.product-hero').getByRole('link',{name:'Open Builder'}).click();
@@ -3178,7 +3182,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('[data-component-key="Repository:FixtureApp"]').count(),1);
     for(const [id,label] of [['FixtureApp','ARM64'],['FixtureFont','Architecture-neutral']]){
       const card=items.locator('[data-component-key="Repository:'+id+'"]');
-      assert.equal(await card.locator('.component-links + .workspace-component-command + .workspace-component-meta + .workspace-component-variants').count(),1);
+      assert.equal(await card.locator('.component-heading + .field-help-copy > .workspace-component-command + .workspace-component-meta + .workspace-component-variants').count(),1);
       const architectures=await card.locator('dt:text-is("Architecture") + dd').textContent();
       assert(architectures.split(', ').includes(label));
       const variants=await card.locator('.workspace-component-variants li').allTextContents();
@@ -3189,10 +3193,10 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await page.locator('#cart-repository').textContent(),/available/);
     assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
     await exploreCatalog(page).click();
-    await fromCatalog(page,'Repository:FixtureApp');
-    await page.locator('#app-dialog[open]').waitFor();
-    assert.equal(await page.locator('#app-dialog-title').textContent(),'FixtureApp');
-    await page.locator('#app-cancel').click();
+    await inspectComponent(page,'Repository:FixtureApp');
+    await page.locator('#browse-create').click();
+    await page.locator('#workspace-repository').waitFor();
+    assert.equal(await page.locator('#app-dialog[open], #inline-editor[open]').count(),0);
     assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);
     // Verify the catalog and project are kept in memory, not browser storage.

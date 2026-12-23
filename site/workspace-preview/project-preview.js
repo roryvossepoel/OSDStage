@@ -333,7 +333,6 @@ function show(scroll = true, initial = false) {
     target.focus({preventScroll:true});
     target.scrollIntoView({block:'nearest'});
   }
-  if(!isEditor)Workspace.resumeHandoff();
 }
 
 document.querySelector('.skip-link').addEventListener('click', event => {
