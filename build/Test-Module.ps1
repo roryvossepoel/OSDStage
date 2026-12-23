@@ -62,4 +62,15 @@ $result = Invoke-Pester -Configuration $config
 
 . (Join-Path $PSScriptRoot 'Assert-PesterSuccess.ps1')
 Assert-PesterSuccess -Result $result
-& (Join-Path $PSScriptRoot 'Build-Module.ps1') | Out-Host
+
+# These standalone checks are outside Pester's *.Tests.ps1 discovery.
+& (Join-Path $PSScriptRoot 'Test-DocumentationExamples.ps1')
+& (Join-Path $root 'Tests/ManualRecovery.Check.ps1')
+
+$release = & (Join-Path $PSScriptRoot 'Get-ReleaseVersion.ps1')
+$package = & (Join-Path $PSScriptRoot 'Build-Module.ps1')
+$package | Out-Host
+$null = & (Join-Path $PSScriptRoot 'Get-ReleaseVersion.ps1') -ManifestPath $package.Manifest -ExpectedVersion $release.Version
+$manifest = Test-ModuleManifest -Path $package.Manifest -ErrorAction Stop
+$metadata = Get-Content -LiteralPath (Join-Path $package.Path 'metadata/builtins.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+Write-Host "Verified package $($release.Version) with $($manifest.ExportedFunctions.Count) exported functions and $($metadata.Packages.Count) built-in packages."
