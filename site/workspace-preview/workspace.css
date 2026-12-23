@@ -42,8 +42,9 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 /* Keep the search flexible while reserving readable filter widths. Hidden filters do not occupy a grid column. */
 .catalog-results{container-type:inline-size;min-width:0}
 .workspace-catalog-toolbar{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:12px;min-width:0;margin:0 0 16px}
-.workspace-catalog-toolbar:has(> select:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(10rem,12rem)}
-.workspace-catalog-toolbar:has(> #workspace-architecture-filter:not([hidden])):has(> #workspace-source-filter:not([hidden])){grid-template-columns:minmax(0,1fr) repeat(2,minmax(10rem,12rem))}
+.workspace-catalog-toolbar:has(> select:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(10rem,var(--first-filter-width,12rem))}
+.workspace-catalog-toolbar:has(> #workspace-architecture-filter:not([hidden])){--first-filter-width:13rem}
+.workspace-catalog-toolbar:has(> #workspace-architecture-filter:not([hidden])):has(> #workspace-source-filter:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(10rem,var(--first-filter-width)) minmax(10rem,12rem)}
 #workspace-source-filter,#workspace-architecture-filter{box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:48px;min-height:48px;margin:0;font:inherit;font-size:1rem;padding:9px 12px;border:1px solid var(--edge);border-radius:6px;background:var(--paper);color:var(--ink)}
 #workspace-source-filter[hidden],#workspace-architecture-filter[hidden]{display:none}
 .workspace-component-search{position:relative;min-width:0}
@@ -85,6 +86,17 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-component-command,.workspace-component-variants{margin:10px 0}
 .workspace-component-command>span,.workspace-component-variants>span{display:block;font-weight:600;color:var(--ink);font-size:var(--type-label)}
 .workspace-component-command code{display:block;padding:8px;margin:5px 0 0;background:var(--wash);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--type-label)}
+.is-browse .workspace-component-command>span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.workspace-copy-command{
+  display:inline-grid;place-items:center;flex:none;min-width:4rem;min-height:44px;
+  padding:4px 8px;border:4px solid transparent;border-radius:12px;
+  background:var(--paper) padding-box;box-shadow:inset 0 0 0 1px var(--edge);
+  color:var(--accent);font:inherit;cursor:pointer
+}
+.workspace-copy-command:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px currentColor}
+.workspace-copy-command:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.workspace-copy-command svg{width:20px;height:20px}
+.workspace-copy-hint:not(:empty){margin-top:5px;color:var(--ink);font-size:var(--type-label)}
 .workspace-component-variants ul{margin:4px 0;padding-left:18px;font-size:var(--type-label)}
 .workspace-items .workspace-empty{grid-column:1/-1}
 @container(max-width:680px){.workspace-items{grid-template-columns:minmax(0,1fr)}}
@@ -106,11 +118,15 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-checks small{display:block;font-size:.875rem;color:var(--soft);margin-top:2px}
 @media(prefers-reduced-motion:no-preference){.workspace-check-icon[data-check-state="running"] svg{animation:workspace-check-spin 1s linear infinite}}
 @keyframes workspace-check-spin{to{transform:rotate(360deg)}}
-#workspace-findings-list{max-height:210px;overflow:auto;overflow-wrap:anywhere}
+.workspace-findings-list{max-height:210px;overflow:auto;overflow-wrap:anywhere}
+#workspace-catalog-findings{margin:6px 0 0;padding:0;border:0}
+#workspace-catalog-findings summary{width:fit-content;margin:0;padding:10px 0;cursor:pointer;font-weight:650;color:var(--accent)}
+#workspace-catalog-findings summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#workspace-catalog-findings strong{color:var(--ink)}
 .workspace-report-actions:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .workspace-report-actions .project-action{min-height:44px;font-size:var(--type-compact)}
 .workspace-report-actions [role=status]{font-size:var(--type-label);white-space:pre-line;overflow-wrap:anywhere}
-#workspace-findings-list p{padding:8px 0;border-bottom:1px solid var(--edge);font-size:var(--type-label)}
+.workspace-findings-list p{margin:0;padding:8px 0;border-bottom:1px solid var(--edge);font-size:var(--type-label)}
 .workspace-warning{font-size:var(--type-label);color:light-dark(#98621a,#f3cf80);margin:10px 0}
 #workspace-more{margin-top:14px}
 #workspace-legacy-controls[hidden]{display:none!important}
@@ -283,7 +299,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
   margin-top:24px;padding:24px 12px 0;border-top:1px solid var(--step-edge)
 }
 .workspace-browse-page #catalog-repo-line h2{margin:0;min-height:0}
-#workspace-connection{margin:0;line-height:1.6;font-size:var(--type-compact)}
+#workspace-connection{margin:0;line-height:1.6;font-size:var(--type-compact);overflow-wrap:anywhere}
 #catalog-connect{border-radius:10px;min-height:44px;border-color:var(--step-edge);font-size:var(--type-compact)}
 #browse-repo-guide{font-size:var(--type-label);font-weight:600;line-height:1.5}
 #workspace-catalog .workspace-section-head{
@@ -321,6 +337,11 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-card.is-browse:has(>.field-help-toggle:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .workspace-card.is-browse .field-help-popover{width:min(420px,calc(100vw - 24px));border-radius:12px}
 .workspace-card.is-browse .field-help-body strong{font-size:var(--type-body)}
+@media(max-width:30rem){
+  .workspace-card.is-browse .workspace-component-meta{grid-template-columns:minmax(0,1fr);gap:0}
+  .workspace-card.is-browse .workspace-component-meta dt{font-weight:600}
+  .workspace-card.is-browse .workspace-component-meta dd+dt{margin-top:8px}
+}
 .workspace-card.is-browse .component-links{
   display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
   margin:10px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--step-edge)

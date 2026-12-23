@@ -22,7 +22,7 @@ const server=http.createServer(async(req,res)=>{
     const errors=[],archiveRequests=[];
     page.on('pageerror',e=>errors.push(e.message));
     const hash='a'.repeat(64), origin='https://workspace-fixture.test';
-    const catalog={SchemaVersion:2,Packages:[{Id:'FixtureApp',Architectures:[{Architecture:'x64',Manifest:'x64/manifest.json'},{Architecture:'arm64',Manifest:'arm64/manifest.json'}]},{Id:'FixtureFont',Architectures:[{Architecture:'any',Manifest:'font/manifest.json'}]}]};
+    const catalog={SchemaVersion:2,Packages:[{Id:'FixtureApp',Aliases:['OldClient','LegacyAgent'],Architectures:[{Architecture:'x64',Manifest:'x64/manifest.json'},{Architecture:'arm64',Manifest:'arm64/manifest.json'}]},{Id:'FixtureFont',Architectures:[{Architecture:'any',Manifest:'font/manifest.json'}]}]};
     await page.route(origin+'/**',async route=>{
       const url=route.request().url(),head=route.request().method()==='HEAD';
       const headers={'access-control-allow-origin':'*'};
@@ -536,7 +536,8 @@ const server=http.createServer(async(req,res)=>{
     await heroCatalog.click();
     await entry.locator('#workspace-items .workspace-card').first().waitFor();
     assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
-    assert.match(await entry.locator('#browse-create').textContent(),/Create a deployment/);
+    assert.equal(await entry.locator('#browse-create').textContent(),'Open Builder →');
+    assert.equal(await entry.locator('#browse-create').getAttribute('href'),'#/start');
     await checkSiteLinks(entry);
     const builderNav=navigation.locator('[data-workspace-nav="builder"]');
     assert.equal(await builderNav.getAttribute('aria-current'),null);
@@ -589,19 +590,71 @@ const server=http.createServer(async(req,res)=>{
     const browseOfficeCard=entry.locator('.workspace-card.is-browse[data-component-key="Built-in:Microsoft365Apps"]');
     await browseOfficeCard.click();
     await browseOfficeCard.locator('[data-positioned="true"]:popover-open').waitFor();
+    const checkCatalogDetails=async stacked=>{
+      assert.equal(await browseOfficeCard.locator('.component-links + .workspace-component-command + .workspace-component-meta').count(),1,
+        'The Catalog shows the PowerShell command directly after the actions and before the technical details');
+      const fits=await browseOfficeCard.locator('.workspace-component-meta').evaluate((list,stacked)=>{
+        const bounds=list.getBoundingClientRect();
+        return [...list.querySelectorAll('dt')].every(label=>{
+          const value=label.nextElementSibling;
+          const a=label.getBoundingClientRect(),b=value.getBoundingClientRect();
+          return b.right<=bounds.right+1 && value.scrollWidth<=value.clientWidth+1 &&
+            (stacked ? b.top>=a.bottom-1 && Math.abs(b.width-bounds.width)<1 : b.left>=a.right && Math.abs(b.top-a.top)<1);
+        });
+      },stacked);
+      assert(fits,stacked?'Catalog values use the full width below their labels':'Desktop Catalog keeps two columns');
+    };
+    await checkCatalogDetails(false);
+    assert.equal(await browseOfficeCard.locator('dt:text-is("Sync phase") + dd').textContent(),'PreInstall (SetupComplete)');
+    assert.equal(await browseOfficeCard.locator('dt:text-is("Acquisition") + dd').textContent(),'Office Deployment Tool');
     assert(await browseOfficeCard.locator('[data-open-builder]').evaluate(button=>{
       const area=button.closest('.field-help-body').getBoundingClientRect(),b=button.getBoundingClientRect();
       return b.top>=area.top-1&&b.bottom<=area.bottom+1&&b.bottom<=innerHeight;
     }),'The Builder action is visible without scrolling through metadata');
+    await entry.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(entry.url()).origin});
+    await entry.bringToFront();
+    const copyCommand=browseOfficeCard.getByRole('button',{name:'Copy PowerShell command',exact:true});
+    await copyCommand.click();
+    await copyCommand.locator('svg').waitFor();
+    assert.equal(await entry.evaluate(()=>navigator.clipboard.readText()),'Add-OSDStageMicrosoft365Apps');
+    assert.equal(await browseOfficeCard.locator('.workspace-component-command [role="status"]').textContent(),'PowerShell command copied.');
+    assert.equal(await browseOfficeCard.locator(':popover-open').count(),1);
     await entry.keyboard.press('Escape');
     await entry.setViewportSize({width:390,height:844});
+    await browseOfficeCard.click();
+    await browseOfficeCard.locator('[data-positioned="true"]:popover-open').waitFor();
+    await checkCatalogDetails(true);
+    await entry.keyboard.press('Escape');
     await entry.locator('#browse-category').selectOption('drivers');
+    await entry.locator('#workspace-search').fill('Drivers');
     assert.equal(await entry.locator('#workspace-catalog-title').textContent(),'Drivers');
     assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1);
     assert.equal(await entry.locator('#workspace-items .workspace-card-unavailable').textContent(),'Repository required');
     assert.equal(await entry.locator('#workspace-items .workspace-card-unavailable a').count(),0);
     assert.equal(await entry.locator('#workspace-items [data-open-builder]').count(),0,'Repository placeholders are never added');
+    assert.equal(await entry.locator('#workspace-items .workspace-copy-command').count(),0,'No copy button without a command');
+    const driverToggle=entry.locator('#workspace-items .field-help-toggle');
+    await driverToggle.press('Enter');
+    const driverDetails=entry.locator('#workspace-items [data-positioned="true"]:popover-open');
+    await driverDetails.waitFor();
+    assert(await driverDetails.getByRole('link',{name:'Documentation'}).isVisible());
+    await driverDetails.getByRole('button',{name:'Connect catalog',exact:true}).click();
+    assert.equal(await driverDetails.count(),0);
+    assert(await entry.locator('#workspace-url').evaluate(el=>el===document.activeElement));
+    await entry.keyboard.press('Escape');
+    await entry.waitForFunction(()=>document.activeElement.matches('#workspace-items .field-help-toggle'));
+    assert.equal(await entry.locator('#browse-category').inputValue(),'drivers');
+    assert.equal(await entry.locator('#workspace-search').inputValue(),'Drivers');
+    await entry.locator('#workspace-search').fill('');
     await entry.locator('#browse-category').selectOption('all');
+    await entry.locator('#workspace-architecture-filter').selectOption({label:'Architecture-neutral'});
+    assert.equal(await entry.locator('#workspace-architecture-filter').inputValue(),'any');
+    assert.equal(await entry.locator('[data-component-key="Built-in:WindowsUpdate"]').count(),1);
+    assert.equal(await entry.locator('[data-component-key="Built-in:WindowsUpdate"] dt:text-is("Architecture") + dd').textContent(),'Architecture-neutral');
+    assert.equal(await entry.locator('[data-component-key="Built-in:WindowsUpdate"] dt:text-is("Sync phase") + dd').textContent(),'Not required');
+    assert.equal(await entry.locator('[data-component-key="Built-in:WindowsUpdate"] dt:text-is("Acquisition") + dd').textContent(),'Built-in PowerShell script');
+    assert.equal(await entry.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),0);
+    await entry.locator('#workspace-architecture-filter').selectOption('');
     await entry.setViewportSize({width:1366,height:900});
     await entry.locator('#workspace-search').fill('7-Zip');
     assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1);
@@ -1194,6 +1247,45 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#workspace-items .workspace-card').first().waitFor();
     assert.equal(await page.locator('#project-aside').isVisible(),false);
     assert.equal(await page.locator('#workspace-items button[data-component]').count(),0);
+    // Keep the accepted catalog's findings independent of the closed connection dialog.
+    const partialUrl=origin+'/partial/catalog.json';
+    const partialHeaders={'access-control-allow-origin':'*'};
+    await page.route(partialUrl,route=>route.fulfill({headers:partialHeaders,json:{
+      SchemaVersion:2,Packages:[catalog.Packages[1],
+        {Id:'WrongId',Architectures:[{Architecture:'x64',Manifest:'x64/manifest.json'}]},
+        {Id:'Restricted',Architectures:[{Architecture:'arm64',Manifest:'restricted/manifest.json'}]}]
+    }}),{times:1});
+    await page.route(origin+'/partial/restricted/manifest.json',route=>route.fulfill({status:403,headers:partialHeaders,body:''}),{times:1});
+    const catalogFindings=page.locator('#workspace-catalog-findings');
+    const findingsList=page.locator('#workspace-catalog-findings-list');
+    await page.locator('[data-workspace-category="fonts"]').click();
+    const fontPlaceholder=page.locator('[data-component-key="Repository type:fonts"]');
+    await fontPlaceholder.locator('.field-help-toggle').click();
+    await fontPlaceholder.locator('[data-positioned="true"]:popover-open').waitFor();
+    await fontPlaceholder.getByRole('button',{name:'Connect catalog',exact:true}).press('Enter');
+    await page.locator('#workspace-url').fill(partialUrl);
+    await page.locator('#workspace-load').click();
+    await page.locator('#workspace-findings-title').click();
+    const originalFindings=await page.locator('#workspace-findings-list p').allInnerTexts();
+    assert.deepEqual(originalFindings,['WrongId · x64\nError: Manifest ID does not match the catalog.','Restricted · arm64\nNot verified: HTTP 403']);
+    await page.getByRole('button',{name:'Connect valid packages',exact:true}).click();
+    await page.getByRole('button',{name:'Done',exact:true}).click();
+    await page.waitForFunction(()=>!document.getElementById('workspace-findings-list').childElementCount);
+    assert.equal(await page.locator('#project-notice').textContent(),'');
+    assert(await page.locator('#workspace-search').evaluate(el=>el===document.activeElement));
+    assert.equal(await page.locator('#browse-category').inputValue(),'fonts');
+    assert.equal(await page.locator('#workspace-items [data-connect-catalog]').count(),0);
+    assert.equal(await page.locator('#workspace-items .workspace-card h3').innerText(),'FixtureFont');
+    assert.equal(await catalogFindings.locator('summary').innerText(),'Validation details (2 variants)');
+    assert(await findingsList.isHidden());
+    await catalogFindings.locator('summary').press('Enter');
+    await findingsList.waitFor();
+    assert.deepEqual(await findingsList.locator('p').allInnerTexts(),originalFindings);
+    await page.locator('#catalog-connect').click();
+    assert.equal(await page.locator('#project-notice').textContent(),'Catalog disconnected.');
+    assert(await catalogFindings.isHidden());
+    assert.equal(await findingsList.textContent(),'');
+    await page.locator('[data-workspace-category="all"]').click();
     await page.locator('#browse-create').focus();
     await page.keyboard.press('Enter');
     await page.locator('#foundation-view').waitFor({state:'visible'});
@@ -1433,6 +1525,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#base-moduleSource').selectOption('gallery');
     await page.locator('#base-final').selectOption('Reboot');
     await page.locator('#foundation-continue').click();
+    assert.equal(await page.locator('#foundation-notice').textContent(),'Deployment settings saved.');
     await page.locator('#workspace-repository').waitFor({state:'visible'});
     assert.equal(await page.locator('#cart-foundation').textContent(),'Configured');
     assert.equal(await page.locator('#project-aside').isVisible(),true);
@@ -2743,7 +2836,9 @@ const server=http.createServer(async(req,res)=>{
     const integrityInstructions='The Builder does not download packages. In WinPE, OSDStage verifies each selected package against the SHA-256 hash in its manifest.';
     const catalogUrl=origin+'/catalog.json';
     const downloadMetadata=async button=>{
+      assert.equal(await page.locator(button).innerText(),'Download report (JSON)');
       const [download]=await Promise.all([page.waitForEvent('download'),page.locator(button).click()]);
+      assert.equal(download.suggestedFilename(),'OSDStage-catalog-validation.json');
       const data=await fs.readFile(await download.path(),'utf8');
       assert.doesNotMatch(data,/https?:|workspace-fixture|FixtureApp|FixtureFont|manifest\.json/i);
       const report=JSON.parse(data);
@@ -2779,7 +2874,8 @@ const server=http.createServer(async(req,res)=>{
       await page.waitForFunction(()=>!document.querySelector('#workspace-use').disabled);
       assert.equal(await page.locator('#workspace-checks .workspace-ok').count(),3);
       assert.equal(await page.locator('#workspace-checks .workspace-ok svg').count(),3);
-      assert.match(await page.locator('#workspace-status').textContent(),/Catalog connected/);
+      assert.equal(await page.locator('#workspace-status').textContent(),'Catalog connected · 2 packages · All 3 manifests validated.');
+      assert.equal(await page.locator('#workspace-checks li:nth-child(2) small').innerText(),'All 3 manifests validated');
       assert.equal(await page.locator('#workspace-integrity-copy').textContent(),integrityInstructions);
       assert.equal(await page.locator('#workspace-url').getAttribute('readonly'),'');
       assert.equal(await page.locator('#workspace-load').isVisible(),false);
@@ -2788,7 +2884,9 @@ const server=http.createServer(async(req,res)=>{
       await page.locator('#workspace-use').click();
       await connectDialog.waitFor({state:'hidden'});
       await page.waitForFunction(()=>document.getElementById('workspace-url').value==='');
+      assert.equal(await page.locator('#project-notice').textContent(),'');
       assert.equal(await page.locator('#foundation-catalog').textContent(),'Catalog connected');
+      assert.equal(await repositoryDetail.innerText(),'workspace-fixture.test · 2 packages · All 3 manifests validated');
       assert.equal(await guide.isVisible(),false);
       assert.equal(await page.locator('#cart-repository').textContent(),'2 packages available');
       assert.equal(await connect.textContent(),'Disconnect catalog');
@@ -2820,6 +2918,21 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#workspace-url').fill(catalogUrl);
     await page.locator('#workspace-cancel').click();
     await connectDialog.waitFor({state:'hidden'});
+    // A single package can have just one manifest.
+    const singleCatalogUrl=origin+'/single/catalog.json';
+    await page.route(singleCatalogUrl,route=>route.fulfill({
+      headers:{'access-control-allow-origin':'*'},json:{SchemaVersion:2,Packages:[catalog.Packages[1]]}
+    }),{times:1});
+    await connect.click();
+    await page.locator('#workspace-url').fill(singleCatalogUrl);
+    await page.locator('#workspace-load').click();
+    await page.waitForFunction(()=>!document.getElementById('workspace-use').disabled);
+    assert.equal(await page.locator('#workspace-status').textContent(),'Catalog connected · 1 package · 1 manifest validated.');
+    assert.equal(await page.locator('#workspace-checks li:first-child small').innerText(),'Schema 2 catalog loaded · 1 package ID');
+    assert.equal(await page.locator('#workspace-checks li:nth-child(2) small').innerText(),'1 manifest validated');
+    await page.locator('#workspace-use').click();
+    assert.equal(await repositoryDetail.innerText(),'workspace-fixture.test · 1 package · 1 manifest validated');
+    await connect.click();
     await connectCatalog();
     // With no own packages selected, disconnect immediately, without a modal.
     await connect.click();
@@ -2907,6 +3020,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('[data-workspace-category="apps"]').getAttribute('aria-pressed'),'true');
     assert.equal(await sourceFilter.inputValue(),'repository');
     assert.equal(await page.locator('#workspace-search').inputValue(),'FixtureApp');
+    await page.locator('#workspace-search').fill('oldclient');
+    assert.equal(await cards.count(),1);
+    assert.equal(await cards.first().getAttribute('data-component-key'),'Repository:FixtureApp');
     await page.locator('#workspace-items button[data-component]').click();
     await page.locator('#app-dialog[open]').waitFor();
     await checkAppDocumentation(page.locator('#app-dialog[open]'),'repository.md');
@@ -2950,6 +3066,7 @@ const server=http.createServer(async(req,res)=>{
     await page.setViewportSize(reviewViewport);
     const code=await page.locator('#review-code').textContent();
     assert(code.includes('    Add-OSDStage7Zip'));assert(code.includes('Add-OSDStageFont'));assert(code.includes('FixtureApp'));assert(code.includes('Test-OSDStageDeployment'));
+    assert.doesNotMatch(code,/OldClient|LegacyAgent/i);
     assert.equal((code.match(/Test-OSDStageRepositoryAvailability/g)||[]).length,1);
     assert(code.indexOf('Test-OSDStageRepositoryAvailability')<code.indexOf('Add-OSDStage7Zip'));
     assert(code.includes("-FinalAction 'Reboot'"));
@@ -3014,7 +3131,12 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await exploreCatalog(page).isVisible(),false);
     assert.match(await page.locator('#browse-create').textContent(),/Return to Builder/);
     assert.equal(await page.locator('#browse-create').getAttribute('href'),'#/repository');
-    assert.match(await page.locator('#catalog-validation-summary').textContent(),/3 \/ 3 manifests validated/);
+    assert.equal(await page.locator('#workspace-connection').innerText(),'Connected to workspace-fixture.test');
+    assert.equal(await page.locator('#catalog-validation-result').innerText(),'2 packages · All 3 manifests validated');
+    assert(await page.locator('#catalog-validation-issues').isHidden());
+    assert(await catalogFindings.isHidden());
+    assert.equal(await page.locator('#catalog-validation-text').innerText(),
+      '2 packages · All 3 manifests validated\nPackage archives are not verified in the browser.');
     assert.deepEqual(await downloadMetadata('#workspace-catalog-download-report'),connectedReport);
     await page.bringToFront();
     await page.locator('#workspace-catalog-copy-summary').click();
@@ -3024,8 +3146,44 @@ const server=http.createServer(async(req,res)=>{
     assert.doesNotMatch(publicSummary,/https?:|workspace-fixture|FixtureApp|FixtureFont/i);
     for(const width of [1366,768,390,320])await checkCatalogToolbar(page,width,3);
     await page.setViewportSize({width:1366,height:900});
+    // Retired IDs are search terms only. Multiple aliases and architectures share one card.
+    for(const query of ['FixtureApp','OldClient','LEGACYagent','gacya']){
+      await page.locator('#workspace-search').fill(query);
+      assert.equal(await cards.count(),1,query);
+      assert.equal(await cards.locator('h3').innerText(),'FixtureApp');
+      assert.equal(await cards.locator('.workspace-component-command code').textContent(),"Add-OSDStage -Name 'FixtureApp'");
+    }
+    await sourceFilter.selectOption('builtin');
+    assert.equal(await cards.count(),0);
+    await sourceFilter.selectOption('repository');
+    await page.locator('#workspace-search').fill('Fonts');
+    assert.equal(await cards.locator('h3').innerText(),'FixtureFont');
+    await page.locator('#workspace-search').fill('');
+    // Reset all Catalog filters without disconnecting the repository or losing the Builder draft.
+    await chooseCategory('apps');
+    await sourceFilter.selectOption('repository');
+    await page.locator('#workspace-architecture-filter').selectOption('x86');
+    await page.locator('#workspace-search').fill('FixtureApp');
+    assert.equal(await items.locator('.workspace-empty p').textContent(),'No components found.');
+    await clearFilters.click();
+    assert.equal(await page.locator('#workspace-search').inputValue(),'');
+    assert.equal(await page.locator('#workspace-search').evaluate(el=>el===document.activeElement),true);
+    assert.equal(await page.locator('#workspace-architecture-filter').inputValue(),'');
+    assert.equal(await page.locator('#browse-category').inputValue(),'all');
+    assert.equal(await page.locator('[data-workspace-category="all"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await sourceFilter.inputValue(),'all');
+    assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),1);
+    assert.equal(await items.locator('[data-component-key="Repository:FixtureFont"]').count(),1);
     await page.locator('#workspace-source-filter').selectOption('repository');
     assert.equal(await page.locator('[data-component-key="Repository:FixtureApp"]').count(),1);
+    for(const [id,label] of [['FixtureApp','ARM64'],['FixtureFont','Architecture-neutral']]){
+      const card=items.locator('[data-component-key="Repository:'+id+'"]');
+      assert.equal(await card.locator('.component-links + .workspace-component-command + .workspace-component-meta + .workspace-component-variants').count(),1);
+      const architectures=await card.locator('dt:text-is("Architecture") + dd').textContent();
+      assert(architectures.split(', ').includes(label));
+      const variants=await card.locator('.workspace-component-variants li').allTextContents();
+      assert(variants.includes(label+' · 1.0 · Manifest validated'));
+    }
     await page.locator('#browse-create').click();
     await page.locator('#workspace-repository').waitFor({state:'visible'});
     assert.match(await page.locator('#cart-repository').textContent(),/available/);

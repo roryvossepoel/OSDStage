@@ -48,7 +48,8 @@ function commit(key, state) {
     Workspace.setSource(state.source === 'builtin' ? '' : state.catalog);
     appPicker?.close();
     appPicker = mountApps();
-    say('Deployment settings saved.');
+    // Catalog changes also update the base state. Clear any previous notice on reconnect.
+    say(page === 'start' ? 'Deployment settings saved.' : '');
   } else {
     project.parts = D.savePart(project.parts,key,clone(state));
     const added = D.selections(project).filter(item => !before.has(item.key));
@@ -269,7 +270,7 @@ function show(scroll = true, initial = false) {
   else documentationNav?.removeAttribute('aria-current');
   byId('workspace-explore').hidden=!deploying;
   document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+(browsing?'Content Catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
-  byId('browse-create').textContent=lastBuilderPage?'Return to Builder →':'Create a deployment →';
+  byId('browse-create').textContent=lastBuilderPage?'Return to Builder →':'Open Builder →';
   byId('browse-create').href=builderHref;
   document.body.classList.toggle('workspace-browse-page', browsing);
   document.body.classList.toggle('workspace-landing-page', landing);
@@ -285,7 +286,7 @@ function show(scroll = true, initial = false) {
   byId('workspace-columns').classList.toggle('workspace-single',landing||browsing);
   byId('workspace-intro').hidden = deploying;
   byId('workspace-intro').textContent=browsing
-    ? 'Select a component to see its details and open it in the Builder.'
+    ? 'Explore the apps, settings and updates you can include in your Windows deployment. Select a component to view its details.'
     : 'Explore available components or build your own deployment.';
   byId('foundation-view').hidden = !starting;
   byId('workspace-repository').hidden = !connecting;
