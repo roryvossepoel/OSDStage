@@ -8,7 +8,7 @@ Run the authoring commands on a **full-Windows preparation machine**, not on a
 PC waiting to run SetupComplete. Use your own installer or configuration script;
 this guide does not supply a built-in script, sample debloat logic or vendor payload.
 
-For the local 1.1.0 image packages, follow [Wallpaper and lock screen](../docs/personalization.md#repository-packages). These packages contain one image and no `Install.ps1`.
+For OSDStage 1.1.0 image packages, follow [Wallpaper and lock screen](../docs/personalization.md#repository-packages). These packages contain one image and no `Install.ps1`.
 
 ## 1. Prepare your source
 

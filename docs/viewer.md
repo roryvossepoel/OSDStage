@@ -48,4 +48,4 @@ After SetupComplete, use [delivery reports](delivery-report.md), `Get-OSDStageDe
 
 ## Web catalog
 
-The [Catalog preview](https://preview.osdstage.com/workspace-preview/index.html#/browse) lists built-in components and lets you connect a schema 2 repository. It checks metadata in the browser. Local cache inspection, payload verification and staging run separately in PowerShell. See [repository checks](repository.md#use-a-repository-in-the-builder).
+The [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) lists built-in components and lets you connect a schema 2 repository. It checks metadata in the browser. Local cache inspection, payload verification and staging run separately in PowerShell. See [repository checks](repository.md#use-a-repository-in-the-builder).

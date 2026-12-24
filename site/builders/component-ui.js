@@ -273,7 +273,7 @@ function desktopForm(){
    '<div class="fields component-pin-fields">'+simpleSelect('Pin type',id+'-kind',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+
    simpleText(r.kind==='desktopAppLink'?'Shortcut path':'Application ID',id+'-value',p+'.value',r.kind==='desktopAppLink'?'%ProgramData%\\...\\App.lnk':r.kind==='packagedAppId'?'PackageFamilyName!App':'MSEdge',help)+'</div>',{reorder:true});
   if(start&&mode==='json')body+=simpleText('JSON file path','startJson','startJson','Files\\Start.json',sourcePathHelp+' The JSON must contain pinnedList. If applyOnce is omitted, the selected mode applies.');
-  if(start&&mode==='json'&&project.base?.moduleSource!=='local')body+='<p class="component-caption" id="start-json-compatibility">With OSDStage 1.0.0, omit <code>applyOnce</code> or set it to <code>true</code>. For <code>applyOnce: false</code>, choose Local module in Foundation and use OSDStage 1.1.0-rc1.</p>';
+  if(start&&mode==='json'&&BuilderCore.isLegacyGallery(project.base))body+='<p class="component-caption" id="start-json-compatibility">With OSDStage versions before 1.1.0, omit <code>applyOnce</code> or set it to <code>true</code>. For <code>applyOnce: false</code>, select OSDStage 1.1.0 or later in Foundation.</p>';
   if(start&&mode==='inline')body+=simpleTextarea('Start layout JSON','startInlineJson','startInlineJson','{\n  "pinnedList": [\n    { "desktopAppId": "MSEdge" }\n  ],\n  "applyOnce": true\n}','Paste the Windows Start layout JSON. The Builder validates supported pin types, duplicates and the Boolean applyOnce property, then converts the list and mode to native module parameters.',9);
   return '<section class="component-desktop-section">'+body+'</section>';
  }).join('');
@@ -306,7 +306,7 @@ function form(){
   const packages=(appPicker?.catalogRows||[]).filter(r=>r.type===definition.repositoryType&&r.status==='ready'&&r.verified===true&&!r.blocked);
   return '<label class="field">Package ID<select data-field="repositoryIds" aria-label="Package ID"><option value="">Choose a package</option>'+
    packages.map(r=>'<option value="'+escapeHTML(r.id)+'"'+(state.repositoryIds===r.id?' selected':'')+'>'+escapeHTML(r.id)+'</option>').join('')+
-   '</select><small>Use a '+definition.repositoryType+' package with one PNG or JPEG and the local OSDStage 1.1.0-rc1 module.</small></label>'+
+   '</select><small>Use a '+definition.repositoryType+' package with one PNG or JPEG and OSDStage 1.1.0 or later.</small></label>'+
    '<div class="field"><label class="inlinecheck"><input type="checkbox" autocomplete="off" data-field="allowRegistryFallback" aria-describedby="fallback-help"'+(state.allowRegistryFallback===true?' checked':'')+'>Allow registry fallback</label>'+
    '<small id="fallback-help">Only if the Personalization CSP does not apply and your license permits it.</small></div>';
  }
@@ -335,8 +335,8 @@ function render(){
  if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
  FoundationHelp.close();
  $('component-form').innerHTML=form()+(['variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
- if(['desktop','startmenu','updates'].includes(type)&&project.base?.moduleSource!=='local'){
-  $('component-form').insertAdjacentHTML('beforeend','<p id="component-module-note" class="component-caption" hidden>This option requires OSDStage 1.1.0. Choose Local module in Foundation and use OSDStage 1.1.0-rc1.</p>');
+ if(['desktop','startmenu','updates'].includes(type)&&BuilderCore.isLegacyGallery(project.base)){
+  $('component-form').insertAdjacentHTML('beforeend','<p id="component-module-note" class="component-caption" hidden>This option requires OSDStage 1.1.0 or later. Choose Current in Foundation or select a compatible version.</p>');
  }
  if(type==='wifi'){
   if($('wifiPassword'))$('wifiPassword').value=state.wifiPassword||'';

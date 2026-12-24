@@ -206,7 +206,7 @@ function updateModuleNote(){
  const note=root.querySelector('[data-app-module-note]');
  if(!note)return;
  const options=s.appOptions[app.Id]||{};
- note.hidden=!C.rcAppParameters(app.Id,options.architecture,options.channel).length;
+ note.hidden=!C.appVersionParameters(app.Id,options.architecture,options.channel).length;
 }
 function renderAppSettings(){let h='';
  if(app.Id==='Microsoft365Apps')h+=officeSettings();
@@ -229,8 +229,8 @@ function renderAppSettings(){let h='';
    h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${select('.NET version','appOptions.'+app.Id+'.channel',options)}</section>`;
  }
  if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetStandaloneRuntime','DotNetDesktopRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
- if(C.isRuntimeApp(app.Id)||['GoogleChromeEnterprise','VisualCRedist','ZoomWorkplace'].includes(app.Id)){
-   h+='<p class="component-caption" data-app-module-note role="status" hidden>This option requires OSDStage 1.1.0. Choose Local module in Foundation and use OSDStage 1.1.0-rc1.</p>';
+ if(C.isLegacyGallery(project.base)&&(C.isRuntimeApp(app.Id)||['GoogleChromeEnterprise','VisualCRedist','ZoomWorkplace'].includes(app.Id))){
+   h+='<p class="component-caption" data-app-module-note role="status" hidden>This option requires OSDStage 1.1.0 or later. Choose Current in Foundation or select a compatible version.</p>';
  }
  root.innerHTML=h;
  updateModuleNote();

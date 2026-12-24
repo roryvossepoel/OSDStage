@@ -1,6 +1,6 @@
 # Examples
 
-> For the Gallery examples, use the [current stable module](../docs/release-status.md). Use the local **1.1.0-rc1** candidate for the image packages and the combined Start, taskbar and update example.
+> Use [OSDStage 1.1.0](../docs/release-status.md) or later for image packages, recurring Start pins and driver class exclusions.
 
 [Project](../README.md) · [Getting started](../docs/getting-started.md) · [Documentation](../docs/README.md)
 
@@ -8,7 +8,7 @@ Choose an example for the environment you are using. The [validation matrix](../
 
 | Example | Run on | Changes made |
 | --- | --- | --- |
-| [Start, taskbar and Windows Update](#start-taskbar-and-windows-update) | WinPE after applying Windows | Stage three Builder selections in two packages using the local 1.1.0 candidate. |
+| [Start, taskbar and Windows Update](#start-taskbar-and-windows-update) | WinPE after applying Windows | Stage three Builder selections in two packages. |
 | [Build image packages](New-ImageRepository.ps1) | Full Windows preparation machine | Create and validate a new local x64 repository for [wallpaper or lock screen](../docs/personalization.md#repository-packages), or both. |
 | [Combined feature acceptance](../docs/combined-acceptance.md) | Full Windows preparation, then WinPE staging | Uses a pinned test module, explicit repository IDs and normal cache; stages a representative test across retained configuration families. |
 | [Prepare a USB cache](Prepare-UsbCache.md) | Full Windows preparation machine | Saves module files, optionally downloads/refreshes content, and shows explicit repository health/prune preview; does not stage apps against Windows. |
@@ -23,11 +23,11 @@ Add other apps only after selecting their intended configuration. For example, m
 
 ## Start, taskbar and Windows Update
 
-This example uses recurring Start pins and driver class exclusions from the **1.1.0-rc1** candidate.
+This example reapplies Start pins at sign-in, sets initial taskbar pins and excludes firmware from Windows Update.
 
-In **WinPE**, use a fresh Windows 11 Pro or Enterprise x64 target, version 25H2 or later, after applying Windows and before its first boot. Keep the target online through SetupComplete. Edge and Calculator must be available for their pins to appear.
+In **WinPE**, use a fresh Windows 11 Pro or Enterprise x64 target, build 26100.4770 or later with the [required Start policy](../docs/desktop-settings.md#start-execution-and-support), after applying Windows and before its first boot. Keep the target online through SetupComplete. Edge and Calculator must be available for their pins to appear.
 
-In the Builder, select the local module. Under **Components**, set Start to **Reapply at every sign-in**, the taskbar to **Initial**, and Windows Update to include drivers except the **Firmware** class. Alternatively, run this equivalent selection in a fresh PowerShell session. Adjust the manifest path to match the extracted module.
+In the Builder, select OSDStage 1.1.0 or later. Under **Components**, set Start to **Reapply at every sign-in**, the taskbar to **Initial**, and Windows Update to include drivers except the **Firmware** class. Alternatively, run this equivalent selection in a fresh PowerShell session. This example uses a local copy. Adjust the manifest path to match the extracted module.
 
 ```powershell
 $ErrorActionPreference = 'Stop'

@@ -57,9 +57,9 @@ const server=http.createServer(async(req,res)=>{
       const release=await p.locator('.documentation-version small').textContent();
       const version=release.match(/v([\d.]+)$/)[1];
       const badge=p.locator('.site-footer .footer-version');
-      assert.equal(await badge.textContent(),'Stable v'+version);
+      assert.equal(await badge.textContent(),'Module v'+version);
       assert.equal(await badge.locator('.link-indicator-external').count(),1);
-      assert.equal(await badge.getAttribute('href'),'https://www.powershellgallery.com/packages/OSDStage/'+version);
+      assert.equal(await badge.getAttribute('href'),'https://www.powershellgallery.com/packages/OSDStage');
       assert.match(await catalogLink.evaluate(a=>a.pathname+a.hash),/^\/workspace-preview\/(?:index\.html)?#\/browse$/,p.url());
     };
     await checkSiteLinks(entry);
@@ -88,7 +88,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
     assert.equal(await docsMenu.locator('a.documentation-menu-feature').count(),1,'The entire documentation card is one native link');
     assert.equal(await docsMenu.locator('.documentation-menu-feature a').count(),0,'No nested links');
-    assert.match(await stableVersion.locator('small').innerText(),/^Latest stable\s+v?\d+\.\d+\.\d+$/i);
+    assert.match(await stableVersion.locator('small').innerText(),/^Module\s+v?\d+\.\d+\.\d+$/i);
     assert.equal(await stableVersion.evaluate(a=>a.href),new URL('release-notes.html',homeUrl).href);
     await docsMenu.locator('.documentation-menu-feature').focus();
     assert.equal(await docsMenu.locator('.documentation-menu-feature').evaluate(el=>el===document.activeElement),true);
@@ -153,7 +153,7 @@ const server=http.createServer(async(req,res)=>{
       }
       const bounds=await docsMenu.boundingBox();
       assert(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1,'Documentation fits viewport');
-      assert(await stableVersion.isVisible(),'The stable version is visible in Documentation');
+      assert(await stableVersion.isVisible(),'The module version is visible in Documentation');
       assert(await stableVersion.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1),'Module version fits the menu');
       // Desktop mega menu is attached to the full-width header, without a
       // rounded floating card or a layout shift in the page beneath it.
@@ -249,7 +249,7 @@ const server=http.createServer(async(req,res)=>{
     // Release notes are sourced from GitHub without treating its text as HTML.
     const releaseApi='https://api.github.com/repos/roryvossepoel/OSDStage/releases?per_page=20';
     await entry.route(releaseApi,route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify([
-      {tag_name:'v1.0.0',name:'OSDStage 1.0.0',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))\n```powershell\nGet-Item -Path C:\\Test\nWrite-Output \'example\'\n```\n```json\n{"name": "Test"}\n```'},
+      {tag_name:'v1.1.0',name:'OSDStage 1.1.0',published_at:'2026-01-01T00:00:00Z',prerelease:false,body:'- <img src=x onerror=alert(1)>\n- [Guide](docs/README.md)\n- [Unsafe](javascript:alert(1))\n```powershell\nGet-Item -Path C:\\Test\nWrite-Output \'example\'\n```\n```json\n{"name": "Test"}\n```'},
       {tag_name:'v0.9.0',name:'OSDStage v0.9.0',published_at:'2025-12-31T23:59:59Z',prerelease:false,body:'Cache validation'},
       {tag_name:'v0.9.0-rc',name:'RC fixture',published_at:'2025-12-01T00:00:00Z',prerelease:true,body:'Earlier release'},
       {tag_name:'draft',draft:true}
@@ -257,31 +257,28 @@ const server=http.createServer(async(req,res)=>{
     await docsToggle.click();
     await docsMenu.getByRole('link',{name:/Release notes/}).click();
     const releaseList=entry.locator('#release-list.docs-list');
-    const releaseCards=releaseList.locator('details.release-card:not(#upcoming)');
-    const upcoming=releaseList.locator('#upcoming');
+    const releaseCards=releaseList.locator('details.release-card');
     const releaseTopics=entry.locator('.docs-layout .docs-sidebar .docs-topics');
     const releaseSearch=entry.getByRole('searchbox',{name:'Search release notes'});
-    const releaseMonths=releaseList.locator('.docs-group:not([aria-labelledby="next-release"])');
+    const releaseMonths=releaseList.locator('.docs-group');
     const allReleases=entry.getByRole('link',{name:'All releases on GitHub',exact:true});
     await releaseCards.first().waitFor();
-    assert.equal(await upcoming.locator('strong').first().textContent(),'OSDStage 1.1.0');
-    assert.equal(await upcoming.locator('.release-kind').textContent(),'In development');
-    assert.equal(await upcoming.locator('a[href*="/releases/tag/"]').count(),0);
-    assert.equal(await upcoming.getByRole('link',{name:'Check release availability',includeHidden:true}).getAttribute('href'),docsBase+'docs/release-status.md');
-    assert.equal(await upcoming.getByRole('link',{name:'View the full changelog on GitHub',includeHidden:true}).getAttribute('href'),docsBase+'CHANGELOG.md#110-unreleased');
+    const changelog=entry.getByRole('link',{name:'Changes in 1.1.0',exact:true});
+    assert.equal(await changelog.getAttribute('href'),docsBase+'CHANGELOG.md#110');
+    assert.equal(await releaseList.locator('#upcoming').count(),0);
     await releaseSearch.fill('1.1.0');
-    assert.equal(await releaseCards.locator('summary:visible').count(),0);
-    assert(await upcoming.locator('.release-body').isVisible());
+    assert.equal(await releaseCards.locator('summary:visible').count(),1);
+    assert(await releaseCards.first().locator('.release-body').isVisible());
     await entry.locator('.docs-search-clear').click();
     assert.equal(await releaseCards.count(),3,'Draft releases are excluded');
     assert.deepEqual(await releaseMonths.locator('.docs-group-heading h2').allTextContents(),['January 2026','December 2025']);
-    assert.deepEqual(await releaseTopics.locator('a .docs-topic-count').allTextContents(),['1','1','2']);
+    assert.deepEqual(await releaseTopics.locator('a .docs-topic-count').allTextContents(),['1','2']);
     assert(await releaseTopics.locator('a').evaluateAll(nodes=>nodes.every(a=>document.getElementById(a.hash.slice(1)))),'Every month links to its section');
     assert.equal(await releaseMonths.first().locator('.docs-group-toggle').isVisible(),false);
     assert(await allReleases.isVisible());
     assert.equal(await releaseCards.locator('.release-kind').first().textContent(),'Stable release');
     assert.equal(await entry.locator('.release-kind').last().textContent(),'Pre-release');
-    assert.equal(await releaseCards.locator('.release-card-title strong').first().textContent(),'OSDStage 1.0.0');
+    assert.equal(await releaseCards.locator('.release-card-title strong').first().textContent(),'OSDStage 1.1.0');
     assert.equal(await entry.locator('.release-card-title strong').last().textContent(),'RC fixture · v0.9.0-rc');
     assert.equal(await entry.locator('.release-version').first().textContent(),'1 January 2026');
     assert(await entry.locator('.release-card-header').evaluateAll(nodes=>nodes.every(el=>el.querySelector('.release-kind').getBoundingClientRect().right<=el.getBoundingClientRect().right+1&&el.querySelector('.release-card-title').getBoundingClientRect().right<=el.querySelector('.release-kind').getBoundingClientRect().left)),'Release status stays to the right of the title');
@@ -290,10 +287,10 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await entry.locator('.release-powershell .ps-param').count(),1);
     assert.equal(await entry.locator('.release-body pre:not(.release-powershell) .code-line').count(),0);
     assert.equal(await entry.locator('.release-card a[href^="javascript:"]').count(),0);
-    assert.equal(await releaseCards.first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.0.0/docs/README.md');
+    assert.equal(await releaseCards.first().getByRole('link',{name:'Guide'}).getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/blob/v1.1.0/docs/README.md');
     assert.equal(await releaseCards.first().getAttribute('open'),'');
     assert.equal(await releaseCards.last().getAttribute('open'),null);
-    assert.equal(await releaseCards.first().locator('a[href="https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0"]').count(),1);
+    assert.equal(await releaseCards.first().locator('a[href="https://github.com/roryvossepoel/OSDStage/releases/tag/v1.1.0"]').count(),1);
     // Compare the actual card surfaces across all four documentation pages in light mode.
     const readingCardStyles=nodes=>nodes.map(el=>{
       const {backgroundColor,borderWidth,borderStyle,borderColor,borderRadius,boxShadow}=getComputedStyle(el);
@@ -342,7 +339,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await releaseCards.locator('summary:visible').count(),0);
     await entry.locator('.docs-search-clear').click();
     assert(await releaseList.locator('.docs-empty').isHidden());
-    assert.equal(await releaseList.locator('details:visible').count(),4);
+    assert.equal(await releaseList.locator('details:visible').count(),3);
     assert.deepEqual(await releaseCards.evaluateAll(nodes=>nodes.map(el=>el.open)),[true,false,false],'Clear search restores the previous release selection');
     const releaseStatus=entry.locator('#release-status');
     const releaseFallback=releaseStatus.getByRole('link',{name:'View all releases on GitHub',exact:true});
@@ -356,20 +353,19 @@ const server=http.createServer(async(req,res)=>{
       assert(await releaseFallback.locator('.link-indicator-external').isVisible());
       assert(await allReleases.isVisible());
       assert.equal(await releaseSearch.isVisible(),false);
-      assert(await upcoming.isVisible(),'The local draft remains available when no published releases are shown');
+      assert(await changelog.isVisible(),'The changelog remains available without the GitHub feed');
+      assert.equal(await releaseCards.count(),0);
     }
-    await entry.evaluate(()=>location.hash='upcoming');
-    await upcoming.locator('.release-body').waitFor();
     assert.equal(await releaseTopics.isVisible(),false);
     const noScriptReleases=await browser.newPage({javaScriptEnabled:false,viewport:{width:320,height:844}});
     await noScriptReleases.goto(new URL('release-notes.html',homeUrl).href);
     const noScriptStatus=noScriptReleases.locator('#release-status');
-    const noScriptLink=noScriptStatus.getByRole('link',{name:'view all releases on GitHub',exact:true});
+    const noScriptLink=noScriptStatus.getByRole('link',{name:'View all releases on GitHub',exact:true});
     assert(await noScriptLink.isVisible());
     assert.equal(await noScriptLink.getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/releases');
-    assert((await noScriptStatus.textContent()).includes('Enable JavaScript to view published releases here'));
-    await noScriptReleases.locator('#upcoming summary').click();
-    assert(await noScriptReleases.locator('#upcoming .release-body').isVisible());
+    const staticChangelog=noScriptStatus.getByRole('link',{name:'View the full changelog on GitHub',exact:true});
+    assert(await staticChangelog.isVisible());
+    assert.equal(await staticChangelog.getAttribute('href'),docsBase+'CHANGELOG.md#110');
     await noScriptReleases.close();
     await entry.goto(homeUrl);
     const hero=entry.locator('.product-hero');
@@ -1564,6 +1560,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#base-version-choice').selectOption('specific');
     const exact=page.locator('#base-moduleVersion');
     assert.equal(await exact.isVisible(),true);
+    assert.equal(await exact.inputValue(),'1.1.0');
     await exact.fill('not-a-version');
     assert.equal(await page.locator('#foundation-continue').isDisabled(),true);
     await exact.fill('1.0.0');
@@ -2490,7 +2487,7 @@ const server=http.createServer(async(req,res)=>{
     await settingsEditor.getByRole('button',{name:'Move pin 2 up',exact:true}).click();
     assert.equal(await field('startPins-0-value').inputValue(),'Microsoft.Windows.Explorer');
     await field('start-mode').selectOption('json');
-    assert.match(await field('start-json-compatibility').textContent(),/1\.0\.0.*applyOnce: false.*1\.1\.0-rc1/);
+    assert.equal(await field('start-json-compatibility').count(),0,'Current supports both Start modes');
     await field('startJson').fill('Files\\Start.txt');
     assert.equal(await field('commit').isDisabled(),true);
     await field('startJson').fill('Files\\Start.json');
@@ -2585,12 +2582,9 @@ const server=http.createServer(async(req,res)=>{
     await saveSettings();
     assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,ExcludeDriverClass:['Firmware'],ScanOnly:true,TimeoutMinutes:30});
     // Validate the combined generated deployment, including required external files.
-    const previousBase=await page.evaluate(()=>{
-      const previous={...project.base};
-      project.base={...previous,moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'};
-      return previous;
-    });
     const combinedSettings=await page.evaluate(()=>WorkspaceCode.build(project,[]));
+    assert.match(combinedSettings.code,/Install-Module OSDStage -Repository PSGallery/);
+    assert.doesNotMatch(combinedSettings.code,/-RequiredVersion|-AllowPrerelease/);
     assert.deepEqual(combinedSettings.issues,[]);
     assert(combinedSettings.files.some(f=>f.path==='Files\\config.ini'));
     // Match actual staged command lines, not cmdlet names in the compatibility guard.
@@ -2616,7 +2610,6 @@ const server=http.createServer(async(req,res)=>{
       await removeDialog.waitFor({state:'hidden'});
       assert.equal(await row.count(),0);
     }
-    await page.evaluate(base=>{project.base=base;},previousBase);
     await page.locator('[data-workspace-category="apps"]').click();
     await page.locator('#workspace-search').fill('Microsoft 365 Apps');
     const officeCard=items.locator('[data-component-key="Built-in:Microsoft365Apps"]');
@@ -2878,8 +2871,8 @@ const server=http.createServer(async(req,res)=>{
         const requirement=dialog.locator('[data-app-module-note]');
         assert.equal(await requirement.isVisible(),false);
         await versions.selectOption('10.0+11.0');
-        assert(await requirement.isVisible());
-        assert.match(await requirement.textContent(),/1\.1\.0.*Local module/);
+        assert.equal(await requirement.isVisible(),false,'Current supports .NET 11 without switching to a local module');
+        assert.equal(await dialog.locator('#app-save').isEnabled(),true);
         await versions.selectOption('10.0');
         assert.equal(await requirement.isVisible(),false);
         assert.equal(await dialog.locator('#app-save').isEnabled(),true);

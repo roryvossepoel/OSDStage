@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Repository packages](repository.md) · [Release availability](release-status.md)
 
-**Local 1.1.0-rc1 build.** Select a desktop wallpaper, a lock screen image or both. Each uses its own repository package and permission. Omit a setting to leave it untouched. These are device settings that can restrict user changes. A management policy may replace them later.
+With **OSDStage 1.1.0**, select a desktop wallpaper, a lock screen image or both. Each uses its own repository package and permission. Omit a setting to leave it untouched. These are device settings that can restrict user changes. A management policy may replace them later.
 
 ## Repository packages
 
@@ -14,7 +14,7 @@ On the preparation PC, use the [image repository example](../Examples/New-ImageR
     -LockScreenPath 'C:\Artwork\Lock.jpg'
 ```
 
-The example checks the finished repository and leaves it on the preparation PC. Look for `HashValid=True` and `Valid=True` on each row. Use the same candidate module on the preparation PC and in WinPE. Older clients can reject the new package types. Keep the test catalog separate while validating the candidate.
+The example checks the finished repository and leaves it on the preparation PC. Look for `HashValid=True` and `Valid=True` on each row. Use the same module version on the preparation PC and in WinPE. Older clients can reject the new package types. Test the catalog before sharing it with those clients.
 
 | Builder selection | PackageType | Example ID | Example archive entry |
 | --- | --- | --- | --- |
@@ -25,9 +25,9 @@ For an existing repository, follow [package authoring](repository.md#package-arc
 
 ## Examples
 
-In **Builder → Foundation**, choose **Local module** and connect the matching repository. Under **Components**, select **Wallpaper** or **Lock screen**, then choose the corresponding package ID. Leave **Allow registry fallback** clear for CSP only. Review each switch in the exported script before staging. Remove any `AllowRegistryFallback` defaults from `$PSDefaultParameterValues`. The module requires explicit permission per image.
+In **Builder → Foundation**, select OSDStage 1.1.0 or later. Connect the matching repository in **Content sources**. Under **Components**, select **Wallpaper** or **Lock screen**, then choose the corresponding package ID. Leave **Allow registry fallback** clear for CSP only. Review each switch in the exported script before staging. Remove any `AllowRegistryFallback` defaults from `$PSDefaultParameterValues`. The module requires explicit permission per image.
 
-In **WinPE**, after applying Windows and before reboot, import the candidate and use the URL of an accessible test catalog. This example selects both images. For a single image, keep only its ID in the availability check and its matching staging command.
+In **WinPE**, after applying Windows and before reboot, import the module and use the URL of an accessible catalog. This example selects both images. For a single image, keep only its ID in the availability check and its matching staging command.
 
 ```powershell
 $ErrorActionPreference = 'Stop'

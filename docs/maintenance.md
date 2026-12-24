@@ -140,7 +140,7 @@ $report = & .\tools\Test-OSDStageMaintenance.ps1 -Mode Release
 $report.Checks | Format-Table -Wrap
 ```
 
-By default this checks the latest stable GitHub release. Add `-ExpectedVersion 0.42.0` to inspect that exact release. It resolves the release tag to a commit, checks the latest CI and publishing workflow runs for that commit, and asks PowerShell Gallery for the exact version. It requires internet access and `Find-Module` from PowerShellGet. Network errors, API rate limits, absent runs and pending jobs produce `ReviewRequired`, not a pass.
+By default this checks the latest stable GitHub release. After publication, add `-ExpectedVersion 1.1.0` to inspect that exact release. It resolves the release tag to a commit, checks the latest CI and publishing workflow runs for that commit, and asks PowerShell Gallery for the exact version. It requires internet access and `Find-Module` from PowerShellGet. Network errors, API rate limits, absent runs and pending jobs produce `ReviewRequired`, not a pass.
 
 Gallery visibility confirms a listing, not package content. The [publishing workflow](releasing.md#gallery-verification-delays) downloads and compares package files during publication. This tool does not repeat that download. A manually dispatched workflow from a different commit is outside the release-commit query.
 

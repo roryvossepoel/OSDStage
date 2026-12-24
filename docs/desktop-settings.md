@@ -21,7 +21,7 @@ Test-OSDStageDeployment -ThrowOnFailure
 
 Under **Components → Start menu**, choose **Apply once** (default) or **Reapply at every sign-in**. For JSON input, **Use JSON setting** respects `applyOnce` and defaults to once when omitted.
 
-For recurring Start pins, replace the Start command above with the following command and run preflight after the last Add command. Recurring Start pins require the [local 1.1.0 candidate](release-status.md). In **Foundation**, choose **Local module** and supply the complete module folder.
+For recurring Start pins, replace the Start command above with the following command and run preflight after the last Add command. Recurring Start pins require [OSDStage 1.1.0](release-status.md) or later.
 
 ```powershell
 Add-OSDStageStartPins -ApplyOnce:$false -Pins @(
@@ -34,7 +34,7 @@ Add-OSDStageStartPins -ApplyOnce:$false -Pins @(
 
 Select **Taskbar** in the Builder and choose the initial pins. Windows lets users unpin an app and keep it unpinned at the next sign-in. OSDStage schedules no task and performs no periodic reset.
 
-Omit `-Mode` in new scripts. The candidate accepts `-Mode Initial` for compatibility. If a preview project selected `Enforced`, review the intended behavior and change the selection to `Initial` before staging. Start menu behavior remains independent.
+Omit `-Mode` in new scripts. OSDStage accepts `-Mode Initial` for compatibility. If a preview project selected `Enforced`, review the intended behavior and change the selection to `Initial` before staging. Start menu behavior remains independent.
 
 ## Configuration contract
 

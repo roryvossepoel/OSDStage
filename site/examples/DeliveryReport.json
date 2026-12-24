@@ -12,7 +12,7 @@
   "DurationSeconds": 383,
   "Module": {
     "Name": "OSDStage",
-    "Version": "1.1.0-rc1",
+    "Version": "1.1.0",
     "GalleryUrl": "https://www.powershellgallery.com/packages/OSDStage",
     "GitHubUrl": "https://github.com/roryvossepoel/OSDStage",
     "DocumentationUrl": "https://osdstage.com/"

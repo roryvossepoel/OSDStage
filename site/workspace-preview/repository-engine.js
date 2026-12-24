@@ -1,4 +1,4 @@
-/* Preview: shared read-only catalog and manifest validation. No archive requests. */
+/* Shared read-only catalog and manifest validation. No archive requests. */
 const WorkspaceRepository = (() => {
   'use strict';
   const ARCH = ['x64','arm64','any'];
@@ -56,7 +56,7 @@ const WorkspaceRepository = (() => {
   const finding=(code,message,severity='error')=>({code,message,severity});
   function index(data,base,reserved=[]) {
     if(!object(data)||String(data.SchemaVersion)!=='2'||!Array.isArray(data.Packages))throw Object.assign(Error('Expected schema 2 with a Packages array.'),{invalid:true});
-    if(data.Packages.length>500)throw Object.assign(Error('Preview limit: 500 catalog IDs.'),{limited:true});
+    if(data.Packages.length>500)throw Object.assign(Error('The Builder supports up to 500 catalog IDs.'),{limited:true});
     const rows=[],owners=new Map(), reservedIds=new Set(reserved.map(x=>x.toLowerCase()));
     const record=(id,entry)=>{const k=id.toLowerCase();if(!owners.has(k))owners.set(k,[]);owners.get(k).push(entry);};
     for(const [i,p] of data.Packages.entries()){
@@ -76,7 +76,7 @@ const WorkspaceRepository = (() => {
         let manifestUrl='';
         try{manifestUrl=url(v?.Manifest,base);}catch{f.push(finding('MANIFEST_URL','Invalid or missing HTTPS manifest reference.'));}
         rows.push({key:i+':'+j,owner:i,id,name:id,architecture:a||'—',aliases:aliases.filter(validId),manifestUrl,version:'',type:'Unknown',vendor:'',sha256:'',packageUrl:'',findings:f,metadata:'unchecked',reachability:'unchecked',payload:'unchecked'});
-        if(rows.length>1000)throw Object.assign(Error('Preview limit: 1,000 architecture variants.'),{limited:true});
+        if(rows.length>1000)throw Object.assign(Error('The Builder supports up to 1,000 architecture variants.'),{limited:true});
       }
     }
     const conflicts=new Set();

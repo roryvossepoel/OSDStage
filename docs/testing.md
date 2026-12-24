@@ -10,7 +10,7 @@ This page separates the build used in each test, the recorded execution result a
 
 On 23 December 2026 an x64 PC running Windows 11 24H2 (build 26100.4349) completed an **OSDStage 1.1.0-rc1** test. Windows Update was listed first in the staging manifest. The runtime log confirmed that 7-Zip and Google Chrome Enterprise both finished successfully before Windows Update started. The scan found 40 offers with drivers excluded from selection. All four selected updates installed. SetupComplete returned 3010 and left the restart to the operator. Both delivery reports passed validation. This test preceded the additional output path and recovery safeguards.
 
-On 19 December 2026 two x64 PCs completed a Builder-generated deployment with **`1.0.1-preview5`**, a local test build. Both ran Windows 11 build 26300. These results describe that build and selection. See [release availability](release-status.md) for the published module and the planned 1.1.0 release.
+On 19 December 2026 two x64 PCs completed a Builder-generated deployment with **`1.0.1-preview5`**, a local test build. Both ran Windows 11 build 26300. These results describe that build and selection. See [release availability](release-status.md) for the changes in 1.1.0.
 
 | Recorded result | Desktop | Laptop |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Both runs recorded three Start pins with `ApplyOnce=false` and two taskbar pins 
 
 A separate controlled x64 recovery exercise preserved four successful packages. One manual attempt failed while the test failure was still active. A second attempt recovered the remaining package after the cause was removed. The control app ran only once. This checks package selection and reporting for that scenario.
 
-The **`1.0.1-preview6`** x64 check recorded two successful packages. Windows Update installed 50 of 52 offers and excluded two classified as Firmware. The Start list matched the selected pins. After unpinning and signing back in, Calculator returned to Start while Edge stayed off the taskbar. An experimental attempt to restore removed taskbar pins did not produce reliable results. The candidate supports **Initial** taskbar pins only.
+The **`1.0.1-preview6`** x64 check recorded two successful packages. Windows Update installed 50 of 52 offers and excluded two classified as Firmware. The Start list matched the selected pins. After unpinning and signing back in, Calculator returned to Start while Edge stayed off the taskbar. An experimental attempt to restore removed taskbar pins did not produce reliable results. OSDStage 1.1.0 supports **Initial** taskbar pins only.
 
 ## Image and taskbar validation
 
@@ -41,7 +41,7 @@ On 20 December 2026, a fresh Windows 11 x64 installation ran **`1.1.0-lab3`**. S
 | Taskbar | File Explorer and Edge appeared. The operator removed Edge, signed out and signed back in. Edge stayed unpinned. |
 | Images | Both test packages selected registry fallback after explicit opt-in on Pro. The desktop showed the green wallpaper. Locking the PC showed the distinct blue lock screen image. |
 
-Lab3 used two dedicated Script packages for the images. The [1.1.0 candidate](personalization.md#examples) uses separate `Wallpaper` and `LockScreen` repository packages.
+Lab3 used two dedicated Script packages for the images. [OSDStage 1.1.0](personalization.md#examples) uses separate `Wallpaper` and `LockScreen` repository packages.
 
 On 20 December 2026, **`1.1.0-rc1`** staged both repository packages in x64 WinPE. SetupComplete on Windows 11 Pro build 26300.10251 applied both using the explicitly enabled registry fallback. Both packages reported `RegistryVerified` and passed the OOBE check. The operator confirmed both test images after sign-in.
 

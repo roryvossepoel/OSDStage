@@ -103,16 +103,20 @@ class PagesTests(unittest.TestCase):
                 self.assertIn(prefix+'release-notes.html',d.links)
         self.assertIn('release-list',self.docs[OUT/'release-notes.html'].ids)
 
-    def test_documentation_menu_version_matches_stable_gallery_link(self):
+    def test_documentation_menu_matches_get_started_and_the_example_report(self):
         start=(OUT/'get-started.html').read_text()
         release=start.split('class="quickstart-release">',1)[1].split('</div>',1)[0]
-        versions=re.findall(r'href="https://www\.powershellgallery\.com/packages/OSDStage/(\d+(?:\.\d+){2,3})"',release)
-        self.assertEqual(len(versions),1,'Get started must identify one stable module version on PowerShell Gallery')
-        self.assertIn('OSDStage '+versions[0],release)
+        self.assertIn('href="https://www.powershellgallery.com/packages/OSDStage"',release)
+        versions=re.findall(r'<span>OSDStage (\d+(?:\.\d+){2,3})</span>',release)
+        self.assertEqual(versions,['1.1.0'])
         script=(OUT/'assets/site.js').read_text()
         self.assertIn(f"const stableVersion = '{versions[0]}';",script)
+        report=json.loads((OUT/'examples/DeliveryReport.json').read_text())
+        self.assertEqual(report['Module']['Version'],versions[0])
+        html=(OUT/'examples/DeliveryReport.html').read_text()
+        self.assertIn(f"Fictional example &middot; {versions[0]}</span>",html)
 
-    def test_builder_preview_is_linked_from_homepage(self):
+    def test_builder_is_linked_from_homepage(self):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
             html=(OUT/'builders'/name).read_text()
             self.assertIn('noindex,nofollow', html)
@@ -125,7 +129,7 @@ class PagesTests(unittest.TestCase):
         self.assertIn('aria-label="Deployment steps"', builder)
         self.assertIn('id="review-view"', builder)
 
-    def test_workspace_is_an_isolated_unindexed_preview(self):
+    def test_workspace_is_an_isolated_unindexed_page(self):
         page=OUT/'workspace-preview/index.html'
         self.assertIn('noindex,nofollow',page.read_text())
         self.assertIn('workspace-repo-dialog',self.docs[page].ids)
@@ -313,16 +317,16 @@ class PagesTests(unittest.TestCase):
                     anchors.update(re.findall(r'<a\s+id="([^"]+)"',text))
                     self.assertIn(unquote(parsed.fragment),anchors,link)
 
-    def test_upcoming_release_is_distinct_from_stable_gallery(self):
+    def test_release_history_uses_the_feed_and_links_to_the_changelog(self):
         ref=os.environ.get('OSDSTAGE_DOCS_REF','main')
         releases=(OUT/'release-notes.html').read_text()
-        draft=releases.split('id="upcoming"',1)[1].split('</details>',1)[0]
-        self.assertIn('In development',draft)
-        self.assertIn('OSDStage 1.1.0',draft)
-        self.assertIn(f'/blob/{ref}/CHANGELOG.md#110-unreleased',draft)
-        self.assertIn(f'/blob/{ref}/docs/release-status.md',draft)
-        self.assertNotIn('/releases/tag/',draft)
-        self.assertIn("const stableVersion = '1.0.0';",(OUT/'assets/site.js').read_text())
+        self.assertNotIn('upcoming',releases.lower())
+        self.assertNotIn('In development',releases)
+        self.assertNotIn('class="release-card"',releases)
+        self.assertIn('OSDStage 1.1.0',releases)
+        self.assertIn(f'/blob/{ref}/CHANGELOG.md#110"',releases)
+        self.assertNotIn('110-unreleased',releases)
+        self.assertNotIn('#upcoming',(OUT/'guides.html').read_text())
         self.assertIn("docs+'commands.md'",(OUT/'assets/site.js').read_text())
         self.assertTrue((ROOT/'docs/commands.md').is_file())
 

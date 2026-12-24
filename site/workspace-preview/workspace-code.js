@@ -1,4 +1,4 @@
-/* Preview-only readable script layout, built from the existing typed command model.
+/* Readable script layout, built from the existing typed command model.
  * Keep argument values/escaping and module defaults shared with the original generator. */
 const WorkspaceCode=(()=>{
   'use strict';
@@ -36,7 +36,7 @@ const WorkspaceCode=(()=>{
     if(result.issues.length)return result;
     return C.withDeploymentFiles(()=>{
       const online=D.onlineProject(project), base=S.baseState(online.base||{});
-      const compact=base.moduleSource==='gallery'&&['current','1.0.0'].includes(base.moduleVersion);
+      const compact=C.compactDefaults(base);
       const format=c=>formatCommand(c,base.windowsPath,compact);
       const code=['# OSDStage deployment','# Run in WinPE after Windows has been applied and before the first reboot.','& {',indent+"$ErrorActionPreference = 'Stop'"];
       if(result.files.some(f=>! /^[a-z]:\\/i.test(f.path)))code.push(indent+'$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');

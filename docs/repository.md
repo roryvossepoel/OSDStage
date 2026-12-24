@@ -17,8 +17,8 @@ Repository synchronization can be used on a **full-Windows preparation machine**
 ## Use a repository in the Builder
 
 1. Publish `catalog.json`, each referenced manifest and its `Package.zip` on a trusted host. Publish archives and manifests before updating the catalog.
-2. In **Content sources** of the [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start), select **Connect catalog**. Use an HTTPS URL for the catalog. Its host and the manifest hosts must permit cross-origin browser requests from the site. Keep credentials and temporary access tokens out of shared URLs and scripts.
-3. Review the findings and connect the valid packages. The [Catalog preview](https://preview.osdstage.com/workspace-preview/index.html#/browse) also lists ARM64 variants. For repository selections the current Builder targets x64, preferring `x64` over `any`. Use the module directly for an ARM64 repository target.
+2. In **Content sources** of the [Builder](https://osdstage.com/workspace-preview/index.html#/start), select **Connect catalog**. Use an HTTPS URL for the catalog. Its host and the manifest hosts must permit cross-origin browser requests from the site. Keep credentials and temporary access tokens out of shared URLs and scripts.
+3. Review the findings and connect the valid packages. The [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) also lists ARM64 variants. For repository selections the current Builder targets x64, preferring `x64` over `any`. Use the module directly for an ARM64 repository target.
 4. Review the exported script before running it in WinPE. The browser checks metadata only. The script runs [repository availability checks](repository-availability.md) before the first Add command. The module checks the selected archives during staging and Runner verifies them before installation.
 
 ## Repository layout
@@ -114,7 +114,7 @@ development machine (or normal WinPE repository sync) to refresh its cached
 metadata. The existing cache archive is reused when its SHA-256 still matches.
 Previously staged `DeviceManifest.json` files are not silently rewritten.
 
-`PackageType` defaults to `App` when omitted. The stable module supports `App`, `Script`, `Font`, `Certificate` and `Driver`. The [local 1.1.0 candidate](release-status.md) also supports `Wallpaper` and `LockScreen`. App and Script use the same `Package/Install.ps1` entry point, SHA-256 checks,
+`PackageType` defaults to `App` when omitted. [OSDStage 1.1.0](release-status.md) supports `App`, `Script`, `Font`, `Certificate`, `Driver`, `Wallpaper` and `LockScreen`. App and Script use the same `Package/Install.ps1` entry point, SHA-256 checks,
 cache and staging paths, ordered SetupComplete queue, success codes and failure
 handling. Font uses the same repository acquisition/integrity/staging pipeline,
 but execution is owned by OSDStage and does not call package-supplied PowerShell.

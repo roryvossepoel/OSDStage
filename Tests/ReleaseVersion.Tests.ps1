@@ -46,7 +46,10 @@ Describe 'Release identity' {
         Set-Content $path "@{ModuleVersion='$Version';PrivateData=@{PSData=@{Prerelease='$Label'}}}"
         { & $script:resolver -ManifestPath $path } | Should -Throw '*Prerelease requires*'
     }
-    It 'creates the GitHub candidate with prerelease and not-latest flags' {
+    It 'prepares the GitHub release for <Version> with the right notes and channel' -ForEach @(
+        @{ Version = '1.0.0-rc1'; IsCandidate = $true }
+        @{ Version = '1.1.0'; IsCandidate = $false }
+    ) {
         $workflow = Get-Content (Join-Path $script:root '.github/workflows/release.yml') -Raw
         $step = $workflow.Substring($workflow.IndexOf('      - name: Create GitHub release'))
         $step = ($step -split '\r?\n      - name:')[0]
@@ -58,15 +61,28 @@ Describe 'Release identity' {
             $previous[$key] = [Environment]::GetEnvironmentVariable($key)
         }
         try {
-            $env:TAG='v1.0.0-rc1'; $env:RELEASE_VERSION='1.0.0-rc1'
-            $env:TAG_EXISTS='false'; $env:IS_PRERELEASE='true'
+            $env:TAG="v$Version"; $env:RELEASE_VERSION=$Version
+            $env:TAG_EXISTS='false'; $env:IS_PRERELEASE=$IsCandidate.ToString().ToLowerInvariant()
             $env:RUNNER_TEMP=$TestDrive; $env:GITHUB_REPOSITORY='fixture/repository'; $env:GITHUB_SHA='fixture'
             Push-Location $script:root
             try { & ([scriptblock]::Create($source)) } finally { Pop-Location }
-            $script:ghArgs | Should -Contain '--prerelease'
-            $script:ghArgs | Should -Contain '--latest=false'
-            $script:ghArgs | Should -Contain 'v1.0.0-rc1'
-            Get-Content (Join-Path $TestDrive 'release-notes.md') -Raw | Should -Match 'Not a GA release'
+            $script:ghArgs | Should -Contain "v$Version"
+            $notes = Get-Content (Join-Path $TestDrive 'release-notes.md') -Raw -Encoding UTF8
+            if ($IsCandidate) {
+                $script:ghArgs | Should -Contain '--prerelease'
+                $script:ghArgs | Should -Contain '--latest=false'
+                $notes | Should -Match 'Not a GA release'
+            }
+            else {
+                $script:ghArgs | Should -Not -Contain '--prerelease'
+                $script:ghArgs | Should -Not -Contain '--latest=false'
+                $script:ghArgs | Should -Contain '--target'
+                $script:ghArgs | Should -Contain 'fixture'
+                $notes | Should -Match '^# OSDStage v1\.1\.0\r?\n'
+                $notes | Should -Match 'Windows 11 24H2'
+                $notes | Should -Match 'manual recovery'
+                $notes | Should -Not -Match '(?m)^## '
+            }
         }
         finally { foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key]) } }
     }

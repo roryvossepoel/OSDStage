@@ -25,7 +25,7 @@ to `Desktop`. All four runtime Add/Sync cmdlets require an explicit `-Architectu
 value: `x86`, `x64` or `arm64`. There is no default or combined architecture selection.
 Use separate calls for distinct variants. The Builder emits a command for each selected runtime type, channel and architecture.
 
-**Preview options.** Native ARM64 for Visual C++ and .NET and channel `11.0` for .NET require a [compatible module](release-status.md). See the [x64 test evidence](testing.md#december-preview-checks) for the x86 and x64 variants tested on Windows x64.
+[OSDStage 1.1.0](release-status.md) adds native ARM64 for Visual C++ and .NET and channel `11.0` for .NET. See the [x64 test evidence](testing.md#december-preview-checks) for the x86 and x64 variants tested on Windows x64.
 
 Legacy .NET Framework, ASP.NET Core, SDKs, Java and older
 Visual C++ runtime families such as 2013 are separate products and are not installed.

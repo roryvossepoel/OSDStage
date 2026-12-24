@@ -76,7 +76,7 @@
   <li>Check the <a href="report.html#open-report">delivery report</a> for failed or skipped packages. Resolve the cause of the failure and review the recovery plan.</li>
 </ol>
 <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>&amp; "$env:windir\Temp\OSDStage\Retry-OSDStage.ps1" -PlanOnly</code></pre></div>
-<p>If the listed actions are safe to repeat, run the command again without <code>-PlanOnly</code> and type <strong>RETRY</strong> to confirm. Each recovery attempt is recorded in the delivery report.</p>
+<p>If the listed actions are safe to repeat, run the command again without <code>-PlanOnly</code> and type <strong>RETRY</strong> to confirm. The delivery report records each recovery attempt. Recovery archives the logs and results for this deployment and leaves unrelated files in a shared results folder alone.</p>
 <p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/manual-recovery.md">Read the recovery guide</a></p></details>
 <details><summary>Where do I find the delivery report?</summary>
 <p>After SetupComplete, you can find the delivery report in the default folder on the deployed device.</p>

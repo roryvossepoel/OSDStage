@@ -17,12 +17,12 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / 'site', OUT)
-    # Show the same published module as Get started, even when the branch
-    # contains an unreleased manifest. Keep the menu independent of web APIs.
+    # Keep the menu in sync with Get started. Link to the package page even
+    # while a release is being prepared and its version URL does not exist.
     start = (OUT / 'get-started.html').read_text(encoding='utf-8')
-    versions = re.findall(r'href="https://www\.powershellgallery\.com/packages/OSDStage/(\d+(?:\.\d+){2,3})"', start)
+    versions = re.findall(r'<span>OSDStage (\d+(?:\.\d+){2,3})</span>', start)
     if len(versions) != 1:
-        raise ValueError('Expected one stable OSDStage Gallery version in Get started')
+        raise ValueError('Expected one OSDStage module version in Get started')
     script = OUT / 'assets' / 'site.js'
     source = script.read_text(encoding='utf-8')
     script.write_text(source.replace("const stableVersion = '';", f"const stableVersion = '{versions[0]}';"), encoding='utf-8')

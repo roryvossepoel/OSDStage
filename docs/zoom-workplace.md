@@ -5,7 +5,7 @@
 **Stage in WinPE after OSDCloud; install during SetupComplete.** Sync examples are optional cache preparation on full Windows.
 
 Zoom uses the standard **machine-wide Workplace MSI**, not Zoom Rooms, the Outlook
-plugin or a VDI package. The default architecture is x64. ARM64 and x86 are opt-in. The x86 variant requires the [local 1.1.0 candidate](release-status.md).
+plugin or a VDI package. The default architecture is x64. ARM64 and x86 are opt-in. The x86 variant requires [OSDStage 1.1.0](release-status.md) or later.
 
 ```powershell
 # WinPE after OSDCloud, before the first Windows boot.

@@ -1710,7 +1710,7 @@ try {
     }
     if (-not $deferredCleanup) {
         if ($recoveryPlan) {
-            Write-RunnerLog -LogPath $logPath -Event 'CleanupSkipped' -Message 'Manual recovery preview retains runtime evidence for validation.'
+            Write-RunnerLog -LogPath $logPath -Event 'CleanupSkipped' -Message 'Manual recovery retains staging files for review.'
         }
         elseif ($cleanupMode -eq 'Never') {
             Write-RunnerLog -LogPath $logPath -Event 'CleanupSkipped' -Message 'Runtime source cleanup was skipped by configuration.' -Data @{ Path = $StagedPath; CleanupMode = $cleanupMode }

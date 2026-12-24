@@ -1,6 +1,6 @@
 # Retry a failed deployment
 
-> **Planned for 1.1.0.** [Check release availability](release-status.md). The staging module includes recovery support automatically in compatible builds. The original deployment must have `Runtime.ManualRecovery` set to `true` in `DeviceManifest.json`. Installing a newer module on the deployed PC cannot enable recovery retrospectively.
+> [OSDStage 1.1.0](release-status.md) includes manual recovery support automatically during staging. The original deployment must have `Runtime.ManualRecovery` set to `true` in `DeviceManifest.json`. Installing a newer module on the deployed PC cannot enable recovery retrospectively.
 
 Use the recovery script on the deployed PC after SetupComplete finishes and before the first user signs in. It preserves completed package results and shows which packages it would try again. A restart never starts recovery automatically.
 

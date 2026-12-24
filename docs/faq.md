@@ -17,7 +17,7 @@ Get-Module OSDStage | Select-Object Version,
     @{Name='Prerelease'; Expression={$_.PrivateData.PSData.Prerelease}}, Path
 ```
 
-For candidate features, use **Foundation → Local module** in the [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start). Keep the entire compatible module directory with the script. Choosing **Current** under PowerShell Gallery installs the latest stable package.
+In the [Builder](https://osdstage.com/workspace-preview/index.html#/start), **Foundation → PowerShell Gallery → Current** installs the latest stable package at run time. Choose **Specific version** to pin a published release. With **Local module**, keep the entire module directory at the path specified in the script.
 
 ## What can OSDStage stage?
 
@@ -26,7 +26,7 @@ App/Script packages, fonts, machine CA certificates, drivers, registry values,
 machine variables, services, Wi-Fi profiles, Windows optional features and
 capabilities, inbox app removal, initial file/protocol associations, Start and taskbar pins, file and directory operations and an optional final Windows Update pass.
 Nothing is selected just because another app was installed. See [feature scope](feature-status.md)
-for supported variants and recorded acceptance. The local candidate adds independent [wallpaper and lock screen packages](personalization.md). Regional defaults, time zone and language-pack injection remain out of scope.
+for supported variants and recorded acceptance. OSDStage 1.1.0 adds independent [wallpaper and lock screen packages](personalization.md). Regional defaults, time zone and language-pack injection remain out of scope.
 
 ## Staging and deployment
 

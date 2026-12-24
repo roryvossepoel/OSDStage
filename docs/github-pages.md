@@ -9,13 +9,13 @@ The site lives in `site/` and builds to `dist/site/`. The PowerShell module stag
 | Destination | Purpose |
 | --- | --- |
 | Get started | Use a stable Gallery example in WinPE, check staging and locate the final report. |
-| [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start) | Choose Foundation, Content sources and Components, then review and download the PowerShell script. |
+| [Builder](https://osdstage.com/workspace-preview/index.html#/start) | Choose Foundation, Content sources and Components, then review and download the PowerShell script. |
 | Documentation | Find guides, the [command reference](commands.md), delivery report, troubleshooting, FAQ and release notes. |
-| [Catalog preview](https://preview.osdstage.com/workspace-preview/index.html#/browse) | Browse built-ins, connect an optional repository and open the Builder. The catalog is under Documentation. |
+| [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) | Browse built-ins, connect an optional repository and open the Builder. The catalog is under Documentation. |
 
 The Builder and Catalog share `site/workspace-preview/`. The older `site/catalog/` and `site/builders/` routes have separate entry points. Check the current workspace when reviewing changes to the main navigation.
 
-The website and module ship separately. The stable version in the navigation comes from the Gallery link on Get started. Keep that link on the published release while testing newer features. In a preview build, `OSDSTAGE_DOCS_REF` can pin GitHub guide and example links to the full 40-character source revision. Check [release availability](release-status.md) for the module required by a preview example.
+The website and module ship separately. The documentation menu takes its module version from the OSDStage version shown on Get started. Keep that text aligned with the module manifest. Link to the [Gallery package](https://www.powershellgallery.com/packages/OSDStage) for published versions. In a preview build, `OSDSTAGE_DOCS_REF` can pin GitHub guide and example links to the full 40-character source revision. Check [release availability](release-status.md) for the version required by each example.
 
 ## Review and publish
 
@@ -50,7 +50,7 @@ Open `http://localhost:8000/`. Use an HTTP server rather than opening HTML throu
 not committed. The builder copies the current `metadata/builtins.json` and its
 icons into the site, and rewrites icon URLs to those local assets.
 
-The Python checks cover markup, relative links, anchors, documentation links and bundled icons. Node checks cover metadata validation, repository selection and generated scripts. With Playwright and Chromium installed as in the [Pages workflow](../.github/workflows/pages.yml), run `node build/test_workspace_browser.cjs` to check the workspace in a browser. The module CI also parses the site’s PowerShell examples. These checks do not install packages.
+The Python checks cover markup, relative links, anchors, documentation links and bundled icons. Node checks cover metadata validation, repository selection and generated scripts. With Playwright and Chromium installed as in the [Pages workflow](../.github/workflows/pages.yml), run `node build/test_workspace_browser.cjs` and `node build/test_personalization_browser.cjs` to check the workspace, image selection and fallback permissions in a browser. The module CI also parses the site’s PowerShell examples. These checks do not install packages.
 
 ## Catalog behavior
 

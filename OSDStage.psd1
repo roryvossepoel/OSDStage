@@ -81,8 +81,7 @@
             Tags = @('PowerShell','OSDCloud','OSDCloudV2','WinPE','WindowsDeployment','AppDeployment','ScriptDeployment','OOBE','Autopilot','SetupComplete','OfflineCache','AppCache','AppPackaging','Repository')
             ProjectUri = 'https://github.com/roryvossepoel/OSDStage'
             LicenseUri = 'https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE'
-            Prerelease = 'rc1'
-            ReleaseNotes = 'OSDStage 1.1.0 release candidate for preview testing. Stage separate wallpaper and lock screen packages, choose recurring Start pins and set initial taskbar pins. Includes Windows Update driver filters, additional app architectures, delivery checkpoints and manual recovery.'
+            ReleaseNotes = 'OSDStage 1.1.0 supports Windows Update on Windows 11 24H2 and later, with optional driver class exclusions. Stage wallpaper and lock screen images separately, choose how often Start pins apply and set initial taskbar pins. Includes additional app architectures, progress reports, protected log and result locations, and manual recovery before first sign-in.'
             RequireLicenseAcceptance = $false
         }
     }

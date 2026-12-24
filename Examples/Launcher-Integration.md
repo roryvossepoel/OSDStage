@@ -24,8 +24,7 @@ including built-ins. The same selection and `-SkipCacheRefresh` setting are then
 used for repository staging. A missing final repo app therefore blocks the first
 built-in too. Missing IDs and their catalog/cache reasons appear in the error.
 
-The repository check is included in OSDStage 1.0.0. For a local release candidate,
-use `-ModulePath` and the runner from the same checkout. The runner
+For a local module, use `-ModulePath` and the runner from the same version. The runner
 always calls `Test-OSDStageDeployment -ThrowOnFailure` after the last Add command.
 
 Run the script in a **fresh child PowerShell process**. Do not dot-source it into

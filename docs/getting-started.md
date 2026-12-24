@@ -8,7 +8,7 @@ Use the PowerShell module on the target PC in WinPE. After OSDCloud or another d
 
 The example below uses the [stable Gallery module](release-status.md). Online staging needs Windows PowerShell 5.1, PowerShellGet and Gallery access unless the launcher has already loaded OSDStage. A separate preparation PC is optional.
 
-To generate a script with the [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start), choose the module in **Foundation**, set **Content sources**, select **Components** and open **Review & Download**. Keep the script and its required files together. For preview-only options, choose **Local module** and supply the full module folder at the specified path. Run the downloaded script in WinPE in place of the manual Add commands below.
+To generate a script with the [Builder](https://osdstage.com/workspace-preview/index.html#/start), choose the module in **Foundation**, set **Content sources**, select **Components** and open **Review & Download**. Keep the script and its required files together. Choose **PowerShell Gallery** for an online install or **Local module** for a complete module folder at the specified path. Run the downloaded script in WinPE in place of the manual Add commands below.
 
 These examples select x64 installers. See [Built-in apps](built-in-apps.md) for other variants and [testing](testing.md) for hardware coverage.
 

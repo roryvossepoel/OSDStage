@@ -4,7 +4,7 @@
 
 OSDStage is a PowerShell module. In WinPE, run the staging commands **after the Windows image has been applied and before its first boot**. On first boot, Windows runs the staged scripts during SetupComplete. Review the delivery report before the first user signs in.
 
-The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start) turns selections into a PowerShell script. You can also use the commands directly. See [release availability](release-status.md) for the published module and the changes planned for **1.1.0**. Preview features require a compatible local module.
+The [Builder](https://osdstage.com/workspace-preview/index.html#/start) turns selections into a PowerShell script. You can also use the commands directly. See [release availability](release-status.md) for installation instructions, changes in **1.1.0** and the scope of validation.
 
 ## Start here
 
@@ -65,7 +65,7 @@ The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#
 
 ## Evidence and history
 
-The [December preview checks](testing.md#december-preview-checks) cover two x64 deployments and a separate controlled recovery test. The [image and taskbar validation](testing.md#image-and-taskbar-validation) records the observed Pro fallback and taskbar behavior after sign-in.
+The [December preview checks](testing.md#december-preview-checks) include a Windows 11 24H2 run with two apps followed by Windows Update, two broader x64 deployments and a controlled recovery test. The [image and taskbar validation](testing.md#image-and-taskbar-validation) records the observed Pro fallback and taskbar behavior after sign-in.
 
 [Published RC4 acceptance](rc4-gallery-acceptance.md) records the Gallery-to-WinPE
 and SetupComplete tests on Dell and Surface, the maintainer's subsequent OOBE and

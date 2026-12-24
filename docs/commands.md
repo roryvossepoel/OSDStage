@@ -8,7 +8,7 @@ Find a command by task. In WinPE, stage components **after applying Windows and 
 
 ## Check the loaded module
 
-This reference covers the 64 commands in the local **1.1.0-rc1** candidate. The following options are planned for **1.1.0** and are unavailable in Gallery 1.0.0.
+This reference covers the 64 commands in **OSDStage 1.1.0**. When upgrading from 1.0.0, check that the loaded module supports the options used in the script.
 
 - **Settings** — `-ApplyOnce` for Start and `-ExcludeDriverClass` for Windows Update.
 - **Images** — [Wallpaper and lock screen](personalization.md) with separate package IDs and opt-in registry fallback.

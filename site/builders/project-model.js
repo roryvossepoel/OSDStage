@@ -181,9 +181,9 @@ const Deployment = (() => {
     delete parts[item.type];
   }
   function imageCatalogWarning(base,rows) {
-    if (base.moduleSource !== 'gallery' || !['current','1.0.0'].includes(base.moduleVersion)) return '';
+    if (!C.isLegacyGallery(base)) return '';
     if (!rows.some(row=>row.hasImage||['Wallpaper','LockScreen'].includes(row.type))) return '';
-    return 'OSDStage 1.0.0 cannot stage fonts, certificates or drivers from a catalog containing wallpaper or lock screen packages. Use a separate catalog without these packages or choose Local module in Foundation and use 1.1.0-rc1.';
+    return 'OSDStage versions before 1.1.0 cannot stage fonts, certificates or drivers from a catalog containing wallpaper or lock screen packages. Use a separate catalog without these packages or choose Current in Foundation.';
   }
   function build(project, catalogRows, {targetArchitecture}={}) {
     const base = S.baseState(project.base || {}), apps = project.parts.apps;
@@ -191,7 +191,7 @@ const Deployment = (() => {
     for(const key of fileTypes)if(project.parts[key])issues.push(...B.validate(key,project.parts[key]).map(e=>title(key)+' · '+e.message));
     if(project.parts.filesystem&&fileTypes.some(key=>project.parts[key]))issues.push('Resolve overlapping legacy and split file operations before exporting.');
     if(project.parts.desktop&&(project.parts.startmenu||project.parts.taskbar))issues.push('Resolve overlapping legacy and split desktop settings before exporting.');
-    const compact = base.moduleSource === 'gallery' && ['current','1.0.0'].includes(base.moduleVersion);
+    const compact = C.compactDefaults(base);
     const scriptOptions = {compact, windowsPath:base.windowsPath};
     if (!items.length) issues.push('Add a component to your deployment.');
     issues.push(...S.validateBase(base).map(e => e.message));

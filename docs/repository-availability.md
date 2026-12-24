@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Online staging](../Examples/WinPE-Online.md)
 
-The [Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start) includes this check in the generated script for a selection with repository packages. It checks all requested repository IDs together before staging. Browser metadata validation and WinPE availability are separate checks. See [release availability](release-status.md).
+The [Builder](https://osdstage.com/workspace-preview/index.html#/start) includes this check in the generated script for a selection with repository packages. It checks all requested repository IDs together before staging. Browser metadata validation and WinPE availability are separate checks. See [release availability](release-status.md).
 
 For a launcher, use [Stage-OSDStage.ps1](../Examples/Stage-OSDStage.ps1) with
 `-RepositoryApp` and `-CatalogUri`. It automatically runs this check before its

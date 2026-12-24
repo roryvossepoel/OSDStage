@@ -61,7 +61,7 @@ Repository packages are administrator-controlled content. OSDStage verifies pack
 
 Repository `App` and `Script` packages can execute as **SYSTEM**. Only use repositories and package sources that are under appropriate administrative control. Do not place untrusted or user-writable content in a repository or cache location used for deployment.
 
-In the 1.1.0 candidate, [image packages](docs/personalization.md) contain one local image. Keep the module, generated scripts and staged manifest under administrator control. Verify both the selected package ID and any explicit `-AllowRegistryFallback` switch. The image may be visible before sign-in, so exclude private information.
+[Image packages](docs/personalization.md) contain one local image. Keep the module, generated scripts and staged manifest under administrator control. Verify both the selected package ID and any explicit `-AllowRegistryFallback` switch. The image may be visible before sign-in, so exclude private information.
 
 ### Built-in apps
 

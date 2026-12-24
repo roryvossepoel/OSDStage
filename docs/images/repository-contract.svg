@@ -65,7 +65,7 @@
     <text x="704" y="473" class="head">Package types</text>
     <text x="704" y="523" class="body">App, Script, Font, Certificate</text>
     <text x="704" y="554" class="body">and Driver</text>
-    <text x="704" y="622" class="label accent">Also in the 1.1.0 candidate</text>
+    <text x="704" y="622" class="label accent">Image packages in 1.1.0</text>
     <text x="704" y="664" class="body">Wallpaper and LockScreen</text>
 
     <rect x="48" y="752" width="1104" height="112" rx="18" fill="#103f36"/>

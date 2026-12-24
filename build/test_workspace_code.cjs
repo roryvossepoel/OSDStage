@@ -179,19 +179,25 @@ test('new module parameters cannot be exported with a pinned incompatible Galler
  for(const build of ['Deployment.build','WorkspaceCode.build']){
   const incompatible=evaluate(build+'(featureProject)');
   assert.equal(incompatible.code,'');
-  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.1\.0.*Local module/);
+  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.1\.0.*Current/);
  }
  // Existing defaults and inclusion filters continue to work with 1.0.0.
  context.legacyProject={base:context.featureProject.base,parts:{startmenu:{startMode:'pins',startPins:[]},updates:{drivers:true,driverClassMode:'include',driverClasses:'Sound'}}};
  assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(legacyProject)').issues),[]);
  assert.doesNotMatch(evaluate('WorkspaceCode.build(legacyProject)').code,/Verify module compatibility|ContainsKey\('ApplyOnce'\)|ContainsKey\('ExcludeDriverClass'\)/);
 });
-test('both deployment exporters guard the actual imported module before staging preview-only features',()=>{
- for(const base of [{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+test('both deployment exporters guard the imported module before staging features introduced in 1.1.0',()=>{
+ for(const base of [{moduleSource:'gallery',moduleVersion:'current'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'},{moduleSource:'gallery',moduleVersion:'1.1.0'}]){
   context.compatibleProject={base,parts:context.featureProject.parts};
   for(const build of ['Deployment.build','WorkspaceCode.build']){
    const got=evaluate(build+'(compatibleProject)');
    assert.deepEqual(Array.from(got.issues),[]);
+   if(base.moduleSource==='gallery'){
+    assert.match(got.code,/Install-Module OSDStage -Repository PSGallery/);
+    assert.doesNotMatch(got.code,/-AllowPrerelease|1\.1\.0-rc/);
+    if(base.moduleVersion==='current')assert.doesNotMatch(got.code,/-RequiredVersion/);
+    else assert.equal(got.code.split("-RequiredVersion '1.1.0'").length,3);
+   }
    const first=got.code.indexOf("ContainsKey('ApplyOnce')");
    const second=got.code.indexOf("ContainsKey('ExcludeDriverClass')");
    assert(first>got.code.indexOf('Import-Module'));
@@ -202,6 +208,7 @@ test('both deployment exporters guard the actual imported module before staging 
    assert.match(got.code,/-ExcludeDriverClass @\('Firmware'\)/);
    assert.match(got.code,/Get-Command -Name 'OSDStage\\Add-OSDStageStartPins'/);
   }
+  if(base.moduleVersion!=='1.1.0')continue;
   const fixture=evaluate('WorkspaceCode.build(compatibleProject)').code;
   fs.writeFileSync(path.join(out,'module-compatibility.ps1'),'\ufeff'+fixture);
  }
@@ -347,7 +354,14 @@ test('image packages reject incorrect catalogs, unverified states, ambiguous IDs
    assert.equal(got.code,'',JSON.stringify({parts,rows}));
    assert(got.issues.length);
   };
-  for(const moduleVersion of ['1.0.0','current','1.1.0'])reject(imageParts,brandRows,{...brandBase,moduleSource:'gallery',moduleVersion});
+  for(const moduleVersion of ['1.0.0','1.0.1','1.0.3-rc1','0.52.0'])reject(imageParts,brandRows,{...brandBase,moduleSource:'gallery',moduleVersion});
+  for(const moduleVersion of ['current','1.1.0','1.1.1','1.10.0','2.0.0']){
+   const got=withImages(build,imageParts,brandRows,{...brandBase,moduleSource:'gallery',moduleVersion});
+   assert.deepEqual(Array.from(got.issues),[]);
+   assert.match(got.code,/Add-OSDStageWallpaper/);
+   assert.match(got.code,/Add-OSDStageLockScreen/);
+   assert.doesNotMatch(got.code,/-AllowPrerelease/);
+  }
   for(const row of [{type:'Script'},{type:'LockScreen'},{status:'index'},{blocked:true},{verified:false},{verified:undefined}]){
    reject(imageParts,[{...brandRows[0],...row},brandRows[1]]);
   }
@@ -363,15 +377,17 @@ test('image packages reject incorrect catalogs, unverified states, ambiguous IDs
 
 test('app compatibility checks match the Builder module notes for newly supported versions',()=>{
  for(const [id,options] of [['DotNetDesktopRuntime',{channel:'11.0'}],['ZoomWorkplace',{architecture:'x86'}]]){
-  context.rcApp={id,options};
-  const apps=evaluate("BuilderScopes.appState({selected:[rcApp.id],appOptions:{[rcApp.id]:rcApp.options}})");
+  context.versionedApp={id,options};
+  const apps=evaluate("BuilderScopes.appState({selected:[versionedApp.id],appOptions:{[versionedApp.id]:versionedApp.options}})");
   for(const build of ['Deployment.build','WorkspaceCode.build']){
-   context.rcProject={base:{},parts:{apps}};
-   assert.match(evaluate(build+'(rcProject)').issues.join(' '),/require OSDStage 1\.1\.0/);
-   context.rcProject.base={moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'};
-   const result=evaluate(build+'(rcProject)');
-   assert.deepEqual(Array.from(result.issues),[]);
-   assert.match(result.code,/Version -lt \[version\]'1\.1\.0'/);
+   context.appProject={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:{apps}};
+   assert.match(evaluate(build+'(appProject)').issues.join(' '),/require OSDStage 1\.1\.0/);
+   for(const base of [{},{moduleSource:'gallery',moduleVersion:'1.1.0'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
+    context.appProject.base=base;
+    const result=evaluate(build+'(appProject)');
+    assert.deepEqual(Array.from(result.issues),[]);
+    assert.match(result.code,/Version -lt \[version\]'1\.1\.0'/);
+   }
   }
  }
 });
@@ -389,14 +405,15 @@ test('Gallery 1.0.0 cannot look up fonts, certificates or drivers in a catalog c
   for(const [key,type] of [['fonts','Font'],['certificates','Certificate'],['drivers','Driver']]){
    const parts={[key]:{repositoryIds:'MyPackage'}};
    const row={id:'MyPackage',type,status:'ready',architecture:'any',verified:true};
-   for(const moduleVersion of ['1.0.0','current']){
+   for(const moduleVersion of ['1.0.0','1.0.1']){
     const gallery={...brandBase,moduleSource:'gallery',moduleVersion};
     assert(withImages(build,parts,[row],gallery).code);
     for(const image of brandRows){
      const rows=[row,image];
      const result=withImages(build,parts,rows,gallery);
      assert.equal(result.code,'');
-     assert.match(result.issues.join(' '),/1\.0\.0.*separate catalog.*Local module/);
+     assert.match(result.issues.join(' '),/before 1\.1\.0.*separate catalog.*Current/);
+     for(const version of ['current','1.1.0'])assert(withImages(build,parts,rows,{...gallery,moduleVersion:version}).code);
      assert(withImages(build,parts,rows,brandBase).code);
      assert(withImages(build,{startmenu:{startMode:'pins',startPins:[{kind:'desktopAppId',value:'MSEdge'}]}},rows,gallery).code);
     }

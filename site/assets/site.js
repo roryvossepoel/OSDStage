@@ -39,7 +39,7 @@ const pathPrefix = document.body.matches('.catalog-page, .builder-page') ? '../'
 // On both /workspace-preview/ and /workspace-preview/index.html a hash-only
 // link keeps the active project and its connected repository in this document.
 const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'workspace-preview/index.html';
-// The static site build supplies the published Gallery version from Get started.
+// The static site build supplies the module version from Get started.
 const stableVersion = '';
 let closeDocumentation = () => {};
 if (documentationLink) {
@@ -104,7 +104,7 @@ if (documentationLink) {
   if (stableVersion) {
     const releaseLink = menu.querySelector('.documentation-menu-item[href$="/release-notes.html"]');
     releaseLink.classList.add('documentation-version');
-    releaseLink.querySelector('small').textContent = 'Latest stable v' + stableVersion;
+    releaseLink.querySelector('small').textContent = 'Module v' + stableVersion;
   }
   documentationLink.replaceWith(disclosure);
   disclosure.append(trigger,menu);
@@ -351,7 +351,7 @@ if (siteFooter) {
       <div class="footer-brand">
         <a class="brand" href="${pathPrefix}index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a>
         <p>An open-source PowerShell module for staging apps, updates and settings after Windows is applied and before OOBE.</p>
-        ${stableVersion ? `<a class="footer-version" href="https://www.powershellgallery.com/packages/OSDStage/${stableVersion}" aria-label="OSDStage stable v${stableVersion} on PowerShell Gallery">Stable v${stableVersion}</a>` : ''}
+        ${stableVersion ? `<a class="footer-version" href="https://www.powershellgallery.com/packages/OSDStage" aria-label="OSDStage module v${stableVersion} on PowerShell Gallery">Module v${stableVersion}</a>` : ''}
       </div>
       <nav class="footer-column" aria-label="Resources">
         <span class="footer-heading">Resources</span>
@@ -660,7 +660,7 @@ if (document.querySelector('.guides-page .docs-search, .faq-page .docs-search'))
   initDocsSearch(document.body.classList.contains('guides-page') ? 'guide' : 'question');
 }
 
-// Published releases come from GitHub. Keep the static upcoming summary separate.
+// Published releases come from GitHub.
 // Render a small safe Markdown subset with DOM nodes and text content,
 // never interpret release content as HTML or allow non-HTTPS links.
 const releaseList = document.getElementById('release-list');
@@ -784,7 +784,7 @@ if (releaseList) {
         const card=element('details','','release-card');
         card.id='release-'+tag;
         card.dataset.tag=tag;
-        card.open=index===0 && location.hash!=='#upcoming';
+        card.open=index===0;
         const summary=element('summary');
         const header=element('span','','release-card-header');
         const title=element('span','','release-card-title');

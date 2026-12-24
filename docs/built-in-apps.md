@@ -22,7 +22,7 @@ Company Portal and CMTrace Open also support automatic online acquisition during
 
 App installers default to x64. Visual C++ and .NET require an explicit architecture. See [physical validation](testing.md) for tested selections.
 
-**New for 1.1.0.** The table includes ARM64 for Chrome, Visual C++ and .NET, x86 for Zoom Workplace and .NET channel `11.0`. These options require the [local 1.1.0 candidate](release-status.md). Choose **Local module** in Builder → Foundation to use them before publication.
+[OSDStage 1.1.0](release-status.md) adds ARM64 for Chrome, Visual C++ and .NET, x86 for Zoom Workplace and .NET channel `11.0`. Use the same architecture and runtime selection when preparing the cache and staging the app.
 
 | App | Architectures | Configuration guide |
 | --- | --- | --- |

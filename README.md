@@ -10,15 +10,15 @@
 
 **OSDStage is a PowerShell module for staging apps, settings and updates after Windows has been applied.** Use OSDCloud or another imaging tool to apply Windows first. Then run OSDStage in WinPE on the target PC, before the first Windows boot. During SetupComplete, the staged scripts run as SYSTEM before the out-of-box experience (OOBE).
 
-**[1.0.0 on PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage/1.0.0)** · **[1.1.0 in development](docs/release-status.md#whats-coming-in-110)**
+**[PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage)** · **[What’s new in 1.1.0](CHANGELOG.md#110)**
 
 ## Choose how to start
 
-- **[Deployment Builder preview](https://preview.osdstage.com/workspace-preview/index.html#/start)** — select components, review the PowerShell script and download it. The Builder runs in the browser. Run the generated script in WinPE.
+- **[Deployment Builder](https://osdstage.com/workspace-preview/index.html#/start)** — select components, review the PowerShell script and download it. The Builder runs in the browser. Run the generated script in WinPE.
 - **[PowerShell quick start](#quick-start)** — stage three built-in apps directly. You can also use the [command reference](docs/commands.md) to write your own script.
-- **[Content Catalog preview](https://preview.osdstage.com/workspace-preview/index.html#/browse)** — check built-in apps and settings or inspect your repository before choosing components in the Builder.
+- **[Content Catalog](https://osdstage.com/workspace-preview/index.html#/browse)** — check built-in apps and settings or inspect your repository before choosing components in the Builder.
 
-The stable Gallery package supports the quick start below. For options added in the [1.1.0 changelog](CHANGELOG.md#110-unreleased), check [which module to use](docs/release-status.md) before generating a script.
+Use [OSDStage 1.1.0 or later](docs/release-status.md) for wallpaper and lock screen packages, recurring Start pins and Windows Update driver class exclusions.
 
 [Guides](docs/README.md) · [Built-in apps](docs/built-in-apps.md) · [USB cache](Examples/Prepare-UsbCache.md) · [Repository packages](docs/repository.md) · [Delivery report](docs/delivery-report.md)
 
@@ -52,6 +52,8 @@ Test-OSDStageDeployment -ThrowOnFailure
 
 On first boot, Windows runs the staged scripts. The example installs Microsoft 365 Apps, Adobe Acrobat Unified and Chrome Enterprise in that order. Keep the network available through SetupComplete.
 
+For a final [Windows Update](docs/windows-update.md) pass on Windows 11 24H2 or later, add `Add-OSDStageWindowsUpdate` before validation. Windows Update runs after the other packages regardless of staging order. Drivers are excluded by default. Check the report for any required restart or follow-up scan.
+
 - **With an OSDCloud USB cache**, leave the USB drive connected until OOBE. OSDStage can use matching cached content as a fallback and refresh the cache during acquisition.
 - **Without a USB cache**, SetupComplete downloads the built-in content to local staging.
 - **For offline use**, [prepare the module and matching content](Examples/WinPE-Offline.md) on a Windows PC first. Match the Office channel, language and app architectures to the staging commands.
@@ -66,7 +68,7 @@ After SetupComplete, OSDStage automatically writes **DeliveryReport.html** and *
 
 Open the HTML offline on the deployed PC or copy it to a preparation PC with a browser. `Attention` can be correct even when execution succeeded. Keep the original runtime logs for troubleshooting and review identifying information before sharing a report.
 
-[Discover the report](https://preview.osdstage.com/report.html) · [Explore a fictional example](https://preview.osdstage.com/examples/DeliveryReport.html) · [Full report reference](docs/delivery-report.md)
+[Discover the report](https://osdstage.com/report.html) · [Explore a fictional example](https://osdstage.com/examples/DeliveryReport.html) · [Full report reference](docs/delivery-report.md)
 
 ## Built-in apps
 
@@ -90,12 +92,12 @@ Installers come directly from their vendors. Supported architectures and options
 
 ## Repository packages and device settings
 
-The stable module supports `App`, `Script`, `Font`, `Certificate` and `Driver` packages. The local **1.1.0-rc1** candidate adds `Wallpaper` and `LockScreen`. OSDStage checks the SHA-256 hash of every `Package.zip`. Only App and Script packages run `Package/Install.ps1`. The module handles the other types directly.
+OSDStage supports `App`, `Script`, `Font`, `Certificate`, `Driver`, `Wallpaper` and `LockScreen` packages. OSDStage checks the SHA-256 hash of every `Package.zip`. Only App and Script packages run `Package/Install.ps1`. The module handles the other types directly.
 
 | Configure | Guide |
 | --- | --- |
 | Fonts, machine CA certificates and driver packages | [Repository packages](docs/repository.md), [certificates](docs/certificate-staging.md), [drivers](docs/driver-packages.md) |
-| Desktop wallpaper and lock screen (1.1.0 candidate) | [Build and stage separate image packages](docs/personalization.md) |
+| Desktop wallpaper and lock screen | [Build and stage separate image packages](docs/personalization.md) |
 | Registry, machine variables and services | [Registry](docs/registry-staging.md), [five Builder settings](docs/registry-staging.md#builder-settings), [variables](docs/environment-variables.md), [services](docs/services.md) |
 | Files and directories | [Create, copy and remove](docs/file-system.md) |
 | Wi-Fi profiles | [XML and parameter input](docs/wifi-staging.md) |

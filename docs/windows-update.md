@@ -4,7 +4,7 @@
 
 Add one optional Windows Update pass at the end of SetupComplete. Choose a scan or an installation. Drivers are off by default. Windows Update needs the configured update source and network access on the deployed PC, even with a complete app cache.
 
-[Release availability](release-status.md) distinguishes stable features from the planned driver class exclusions. See [test evidence](windows-update-acceptance.md) and [Gallery acceptance](rc4-gallery-acceptance.md) for earlier hardware runs.
+[OSDStage 1.1.0](release-status.md) supports Windows 11 24H2 and driver class exclusions. See the [December x64 checks](testing.md#december-preview-checks) for execution order and update results, and [Gallery acceptance](rc4-gallery-acceptance.md) for earlier hardware runs.
 
 ## Stage in WinPE
 
@@ -30,20 +30,20 @@ For installation, use one of the following alternatives in place of `-ScanOnly`.
 | Eligible software updates only | `Add-OSDStageWindowsUpdate` |
 | Also include all eligible driver classes, including firmware | `Add-OSDStageWindowsUpdate -IncludeDrivers` |
 | Also include drivers from three named classes | `Add-OSDStageWindowsUpdate -IncludeDrivers -DriverClass Networking,Sound,Video` |
-| Also include drivers except the Firmware class (1.1.0 candidate) | `Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware` |
+| Also include drivers except the Firmware class | `Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware` |
 
-For a scan that applies the same exclusion without installing updates, use the [local 1.1.0 candidate](release-status.md).
+To scan with the same exclusion without installing updates, add `-ScanOnly`.
 
 ```powershell
 Add-OSDStageWindowsUpdate -ScanOnly -IncludeDrivers -ExcludeDriverClass Firmware
 Test-OSDStageDeployment -ThrowOnFailure
 ```
 
-In the Builder, choose **Scan only** or **Install updates**. Enable **Include drivers and firmware** and choose **Exclude selected classes** under **Driver selection**. Select **Firmware** to reproduce the last example. In **Foundation**, select **Local module** and supply a [compatible build](release-status.md). The generated deployment script checks that the imported module exposes `-ExcludeDriverClass` before staging.
+In the Builder, choose **Scan only** or **Install updates**. Enable **Include drivers and firmware** and choose **Exclude selected classes** under **Driver selection**. Select **Firmware** to reproduce the last example. The generated deployment script checks that the imported module exposes `-ExcludeDriverClass` before staging.
 
 The update pass runs as SYSTEM in native 64-bit PowerShell during SetupComplete. Both scan and installation modes require Windows 11 client build 26100 (24H2) or later. Windows Server is excluded.
 
-For Windows 11 24H2, use a [local module](release-status.md) that includes the lower build requirement. The stable Gallery release still requires Windows 11 25H2 or later.
+The minimum build applies to the update pass. Other components have their own requirements, including [Start and taskbar pins](desktop-settings.md) and [Windows capabilities](windows-capabilities.md).
 
 To check the selection on an installed test PC before another deployment, run the read-only diagnostic from the source checkout.
 
