@@ -9,6 +9,37 @@ SetupComplete executes it. Neither cmdlet writes to the WinPE registry.
 Use these commands in WinPE after Windows has been applied. The normal module
 configuration and SetupComplete integration are reused. Nothing is downloaded.
 
+## Builder settings
+
+Each card below adds one `Add-OSDStageRegistryValue` command with a 64-bit HKLM DWORD and a one-line comment. Leave the card out to make no change. Turning a setting off explicitly writes `0`. The selected values share the existing `RegistrySettings` package.
+
+| Card | Value name | 0 | 1 |
+| --- | --- | --- | --- |
+| Fast Startup | `HiberbootEnabled` | Full shutdown | Fast Startup when available |
+| Windows SSO consent | `AutoAcceptSsoPermission` | Disable automatic consent | Automatically accept eligible Microsoft Entra SSO prompts |
+| First sign-in animation | `EnableFirstLogonAnimation` | Skip | Play |
+| Detailed status messages | `VerboseStatus` | Standard messages | Show more detail during startup, shutdown, sign-in and sign-out |
+| Win32 long paths | `LongPathsEnabled` | Standard limit | Allow longer paths for compatible apps |
+
+The generated commands use the following paths under `HKLM:\`.
+
+| Value name | Registry key |
+| --- | --- |
+| `HiberbootEnabled` | `SYSTEM\CurrentControlSet\Control\Session Manager\Power` |
+| `AutoAcceptSsoPermission` | `SOFTWARE\Policies\Microsoft\Windows\AAD` |
+| `EnableFirstLogonAnimation` and `VerboseStatus` | `SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System` |
+| `LongPathsEnabled` | `SYSTEM\CurrentControlSet\Control\FileSystem` |
+
+For example, the following selection disables Fast Startup.
+
+```powershell
+# Disable Fast Startup - Use a full shutdown.
+Add-OSDStageRegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' `
+    -Name HiberbootEnabled -Type DWord -Value 0 -Registry64
+```
+
+Review each policy before deployment. Microsoft limits [Windows SSO consent](https://learn.microsoft.com/en-us/entra/identity/devices/sso-admin-control) to eligible managed devices with Microsoft Entra accounts. On Windows 11 24H2 and 25H2 it requires the July 2026 security update or later. A successful registry write confirms the value on disk. Check the user experience separately.
+
 ## Registry selection
 
 - `-Registry32`: explicit 32-bit view.

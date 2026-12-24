@@ -22,11 +22,30 @@ function ConvertTo-OSDStageDesktopPins {
     }
 }
 
+function Get-OSDStageTaskbarPinMode {
+    param([Parameter(Mandatory)]$Operation)
+    # Schema 2 files written before the mode selector used PinGeneration="1".
+    $names = if ($Operation -is [System.Collections.IDictionary]) { $Operation.Keys } else { $Operation.PSObject.Properties.Name }
+    if ($names -notcontains 'PinMode') { return 'Initial' }
+    if ($Operation.PinMode -isnot [string] -or $Operation.PinMode -ne 'Initial') {
+        throw 'Taskbar PinMode must be Initial. Remove the unsupported mode and stage the layout again.'
+    }
+    return 'Initial'
+}
+
 function Assert-OSDStageDesktopOperation {
     param([Parameter(Mandatory)]$Operation)
     switch ([string]$Operation.Kind) {
         { $_ -in @('StartPins','TaskbarPins') } {
             if ($null -eq $Operation.Pins -or $Operation.Pins -isnot [System.Collections.IList]) { throw 'Pins must be an array, which may be empty.' }
+            $names = if ($Operation -is [System.Collections.IDictionary]) { $Operation.Keys } else { $Operation.PSObject.Properties.Name }
+            if ($names -contains 'ApplyOnce') {
+                if ($Operation.Kind -ne 'StartPins' -or $Operation.ApplyOnce -isnot [bool]) { throw 'ApplyOnce must be Boolean and is supported only for StartPins.' }
+            }
+            if ($names -contains 'PinMode') {
+                if ($Operation.Kind -ne 'TaskbarPins') { throw 'PinMode is supported only for TaskbarPins.' }
+                $null = Get-OSDStageTaskbarPinMode $Operation
+            }
             $null = @(ConvertTo-OSDStageDesktopPins -Pins @($Operation.Pins))
         }
         default { throw 'Unsupported desktop setting.' }
@@ -47,7 +66,11 @@ function Assert-OSDStageDesktopConfiguration {
 }
 
 function ConvertTo-OSDStageTaskbarXml {
-    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Pins)
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Pins,
+        [string]$PinMode = 'Initial'
+    )
+    if ($PinMode -ne 'Initial') { throw 'Taskbar PinMode must be Initial.' }
     $items = @(ConvertTo-OSDStageDesktopPins -Pins $Pins)
     $builder = [Text.StringBuilder]::new()
     $settings = [Xml.XmlWriterSettings]::new()
@@ -89,7 +112,7 @@ function Assert-OSDStageStartPinsPlatform {
     param([int]$Build, [int]$Revision, [string]$InstallationType, [string]$EditionId)
     if ($InstallationType -ne 'Client' -or $Build -lt 26100 -or ($Build -eq 26100 -and $Revision -lt 4770) -or
         $EditionId -notmatch '^(Professional|Enterprise|Education|IoTEnterprise)') {
-        throw 'One-time Start pins require Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.'
+        throw 'Start pins require Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.'
     }
 }
 
@@ -116,7 +139,7 @@ function Assert-OSDStageTaskbarPinsPlatform {
     # Use the same supported baseline as Start applyOnce; it includes the PinGeneration update.
     if ($InstallationType -ne 'Client' -or $Build -lt 26100 -or ($Build -eq 26100 -and $Revision -lt 4770) -or
         $EditionId -notmatch '^(Professional|Enterprise|Education|IoTEnterprise)') {
-        throw 'User-editable taskbar pins require Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.'
+        throw 'Taskbar pins require Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.'
     }
 }
 
@@ -142,11 +165,11 @@ function Get-OSDStageTaskbarPinsPolicy {
 }
 
 function Set-OSDStageStartPinsConfiguration {
-    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Pins)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Pins,[bool]$ApplyOnce=$true)
     $cv=Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
     Assert-OSDStageStartPinsPlatform -Build ([int]$cv.CurrentBuildNumber) -Revision ([int]$cv.UBR) -InstallationType $cv.InstallationType -EditionId $cv.EditionID
     $mapping=Get-OSDStageStartPinsPolicy
-    $json=([ordered]@{applyOnce=$true;pinnedList=@(ConvertTo-OSDStageDesktopPins -Pins $Pins)} | ConvertTo-Json -Depth 10)
+    $json=([ordered]@{applyOnce=$ApplyOnce;pinnedList=@(ConvertTo-OSDStageDesktopPins -Pins $Pins)} | ConvertTo-Json -Depth 10)
     $directory=Join-Path $env:ProgramData 'OSDStage\Configuration'
     $path=Join-Path $directory 'StartPins.json'
     $base=[Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine,[Microsoft.Win32.RegistryView]::Registry64)
@@ -165,7 +188,7 @@ function Set-OSDStageStartPinsConfiguration {
         [IO.File]::WriteAllText($path,$json,[Text.UTF8Encoding]::new($false));$written=$true
         $key.SetValue($mapping.FileName,$path,[Microsoft.Win32.RegistryValueKind]::String)
         $key.SetValue($mapping.EnabledName,1,[Microsoft.Win32.RegistryValueKind]::DWord)
-        [pscustomobject]@{Outcome='ConfiguredForFirstSignIn';Path=$path;PinCount=$Pins.Count;ApplyOnce=$true}
+        [pscustomobject]@{Outcome=$(if ($ApplyOnce) {'ConfiguredForFirstSignIn'} else {'ConfiguredForEachSignIn'});Path=$path;PinCount=$Pins.Count;ApplyOnce=$ApplyOnce;Mode=$(if ($ApplyOnce) {'ApplyOnce'} else {'ReapplyAtSignIn'})}
     }
     catch {
         if ($written) {
@@ -186,8 +209,20 @@ function Invoke-OSDStageDesktopConfiguration {
         $item=[ordered]@{Kind=[string]$operation.Kind;Status='Failed';Detail=$null;Error=$null}
         try {
             switch ([string]$operation.Kind) {
-                'StartPins' { $item.Detail=Set-OSDStageStartPinsConfiguration -Pins @($operation.Pins) }
-                'TaskbarPins' { $item.Detail=[pscustomobject]@{Outcome='PreparedOffline';PinCount=@($operation.Pins).Count;Mode='Replace';PinGeneration=1;Note='Taskbar file policy was prepared in WinPE for first sign-in. Windows retains the policy; PinGeneration permits user unpinning. This is not proof of the rendered user layout.'} }
+                'StartPins' {
+                    # Existing schema 2 staging files do not contain ApplyOnce.
+                    $applyOnce = if ($operation.PSObject.Properties.Name -contains 'ApplyOnce') { $operation.ApplyOnce } else { $true }
+                    $item.Detail=Set-OSDStageStartPinsConfiguration -Pins @($operation.Pins) -ApplyOnce:$applyOnce
+                }
+                'TaskbarPins' {
+                    $pinMode = Get-OSDStageTaskbarPinMode $operation
+                    $item.Detail=[pscustomobject]@{
+                        Outcome='PreparedOffline';PinCount=@($operation.Pins).Count
+                        Mode='Replace';PinMode=$pinMode
+                        PinGeneration=if ($operation.Pins.Count -gt 0) { 1 } else { $null }
+                        Note='Taskbar layout prepared in WinPE. The user layout was not verified.'
+                    }
+                }
             }
             $item.Status='Succeeded'
         }

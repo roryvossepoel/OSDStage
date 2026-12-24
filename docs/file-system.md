@@ -2,14 +2,10 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Release availability](release-status.md)
 
-**Available from Gallery version 1.0.0-rc2.** Not included in RC1.
-
-Use `Add-OSDStageDirectory` and `Add-OSDStageFile` in WinPE after OSDCloud
-has applied Windows. They stage intent; SetupComplete performs the changes
-once as SYSTEM. Later user changes are not reverted.
+Use `Add-OSDStageDirectory` and `Add-OSDStageFile` in WinPE after applying Windows. SetupComplete performs the staged changes once as SYSTEM. Later user changes are not reverted.
 
 ```powershell
-# Run in WinPE after OSDCloud; use the module build containing these commands.
+# Run in WinPE before the first Windows boot.
 Add-OSDStageDirectory -Path '%ProgramData%\Contoso\Tools'
 Add-OSDStageFile -Path '%ProgramData%\Contoso\settings.json' `
     -Content '{"ring":"Pilot"}' -Force

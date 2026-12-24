@@ -2,16 +2,33 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Changelog](../CHANGELOG.md)
 
-**OSDStage 1.0.0 — stable release.** The module and website Configuration Builders
-have separate release scopes. Builders remain a preview and are not included in
-the PowerShell module package.
+This guide covers **OSDStage 1.1.0**. Read the [1.1.0 changelog](../CHANGELOG.md#110) for the full list of changes. Check [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage) for installable versions and [GitHub Releases](https://github.com/roryvossepoel/OSDStage/releases) for published tags and downloads.
 
-Exact version links: [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage/1.0.0) ·
-[GitHub release](https://github.com/roryvossepoel/OSDStage/releases/tag/v1.0.0).
-Publication is performed by the [release workflow](https://github.com/roryvossepoel/OSDStage/actions/workflows/release.yml)
-and [Gallery publish/verification workflow](https://github.com/roryvossepoel/OSDStage/actions/workflows/publish.yml).
-A merge alone does not publish a package; the publish workflow verifies the
-exact downloaded Gallery package against the tagged build using SHA-256.
+Choose the module source in **Foundation** in the [Builder](https://osdstage.com/workspace-preview/index.html#/start).
+
+| Source | What the exported script uses |
+| --- | --- |
+| PowerShell Gallery → Current | The latest stable Gallery package when the script runs. |
+| PowerShell Gallery → Specific version | An exact published version, such as `1.1.0`. Check availability before staging. |
+| Local module | The manifest at the supplied path. For `Files\OSDStage\OSDStage.psd1`, keep the entire `OSDStage` module folder under `Files` beside the script. |
+
+## What's new in 1.1.0
+
+| Use case | OSDStage 1.0.0 | OSDStage 1.1.0 |
+| --- | --- | --- |
+| [Start menu](desktop-settings.md#start-mode) | Apply once per user | Apply at each sign-in with `-ApplyOnce:$false` |
+| [Taskbar](desktop-settings.md#taskbar-mode) | Initial pins | Keep user changes. Replace any experimental mode with Initial. |
+| [Wallpaper and lock screen](personalization.md) | No native image package types | Select either image or both. Each has a separate registry fallback switch, off by default. |
+| [Windows settings](registry-staging.md#builder-settings) | Stage registry values from PowerShell | Use five separate Builder cards to generate commented registry commands. |
+| [Windows Update](windows-update.md) | Windows 11 25H2 or later. Optional driver class inclusion list. | Windows 11 24H2 (client build 26100) or later. Drivers remain opt-in. Exclude specific classes with `-IncludeDrivers -ExcludeDriverClass Firmware`. |
+| [Apps](built-in-apps.md) | Existing app versions and architectures remain available | .NET 11, ARM64 variants of Chrome Enterprise, Visual C++ and .NET, and Zoom x86 |
+| [Output locations](runtime.md#logging) | Full file paths | Use `-LogDirectory` or `-ResultDirectory` for standard filenames. Set the results folder before staging and keep persistent outputs outside the staging folder. |
+| [Delivery report](delivery-report.md) | HTML and JSON after execution | Progress snapshots, clearer restart, scan and cache explanations, and recovery history |
+| [Recovery](manual-recovery.md) | Review results and retained logs | Review the retry plan before first sign-in. Each confirmed attempt preserves successful package results and archives deployment-specific evidence. |
+
+Omitting the pin commands leaves those layouts alone. Firmware filtering uses the driver class returned by Windows Update. A recorded mode confirms the configuration applied by OSDStage. Verify the visible pins in the signed-in session.
+
+Use the [command reference](commands.md) for all parameters and [validation register](feature-status.md) for the evidence behind each feature. Results recorded against a preview build retain that build number.
 
 ## Included in 1.0.0
 
@@ -27,22 +44,22 @@ PowerShell commands for staging and configuration, and delivery reports for resu
 
 ## Install or upgrade
 
-On full Windows or online WinPE with PowerShellGet:
+On full Windows or online WinPE with PowerShellGet, use a fresh session. The following commands require version `1.1.0` to be available on the Gallery.
 
 ```powershell
-Install-Module OSDStage -Repository PSGallery -RequiredVersion '1.0.0' -Force -ErrorAction Stop
-Import-Module OSDStage -RequiredVersion '1.0.0' -Force
+Install-Module OSDStage -Repository PSGallery -RequiredVersion '1.1.0' -Force -ErrorAction Stop
+Import-Module OSDStage -RequiredVersion '1.1.0' -Force -ErrorAction Stop
 Get-Module OSDStage | Select-Object Name, Version, Path,
     @{Name='Prerelease';Expression={$_.PrivateData.PSData.Prerelease}}
 ```
 
-The loaded version should be `1.0.0` with an empty prerelease label. Stable
-installation does not require `-AllowPrerelease`. RC1 through RC4 share the
-numeric `1.0.0` module folder: close sessions using the old module before upgrading,
-then install and verify in a fresh session. Existing schema 2 catalogs and cache
-paths are retained. GitHub RC tags and their Gallery packages remain unchanged.
+Verify version `1.1.0`, an empty prerelease label and the expected module path. The earlier `1.1.0-rc1` build has the same numeric version. Replace the whole module folder on offline media and reopen PowerShell before staging. Existing schema 2 catalogs and cache paths remain usable. Use a compatible module on both the preparation PC and the WinPE target for new image package types.
 
 ## Acceptance and limits
+
+The [December tests](testing.md#december-preview-checks) include a Windows 11 24H2 x64 deployment with `1.1.0-rc1`. The two apps finished before Windows Update installed all four selected updates. The PC required a manual restart. The [image and taskbar checks](testing.md#image-and-taskbar-validation) record the tested builds and observed behavior after sign-in.
+
+The [Windows CI results](https://github.com/roryvossepoel/OSDStage/actions/workflows/ci.yml) cover the corresponding source revision. The physical RC1 run preceded the added output path and recovery safeguards. See the [validation register](feature-status.md) for hardware and variant coverage.
 
 The [published RC4 acceptance](rc4-gallery-acceptance.md) covers the Gallery-to-WinPE
 route on two physical x64 devices. The [broad component acceptance](delivery-report.md#broad-component-acceptance-3-november-2026)
@@ -57,7 +74,7 @@ records November Windows cumulative servicing and post-restart BIOS evidence.
 These records retain their original tested version/commit; they are not relabeled
 as deployments of the final Gallery package.
 
-ARM64, separate .NET cumulative servicing and the additional variants in the
+For 1.0.0, ARM64, separate .NET cumulative servicing and the additional variants in the
 [validation register](feature-status.md) remain outside recorded physical coverage.
 A completed update pass does not guarantee that a later scan offers no more updates.
 Reports captured before reboot can show the previous active Windows revision.

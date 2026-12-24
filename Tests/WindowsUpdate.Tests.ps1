@@ -35,8 +35,9 @@ Describe 'Conservative Windows Update selection and execution' {
         $script:session | Add-Member ScriptMethod CreateUpdateSearcher { [pscustomobject]@{ServerSelection=0} }
         $script:session | Add-Member ScriptMethod CreateUpdateInstaller { $script:installer }
         $script:session | Add-Member ScriptMethod CreateUpdateDownloader { $script:downloader }
-        Mock Assert-OSDStageWindowsUpdateContext {}
-        Mock Get-OSDStageWindowsUpdateRelease { [pscustomobject]@{DisplayVersion='25H2';Build='26200';Revision=100;InstallationType='Client'} }
+        Mock Assert-OSDStageWindowsUpdateHost {}
+        $script:release=[pscustomobject]@{DisplayVersion='25H2';Build='26200';Revision=100;InstallationType='Client'}
+        Mock Get-OSDStageWindowsUpdateRelease { $script:release }
         Mock Write-OSDStageWindowsUpdateMessage {}
         Mock New-OSDStageWindowsUpdateComObject {
             if ($ProgId -eq 'Microsoft.Update.Session') { return $script:session }
@@ -56,6 +57,31 @@ Describe 'Conservative Windows Update selection and execution' {
             }
             [pscustomobject]@{Result=$result;TimedOut=$script:timedOut;DurationSeconds=1}
         }
+    }
+    It 'allows Windows 11 24H2 build 26100 with ScanOnly=<ScanOnly>' -ForEach @(
+        @{ScanOnly=$true;ExpectedInstalled=0}
+        @{ScanOnly=$false;ExpectedInstalled=1}
+    ) {
+        $script:release.DisplayVersion='24H2'
+        $script:release.Build='26100'
+        $script:config.ScanOnly=$ScanOnly
+        $r=Invoke-OSDStageWindowsUpdateConfiguration $script:config
+        $r.Status | Should -Be Succeeded
+        $r.InstalledCount | Should -Be $ExpectedInstalled
+        Should -Invoke Invoke-OSDStageWindowsUpdateAsync -Times 1 -Exactly -ParameterFilter { $Phase -eq 'Search' }
+    }
+    It 'rejects <InstallationType> build <Build> before opening a Windows Update session' -ForEach @(
+        @{InstallationType='Client';Build='22631'}
+        @{InstallationType='Client';Build='26099'}
+        @{InstallationType='Server';Build='26100'}
+        @{InstallationType='Server Core';Build='26200'}
+    ) {
+        $script:release.InstallationType=$InstallationType
+        $script:release.Build=$Build
+        $r=Invoke-OSDStageWindowsUpdateConfiguration $script:config
+        $r.Status | Should -Be Failed
+        $r.Error | Should -BeLike '*Windows 11 24H2*26100*'
+        Should -Invoke New-OSDStageWindowsUpdateComObject -Times 0 -Exactly
     }
     It 'permits security, critical and definition classifications independently of display language' {
         foreach ($category in @('0fa1201d-4330-4fa8-8ae9-b877473b6441','e6cf1350-c01b-414d-a61f-263d14d133b4','e0789628-ce08-4437-be74-2495b842f43b')) {
@@ -188,6 +214,59 @@ Describe 'Conservative Windows Update selection and execution' {
         $u=New-TestUpdate;$u.AutoSelectOnWebSites=$false
         (Get-OSDStageWindowsUpdateSelection $u $true).Reason | Should -Be NotAutomatic
     }
+    It 'excludes exact driver classes with case-insensitive matches, including bundled members' {
+        $firmware=New-TestUpdate -Type 2 -Category 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0'
+        $firmware.DriverClass='Firmware'
+        (Get-OSDStageWindowsUpdateSelection $firmware $true -ExcludeDriverClass @('firmware','FIRMWARE')).Reason | Should -Be DriverClassExcluded
+        $parent=New-TestUpdate -Type 2 -Category 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0'
+        $parent.DriverClass='FutureHardware'
+        (Get-OSDStageWindowsUpdateSelection $parent $true -ExcludeDriverClass Firmware).Selected | Should -BeTrue
+        $parent.BundledUpdates=@($firmware)
+        $decision=Get-OSDStageWindowsUpdateSelection $parent $true -ExcludeDriverClass Firmware
+        $decision.Reason | Should -Be 'BundleRejected: DriverClassExcluded'
+        $decision.BundleDecisions[0].Reason | Should -Be DriverClassExcluded
+        $parent.BundledUpdates=@();$parent.DriverClass=''
+        (Get-OSDStageWindowsUpdateSelection $parent $true -ExcludeDriverClass Firmware).Reason | Should -Be DriverClassMissing
+        (Get-OSDStageWindowsUpdateSelection (New-TestUpdate) $true -ExcludeDriverClass Firmware).Selected | Should -BeTrue
+    }
+    It 'rejects invalid exclusion policies and keeps scan and install selection identical' {
+        $invalid=@(
+            @{Include=$false;Exclude=@('Firmware');Allow=@()},
+            @{Include=$true;Exclude=@();Allow=@()},
+            @{Include=$true;Exclude=@('');Allow=@()},
+            @{Include=$true;Exclude=@('Firm*');Allow=@()},
+            @{Include=$true;Exclude=@(' Firmware');Allow=@()},
+            @{Include=$true;Exclude=@(123);Allow=@()},
+            @{Include=$true;Exclude='Firmware';Allow=@()},
+            @{Include=$true;Exclude=@('Firmware');Allow=@('Sound')}
+        )
+        foreach ($case in $invalid) {
+            $c=$script:config.PSObject.Copy();$c.IncludeDrivers=$case.Include
+            $c | Add-Member NoteProperty DriverClass $case.Allow
+            $c | Add-Member NoteProperty ExcludeDriverClass $case.Exclude
+            { Assert-OSDStageWindowsUpdateConfiguration $c } | Should -Throw
+        }
+        $script:config.IncludeDrivers=$true
+        $script:config | Add-Member NoteProperty ExcludeDriverClass @('Firmware','firmware')
+        $firmware=New-TestUpdate -Title 'Firmware update' -Type 2 -Category 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0'
+        $firmware.DriverClass='Firmware'
+        $future=New-TestUpdate -Title 'Future class driver' -Type 2 -Category 'ebfc1fc5-71a4-4f7b-9aca-3b9a503104a0'
+        $future.DriverClass='FutureHardware'
+        $script:updates=@($script:update,$firmware,$future)
+        $script:config.ScanOnly=$true
+        $scan=Invoke-OSDStageWindowsUpdateConfiguration $script:config
+        $scan.DriverClassMode | Should -Be Exclude
+        @($scan.ExcludeDriverClass).Count | Should -Be 1
+        $scan.SelectionPolicy | Should -Be QualityAndDriversV6
+        $scan.Items[1].SelectionReason | Should -Be DriverClassExcluded
+        $scan.SelectedCount | Should -Be 2
+        $script:installOrder.Count | Should -Be 0
+        $script:config.ScanOnly=$false
+        $install=Invoke-OSDStageWindowsUpdateConfiguration $script:config
+        @($install.Items | ForEach-Object SelectionReason) | Should -Be @($scan.Items | ForEach-Object SelectionReason)
+        $install.SelectedCount | Should -Be 2
+        @($script:installOrder) | Should -Be @('Beveiligingsupdate','Future class driver')
+    }
     It 'allows normal NET Updates and rollups but excludes previews and feature packs' {
         foreach ($category in @('cd5ffd1e-e932-4e3a-bf74-18bf0b1bbd83','28bc880e-0592-4cbf-8f95-c79b17911d5f')) {
             $u=New-TestUpdate -Title '.NET cumulative update' -Category $category
@@ -319,7 +398,7 @@ Describe 'Conservative Windows Update selection and execution' {
         $r=Invoke-OSDStageWindowsUpdateConfiguration $script:config -OobeTest
         $r.Phase | Should -Be ManualOobeTest
         $r.RebootRequested | Should -BeFalse
-        Should -Invoke Assert-OSDStageWindowsUpdateContext -Times 1 -Exactly -ParameterFilter { $OobeTest }
+        Should -Invoke Assert-OSDStageWindowsUpdateHost -Times 1 -Exactly -ParameterFilter { $OobeTest }
         Should -Invoke Invoke-OSDStageWindowsUpdateAsync -Times 1 -Exactly
     }
     It 'handles an empty scan without invoking download or install' {
@@ -438,16 +517,13 @@ Describe 'Conservative Windows Update selection and execution' {
         (Invoke-OSDStageWindowsUpdateConfiguration $script:config).Error | Should -Be 'Source unreachable'
     }
     It 'accepts a quality revision change but rejects a Windows release change' {
-        $script:read=0
         Mock Get-OSDStageWindowsUpdateRelease {
-            $script:read++
-            [pscustomobject]@{DisplayVersion='25H2';Build='26200';Revision=$script:read}
+            [pscustomobject]@{DisplayVersion='25H2';Build='26200';Revision=$script:installOrder.Count;InstallationType='Client'}
         }
         (Invoke-OSDStageWindowsUpdateConfiguration $script:config).ReleaseUnchanged | Should -BeTrue
-        $script:read=0
+        $script:installOrder.Clear()
         Mock Get-OSDStageWindowsUpdateRelease {
-            $script:read++
-            [pscustomobject]@{DisplayVersion=if ($script:read -eq 1) {'25H2'} else {'26H2'};Build='26200';Revision=1}
+            [pscustomobject]@{DisplayVersion=if ($script:installOrder.Count) {'26H2'} else {'25H2'};Build='26200';Revision=1;InstallationType='Client'}
         }
         (Invoke-OSDStageWindowsUpdateConfiguration $script:config).Outcome | Should -Be ReleaseChanged
     }
@@ -467,7 +543,15 @@ Describe 'Conservative Windows Update selection and execution' {
             $c=Join-Path $stage 'BuiltIn/WindowsUpdate/config.json'
             (Get-Content $c -Raw | ConvertFrom-Json).ScanOnly | Should -BeTrue
             @((Get-Content $c -Raw | ConvertFrom-Json).DriverClass) | Should -Be @('Networking','Sound')
-            { Add-OSDStageWindowsUpdate -WindowsPath $target -DriverClass Sound } | Should -Throw '*requires*'
+            { Add-OSDStageWindowsUpdate -WindowsPath $target -DriverClass Sound } | Should -Throw '*require*'
+            { Add-OSDStageWindowsUpdate -WindowsPath $target -ExcludeDriverClass Firmware } | Should -Throw '*require*'
+            { Add-OSDStageWindowsUpdate -WindowsPath $target -IncludeDrivers -DriverClass Sound -ExcludeDriverClass Firmware } | Should -Throw '*exclusive*'
+            { Add-OSDStageWindowsUpdate -WindowsPath $target -IncludeDrivers -ExcludeDriverClass @() } | Should -Throw
+            Add-OSDStageWindowsUpdate -WindowsPath $target -ScanOnly -IncludeDrivers -ExcludeDriverClass Firmware,firmware | Out-Null
+            $exclusion=Get-Content $c -Raw | ConvertFrom-Json
+            @($exclusion.DriverClass).Count | Should -Be 0
+            @($exclusion.ExcludeDriverClass).Count | Should -Be 1
+            $exclusion.ExcludeDriverClass[0] | Should -Be Firmware
             $check=Test-OSDStageDeployment -WindowsPath $target -ThrowOnFailure
             $check.Valid | Should -BeTrue
             $check.NetworkRequired | Should -BeTrue

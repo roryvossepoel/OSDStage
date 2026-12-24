@@ -2,25 +2,34 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Release availability](release-status.md)
 
-OSDStage uses GitHub Actions for validation and PowerShell Gallery publishing.
+OSDStage uses GitHub Actions for validation, website deployment, GitHub Releases and PowerShell Gallery publishing. See [release availability](release-status.md) for installation options.
+
+## Preparing 1.1.0
+
+- Run `./build/Get-ReleaseVersion.ps1 -ExpectedVersion 1.1.0`. Confirm that `ModuleVersion` is `1.1.0`, the manifest has no `Prerelease` label and the [changelog](../CHANGELOG.md#110) has the exact heading `## 1.1.0`. Compare the manifest release notes with that section.
+- Review both Windows CI jobs and the website build on the final preview commit. Confirm that the built module resolves to the same version as the source. Keep [hardware results](testing.md#december-preview-checks) and [image and taskbar validation](testing.md#image-and-taskbar-validation) tied to the builds tested.
+- Check the Builder and Catalog routes, the version shown on Get started and in the navigation, and the links to [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage) and the changelog. GitHub release history shows published releases.
+- Check exported scripts against the [command reference](commands.md), including image commands, initial taskbar pins, Start modes, driver class exclusions, output directories, installer architectures and runtime variants. Use the complete CI module artifact for local checks before Gallery publication.
+- Stop after validation until production approval. A merge to `main` can publish the website. The release workflow can start Gallery publication.
 
 ## Public descriptions
 
-The module description and Gallery tags live in `OSDStage.psd1`. Align their wording with the README when preparing the next module release. Updates reach the Gallery with that new version; an existing release is not republished in place. Documentation can be merged without publishing. The release workflow is manual-only; changing the manifest or merging a PR does not start a release.
+The module description and Gallery tags live in `OSDStage.psd1`. Align their wording with the README when preparing the next module release. Updates reach the Gallery with that new version; an existing release is not republished in place. Changing the manifest or merging a PR does not start a module release. The [website workflow](github-pages.md#review-and-publish) deploys eligible changes independently.
 
 Use this concise description for the GitHub repository's **About** field:
 
-> Stage software and device configuration before OOBE, with built-in integrations, repository packages and optional OSDCloud USB caching.
+> PowerShell module for staging apps, settings and updates in WinPE after Windows has been applied, ready for SetupComplete before OOBE.
 
 Keep the README focused on the first successful deployment. Use version-independent installation commands there; retain exact versions in release notes and test evidence. The Downloads badge uses Shields.io to sum Gallery-reported per-version downloads directly, without a workflow or separate branch. It shows `unavailable` rather than an incomplete total when the feed is paginated. See [badge maintenance](../CONTRIBUTING.md#gallery-download-badge).
 
 ## Continuous integration
 
-CI runs on pushes to `main`, pull requests and manual dispatch. Additions/modifications confined to `metadata/icons/*.svg` validate the icons and skip the two PowerShell suites. Mixed changes, deletions, renames and manual runs take the full validation path. Full validation covers:
+CI runs on pushes to `main` and `preview/platform-navigation`, pull requests and manual dispatch. The [change classifier](../build/ci_changes.py) validates icons and can skip both PowerShell jobs for website-only changes. Full validation covers the following areas.
 
 - Module manifest, PSScriptAnalyzer and the complete Pester suite.
-- Documentation syntax, local links and public command/parameter names.
-- Distributable module build and packaged `Get-Help` in a fresh process.
+- Documentation syntax, local links and command signatures in Markdown and website examples.
+- [Manual recovery checks](../Tests/ManualRecovery.Check.ps1) and the native sleep prevention test.
+- Distributable module build, release version comparison and packaged `Get-Help` in a fresh process.
 - Example catalog metadata.
 
 Both Windows PowerShell 5.1 and PowerShell 7 run independently. Their module artifacts are named `OSDStage-Windows-PowerShell-5.1` and `OSDStage-PowerShell-7`; validation reports are uploaded separately. These jobs do not run physical WinPE deployments.
@@ -41,21 +50,23 @@ The version in `OSDStage.psd1` and the corresponding top-level section in `CHANG
 
 1. Update `ModuleVersion`, optional `PrivateData.PSData.Prerelease`, `ReleaseNotes` and `CHANGELOG.md` together.
 2. Run and review CI on the pull request.
-3. Merge into `main` and verify its CI. This does not publish anything.
-4. When publication is intended, manually dispatch **Create GitHub Release** from `main`, with `expected_version` matching the complete reviewed version, such as `1.0.0-rc1`.
+3. When approved for production, merge into `main` and verify CI. Changes matching the [Pages workflow](../.github/workflows/pages.yml) publish the website automatically. Module publication requires a separate action.
+4. When publication is intended, manually dispatch **Create GitHub Release** from `main`, with `expected_version` matching the complete reviewed version, `1.1.0` for this release.
 5. The release workflow validates the current main commit, re-runs the test suite, and creates the immutable `v<version>` tag with version-specific release notes.
 6. After successful release creation, the workflow automatically dispatches **Publish PowerShell Gallery**.
 7. The publish workflow builds from the immutable tag, runs tests, publishes, downloads the Gallery package, and compares SHA256 hashes against all packaged release files.
+8. Once the release and tag exist, separately dispatch [Publish GitHub Release Module ZIP](../.github/workflows/release-assets.yml) from `main` with `release_version` set to `1.1.0`. It builds from `v1.1.0` and attaches or verifies `OSDStage-1.1.0.zip`. Creating a release does not trigger this workflow.
+9. Confirm the GitHub release and ZIP, the verified Gallery package, the website version and the [published release checks](maintenance.md#check-a-published-release).
 
-Both workflows expose manual dispatch. Starting the release workflow can automatically dispatch Gallery publication after it creates a new release; it is not just a build-only check. A manually dispatched publish requires an already existing matching release tag. A Gallery version is immutable: never attempt to overwrite a published version. Pre-existing versions are treated as explicit conflicts, while a post-push 409 is reconciled only when the published files match the release.
+The release and Gallery workflows both expose manual dispatch. Starting the release workflow can automatically dispatch Gallery publication after it creates a new release; it is not just a build-only check. A manually dispatched publish requires an already existing matching release tag. A Gallery version is immutable: never attempt to overwrite a published version. Pre-existing versions are treated as explicit conflicts, while a post-push 409 is reconciled only when the published files match the release.
 
 ### Preview and GA versions
 
-For the first public candidate, the manifest contains `ModuleVersion = '1.0.0'`
+For example, the first public candidate used `ModuleVersion = '1.0.0'`
 and `PrivateData.PSData.Prerelease = 'rc1'`. The shared release-version resolver
 produces `1.0.0-rc1` for the changelog section, `expected_version`, Gallery and
 immutable tag `v1.0.0-rc1`. GitHub releases with a suffix are marked prerelease
-and are not promoted to latest. Both release workflows remain manual-only.
+and are not promoted to latest. Creating a GitHub release can also start the Gallery workflow.
 
 Gallery discovery and download verification use `-AllowPrerelease` for a
 candidate. PowerShellGet saves its module under the numeric `OSDStage/1.0.0`
@@ -77,14 +88,7 @@ warm cache, updated reports and cleanup. Separate .NET cumulative servicing and
 the remaining architecture/variant limits are still unrecorded; retain these
 limits in the GA scope decision.
 
-For GA, remove the `Prerelease` field,
-prepare a `1.0.0` changelog section and release notes, then review and run the
-same release procedure with `expected_version=1.0.0`. Do not move the RC tag or
-republish it. Removing the suffix creates a separate stable Gallery version.
-
-Publication is not triggered by merging this preparation. Before dispatch,
-confirm main CI is green, the exact version/tag is unused and the repository's
-`PSGALLERY_API_KEY` can publish OSDStage. Never put the key in code or logs.
+Before dispatch, confirm main CI is green, the exact version and tag are unused and the repository's `PSGALLERY_API_KEY` can publish OSDStage. Never put the key in code or logs.
 
 ### Gallery verification delays
 
@@ -102,10 +106,9 @@ the push succeeded. No content mismatch is accepted as a propagation delay.
 A failed verification does not prove that publication failed. Check whether the
 exact version is available and compare it to the tagged build before taking
 further action. Do not republish or retag an existing version; the pre-existing
-version guard still rejects that operation. This workflow-only change does not
-publish a new module version or alter an already completed workflow run.
+version guard still rejects that operation.
 
-No `main` push triggers release creation, including a manifest version change. Changes remain unpublished until the explicit release workflow is started. Before the first OSDStage release, check for an existing `v<version>` tag inherited from earlier development; tags must not be overwritten or moved.
+No `main` push triggers release creation, including a manifest version change. The module release requires an explicit dispatch. Check for an existing `v<version>` tag before dispatch. Never overwrite or move a tag.
 
 ## Release documentation checklist
 

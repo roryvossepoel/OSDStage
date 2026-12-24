@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path -LiteralPath $Root).Path.TrimEnd('\','/')
+$checkReference = -not $Files
 if (-not $Files) {
     $Files = @(Get-ChildItem -LiteralPath $Root -Filter '*.md' -File -Recurse |
         Where-Object { $_.FullName -notmatch '[\\/](\.git|dist|TestResults)[\\/]' } |
@@ -16,6 +17,7 @@ $anchorCache = @{}
 $checkedLinks = 0
 $checkedBlocks = 0
 $checkedCalls = 0
+$reference = @{}
 $commands = @{}
 $manifestPath = Join-Path $Root 'OSDStage.psd1'
 if (Test-Path -LiteralPath $manifestPath) {
@@ -75,6 +77,25 @@ foreach ($file in $Files) {
         }
     }
     $prose = [regex]::Replace($text,'(?ms)^[ \t]*(?<fence>`{3,}|~{3,})(?![`~])[^\r\n]*\r?\n.*?^[ \t]*\k<fence>[ \t]*\r?$','')
+    if ($relative -eq 'docs/commands.md' -and $commands.Count) {
+        $checkReference = $true
+        # One table row per export. Different sets can repeat the same parameter.
+        foreach ($row in [regex]::Matches($prose,'(?m)^\|[ \t]*`(\w+-OSDStage\w*)`[ \t]*\|([^\r\n]+)')) {
+            $name = $row.Groups[1].Value
+            if ($reference.ContainsKey($name)) { $problems.Add("${relative}: duplicate command $name") }
+            $reference[$name] = $true
+            if (-not $commands.ContainsKey($name)) { $problems.Add("${relative}: unknown public command $name"); continue }
+            # Use declared parameters only, excluding engine-provided common parameters.
+            $declared = @($commands[$name].ScriptBlock.Ast.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+            $listed = @([regex]::Matches($row.Groups[2].Value,'`-(\w+)`') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+            foreach ($param in $declared) {
+                if ($param -notin $listed) { $problems.Add("${relative}: missing parameter $name -$param") }
+            }
+            foreach ($param in $listed) {
+                if ($param -notin $declared) { $problems.Add("${relative}: unknown parameter $name -$param") }
+            }
+        }
+    }
     foreach ($link in [regex]::Matches($prose,'!?\[[^\]\r\n]*\]\(([^\s)]+)(?:\s+"[^"]*")?\)')) {
         $target = $link.Groups[1].Value.Trim('<','>')
         if ($target -match '^[A-Za-z][A-Za-z0-9+.-]*:' -or $target.StartsWith('//')) { continue }
@@ -93,12 +114,18 @@ foreach ($file in $Files) {
         }
     }
 }
+if ($checkReference) {
+    foreach ($name in $commands.Keys) {
+        if (-not $reference.ContainsKey($name)) { $problems.Add("docs/commands.md: missing public command $name") }
+    }
+}
 if ($problems.Count) { throw ($problems -join [Environment]::NewLine) }
 [pscustomobject]@{
     FilesChecked = @($Files).Count
     LocalLinksChecked = $checkedLinks
     PowerShellBlocksParsed = $checkedBlocks
     OSDStageCallsChecked = $checkedCalls
+    ReferenceCommandsChecked = $reference.Count
     ExamplesExecuted = $false
     ExternalLinksRequested = $false
 }

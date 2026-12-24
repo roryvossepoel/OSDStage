@@ -5,8 +5,7 @@
 [Examples](README.md) · [Online staging](WinPE-Online.md) · [Results](../docs/getting-started.md#5-check-the-outcome)
 
 Use this pattern in OSDT or another PowerShell-based WinPE launcher **after
-OSDCloud has applied Windows and before the launcher reboots the target**.
-It is an integration example, not a change to OSDT itself.
+applying Windows and before the launcher reboots the target**.
 
 ## Staging script
 
@@ -15,7 +14,7 @@ it loads OSDStage from PowerShell Gallery and stages Office, Adobe Acrobat Unifi
 and Chrome. `-ModulePath` instead imports an explicit local module manifest, for
 example a pinned development checkout on USB. `-OfficeLanguage`, `-IncludeTeams`,
 `-Include7Zip` and `-WindowsUpdate` configure the example's queue.
-With `-WindowsUpdate`, `-IncludeDrivers` includes drivers and firmware.
+With `-WindowsUpdate`, `-IncludeDrivers` allows all eligible driver classes, including Firmware. For a filtered selection, use the [Builder or module example](README.md#start-taskbar-and-windows-update) instead of this launcher script.
 `-FinalAction None|Reboot|Shutdown` configures the action after successful Windows
 deployment finalization; it defaults to `None`. It does not reboot WinPE.
 
@@ -25,8 +24,7 @@ including built-ins. The same selection and `-SkipCacheRefresh` setting are then
 used for repository staging. A missing final repo app therefore blocks the first
 built-in too. Missing IDs and their catalog/cache reasons appear in the error.
 
-This repository check requires the current development module; it is not in RC4.
-For testing, use `-ModulePath` and the runner from the same checkout. The runner
+For a local module, use `-ModulePath` and the runner from the same version. The runner
 always calls `Test-OSDStageDeployment -ThrowOnFailure` after the last Add command.
 
 Run the script in a **fresh child PowerShell process**. Do not dot-source it into

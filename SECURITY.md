@@ -8,7 +8,7 @@ Security fixes are provided for the current supported OSDStage release line.
 
 | Version | Supported |
 | --- | --- |
-| Current 1.0 release candidate / 1.x release line | Yes |
+| Current supported 1.x release line | Yes |
 | Older preview or development releases | No |
 | Unreleased commits on `main` | Best effort; not a published support boundary |
 
@@ -60,6 +60,8 @@ General bugs without a security impact should be reported through the normal iss
 Repository packages are administrator-controlled content. OSDStage verifies package payloads against the SHA-256 values published in the repository manifest, but a trusted repository can intentionally publish executable scripts or apps.
 
 Repository `App` and `Script` packages can execute as **SYSTEM**. Only use repositories and package sources that are under appropriate administrative control. Do not place untrusted or user-writable content in a repository or cache location used for deployment.
+
+[Image packages](docs/personalization.md) contain one local image. Keep the module, generated scripts and staged manifest under administrator control. Verify both the selected package ID and any explicit `-AllowRegistryFallback` switch. The image may be visible before sign-in, so exclude private information.
 
 ### Built-in apps
 

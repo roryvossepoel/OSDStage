@@ -134,6 +134,69 @@ test('registry targets accept module-supported roots, full paths and explicit vi
   assert.equal(C.importSettings({...C.defaults(),registry},apps).registry[0].view,view);
  }
 });
+test('Windows setting tiles require an explicit choice and export one named DWORD and comment',()=>{
+ assert.deepEqual(C.defaults().registry,[]);
+ assert.equal(B.definitions.presets,undefined);
+ const systemPolicy='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System';
+ for(const [id,path,name,topic] of [
+  ['fast-startup','HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power','HiberbootEnabled',/Fast Startup/i],
+  ['windows-sso','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AAD','AutoAcceptSsoPermission',/SSO/i],
+  ['first-sign-in',systemPolicy,'EnableFirstLogonAnimation',/first sign-in/i],
+  ['verbose-status',systemPolicy,'VerboseStatus',/status/i],
+  ['long-paths','HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem','LongPathsEnabled',/long paths/i]
+ ]){
+  const preset=C.registryPresets.find(p=>p.id===id);
+  assert.ok(preset,id);
+  assert.equal(B.definitions[id].title,preset.title);
+  assert.deepEqual(B.state(id,{}).registry,[]);
+  assert.throws(()=>B.generate(id,{}));
+  const comments=new Set();
+  for(const value of ['0','1']){
+   const row={path,name,type:'DWord',value,view:'Registry64'};
+   const input={registry:[row]};
+   assert.equal(C.registryPresetFor(row)?.id,id);
+   const comment=C.commandComment(B.commands(id,input)[0]);
+   assert.match(comment,/^# [^\r\n]+\r\n$/);
+   assert.match(comment,topic);
+   assert.ok(('    '+comment.trimEnd()).length<=80,id+' comment must fit on one 80-column line');
+   assert.equal(comment,'# '+preset.comments[value]+'\r\n');
+   comments.add(comment);
+   const snippet=comment+"Add-OSDStageRegistryValue -Path '"+path+"' -Name '"+name+"' -Type 'DWord' -Value ([uint32]"+value+") -Registry64\r\n";
+   assert.equal(B.generate(id,input),snippet);
+   assert.equal(B.generate('registry',input),snippet);
+   const files=C.packageFiles({...C.defaults(),...input},apps);
+   assert.ok(files['Stage-OSDStage.ps1'].includes(snippet));
+   assert.ok(!files['Prepare-OSDStage.ps1'].includes(comment));
+   const restored=C.importSettings(JSON.parse(files['OSDStage-builder-settings.json']),apps);
+   assert.deepEqual(restored.registry,[row]);
+   assert.equal(B.generate(id,restored),snippet);
+  }
+  assert.equal(comments.size,2,id+' needs a distinct comment for each choice');
+ }
+});
+test('registry aliases match presets but conflicting or edited rows cannot claim their comments',()=>{
+ for(const preset of C.registryPresets){
+  const row=preset.row, alias={...row,path:row.path.replace('HKLM:','HKEY_LOCAL_MACHINE').toLowerCase(),name:row.name.toLowerCase()};
+  assert.equal(C.registryPresetFor(alias)?.id,preset.id);
+  const changed={...alias,value:row.value==='0'?'1':'0'};
+  assert.equal(C.registryPresetFor(changed)?.id,preset.id);
+  const other=C.registryPresets.find(p=>p.id!==preset.id).row;
+  assert.throws(()=>B.generate(preset.id,{registry:[other]}),/supported Windows setting/i);
+  assert.throws(()=>B.generate(preset.id,{registry:[row,other]}));
+  for(const view of ['Registry64','Registry32','Default']){
+   assert.equal(C.registryPresetTarget({...changed,view})?.id,preset.id);
+   assert.throws(()=>B.generate('registry',{registry:[row,{...changed,view}]}),/Duplicate registry operation/);
+  }
+  assert.throws(()=>B.generate('registry',{registry:[{...row,value:'invalid'}]}),/integer/);
+  assert.ok(!C.registryPresetTarget({...row,type:'Key'}));
+  for(const custom of [{...row,value:'2'},{...row,view:'Registry32'},{...row,type:'String'},{...row,type:'Key'},{...row,name:row.name+'Other'},{...row,path:row.path+'\\Other'}]){
+   assert.ok(!C.registryPresetFor(custom));
+   assert.throws(()=>B.generate(preset.id,{registry:[custom]}));
+   const code=B.generate('registry',{registry:[{...custom,registryPresetId:preset.id,comment:'fake\r\nWrite-Host injected'}]});
+   assert.doesNotMatch(code,/^#|injected/m);
+  }
+ }
+});
 test('recognized WOW6432Node paths are translated before commands reach the module',()=>{
  const examples=[
   ['HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Example','HKLM:\\SOFTWARE\\Example'],
@@ -222,7 +285,38 @@ test('inline Start JSON is validated and converted to existing ordered Pins; emp
  assert.deepEqual(commands[1].params.Pins,{raw:'@()'});
  assert.deepEqual(C.requiredFiles(B.state('desktop',input),[]),[]);
  assert.equal(B.generate('desktop',{startEnabled:true,startMode:'inline',startInlineJson:'{"pinnedList":[]}'}),"Add-OSDStageStartPins -Pins @()\r\n");
- for(const json of ['{','{"pinnedList":[],"applyOnce":false}','{"pinnedList":[],"applyOnce":false,"applyOnce":true}','{"pinnedList":[{"desktopAppId":"MSEdge","desktopAppId":"Other"}]}','{"pinnedList":[{"desktopAppId":"MSEdge"},{"desktopAppId":"msedge"}]}','{"pinnedList":[{"desktopAppId":"MSEdge","packagedAppId":"App"}]}','{"pinnedList":[{"unknown":"App"}]}','{"pinnedList":[{"desktopAppLink":"C:\\\\bad.txt"}]}','{"pinnedList":[],"unexpected":true}'])assert.throws(()=>B.generate('desktop',{startEnabled:true,startMode:'inline',startInlineJson:json}));
+ for(const json of ['{','{"pinnedList":[],"applyOnce":"false"}','{"pinnedList":[],"applyOnce":false,"applyOnce":true}','{"pinnedList":[{"desktopAppId":"MSEdge","desktopAppId":"Other"}]}','{"pinnedList":[{"desktopAppId":"MSEdge"},{"desktopAppId":"msedge"}]}','{"pinnedList":[{"desktopAppId":"MSEdge","packagedAppId":"App"}]}','{"pinnedList":[{"unknown":"App"}]}','{"pinnedList":[{"desktopAppLink":"C:\\\\bad.txt"}]}','{"pinnedList":[],"unexpected":true}'])assert.throws(()=>B.generate('desktop',{startEnabled:true,startMode:'inline',startInlineJson:json}));
+});
+test('Start mode is explicit and round-trips manual, inline and external JSON',()=>{
+ const pins=[{kind:'desktopAppId',value:'MSEdge'}];
+ assert.match(B.generate('startmenu',{startPins:pins,startApplyMode:'recurring'}),/-ApplyOnce:\$false/);
+ assert.equal(B.generate('startmenu',{startMode:'inline',startInlineJson:'{"pinnedList":[],"applyOnce":false}'}),"Add-OSDStageStartPins -Pins @() -ApplyOnce:$false\r\n");
+ assert.match(B.generate('startmenu',{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'recurring'}),/-ApplyOnce:\$false/);
+ assert.match(B.generate('startmenu',{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'once'}),/-ApplyOnce:\$true/);
+ assert.doesNotMatch(B.generate('startmenu',{startMode:'json',startJson:'Files\\Start.json'}),/-ApplyOnce/);
+ assert.throws(()=>B.generate('startmenu',{startMode:'inline',startInlineJson:'{"pinnedList":[],"applyOnce":false}',startApplyMode:'once'}),/conflicts/);
+ assert.equal(C.importSettings({...C.defaults(),startApplyMode:'recurring'},apps).startApplyMode,'recurring');
+});
+test('settings exports retain preview choices without silently repairing unsupported modes',()=>{
+ const pins=[{kind:'desktopAppId',value:'MSEdge'}];
+ const settings={...C.defaults(),moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1',
+  startEnabled:true,startPins:pins,startApplyMode:'recurring',
+  taskbarEnabled:true,taskbarPins:pins,taskbarPinMode:'Initial',
+  updates:true,drivers:true,driverClasses:'Firmware',driverClassMode:'exclude'};
+ const exported=C.packageFiles(settings,apps);
+ const imported=C.importSettings(JSON.parse(exported['OSDStage-builder-settings.json']),apps);
+ assert.equal(imported.startApplyMode,'recurring');
+ assert.equal(imported.taskbarPinMode,'Initial');
+ assert.equal(imported.driverClassMode,'exclude');
+ assert.equal(C.packageFiles(imported,apps)['Stage-OSDStage.ps1'],exported['Stage-OSDStage.ps1']);
+ for(const startApplyMode of ['invalid','',false,null,['auto']]){
+  assert.throws(()=>C.importSettings({...settings,startApplyMode},apps));
+  assert.throws(()=>B.generate('startmenu',{startPins:pins,startApplyMode}));
+ }
+ for(const driverClassMode of ['invalid',false,null,['all']]){
+  assert.throws(()=>C.importSettings({...settings,driverClassMode},apps));
+  assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode,driverClasses:'Firmware'}));
+ }
 });
 test('default association rules mirror module validation and preserve grouped identifiers',()=>{
  const associations=[{identifiers:'.htm,.html\nhttp\nhttps',progId:'ChromeHTML',appName:'Google Chrome'},{identifiers:'.pdf',progId:'Acrobat.Document.DC',appName:'Adobe Acrobat'}];
@@ -231,7 +325,7 @@ test('default association rules mirror module validation and preserve grouped id
  for(const rows of [[{identifiers:'https:',progId:'ChromeHTML',appName:'Chrome'}],[{identifiers:'.pdf',progId:'C:\\Handler',appName:'App'}],[{identifiers:'.pdf',progId:'Handler',appName:' App'}],[associations[1],{...associations[1],identifiers:'.PDF'}]])assert.throws(()=>B.generate('associations',{associations:rows}));
  assert.match(B.generate('associations',{associationXml:'E:\\Files\\DefaultAssociations.xml'}),/-XmlPath 'E:\\Files\\DefaultAssociations.xml'/);
 });
-test('Windows Update supports all and explicit inclusion without accidentally widening empty filters',()=>{
+test('Windows Update supports all, inclusion and exclusion without accidentally widening empty filters',()=>{
  const all=B.commands('updates',{drivers:true,driverClassMode:'all'})[0];
  assert.equal(all.params.IncludeDrivers,true);
  assert.equal(Object.hasOwn(all.params,'DriverClass'),false);
@@ -241,18 +335,27 @@ test('Windows Update supports all and explicit inclusion without accidentally wi
  assert.deepEqual(B.commands('updates',{drivers:true,driverClasses:'Sound, Video'})[0].params.DriverClass,['Sound','Video']);
  assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'include'}),/Select at least one driver class/);
  assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'all',driverClasses:'Firmware'}));
- assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'exclude',driverClasses:'Firmware'}));
+ const excluded={drivers:true,driverClassMode:'exclude',driverClasses:'Firmware\nfirmware\nFuture Class',scanOnly:true};
+ assert.deepEqual(B.commands('updates',excluded)[0].params.ExcludeDriverClass,['Firmware','Future Class']);
+ assert.equal(Object.hasOwn(B.commands('updates',excluded)[0].params,'DriverClass'),false);
+ assert.match(B.generate('updates',excluded),/-ExcludeDriverClass @\('Firmware', 'Future Class'\)/);
+ assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'exclude'}),/Select at least one driver class/);
+ assert.throws(()=>B.generate('updates',{drivers:false,driverClassMode:'exclude',driverClasses:'Firmware'}));
+ assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'exclude',driverClasses:'Firm*'}));
  assert.throws(()=>B.generate('updates',{drivers:true,driverClassMode:'include',driverClasses:'Net*'}));
  assert.throws(()=>B.generate('updates',{drivers:false,driverClassMode:'include',driverClasses:'Firmware'}));
 });
 
 const componentExamples={
+ wallpaper:{repositoryIds:'CompanyWallpaper'},
+ lockscreen:{repositoryIds:'CompanyLockScreen'},
  path:{appendPath:'C:\\Tools\n%ProgramData%\\Tools\\bin'},
  files:{fileOperations:[{action:'Copy',source:'Files\\config.ini',path:'C:\\Tools\\config.ini',force:true}]},
  folders:{fileOperations:[{action:'CreateFolder',path:'C:\\Tools',force:false,recurse:false}]},
  startmenu:{startMode:'inline',startInlineJson:'{"pinnedList":[{"desktopAppId":"MSEdge"}],"applyOnce":true}'},
  taskbar:{taskbarPins:[]},
  wifi:{wifiMode:'settings',wifiSSID:"Rory's Wi-Fi"},
+ ...Object.fromEntries(C.registryPresets.map(p=>[p.id,{registry:[p.row]}])),
  registry:{registry:[{path:'HKLM:\\SOFTWARE\\Example',name:'Value',type:'QWord',value:'18446744073709551615',view:'Registry64'}]},
  certificates:{repositoryIds:'RootCA'},
  variables:{variables:[{name:'Example',value:'%ProgramData%\\Example',expand:true,action:'Set'},{name:'OldExample',action:'Remove'}],appendPath:'C:\\Tools'},
@@ -366,6 +469,40 @@ test('split editors emit their own existing module command only',()=>{
  assert.equal(B.commands('taskbar',{taskbarPins:[],startEnabled:true,startPins:[]})[0].name,'Add-OSDStageTaskbarPins');
  assert.throws(()=>B.generate('files',{fileOperations:[{action:'CreateFolder',path:'C:\\Tools'}]}),/Files accepts file operations only/);
  assert.throws(()=>B.generate('folders',{fileOperations:[{action:'RemoveFile',path:'C:\\Tools\\a.txt'}]}),/Folders accepts folder operations only/);
+});
+test('taskbar defaults preserve previous commands and reject unsupported modes',()=>{
+ const taskbarPins=[{kind:'desktopAppId',value:'MSEdge'}];
+ const cmd="Add-OSDStageTaskbarPins -Pins @(@{ desktopAppId = 'MSEdge' })";
+ assert.equal(B.state('taskbar',{taskbarPins}).taskbarPinMode,'Initial');
+ assert.equal(B.generate('taskbar',{taskbarPins}),cmd+'\r\n');
+ assert.equal(B.generate('taskbar',{taskbarPins,taskbarPinMode:'Initial'}),cmd+'\r\n');
+ assert.throws(()=>B.generate('taskbar',{taskbarPins,taskbarPinMode:'Enforced'}),/initial taskbar/i);
+ assert.equal(B.generate('startmenu',{startPins:[],taskbarPinMode:'Enforced'}),'Add-OSDStageStartPins -Pins @()\r\n');
+ assert.equal(B.generate('taskbar',{taskbarPins:[],taskbarPinMode:'Initial'}),'Add-OSDStageTaskbarPins -Pins @()\r\n');
+ assert.throws(()=>B.generate('taskbar',{taskbarPins:[],taskbarPinMode:'Enforced'}));
+ for(const taskbarPinMode of ['Forced','',false,null,['Initial']])assert.throws(()=>B.generate('taskbar',{taskbarPins,taskbarPinMode}));
+});
+test('legacy Enforced taskbar settings block import and generation',()=>{
+ const settings={...C.defaults(),taskbarEnabled:true,taskbarPins:[{kind:'desktopAppId',value:'MSEdge'}],taskbarPinMode:'Enforced'};
+ assert.throws(()=>C.importSettings(JSON.parse(JSON.stringify(settings)),apps),/taskbar/i);
+ assert.throws(()=>C.importSettings({...settings,taskbarPinMode:'Invalid'},apps));
+ assert.throws(()=>C.generate(settings,apps,'stage'),/taskbar/i);
+});
+test('taskbar mode survives saved projects and migration of legacy desktop settings',()=>{
+ const model=deploymentModel(),taskbarPins=[{kind:'desktopAppId',value:'MSEdge'}];
+ for(const mode of [undefined,'Initial','Enforced']){
+  const item={taskbarEnabled:true,taskbarPins,...(mode?{taskbarPinMode:mode}:{})};
+  for(const parts of [{taskbar:item},{desktop:{...item,startEnabled:true,startPins:[]}}]){
+   const project=model.onlineProject(JSON.parse(JSON.stringify(model.storageProject({base:{},parts}))));
+   const saved=B.state('taskbar',project.parts.taskbar);
+   assert.equal(saved.taskbarPinMode,mode||'Initial');
+   assert.deepEqual(saved.taskbarPins,taskbarPins);
+   if(mode==='Enforced'){
+    assert.throws(()=>B.commands('taskbar',saved),/initial taskbar/i);
+    assert.equal(model.build(project).code,'');
+   }else assert.equal(B.commands('taskbar',saved)[0].params.Mode,undefined);
+  }
+ }
 });
 test('legacy combined settings migrate without losing intent or interleaved file order',()=>{
  const model=deploymentModel(),legacy={

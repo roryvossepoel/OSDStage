@@ -21,8 +21,8 @@ const Deployment = (() => {
         // Keep invalid/empty legacy configurations visible to validation.
         if(!operations.length)parts.filesystem=item;
       }else if(key==='desktop'&&!input.startmenu&&!input.taskbar){
-        if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
-        if(item.taskbarEnabled)parts.taskbar={taskbarEnabled:true,taskbarPins:item.taskbarPins||[]};
+        if(item.startEnabled)parts.startmenu={startEnabled:true,startMode:item.startMode||'pins',startApplyMode:Object.hasOwn(item,'startApplyMode')?item.startApplyMode:'auto',startJson:item.startJson||'',startInlineJson:item.startInlineJson||'',startPins:item.startPins||[]};
+        if(item.taskbarEnabled)parts.taskbar={taskbarEnabled:true,taskbarPinMode:Object.hasOwn(item,'taskbarPinMode')?item.taskbarPinMode:'Initial',taskbarPins:item.taskbarPins||[]};
         if(!item.startEnabled&&!item.taskbarEnabled)parts.desktop=item;
       }else parts[key]=key==='apps'?C.normalizeRuntimeSelection(item):item;
     }
@@ -66,6 +66,10 @@ const Deployment = (() => {
   function storageProject(project) {
     const parts={...project.parts};
     if(parts.wifi)parts.wifi=C.withoutWifiPassword(parts.wifi);
+    // A saved session cannot grant permission for a future export.
+    for(const key of Object.keys(parts)){
+      if(B.definitions[key]?.imageCommand)parts[key]={...parts[key],allowRegistryFallback:false};
+    }
     return {...project,parts};
   }
   function appsForBase(saved, base) {
@@ -95,13 +99,43 @@ const Deployment = (() => {
     });
   }
   function detail(key, item) {
-    if (key === 'updates') return [item.scanOnly ? 'Scan only' : 'Install updates', item.drivers ? 'Include drivers' : '', item.updateTimeout + ' min'].filter(Boolean).join(' · ');
+    if (key === 'updates' || key === 'startmenu') {
+      // Read the same parameters as the export, including inline JSON and older projects.
+      try {
+        const {params} = B.commands(key,item)[0];
+        if (key === 'updates') {
+          const drivers = params.ExcludeDriverClass ? 'Drivers except ' + params.ExcludeDriverClass.join(', ')
+            : params.DriverClass ? 'Only ' + params.DriverClass.join(', ') + ' drivers'
+            : params.IncludeDrivers ? 'Include drivers' : '';
+          return [params.ScanOnly ? 'Scan only' : 'Install updates',drivers,params.TimeoutMinutes + ' min'].filter(Boolean).join(' · ');
+        }
+        const mode = params.ApplyOnce === false ? 'Every sign-in'
+          : params.JsonPath && params.ApplyOnce === undefined ? 'Use JSON setting' : 'Apply once';
+        if (params.JsonPath) return 'JSON file · ' + mode;
+        const count = item.startMode === 'inline' ? C.parseStartJson(item.startInlineJson).length : item.startPins.length;
+        return (count ? count + (count===1?' pin':' pins') : 'Empty pin list') + ' · ' + mode;
+      } catch { return 'Review configuration'; }
+    }
     if (key === 'wifi') return item.wifiMode === 'xml' ? item.wifiPath : item.wifiSSID;
+    if (B.definitions[key]?.imageCommand) return item.repositoryIds+' · '+(item.allowRegistryFallback===true?'Registry fallback allowed':'CSP only');
     if (B.isRepository(key)) return C.list(item.repositoryIds).join(', ');
+    if (key === 'taskbar') {
+      if (Object.hasOwn(item,'taskbarPinMode') && item.taskbarPinMode!=='Initial') return 'Remove and re-add Taskbar';
+      const count=item.taskbarPins?.length||0;
+      if (!count) return 'Empty pin list';
+      return count+' '+(count===1?'pin':'pins')+' · Initial';
+    }
     if (key === 'desktop') return [item.startEnabled && 'Start menu', item.taskbarEnabled && 'Taskbar'].filter(Boolean).join(' · ');
     if (key === 'inbox') {
       const count = B.inboxPackages(item).length;
       return `${count} ${count === 1 ? 'package' : 'packages'} · ${item.inboxDiagnose ? 'Inspect' : 'Remove'}`;
+    }
+    const preset=B.definitions[key]?.preset;
+    if(preset){
+      const row=item.registry?.[0];
+      if(C.registryPresetFor(row)!==preset)return 'Review configuration';
+      if(key==='windows-sso')return row.value==='1'?'Auto-accept on':'Auto-accept off';
+      return row.value==='1'?'Enabled':'Disabled';
     }
     if(key==='registry')return item.registry.length===1?'1 staging command':item.registry.length+' staging commands';
     if(key==='filesystem'||fileTypes.includes(key)){const count=C.orderedFileOperations(item).length;return count===1?'1 operation':count+' operations';}
@@ -122,6 +156,8 @@ const Deployment = (() => {
           const app=state.repoItems.find(p=>p.id===id);
           result.push({key:'repo:'+id, type:'repo', id, name:app?.name || id, detail:'Repository app', editable:!!app});
         }
+      } else if (B.definitions[type]?.imageCommand) {
+        result.push({key:type,type,id:state.repositoryIds,name:title(type),detail:detail(type,state),editable:true});
       } else if (B.isRepository(type)) {
         for (const id of C.list(state.repositoryIds)) {
           result.push({key:type+':'+id, type, id, name:id, detail:B.definitions[type].repositoryType+' package', editable:true});
@@ -144,13 +180,18 @@ const Deployment = (() => {
     }
     delete parts[item.type];
   }
-  function build(project, catalogRows) {
+  function imageCatalogWarning(base,rows) {
+    if (!C.isLegacyGallery(base)) return '';
+    if (!rows.some(row=>row.hasImage||['Wallpaper','LockScreen'].includes(row.type))) return '';
+    return 'The selected module version cannot stage fonts, certificates or drivers from a catalog containing wallpaper or lock screen packages. Use a separate catalog without these packages or choose Current in Foundation.';
+  }
+  function build(project, catalogRows, {targetArchitecture}={}) {
     const base = S.baseState(project.base || {}), apps = project.parts.apps;
     const items = executionRows(project), files = [], issues = [];
     for(const key of fileTypes)if(project.parts[key])issues.push(...B.validate(key,project.parts[key]).map(e=>title(key)+' · '+e.message));
     if(project.parts.filesystem&&fileTypes.some(key=>project.parts[key]))issues.push('Resolve overlapping legacy and split file operations before exporting.');
     if(project.parts.desktop&&(project.parts.startmenu||project.parts.taskbar))issues.push('Resolve overlapping legacy and split desktop settings before exporting.');
-    const compact = base.moduleSource === 'gallery' && ['current','1.0.0'].includes(base.moduleVersion);
+    const compact = C.compactDefaults(base);
     const scriptOptions = {compact, windowsPath:base.windowsPath};
     if (!items.length) issues.push('Add a component to your deployment.');
     issues.push(...S.validateBase(base).map(e => e.message));
@@ -162,14 +203,23 @@ const Deployment = (() => {
       if (base.source === 'builtin') issues.push('Enable your repository and set its catalog URL in Deployment settings.');
       else if (apps && C.repos(apps).length && apps.catalog.trim() !== base.catalog.trim()) issues.push('Choose the same catalog URL in Apps and Deployment settings.');
     }
-    const blocks = [], repositoryGroups = new Map(), packageTypes = new Map();
+    const blocks = [], commandDescriptors = [], repositoryGroups = new Map(), packageTypes = new Map();
+    const unavailable = new Map();
+    if (items.some(([key])=>['fonts','certificates','drivers'].includes(key))) {
+      const warning = imageCatalogWarning(base,catalogRows);
+      if (warning) issues.push(warning);
+    }
     for (const row of catalogRows) {
-      if (row.status !== 'ready') continue;
+      if (row.blocked || ['error','unchecked','incompatible'].includes(row.status)) {
+        for (const id of [row.id, ...(row.aliases || [])]) unavailable.set(id.toLowerCase(), row);
+      }
+      if (row.status !== 'ready' && !['Wallpaper','LockScreen'].includes(row.type)) continue;
       for (const id of [row.id, ...(row.aliases || [])]) packageTypes.set(id.toLowerCase(), row.type);
     }
     files.push(...C.requiredFiles(base, []));
     for (const [key, state] of items) {
-      const errors = key === 'apps' ? S.validateApps(state, APPS) : B.validate(key, state);
+      // Check overlapping targets once, even for projects created without the editor.
+      const errors = key === 'apps' ? S.validateApps(state, APPS, targetArchitecture) : B.validate(key, state, key==='registry'?project.parts:undefined);
       issues.push(...errors.map(e => title(key) + ' · ' + e.message));
       if (errors.length) continue;
       const cfg = key === 'apps' ? state : B.state(key, state);
@@ -178,6 +228,14 @@ const Deployment = (() => {
       const expectedType = key === 'apps' ? 'App' : B.definitions[key].repositoryType;
       const previousIssueCount = issues.length;
       for (const id of repositoryIds) {
+        const blocked = unavailable.get(id.toLowerCase());
+        if (blocked) {
+          issues.push(title(key)+' · '+id+' is unavailable. '+(blocked.error||'Check the package manifests.'));
+          continue;
+        }
+        if (B.definitions[key]?.imageCommand && !B.imagePackage(key,id,catalogRows)) {
+          issues.push(title(key)+' · Select a verified '+expectedType+' package from the connected catalog using its package ID.');
+        }
         const normalized = id.toLowerCase(), group = repositoryGroups.get(normalized), actualType = packageTypes.get(normalized);
         if (group && group !== key) issues.push(`${title(key)} · ${id} is also selected under ${title(group)}. Keep it in one category.`);
         repositoryGroups.set(normalized, key);
@@ -186,16 +244,20 @@ const Deployment = (() => {
         }
       }
       if (issues.length !== previousIssueCount) continue;
+      commandDescriptors.push(...(key === 'apps' ? C.commands(S.appState(state), APPS, 'stage') : B.commands(key, state)));
       const block = key === 'apps' ? S.appCode(state, APPS, 'stage', scriptOptions) : B.generate(key, state, scriptOptions);
-      blocks.push('# ' + title(key) + '\r\n' + block.trimEnd());
+      blocks.push((B.definitions[key]?.preset?'':'# ' + title(key) + '\r\n') + block.trimEnd());
     }
+    const requiredParameters = C.requiredModuleParameters(commandDescriptors);
+    const compatibilityIssue = C.moduleCompatibilityIssue(base, requiredParameters);
+    if (compatibilityIssue) issues.push(compatibilityIssue);
     if (issues.length) return {issues, files, code:''};
-    const script = C.renderDeployment(base, blocks, compact);
+    const script = C.renderDeployment(base, blocks, compact, requiredParameters);
     const needsFilesRoot = files.some(f => !/^[a-z]:\\/i.test(f.path));
     const header = ['# WinPE · after Windows is applied, before the first reboot.', '& {', "$ErrorActionPreference = 'Stop'"];
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
-    return {issues, files, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
+    return {issues, files, requiredParameters, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
-  return {types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
-    build: (project, catalogRows = []) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows))};
+  return {imageCatalogWarning, types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
+    build: (project, catalogRows = [], options={}) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows, options))};
 })();

@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$StagedPath,
-    [ValidateRange(1,120)][int]$OfficeRefreshTimeoutMinutes = 20
+    [ValidateRange(1,120)][int]$OfficeRefreshTimeoutMinutes = 20,
+    [string]$RecoveryAttemptPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,6 +32,12 @@ $builtInApps = @()
 $usbRoot = $null
 $networkAvailable = $null
 $appResults = [System.Collections.Generic.List[object]]::new()
+$recoveryPlan = $null
+$originalBuiltInCount = 0
+if ($RecoveryAttemptPath) {
+    . (Join-Path $PSScriptRoot 'OSDStageRecovery.ps1')
+    $recoveryPlan = Get-OSDStageRecoverySnapshotPlan -StagedPath $StagedPath -AttemptPath $RecoveryAttemptPath
+}
 
 function Write-PreInstallLog {
     param([string]$Event,[ValidateSet('Info','Warning','Error')][string]$Level='Info',[string]$Message,[hashtable]$Data)
@@ -63,6 +70,9 @@ function Write-PreInstallLog {
     $now=(Get-Date).ToUniversalTime(); $time=$now.ToString('HH:mm:ss.fff') + '+000'; $date=$now.ToString('MM-dd-yyyy'); $thread=[System.Threading.Thread]::CurrentThread.ManagedThreadId
     $line='<![LOG[{0}]LOG]!><time="{1}" date="{2}" component="PreInstall" context="" type="{3}" thread="{4}" file="">' -f $msg,$time,$date,$type,$thread
     Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8
+    if ($recoveryPlan -and $Event -in @('DownloadStart','BuiltInRefreshStart') -and $Data.Id) {
+        Write-OSDStageRecoveryProgress -AttemptPath $RecoveryAttemptPath -Phase Preparation -Package ([string]$Data.Id) -State 'Downloading / refreshing content'
+    }
 }
 
 function Stop-PreInstallProcessTree {
@@ -100,7 +110,7 @@ function Stop-PreInstallProcessTree {
 
 function Write-PreInstallResult {
     param(
-        [Parameter(Mandatory)][ValidateSet('Succeeded','CompletedWithErrors','Failed')][string]$Status,
+        [Parameter(Mandatory)][ValidateSet('Running','Succeeded','CompletedWithErrors','Failed')][string]$Status,
         [string]$FailureType,
         [string]$ErrorMessage
     )
@@ -116,9 +126,19 @@ function Write-PreInstallResult {
         Phase                   = 'PreInstall'
         Status                  = $Status
         StartedAtUtc            = $preInstallStartedAtUtc
-        CompletedAtUtc          = (Get-Date).ToUniversalTime().ToString('o')
+        CompletedAtUtc          = if ($Status -eq 'Running') { $null } else { (Get-Date).ToUniversalTime().ToString('o') }
         DurationSeconds         = [math]::Round($preInstallStopwatch.Elapsed.TotalSeconds, 1)
-        BuiltInPackageCount = @($builtInApps).Count
+        BuiltInPackageCount = $originalBuiltInCount
+        RecoveryAttempt = if ($recoveryPlan) { Split-Path $RecoveryAttemptPath -Leaf } else { $null }
+        RecoveryOriginalManifestSha256 = if ($recoveryPlan) { $recoveryPlan.OriginalManifestSha256 } else { $null }
+        PreparedManifestSha256 = if ($recoveryPlan -and $Status -in @('Succeeded','CompletedWithErrors')) {
+            (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256 -ErrorAction Stop).Hash
+        } else { $null }
+        Recovery = if ($recoveryPlan) { [ordered]@{
+            Attempt=(Split-Path $RecoveryAttemptPath -Leaf); InitialStatus=$recoveryPlan.InitialStatus
+            PreviousStatus=$recoveryPlan.PreviousStatus; InitialSucceededCount=$recoveryPlan.InitialSucceededCount
+            PreservedCount=$recoveryPlan.PreservedIds.Count; RetryCount=$recoveryPlan.PendingIds.Count; RecoveredCount=0
+        } } else { $null }
         SuccessfulBuiltInPackageCount = $successful
         FailedBuiltInPackageCount = $failed
         CacheUsed               = [bool]$usbRoot
@@ -141,15 +161,13 @@ function Write-PreInstallResult {
         if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) {
             Remove-Item -LiteralPath $temporaryPath -Force -ErrorAction SilentlyContinue
         }
-        if ($Status -eq 'Failed') {
-            try {
-                . (Join-Path $PSScriptRoot 'OSDStageDeliveryReport.ps1')
-                Write-OSDStageDeliveryReport -Result ([pscustomobject]$record) -Manifest $manifest -Directory $directory -Phase 'PreInstall'
-            }
-            catch {
-                try { Write-PreInstallLog -Event 'DeliveryReportFailed' -Level Warning -Message 'Delivery report could not be generated; deployment status is unchanged.' }
-                catch { try { Write-Warning 'OSDStage delivery report could not be generated. Deployment status is unchanged.' } catch { } }
-            }
+        try {
+            . (Join-Path $PSScriptRoot 'OSDStageDeliveryReport.ps1')
+            Write-OSDStageDeliveryReport -Result ([pscustomobject]$record) -Manifest $manifest -Directory $directory -Phase 'PreInstall'
+        }
+        catch {
+            try { Write-PreInstallLog -Event 'DeliveryReportFailed' -Level Warning -Message 'Delivery report could not be generated; deployment status is unchanged.' }
+            catch { try { Write-Warning 'OSDStage delivery report could not be generated. Deployment status is unchanged.' } catch { } }
         }
     }
 }
@@ -468,7 +486,7 @@ function Assert-PreInstallSignedPayload {
         'MicrosoftTeams'           { 'Microsoft Corporation'; break }
         'GoogleChromeEnterprise'   { 'Google LLC'; break }
         'CiscoWebex'               { 'Cisco Systems, Inc.'; break }
-        'ZoomWorkplace'            { 'Zoom Communications, Inc.'; break }
+        'ZoomWorkplace'            { 'Zoom Communications, Inc.'; 'Zoom Video Communications, Inc.'; break }
         'MozillaFirefoxEnterprise' { 'Mozilla Corporation'; break }
         default                    { $null }
     }
@@ -493,10 +511,17 @@ function Assert-PreInstallSignedPayload {
             $orgMatch.Groups['plain'].Value.Trim()
         }
     } else { $null }
-    if (-not [string]::Equals($org,$expected,[StringComparison]::OrdinalIgnoreCase)) {
+    $publisherMatches = $false
+    foreach ($publisher in @($expected)) {
+        if ([string]::Equals($org,$publisher,[StringComparison]::OrdinalIgnoreCase)) {
+            $publisherMatches = $true
+            break
+        }
+    }
+    if (-not $publisherMatches) {
         throw [System.Security.SecurityException]::new("Built-in '$Id' publisher mismatch. Expected '$expected'; signer subject: $subject")
     }
-    Write-PreInstallLog -Event 'BuiltInSignatureVerified' -Message 'Built-in MSI/EXE Authenticode and expected publisher validated.' -Data @{Id=$Id;File=$Path;Publisher=$expected}
+    Write-PreInstallLog -Event 'BuiltInSignatureVerified' -Message 'Built-in MSI/EXE Authenticode and expected publisher validated.' -Data @{Id=$Id;File=$Path;Publisher=$org}
 }
 
 
@@ -683,6 +708,14 @@ try {
 
     $apps=if($manifest.PSObject.Properties.Name -contains 'Packages'){@($manifest.Packages)}else{@()}
     $builtInApps=@($apps | Where-Object { [string]$_.Source -eq 'BuiltIn' -and [string]$_.Type -notin @('WindowsInboxCleanupScript','WindowsFeatureScript','WindowsCapabilityScript','WindowsUpdateScript','DefaultAssociationScript','EnvironmentVariableScript','FileSystemScript','ServiceScript','DesktopSettingsScript','WiFiProfileScript','CertificateScript') })
+    $originalBuiltInCount = $builtInApps.Count
+    if ($recoveryPlan) {
+        foreach ($row in $recoveryPlan.PreservedPreInstallRows) { $appResults.Add($row) }
+        $builtInApps = @($builtInApps | Where-Object { $_.Id -in $recoveryPlan.PendingIds })
+    }
+    # Supersede an earlier report before acquisition starts. A non-terminal
+    # checkpoint is evidence of progress only, never installation success.
+    try { Write-PreInstallResult -Status Running } catch { Write-PreInstallLog -Event 'ResultWriteFailed' -Level Warning -Message $_.Exception.Message }
     if($builtInApps.Count -eq 0){
         $preInstallStopwatch.Stop()
         Write-PreInstallLog -Event 'RefreshSkipped' -Message 'No built-in apps require acquisition. Nothing to refresh.'
@@ -700,7 +733,12 @@ try {
 
     $networkAvailable=[System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()
 
+    $recoveryPrepareIndex=0
     foreach($app in $builtInApps){
+        $recoveryPrepareIndex++
+        if ($recoveryPlan) {
+            Write-OSDStageRecoveryProgress -AttemptPath $RecoveryAttemptPath -Phase Preparation -Package $app.DisplayName -State 'Checking cache / source' -Index $recoveryPrepareIndex -Total $builtInApps.Count
+        }
         $builtInStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
         $appError = $null
         $appFailureType = $null
@@ -1079,6 +1117,9 @@ try {
                 Error           = $appError
             })
             $appResult = $appResults[$appResults.Count - 1]
+            if ($recoveryPlan) {
+                Write-OSDStageRecoveryProgress -AttemptPath $RecoveryAttemptPath -Phase Preparation -Package $appResult.DisplayName -State $appResult.Status -Index $recoveryPrepareIndex -Total $builtInApps.Count -Outcome $appResult.AcquisitionOutcome -FailureType $appResult.FailureType -DurationSeconds $appResult.DurationSeconds
+            }
             $level = if ($appError) { 'Error' } elseif ($acquisition.Outcome -in @('FallbackCacheUsed','OfflineCacheUsed')) { 'Warning' } else { 'Info' }
             Write-PreInstallLog -Event 'AppAcquisitionComplete' -Level $level -Message 'Built-in preparation outcome recorded; installation is a separate step.' -Data @{
                 Id = $app.Id

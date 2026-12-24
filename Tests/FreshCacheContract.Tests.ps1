@@ -71,13 +71,19 @@ Describe 'Fresh-cache-only vendor installer contract' {
         $source | Should -Match 'Package\.zip'
     }
 
-    It 'declares App, Script, Font, Certificate and Driver as the package type values' {
-        $module = Import-Module (Join-Path $script:root 'OSDStage.psd1') -Force -PassThru
-        $cmd = Get-Command Add-OSDStagePackage -Module OSDStage -ErrorAction Stop
-        $choices = @($cmd.Parameters['PackageType'].Attributes |
-            Where-Object { $_ -is [Management.Automation.ValidateSetAttribute] } |
-            ForEach-Object { $_.ValidValues })
-        @($choices | Sort-Object) | Should -Be @('App','Certificate','Driver','Font','Script')
+    It 'supports the same seven repository package types in all package commands' {
+        Import-Module (Join-Path $script:root 'OSDStage.psd1') -Force
+        $expected = @('App','Certificate','Driver','Font','LockScreen','Script','Wallpaper')
+        foreach ($name in 'Add-OSDStagePackage','New-OSDStagePackage','Test-OSDStagePackage') {
+            $cmd = Get-Command $name -Module OSDStage -ErrorAction Stop
+            $choices = @($cmd.Parameters['PackageType'].Attributes |
+                Where-Object { $_ -is [Management.Automation.ValidateSetAttribute] } |
+                ForEach-Object { $_.ValidValues })
+            @($choices | Sort-Object) | Should -Be $expected -Because "$name must accept the full repository contract"
+        }
+    }
+
+    It 'keeps built-in metadata separate from repository package aliases' {
         $meta = Get-Content -LiteralPath (Join-Path $script:root 'metadata/builtins.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         $meta.PSObject.Properties.Name | Should -Contain 'Packages'
         $meta.PSObject.Properties.Name | Should -Not -Contain ('Applic' + 'ations')

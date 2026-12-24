@@ -13,7 +13,7 @@ function Add-OSDStageFont {
     Assert-OSDStageSourceEnabled -Source Repository
 
     $matches = @(
-        Get-OSDStage -Name $Id |
+        Get-OSDStage -Name $Id -Offline:$SkipCacheRefresh |
             Where-Object { [string]$_.Source -eq 'Repository' -and [string]$_.Id -ieq $Id }
     )
     if ($matches.Count -ne 1) {

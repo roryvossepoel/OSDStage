@@ -12,7 +12,7 @@ function Add-OSDStageWindowsCapability {
     foreach ($item in $Name) { Assert-OSDStageWindowsCapabilityName -Name $item }
     $names=@($Name | Sort-Object -Unique)
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\WindowsCapabilities'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

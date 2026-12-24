@@ -1,10 +1,15 @@
-/* Preview-only readable script layout, built from the existing typed command model.
+/* Readable script layout, built from the existing typed command model.
  * Keep argument values/escaping and module defaults shared with the original generator. */
 const WorkspaceCode=(()=>{
   'use strict';
   const C=BuilderCore,S=BuilderScopes,B=BuilderComponents,D=Deployment;
   const NL='\r\n', indent='    ', tick=String.fromCharCode(96);
   function formatCommand(command,windowsPath='',compact=false){
+    // Keep annotations outside parameter wrapping and PowerShell continuations.
+    const {name,params,dest}=command;
+    return C.commandComment(command,indent)+formatInvocation({name,params,dest},windowsPath,compact);
+  }
+  function formatInvocation(command,windowsPath,compact){
     const original=C.line(command,windowsPath,compact);
     if(!original.includes('\n')&&original.length<=104)return indent+original;
     const fragments=[];
@@ -27,17 +32,18 @@ const WorkspaceCode=(()=>{
     output.push(indent+'# '+title,...lines);
   }
   function build(project,catalogRows=[]){
-    const result=D.build(project,catalogRows);
+    const result=D.build(project,catalogRows,{targetArchitecture:'x64'});
     if(result.issues.length)return result;
     return C.withDeploymentFiles(()=>{
       const online=D.onlineProject(project), base=S.baseState(online.base||{});
-      const compact=base.moduleSource==='gallery'&&['current','1.0.0'].includes(base.moduleVersion);
+      const compact=C.compactDefaults(base);
       const format=c=>formatCommand(c,base.windowsPath,compact);
       const code=['# OSDStage deployment','# Run in WinPE after Windows has been applied and before the first reboot.','& {',indent+"$ErrorActionPreference = 'Stop'"];
       if(result.files.some(f=>! /^[a-z]:\\/i.test(f.path)))code.push(indent+'$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
       const setup=C.deploymentSetup(base).filter(Boolean).map(s=>indent+s);
       section(code,'Prepare PowerShell',setup);
       section(code,'Install and import OSDStage',C.importModule(base).map(s=>indent+s));
+      section(code,'Verify module compatibility',C.moduleCompatibilityChecks(result.requiredParameters).map(s=>indent+s));
       section(code,'Configure OSDStage',[formatCommand({name:'Set-OSDStageConfiguration',params:C.deploymentConfiguration(base,compact)})]);
 
       // Validate every selected repository package once, before ANY staging command.
@@ -65,7 +71,9 @@ const WorkspaceCode=(()=>{
           const cfg=B.state(key,state),lines=[];
           if(key==='wifi'&&C.wifiPasswordPrompt(cfg))lines.push(indent+"$wifiPassword = Read-Host 'Wi-Fi password' -AsSecureString");
           lines.push(...B.commands(key,state).filter(c=>c.name!=='Test-OSDStageRepositoryAvailability').map(format));
-          section(code,D.title(key),lines);
+          // Each registry shortcut already carries its own single-line heading.
+          if(B.definitions[key].preset)code.push('',...lines);
+          else section(code,D.title(key),lines);
         }
       }
       section(code,'Validate the staged deployment',[format({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true})]);

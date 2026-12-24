@@ -9,6 +9,8 @@ $moduleRoot = $PSScriptRoot
 . (Join-Path $moduleRoot 'Runtime\OSDStageDriver.ps1')
 . (Join-Path $moduleRoot 'Runtime\OSDStageCertificate.ps1')
 . (Join-Path $moduleRoot 'Runtime\OSDStagePayloadFile.ps1')
+. (Join-Path $moduleRoot 'Runtime\OSDStageImagePackage.ps1')
+. (Join-Path $moduleRoot 'Runtime\OSDStageImagePolicy.ps1')
 . (Join-Path $moduleRoot 'Runtime\OSDStageOnlineApps.ps1')
 . (Join-Path $moduleRoot 'Runtime\OSDStage7Zip.ps1')
 . (Join-Path $moduleRoot 'Runtime\OSDStageVisualStudioCode.ps1')
@@ -70,6 +72,8 @@ Export-ModuleMember -Function @(
     'Add-OSDStageService',
     'Add-OSDStageStartPins',
     'Add-OSDStageTaskbarPins',
+    'Add-OSDStageWallpaper',
+    'Add-OSDStageLockScreen',
     'Add-OSDStageWiFiProfile',
     'Add-OSDStageCertificate',
     'Add-OSDStageWindowsInboxCleanup',

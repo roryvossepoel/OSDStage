@@ -4,24 +4,47 @@
 
 [Examples](README.md) · [USB preparation](Prepare-UsbCache.md) · [Offline alternative](WinPE-Offline.md)
 
-**Run on the target PC in WinPE after OSDCloud has applied Windows, before its first Windows boot.** Do not run this on the full-Windows preparation machine.
+**Run on the target PC in WinPE after applying Windows and before its first boot.** OSDCloud or another deployment tool applies the Windows image.
 
 This example uses the current PowerShell Gallery release and three x64 built-ins. WinPE needs PowerShellGet and Gallery access. Keep the PC online until OOBE appears. A USB flash drive is optional; no module copy on the USB flash drive is required.
 
-## 1. Import the module and stage built-ins
+<a id="1-import-the-module-and-stage-built-ins"></a>
+
+## 1. Import the module
 
 ```powershell
-Install-Module OSDStage -Force -SkipPublisherCheck
-Import-Module OSDStage -Force
+$ErrorActionPreference = 'Stop'
+Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
+Import-Module OSDStage -Force -ErrorAction Stop
+```
 
-Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us
-Add-OSDStageAdobeAcrobatUnified
-Add-OSDStageGoogleChromeEnterprise
+### Optional: configure a repository before staging
+
+For a combined built-in/repository deployment, validate the **complete** repository
+selection before the first Add command. Skip this section for the built-in-only example.
+
+```powershell
+$CatalogUri = Read-Host 'Enter the HTTPS URL of your repository catalog.json'
+$RepositoryIds = @('ExampleApp', 'ExampleScript') # Replace with the complete set of actual IDs.
+Set-OSDStageConfiguration -CatalogUri $CatalogUri
+Test-OSDStageRepositoryAvailability -Name $RepositoryIds -ThrowOnFailure
+```
+
+The [repository preflight](../docs/repository-availability.md) checks metadata and
+valid fallback content; it does not stage packages or guarantee later downloads.
+If the check fails, stop and resolve the problem before staging anything.
+
+## 2. Stage built-ins and optional repository content
+
+```powershell
+Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us -Architecture x64
+Add-OSDStageGoogleChromeEnterprise -Architecture x64
+Add-OSDStageAdobeAcrobatUnified -Architecture x64
 ```
 
 Change the Office channel and language to suit your deployment. OSDStage discovers the offline Windows installation automatically. If multiple installations are found, specify the intended root with `-WindowsPath` on each Add command and on the preflight check.
 
-The defaults already select the `OSDCloud` cache label and `OnSuccess` cleanup. `-SkipPublisherCheck` bypasses PowerShellGet's module publisher comparison; it does not disable OSDStage installer signature checks.
+The defaults already select the `OSDCloud` cache label and `OnSuccess` cleanup.
 
 ### With a USB flash drive
 
@@ -33,39 +56,34 @@ For a fresh deployment without cache, disconnect the USB flash drive **before ru
 
 Removing the USB flash drive only after staging is not a clean no-cache test: cached content may already have been copied to the target.
 
-## 2. Optionally add your repository app
+<a id="2-optionally-add-your-repository-app"></a>
 
-**Run in the same WinPE session, after step 1.** Skip this section for the three-built-in example. Repository packages are synchronized and staged now, before reboot, not downloaded later by Runner.
+### Optional: add the preflighted repository selection
+
+Only if the repository configuration and availability check above succeeded:
 
 ```powershell
-$CatalogUri = Read-Host 'Enter the HTTPS URL of your repository catalog.json'
-$RepoPackageId = Read-Host 'Enter a package Id present in that repository'
-
-Set-OSDStageConfiguration -CatalogUri $CatalogUri
-Add-OSDStage -Name $RepoPackageId
+Add-OSDStage -Name $RepositoryIds
 ```
 
-Use your own published catalog and app Id. Notepad++ and Omnissa Horizon Client are examples of user-supplied packages, not built-ins supplied by OSDStage. The same command stages a repository package classified as `Script`.
+Repository content is synchronized and staged before reboot. The same selection can
+include your own App or Script packages. Use IDs from your actual catalog.
 
 ## 3. Review before continuing
 
 For an automated launcher, use the [launcher integration example](Launcher-Integration.md), which requires preflight success and a zero process exit code before continuing to reboot.
 
-Optionally run the preflight after the last Add command:
+Run the preflight after the last Add command.
 
 ```powershell
 Test-OSDStageDeployment -ThrowOnFailure
 ```
 
-If you run this check, resolve any reported failure before rebooting. For a fresh built-in deployment without cache, `OfflineReady=False` and `NetworkRequired=True` are expected; `Valid=True` means staging passed, not that installation has happened.
+Resolve any reported failure before rebooting. For a fresh built-in deployment without cache, `OfflineReady=False` and `NetworkRequired=True` are expected; `Valid=True` means staging passed, not that installation has happened.
 
-Validate the prepared queue:
-
-```powershell
-Test-OSDStageDeployment -ThrowOnFailure
-```
-
-Expect Microsoft 365 Apps first, Adobe Acrobat Unified second and Google Chrome Enterprise third, followed by a repository app only if step 2 was used.
+For the fresh built-in-only example, expect Microsoft 365 Apps, Google Chrome
+Enterprise and Adobe Acrobat Unified, followed by any optional repository entries
+added to the queue.
 
 Continue your normal deployment reboot after staging completes without errors. To reboot manually from WinPE:
 
@@ -79,4 +97,4 @@ SetupComplete runs the queue during the first Windows boot. Do not rerun staging
 
 After SetupComplete, open `%ProgramData%\OSDStage\Results\DeliveryReport.html` on the deployed PC, or copy it to a preparation PC with a browser. The matching JSON report is in the same folder. Review app, configuration and update outcomes and any restart/evidence attention items. See the [delivery report guide](../docs/delivery-report.md).
 
-For the original runtime results, use the [Getting started log check](../docs/getting-started.md#5-check-the-outcome). Review individual installer results, acquisition outcomes and `InstallComplete`, not just the WinPE staging output.
+For the original runtime results, use the [Getting started log check](../docs/getting-started.md#5-check-the-outcome). Review individual installer results, acquisition outcomes and `InstallComplete`. If a deployment staged recovery and execution failed, [review the retry plan](../docs/manual-recovery.md) before the first user signs in.

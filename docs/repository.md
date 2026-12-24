@@ -14,6 +14,13 @@ App names used in examples, such as `OmnissaHorizonClient` and `NotepadPlusPlus`
 
 Repository synchronization can be used on a **full-Windows preparation machine** to pre-cache media or in **WinPE** while staging a target. OSDStage resolves the requested repository package, refreshes or reuses the optional OSDCloud USB cache, validates the package, and stages it into the offline Windows installation before the first boot. SetupComplete then installs the staged local package; repository content is not refreshed again in full Windows.
 
+## Use a repository in the Builder
+
+1. Publish `catalog.json`, each referenced manifest and its `Package.zip` on a trusted host. Publish archives and manifests before updating the catalog.
+2. In **Content sources** of the [Builder](https://osdstage.com/workspace-preview/index.html#/start), select **Connect catalog**. Use an HTTPS URL for the catalog. Its host and the manifest hosts must permit cross-origin browser requests from the site. Keep credentials and temporary access tokens out of shared URLs and scripts.
+3. Review the findings and connect the valid packages. The [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) also lists ARM64 variants. For repository selections the current Builder targets x64, preferring `x64` over `any`. Use the module directly for an ARM64 repository target.
+4. Review the exported script before running it in WinPE. The browser checks metadata only. The script runs [repository availability checks](repository-availability.md) before the first Add command. The module checks the selected archives during staging and Runner verifies them before installation.
+
 ## Repository layout
 
 ```text
@@ -107,9 +114,7 @@ development machine (or normal WinPE repository sync) to refresh its cached
 metadata. The existing cache archive is reused when its SHA-256 still matches.
 Previously staged `DeviceManifest.json` files are not silently rewritten.
 
-`PackageType` is optional classification/semantic metadata with five supported values:
-`App`, `Script`, `Font`, `Certificate` and `Driver`. When it is absent, OSDStage uses `App` for
-the default package type. App and Script use the same `Package/Install.ps1` entry point, SHA-256 checks,
+`PackageType` defaults to `App` when omitted. [OSDStage 1.1.0](release-status.md) supports `App`, `Script`, `Font`, `Certificate`, `Driver`, `Wallpaper` and `LockScreen`. App and Script use the same `Package/Install.ps1` entry point, SHA-256 checks,
 cache and staging paths, ordered SetupComplete queue, success codes and failure
 handling. Font uses the same repository acquisition/integrity/staging pipeline,
 but execution is owned by OSDStage and does not call package-supplied PowerShell.
@@ -158,9 +163,9 @@ CorporateFonts/
 └── <optional supporting files>
 ```
 
-Published archives always wrap source files under `Package/`. App/Script require
-`Package/Install.ps1`; Font does not. Font installation is performed by OSDStage,
-not by an archive-supplied script.
+Published archives wrap source files under `Package/`. Only App and Script require `Package/Install.ps1`. The module handles the other package types.
+
+For [wallpaper and lock screen](personalization.md#repository-packages), use a separate ID and a separate source folder for each image. Include exactly one PNG, JPG or JPEG file directly under `Package/` in each archive. The [authoring example](../Examples/New-ImageRepository.ps1) creates a new local repository using your images. A legacy Script package is a different type and cannot act as an image package.
 
 ## Deployment lifecycle
 
@@ -177,6 +182,9 @@ First boot / SetupComplete
 → extract Package.zip
 → App/Script: run Package/Install.ps1
 → Font: install supported TTF/OTF files through the OSDStage font runtime
+→ Certificate: import selected CA certificates
+→ Driver: add the selected drivers to the Windows Driver Store
+→ Wallpaper or LockScreen: check eligibility and configure that image
 ```
 
 This makes repository apps deterministic at first boot: the package that was selected and cached in WinPE is the package that SetupComplete installs.
@@ -315,7 +323,7 @@ Add-OSDStagePackage `
 
 The helper:
 
-1. validates the fixed `Package/Install.ps1` archive layout;
+1. validates the archive against the selected package type,
 2. creates `Packages/<Id>/<Version>/<Architecture>`;
 3. copies `Package.zip`;
 4. calculates SHA-256;
@@ -389,6 +397,7 @@ Repository validation checks:
 - `Package.zip` exists;
 - SHA-256 matches;
 - App/Script archives contain `Package/Install.ps1`; Font archives contain at least one `.ttf` or `.otf`;
+- Wallpaper and LockScreen archives each contain a single image under `Package/`
 - architecture is `x64`, `arm64`, or `any`;
 - package manifest Id matches the catalog app Id;
 - success codes are present and numeric;
@@ -457,4 +466,4 @@ Driver packages use the same `Package.zip`, manifest, version and cache pipeline
 
 ## Review repository results
 
-The automatic [delivery report](delivery-report.md) separates repository apps from built-in apps. Typed font, certificate and driver packages have their own component cards with matching recorded details. Generic repository scripts retain their package outcome; they do not automatically gain native component-level evidence. Review the original runtime logs for script diagnostics.
+The automatic [delivery report](delivery-report.md) separates repository apps from built-in apps. Typed font, certificate, driver and image packages have their own component cards with matching recorded details. Generic repository scripts retain their package outcome; they do not automatically gain native component-level evidence. Review the original runtime logs for script diagnostics.

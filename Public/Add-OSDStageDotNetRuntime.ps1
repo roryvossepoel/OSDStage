@@ -9,7 +9,7 @@ function Add-OSDStageDotNetRuntime {
     )
 
     Assert-OSDStageSourceEnabled -Source BuiltIn
-    $target = Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target = Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $cachePath = $null
     try { $cachePath = Get-OSDStageCachePath } catch { Write-Verbose 'No USB cache; acquisition will use the OS disk.' }
     foreach ($arch in @($Architecture | Select-Object -Unique)) {
@@ -21,10 +21,8 @@ function Add-OSDStageDotNetRuntime {
         $manifest = Set-OSDStageManifestRuntimeConfiguration -Manifest $manifest
         $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
         Add-OSDStageSetupComplete -WindowsPath $target -Confirm:$false | Out-Null
+        Write-OSDStageCacheMediaWarning -Result $result -CachePath $cachePath
         $result
     }
-    if ($cachePath -and -not $WhatIfPreference -and -not $script:OSDStageCacheMediaWarningShown) {
-        Write-Warning 'Keep the OSDCloud USB flash drive connected until OOBE is displayed.'
-        $script:OSDStageCacheMediaWarningShown = $true
-    }
+
 }

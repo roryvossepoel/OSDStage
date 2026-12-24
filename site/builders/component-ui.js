@@ -3,6 +3,9 @@ function mountComponent(type,draft){
 const $=id=>document.getElementById(id),escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const definition=Object.hasOwn(BuilderComponents.definitions,type)?BuilderComponents.definitions[type]:null;
 let state={...BuilderCore.defaults(),repositoryIds:'',repositorySkipRefresh:false,...clone(project.parts[type] || {}),...clone(draft||{})},associationMode=state.associationInlineXml?'inline':state.associationXml?'xml':'rules';
+if(definition?.imageCommand){
+ state.allowRegistryFallback=project.parts[type]?.allowRegistryFallback===true&&state.repositoryIds===project.parts[type].repositoryIds;
+}
 if(type==='wifi'){
  state.wifi=true;
  if(!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
@@ -139,6 +142,17 @@ function registrySelect(id,path,choices){
 function registryText(id,path,placeholder=''){
  return '<input type="text" id="'+id+'" data-field="'+path+'" value="'+escapeHTML(get(path))+'" placeholder="'+escapeHTML(placeholder)+'" spellcheck="false" autocapitalize="off" autocomplete="off">';
 }
+function registrySettingForm(preset){
+ const {id,title,question,choices,row,note}=preset;
+ const value=state.registry[0]?.value;
+ const details='<code class="preset-key">'+escapeHTML(row.path)+'</code><code class="preset-key">'+escapeHTML(row.name)+' (DWORD, 64-bit view)</code><p>Yes writes 1. No writes 0.</p>';
+ const options=['1','0'].map(v=>'<label class="preset-choice">'+
+  '<input type="radio" name="preset-value" value="'+v+'" aria-labelledby="preset-label-'+v+'" aria-describedby="preset-detail-'+v+'"'+(value===v?' checked':'')+'>'+
+  '<span><strong id="preset-label-'+v+'">'+(v==='1'?'Yes':'No')+'</strong><span id="preset-detail-'+v+'">'+escapeHTML(choices[v])+'</span></span></label>');
+ return '<div class="component-help-field component-list-label"><strong id="preset-question">'+escapeHTML(question)+'</strong>'+
+  FoundationHelp.control(title,'preset-'+id,details)+'</div><div class="preset-choices" role="radiogroup" aria-labelledby="preset-question">'+options.join('')+'</div>'+
+  (note?'<p class="component-caption">'+escapeHTML(note)+'</p>':'')+listFeedback('preset-message');
+}
 function registryForm(){
  const pathHelp='Enter a full path using HKLM (HKEY_LOCAL_MACHINE), HKCR (HKEY_CLASSES_ROOT) or HKU (HKEY_USERS). HKCR targets machine-wide Classes. Changes run as SYSTEM during SetupComplete; HKU requires an explicit, already loaded hive. No user profiles are loaded. Recognized WOW6432Node paths are translated to the logical key and automatically select the 32-bit view.';
  const viewHelp='64-bit targets the native registry view. 32-bit (WOW64) targets the redirected view for keys such as HKLM\\SOFTWARE\\WOW6432Node. Windows default uses the executing host view. Some keys are shared by both views.';
@@ -244,15 +258,23 @@ function desktopForm(){
  return (type==='startmenu'?['start']:type==='taskbar'?['taskbar']:['start','taskbar']).map(area=>{
   const start=area==='start',mode=desktopModes[area],key=start?'startPins':'taskbarPins';
   const label=type==='desktop'?(start?'Start menu':'Taskbar'):start?'Configuration source':'Pin list';
-  const info=start?'Applied once per user. Users can personalize the Start menu afterwards. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Requests replacement of default taskbar app pins through native Windows policy and PinGeneration. Windows may add other pins. This is not applyOnce. Requires Windows 11 business editions, build 26100.4770 or later.';
+  const info=start?'Apply pins once per user or reapply them at every sign-in. Requires Windows 11 Pro, Enterprise, Education or IoT Enterprise, build 26100.4770 or later.':'Set the initial taskbar pins. Users can change them later. Requires Windows 11 business editions, build 26100.4770 or later.';
   const modes=[...(type==='desktop'?[['none','Not configured']]:[]),['pins','Configure pins'],...(start?[['json','Use JSON file'],['inline','Enter JSON']]:[]),['empty','Empty pin list']];
   let body=helpField(label,area+'-mode','<select id="'+area+'-mode" data-desktop-area="'+area+'">'+modes.map(([v,t])=>'<option value="'+v+'"'+(mode===v?' selected':'')+'>'+t+'</option>').join('')+'</select>',info);
-  if(start&&mode!=='none')body+='<p class="component-caption">Applied once per user.</p>';
+  if(start&&mode!=='none'){
+   const usesJson=['json','inline'].includes(mode);
+   body+=simpleSelect('Application mode','startApplyMode','startApplyMode',[
+    ['auto',usesJson?'Use JSON setting (once if omitted)':'Apply once (default)'],
+    ...(usesJson?[['once','Apply once']]:[]),
+    ['recurring','Reapply at every sign-in']
+   ],'Apply pins once or at every sign-in. If the JSON sets applyOnce, it must match the selected mode. Omit Start pins when Intune or Group Policy manages the layout.');
+  }
   if(mode==='pins')body+=flatRows(key,'Pin','Add pin',(r,p,id)=>
    '<div class="fields component-pin-fields">'+simpleSelect('Pin type',id+'-kind',p+'.kind',[['desktopAppId','Desktop app ID'],['packagedAppId','Packaged app ID'],['desktopAppLink','Shortcut path (.lnk)']])+
    simpleText(r.kind==='desktopAppLink'?'Shortcut path':'Application ID',id+'-value',p+'.value',r.kind==='desktopAppLink'?'%ProgramData%\\...\\App.lnk':r.kind==='packagedAppId'?'PackageFamilyName!App':'MSEdge',help)+'</div>',{reorder:true});
-  if(start&&mode==='json')body+=simpleText('JSON file path','startJson','startJson','Files\\Start.json',sourcePathHelp+' The JSON must contain pinnedList and may omit applyOnce or set it to true.');
-  if(start&&mode==='inline')body+=simpleTextarea('Start layout JSON','startInlineJson','startInlineJson','{\n  "pinnedList": [\n    { "desktopAppId": "MSEdge" }\n  ],\n  "applyOnce": true\n}','Paste the Windows Start layout JSON. The Builder validates supported pin types, duplicates and applyOnce (omitted or true only), then converts the list to the existing module Pins parameter.',9);
+  if(start&&mode==='json')body+=simpleText('JSON file path','startJson','startJson','Files\\Start.json',sourcePathHelp+' The JSON must contain pinnedList. If applyOnce is omitted, the selected mode applies.');
+  if(start&&mode==='json'&&BuilderCore.isLegacyGallery(project.base))body+='<p class="component-caption" id="start-json-compatibility">For the selected module version, omit <code>applyOnce</code> or set it to <code>true</code>. To use <code>applyOnce: false</code>, choose Current in Foundation.</p>';
+  if(start&&mode==='inline')body+=simpleTextarea('Start layout JSON','startInlineJson','startInlineJson','{\n  "pinnedList": [\n    { "desktopAppId": "MSEdge" }\n  ],\n  "applyOnce": true\n}','Paste the Windows Start layout JSON. The Builder validates supported pin types, duplicates and the Boolean applyOnce property, then converts the list and mode to native module parameters.',9);
   return '<section class="component-desktop-section">'+body+'</section>';
  }).join('');
 }
@@ -271,15 +293,25 @@ function updatesForm(){
  let body=helpField('Action','updates-action','<select id="updates-action"><option value="install"'+(!state.scanOnly?' selected':'')+'>Install updates</option><option value="scan"'+(state.scanOnly?' selected':'')+'>Scan only</option></select>','Install eligible quality, security and definition updates, or scan without downloading/installing updates. Feature upgrades and previews are excluded by the selection policy. Windows Update runs last during SetupComplete and requires network access. No restart is requested.');
  body+=helpCheck('Include drivers and firmware','drivers','updates-drivers','Include eligible driver and firmware offers from the configured Windows Update source. Driver opt-in can include optional drivers; class filtering cannot guarantee that other drivers contain no embedded firmware logic.');
  if(state.drivers){
-  body+=simpleSelect('Driver selection','driverClassMode','driverClassMode',[['all','All driver classes'],['include','Include selected classes']],'All permits every otherwise eligible WUA class. Include is an exact class-name allowlist; it must contain at least one class.');
-  if(mode==='include'){
+  body+=simpleSelect('Driver selection','driverClassMode','driverClassMode',[['all','All driver classes'],['include','Include selected classes'],['exclude','Exclude selected classes']],'Include limits drivers to the selected classes. Exclude allows all other eligible classes, including future ones. Select at least one class for either filter.');
+  if(['include','exclude'].includes(mode)){
    body+='<div class="component-driver-classes">'+knownClasses.map(c=>'<label class="inlinecheck"><input type="checkbox" data-driver-class="'+c+'"'+(selectedClasses.includes(c)?' checked':'')+'>'+c+'</label>').join('')+'</div>'+
     helpField('Additional driver classes (optional)','driver-custom','<textarea id="driver-custom" rows="2" spellcheck="false" placeholder="Enter additional class names">'+escapeHTML(customClasses)+'</textarea>','Enter additional exact WUA driver class names, one per line. Windows Update metadata may differ from Device Manager setup classes; the listed classes are not exhaustive.');
   }
  }
  return body+'<div class="component-short-number">'+simpleNumber('Timeout (minutes)','updateTimeout','updateTimeout',5,180,'Timeout per scan, download batch or individual update installation. Range: 5–180 minutes. Servicing may need longer to cancel safely. Default: 30 minutes.')+'</div>';
 }
-function form(){switch(type){
+function form(){
+ if(definition.imageCommand){
+  const packages=(appPicker?.catalogRows||[]).filter(r=>r.type===definition.repositoryType&&r.status==='ready'&&r.verified===true&&!r.blocked);
+  return '<label class="field">Package ID<select data-field="repositoryIds" aria-label="Package ID"><option value="">Choose a package</option>'+
+   packages.map(r=>'<option value="'+escapeHTML(r.id)+'"'+(state.repositoryIds===r.id?' selected':'')+'>'+escapeHTML(r.id)+'</option>').join('')+
+   '</select><small>Use a '+definition.repositoryType+' package with one PNG or JPEG image.</small></label>'+
+   '<div class="field"><label class="inlinecheck"><input type="checkbox" autocomplete="off" data-field="allowRegistryFallback" aria-describedby="fallback-help"'+(state.allowRegistryFallback===true?' checked':'')+'>Allow registry fallback</label>'+
+   '<small id="fallback-help">Only if the Personalization CSP does not apply and your license permits it.</small></div>';
+ }
+ if(definition.preset)return registrySettingForm(definition.preset);
+ switch(type){
  case 'wifi':return wifiForm();
  case 'registry':return registryForm();
  case 'variables':return variablesForm();
@@ -297,12 +329,15 @@ function form(){switch(type){
 }}
 function render(){
  if(!definition){$('component-title').textContent='Builder not found';$('component-form').textContent='Choose a component from All builders.';$('component-copy').disabled=true;$('component-download').disabled=true;return;}
- $('component-title').textContent=definition.title;$('component-description').textContent=definition.description;document.title=definition.title+' Builder · OSDStage';
- $('component-icon').src='../metadata/icons/'+definition.icon+'.svg';$('component-icon').hidden=false;
+ $('component-title').textContent=definition.title;$('component-description').textContent=definition.description;document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+definition.title+' Builder · OSDStage';
+ $('component-icon').src=BuilderComponents.iconUrl(type);$('component-icon').hidden=false;
  const documentation=$('component-documentation');
  if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
  FoundationHelp.close();
  $('component-form').innerHTML=form()+(['variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
+ if(['desktop','startmenu','updates'].includes(type)&&BuilderCore.isLegacyGallery(project.base)){
+  $('component-form').insertAdjacentHTML('beforeend','<p id="component-module-note" class="component-caption" hidden>The selected module version does not support this option. Choose Current in Foundation or select a compatible version.</p>');
+ }
  if(type==='wifi'){
   if($('wifiPassword'))$('wifiPassword').value=state.wifiPassword||'';
   $('component-form').querySelectorAll('input[name="wifiPasswordMode"]').forEach(input=>input.onchange=()=>{
@@ -314,9 +349,20 @@ function render(){
   });
   FoundationHelp.mount($('component-form'));
  }
- if(['registry','variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type))FoundationHelp.mount($('component-form'));
+ if(definition.preset||['registry','variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type))FoundationHelp.mount($('component-form'));
+ if(definition.preset){
+  for(const input of $('component-form').querySelectorAll('input[name="preset-value"]'))input.onchange=()=>{
+   if(!input.checked)return;
+   state.registry=[{...definition.preset.row,value:input.value}];
+   updateOutput();
+  };
+ }
  $('component-form').querySelectorAll('[data-field]').forEach(el=>{const change=el.tagName==='SELECT'||el.type==='checkbox';el[change?'onchange':'oninput']=()=>{
   const p=el.dataset.field;set(p,el.type==='checkbox'?el.checked:(p.endsWith('.timeout')||p==='updateTimeout')?Number(el.value):el.value);
+  if(definition.imageCommand&&p==='repositoryIds'){
+   state.allowRegistryFallback=false;
+   $('component-form').querySelector('[data-field="allowRegistryFallback"]').checked=false;
+  }
   if(type==='registry'&&p.endsWith('.path'))syncRegistryPath(el);
   if(['filesystem','files','folders'].includes(type)&&p.endsWith('.action')){
    const row=state.fileOperations[Number(p.split('.')[1])];row.force=false;row.recurse=false;
@@ -325,9 +371,9 @@ function render(){
    const row=state.services[Number(p.split('.')[1])];if(row.startup==='Disabled'&&row.state==='Running')row.state='';
   }
   if(p==='drivers'&&!state.drivers){state.driverClassMode='all';clearDriverClasses();}
-  if(p==='driverClassMode'&&state.driverClassMode==='all')clearDriverClasses();
+  if(p==='driverClassMode')clearDriverClasses();
   if(type==='wifi'&&!BuilderCore.hasInlineWifiPassword(state))state.wifiPassword='';
-  if(change&&p!=='inboxDiagnose')render();else updateOutput();
+  if(change&&p!=='inboxDiagnose'&&p!=='allowRegistryFallback')render();else updateOutput();
  }});
  if(type==='registry')$('component-form').querySelectorAll('[data-field$=".path"]').forEach(input=>{
   syncRegistryPath(input,true);
@@ -346,7 +392,7 @@ function render(){
   const area=el.dataset.desktopArea,mode=el.value;
   desktopModes[area]=mode;
   if(area==='start'){
-   state.startEnabled=mode!=='none';state.startMode=['json','inline'].includes(mode)?mode:'pins';
+   state.startEnabled=mode!=='none';state.startMode=['json','inline'].includes(mode)?mode:'pins';state.startApplyMode='auto';
    if(mode==='pins'){if(!state.startPins.length)state.startPins.push(newRows.startPins());}
    else state.startPins=[];
    if(mode!=='json')state.startJson='';
@@ -354,7 +400,7 @@ function render(){
   }else{
    state.taskbarEnabled=mode!=='none';
    if(mode==='pins'){if(!state.taskbarPins.length)state.taskbarPins.push(newRows.taskbarPins());}
-   else state.taskbarPins=[];
+   else {state.taskbarPins=[];state.taskbarPinMode='Initial';}
   }
   render();
  });
@@ -368,12 +414,23 @@ function render(){
 }
 
 function updateOutput(){
- const errors=BuilderComponents.validate(type,draftForCommit());
+ const errors=BuilderComponents.validate(type,draftForCommit(),project.parts);
+ if(definition.imageCommand&&state.repositoryIds&&!BuilderComponents.imagePackage(type,state.repositoryIds,appPicker?.catalogRows)){
+  errors.push({message:'Choose a verified '+definition.repositoryType+' package from your connected catalog.'});
+ }
+ const moduleNote=$('component-module-note');
+ if(moduleNote){
+  // Use the same typed descriptors as the exporters, including modes inferred from inline JSON.
+  moduleNote.hidden=!!errors.length||!BuilderCore.requiredModuleParameters(BuilderComponents.commands(type,draftForCommit())).length;
+ }
  if(type==='inbox'){
   const message=$('inbox-input-message'),visibleErrors=errors.filter(e=>e.message!=='Enter at least one inbox app package name to remove.');
   message.textContent=visibleErrors.map(e=>e.message).join(' ');
   $('inbox-input').setAttribute('aria-invalid',String(!!visibleErrors.length));
   $('component-errors').textContent='';
+ }else if(definition.preset){
+  const visibleErrors=state.registry.length?errors:errors.filter(e=>e.message.includes('already configured'));
+  $('preset-message').textContent=visibleErrors.map(e=>e.message).join(' ');
  }else if(type==='registry'){
   const visibleErrors=errors.filter(e=>{
    const match=/^Registry entry (\d+): (.*)$/.exec(e.message);
@@ -431,7 +488,8 @@ function updateOutput(){
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';
  $('commit').disabled=!!errors.length;
  $('commit').onclick=()=>{
-  if(BuilderComponents.validate(type,draftForCommit()).length)return;
+  if(BuilderComponents.validate(type,draftForCommit(),project.parts).length)return;
+  if(definition.imageCommand&&!BuilderComponents.imagePackage(type,state.repositoryIds,appPicker?.catalogRows))return;
   if(type==='registry')state.registry=state.registry.map(row=>{
    const target=BuilderCore.resolveRegistryTarget(row.path,row.view);
    return {...row,path:target.path,view:target.view,...(row.type==='Key'?{name:'',value:''}:{})};

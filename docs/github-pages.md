@@ -2,69 +2,20 @@
 
 [Documentation](README.md) · [Inspection and diagnostics](viewer.md)
 
-The static website lives in `site/`. It contains Home, Get started, Catalog,
-Guides and FAQ. Detailed module reference remains in this repository.
+The site lives in `site/` and builds to `dist/site/`. The PowerShell module stages components in WinPE after Windows has been applied. The web Builder generates PowerShell that the operator reviews and runs on the target PC.
 
-## Proposed documentation direction
+## Website structure
 
-Use GitHub Pages as the primary user-facing home: Get started, task guides,
-copyable examples, package authoring, results/troubleshooting and FAQ. Keep the
-home page short; put detail on dedicated pages with clear navigation. Users
-should be able to complete normal deployment tasks without opening GitHub files.
+| Destination | Purpose |
+| --- | --- |
+| Get started | Use a stable Gallery example in WinPE, check staging and locate the final report. |
+| [Builder](https://osdstage.com/workspace-preview/index.html#/start) | Choose Foundation, Content sources and Components, then review and download the PowerShell script. |
+| Documentation | Find guides, the [command reference](commands.md), delivery report, troubleshooting, FAQ and release notes. |
+| [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) | Browse built-ins, connect an optional repository and open the Builder. The catalog is under Documentation. |
 
-The repository remains the source of truth for documentation, command help,
-technical contracts, development and test evidence. Before expanding the site,
-add a build step that renders the user guides from their canonical source files.
-Do not hand-maintain the same instructions in both Markdown and HTML. Keep a
-visible release/version context so unreleased commands are not presented as
-available in the Gallery release.
+The Builder and Catalog share `site/workspace-preview/`. The older `site/catalog/` and `site/builders/` routes have separate entry points. Check the current workspace when reviewing changes to the main navigation.
 
-This is the proposed next structure, not a completed content migration. The
-current static site still links to repository guides for detailed reference.
-The [source register](sources.md) is available from the website footer now.
-
-### Agreed information structure
-
-The five sections below are the agreed direction as of 2 November 2026.
-This is an implementation brief; it does not claim that the new pages already
-exist. Keep English as the website language.
-
-| Section | User task | Content to provide |
-| --- | --- | --- |
-| Get started | Complete a first deployment | Requirements, Gallery installation, where commands run, one minimal working example and result verification |
-| Guides & examples | Add the right components | Short task guides for software, repository packages, fonts, certificates, drivers, Wi-Fi, Windows settings and caching; each with a copyable example |
-| Cmdlets | Look up a command | Searchable command index with purpose, parameters, defaults, execution phase, examples and result fields; generated from canonical command help |
-| FAQ & troubleshooting | Understand or resolve a result | Common questions, logs/results locations, cache behavior, failed/skipped outcomes and practical recovery steps |
-| Catalog & sources | Explore content and its references | Existing catalog viewer with an optional user-supplied URL, plus a separate readable source register grouped by topic |
-
-### Presentation and navigation
-
-- Keep the existing short hero and three-step deployment explanation. Add five
-  compact entry cards with a clear title, one sentence and a direct destination.
-- Use the existing blue palette, a restrained accent and small consistent icons.
-  Add visual hierarchy through spacing, headings and code examples rather than
-  long introductory text or decoration on every block.
-- Give detail pages breadcrumbs, a useful contents list and relevant next steps.
-  Keep the main navigation and footer consistent, with a compact mobile menu.
-- Clearly label preparation Windows, WinPE after Windows is applied, and the
-  installed target. Show Gallery release availability separately from unreleased
-  features; a command appearing on the development branch is not a release.
-- Preserve keyboard navigation, visible focus, adequate contrast and copy-button
-  feedback. Any scroll reveal must respect reduced-motion preferences and leave
-  content readable when JavaScript is unavailable.
-- Keep advanced options discoverable on the relevant detail page. Routine guides
-  should use automatic Windows/USB discovery where the cmdlet supports it.
-
-### Delivery order
-
-1. Add the documentation render step and version/availability context, using the
-   existing Markdown and command help as the single source.
-2. Build the five entry points and their detail navigation; migrate normal user
-   tasks onto Pages while retaining existing repository links.
-3. Add cmdlet search and finish responsive, accessibility and copy-example checks.
-
-The source-register expansion can merge independently. It does not require a
-module release or a change to deployment behavior.
+The website and module ship separately. The documentation menu takes its module version from the OSDStage version shown on Get started. Keep that text aligned with the module manifest. Link to the [Gallery package](https://www.powershellgallery.com/packages/OSDStage) for published versions. In a preview build, `OSDSTAGE_DOCS_REF` can pin GitHub guide and example links to the full 40-character source revision. Check [release availability](release-status.md) for the version required by each example.
 
 ## Review and publish
 
@@ -87,6 +38,8 @@ From the repository root, with Python 3.9+ and Node.js installed:
 python3 build/build_pages.py
 python3 -m unittest discover -s build -p test_pages.py -v
 node build/test_catalog.cjs
+node build/test_builders.cjs
+node --test build/test_workspace.cjs build/test_workspace_code.cjs
 node --check site/assets/site.js
 node --check site/catalog/app.js
 python3 -m http.server 8000 --directory dist/site
@@ -97,34 +50,25 @@ Open `http://localhost:8000/`. Use an HTTP server rather than opening HTML throu
 not committed. The builder copies the current `metadata/builtins.json` and its
 icons into the site, and rewrites icon URLs to those local assets.
 
-The Python checks cover markup, relative links/anchors, documentation links and
-bundled metadata/icons. The Node checks cover catalog loading, filtering,
-pagination, display preferences, failure retention and schema/URL validation.
-`Tests/WebsiteExamples.Tests.ps1`, run by normal module CI, parses the PowerShell
-examples and checks public command names and parameters without executing them.
-Browser review should also cover navigation, copying, guide expansion and narrow
-screens after layout changes.
+The Python checks cover markup, relative links, anchors, documentation links and bundled icons. Node checks cover metadata validation, repository selection and generated scripts. With Playwright and Chromium installed as in the [Pages workflow](../.github/workflows/pages.yml), run `node build/test_workspace_browser.cjs` and `node build/test_personalization_browser.cjs` to check the workspace, image selection and fallback permissions in a browser. The module CI also parses the site’s PowerShell examples. These checks do not install packages.
 
 ## Catalog behavior
 
-Built-ins load from the bundled metadata. There is no default organization URL
-and no demo catalog. Users can enter their own schema 2 catalog URL, or explicitly
-open `catalog/index.html?catalog=<URL-encoded HTTPS catalog URL>`.
+The browser reads bundled built-in metadata. For a [custom repository](repository.md#use-a-repository-in-the-builder) it fetches the schema 2 catalog and referenced manifests over HTTPS, with credentials omitted. All hosts need to allow cross-origin requests from the site. A connection error can indicate a browser restriction or timeout. Verify WinPE access separately.
 
-The browser fetches the catalog and referenced manifests directly. Their host
-must permit browser requests through CORS, including the deployed Pages origin.
-Use HTTPS for catalogs and manifests on the HTTPS site. The viewer does not use a
-proxy, authentication backend or package installer. It does not download ZIP
-payloads or inspect the local target/cache. Do not put credentials in shared URLs.
-Only display preferences are saved locally; the entered repository URL is not
-stored by the viewer.
+The workspace checks a maximum of 500 catalog IDs and 1,000 architecture variants, with a 5 MiB limit per JSON file. It checks IDs, aliases, architecture, package type and payload metadata. The browser never downloads the ZIP to check its contents. Use [PowerShell availability checks](repository-availability.md) and the deployment preflight before reboot.
+
+### Save catalog validation results
+
+After checking a catalog, choose **Download report** to save JSON or **Copy summary** for a short text summary. Both actions are also available in the connected Catalog. You can inspect a completed metadata scan before adding anything to a deployment.
+
+Results include the scan time, counts and metadata findings. The JSON uses entry and variant numbers in catalog order, starting at 1. This keeps private package names, source addresses and access tokens out of the report. An unchecked variant needs further investigation. These results cover metadata only. Use `Test-OSDStageRepository` and `Test-OSDStagePackage` to validate the actual packages.
 
 ## Content maintenance
 
-- Keep the home page short. Put task examples in the expandable guides and link to full reference for details.
-- Keep every command example explicit about preparation Windows, target WinPE or the installed target.
-- The quick start uses the stable online Gallery route without `-AllowPrerelease`. Verify exact package availability through the release-availability links. Configuration Builders remain an independent website preview and are not part of the module package.
-- Keep links relative so the site works under the repository project path and on a custom domain.
-- No external fonts, analytics, framework build or backend is required.
+- Keep command examples explicit about the environment. Separate the preparation PC, target WinPE and installed Windows.
+- Keep primary links relative. Check that external documentation links point to the intended source revision.
+- Review keyboard navigation, focused controls, code copying and responsive layouts in both color themes.
+- Keep the [source register](sources.md) in GitHub as the shared reference.
 
 [Back to documentation](README.md)

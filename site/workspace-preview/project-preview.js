@@ -7,6 +7,7 @@ const clone = data => JSON.parse(JSON.stringify(data));
 let project = {base:null, parts:{}}, appPicker, noticeTimer, previousNotice;
 let page = 'landing', category = 'home', editorTrigger, lastSelections = '', foundationConfirmed = false, repositoryConfirmed = false;
 let pendingComponentDraft=null, editorCardKey=null, pendingRemoval=null;
+let lastBuilderPage=null;
 
 function persist() { /* No persistent storage of repository URLs or project values in preview. */ }
 
@@ -47,7 +48,8 @@ function commit(key, state) {
     Workspace.setSource(state.source === 'builtin' ? '' : state.catalog);
     appPicker?.close();
     appPicker = mountApps();
-    say('Deployment settings saved.');
+    // Catalog changes also update the base state. Clear any previous notice on reconnect.
+    say(page === 'start' ? 'Deployment settings saved.' : '');
   } else {
     project.parts = D.savePart(project.parts,key,clone(state));
     const added = D.selections(project).filter(item => !before.has(item.key));
@@ -73,7 +75,7 @@ function sidebar() {
   Workspace.render();
   const items = Workspace.presentSelections(D.selections(project)), list = byId('selection-list');
   const reviewing = page === 'review', choosing = page === 'home';
-  byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : 'Default settings';
+  byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : foundationDraft ? 'Changes pending' : 'Default settings';
   byId('cart-repository').textContent = Workspace.connectionLabel();
   const count = items.length + (items.length === 1 ? ' item' : ' items');
   byId('selection-review').hidden = !choosing || !items.length;
@@ -179,25 +181,27 @@ function reviewIssue(issue) {
 function renderReview() {
   const out = WorkspaceCode.build(project, appPicker?.catalogRows), feedback = byId('review-help');
   out.issues.push(...Workspace.reviewIssues(project));
-  byId('review-output').hidden = !!out.issues.length;
-  if (out.issues.length) {
+  const empty = D.selections(project).length === 0;
+  const unavailable = empty || out.issues.length > 0;
+  byId('review-intro').hidden = empty;
+  byId('review-output').hidden = unavailable;
+  if (unavailable) {
     byId('review-code').replaceChildren();
     byId('copy-script').onclick=null;
     byId('download-script').onclick=null;
-    feedback.innerHTML = '<div class="project-empty"><ul>' + out.issues.map(reviewIssue).join('') + '</ul></div>';
+    feedback.innerHTML = empty
+      ? '<div class="project-empty"><p>Add at least one component to generate your PowerShell script.</p><a class="text-link" href="' + link('home') + '">Choose components <span aria-hidden="true">→</span></a></div>'
+      : '<div class="project-empty"><ul>' + out.issues.map(reviewIssue).join('') + '</ul></div>';
     return;
   }
   feedback.replaceChildren();
   if (out.files.length) {
     feedback.innerHTML = '<div class="project-empty"><strong>Files to supply</strong><ul>' +
       out.files.map(file => '<li>' + h(file.purpose) + ' <code>' + h(file.path) + '</code></li>').join('') +
-      '</ul><p>Keep relative paths next to the saved script. When pasting the script, first change to the directory containing those files.</p></div>';
+      '</ul><p>The download includes only the PowerShell script. Supply the listed files separately. For relative paths, place the <code>Files</code> folder next to your deployment script. Absolute paths must be accessible in WinPE.</p></div>';
   }
   if(BuilderCore.hasInlineWifiPassword(BuilderComponents.state('wifi',project.parts.wifi||{}))){
-    const warning=document.createElement('p');
-    warning.className='wifi-script-warning';
-    warning.textContent='This script contains a clear-text Wi-Fi password. Keep the script and any copies secure.';
-    feedback.append(warning);
+    feedback.append(byId('review-wifi-warning').content.cloneNode(true));
   }
   BuilderCodeView.render(byId('review-code'), out.code);
   byId('copy-script').onclick = async () => {
@@ -255,18 +259,35 @@ function show(scroll = true, initial = false) {
     else link.removeAttribute('aria-current');
   }
   const deploying = !landing && !browsing;
+  if(deploying)lastBuilderPage=page;
+  const builderNav=document.querySelector('[data-workspace-nav="builder"]');
+  const documentationNav=document.querySelector('.site-nav .documentation-toggle');
+  const builderHref=link(lastBuilderPage || 'start');
+  builderNav.href=builderHref;
+  if(deploying)builderNav.setAttribute('aria-current','page');
+  else builderNav.removeAttribute('aria-current');
+  if(browsing)documentationNav?.setAttribute('aria-current','page');
+  else documentationNav?.removeAttribute('aria-current');
+  byId('workspace-explore').hidden=!deploying;
+  document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+(browsing?'Content Catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
+  byId('browse-create').textContent=lastBuilderPage?'Return to Builder →':'Open Builder →';
+  byId('browse-create').href=builderHref;
+  document.body.classList.toggle('workspace-browse-page', browsing);
   document.body.classList.toggle('workspace-landing-page', landing);
   document.body.classList.toggle('workspace-deployment-page', deploying);
   byId('workspace-landing-eyebrow').hidden = !landing;
   byId('workspace-deployment-eyebrow').hidden = !deploying;
   byId('workspace-kicker').hidden = !browsing;
-  byId('workspace-page-title').textContent = deploying ? 'Create a deployment' : 'Catalog & Builder';
+  byId('workspace-page-title').textContent = deploying ? 'Create a deployment' : browsing ? 'Content Catalog' : 'Catalog & Builder';
   byId('workspace-landing').hidden = !landing;
-  byId('workspace-navigation').hidden = landing;
+  byId('workspace-navigation').hidden = !deploying;
   byId('workspace-steps').hidden = browsing;
   byId('workspace-columns').hidden = landing;
   byId('workspace-columns').classList.toggle('workspace-single',landing||browsing);
-  byId('workspace-intro').hidden = !landing;
+  byId('workspace-intro').hidden = deploying;
+  byId('workspace-intro').textContent=browsing
+    ? 'Explore the apps, settings and updates you can include in your Windows deployment. Select a component to view its details.'
+    : 'Explore available components or build your own deployment.';
   byId('foundation-view').hidden = !starting;
   byId('workspace-repository').hidden = !connecting;
   byId('choose-view').hidden = starting || connecting || reviewing || landing;
@@ -305,7 +326,7 @@ function show(scroll = true, initial = false) {
     byId(titleId).focus();
   } else if (scroll) {
     // Announce the new page through its heading, without outlining the entire form.
-    const fallback = landing ? byId('workspace-page-title') : starting ? byId('foundation-title') : connecting ? byId('workspace-repository-title') : reviewing ? byId('review-title') : byId('workspace-search');
+    const fallback = landing || browsing ? byId('workspace-page-title') : starting ? byId('foundation-title') : connecting ? byId('workspace-repository-title') : reviewing ? byId('review-title') : byId('workspace-search');
     const replacement=editorCardKey&&page==='home'?[...document.querySelectorAll('#workspace-items .workspace-card')].find(el=>el.dataset.componentKey===editorCardKey)?.querySelector('[data-component]'):null;
     const target = replacement || (editorTrigger?.isConnected && editorTrigger !== document.body ? editorTrigger : fallback);
     editorTrigger = null;editorCardKey=null;

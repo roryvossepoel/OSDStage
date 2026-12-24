@@ -42,6 +42,119 @@ Describe 'Compact default console output' {
         $lines[2] | Should -Match '\[INFO\] Deployment ready: 1 packages; offline ready, network not required\.$'
     }
 
+    It 'describes acquisition evidence without changing the source object' {
+        $app = New-Result StagedApp @{Name='7Zip';Source='BuiltIn';CacheAvailable=$true;WindowsPath='C:\'}
+        $before = $app | ConvertTo-Json -Compress
+        Format-Summary $app | Should -Match '\| USB cache \(local fallback\)$'
+        ($app | ConvertTo-Json -Compress) | Should -Be $before
+        Format-Summary (New-Result StagedApp @{Name='MicrosoftTeams';Source='BuiltIn';CacheAvailable=$true;WindowsPath='C:\'}) | Should -Match '\| USB cache candidate$'
+        Format-Summary (New-Result StagedApp @{Name='MicrosoftCompanyPortal';Source='BuiltIn';CacheAvailable=$true;WindowsPath='C:\'}) | Should -Match '\| Local payload \(USB cache\)$'
+        Format-Summary (New-Result StagedApp @{Name='7Zip';Source='BuiltIn';CacheAvailable=$false;CachePath='D:\OSDStage';WindowsPath='C:\'}) | Should -Match '\| Online \(pending\)$'
+        Format-Summary (New-Result StagedApp @{Name='Example';Source='Repository';PackageType='App';WindowsPath='C:\'}) | Should -Match '\| Local payload$'
+        Format-Summary (New-Result StagedApp @{Name='RegistrySettings';Source='BuiltIn';OperationCount=3;WindowsPath='C:\'}) | Should -Not -Match '\|'
+    }
+
+    It 'warns once after app-specific USB cache evidence, not media detection' {
+        $module = Get-Module OSDStage
+        $records = & $module {
+            $script:OSDStageCacheMediaWarningShown = $false
+            try {
+                Write-OSDStageCacheMediaWarning -Result ([pscustomobject]@{CacheAvailable=$false}) -CachePath 'D:\OSDStage' 3>&1
+                Write-OSDStageCacheMediaWarning -Result ([pscustomobject]@{CacheAvailable=$true}) -CachePath $null 3>&1
+                Write-OSDStageCacheMediaWarning -Result ([pscustomobject]@{CacheAvailable=$true}) -CachePath 'D:\OSDStage' 3>&1
+                Write-OSDStageCacheMediaWarning -Result ([pscustomobject]@{CacheAvailable=$true}) -CachePath 'D:\OSDStage' 3>&1
+            }
+            finally { $script:OSDStageCacheMediaWarningShown = $false }
+        }
+        @($records).Count | Should -Be 1
+        $records[0] | Should -BeOfType ([System.Management.Automation.WarningRecord])
+        [string]$records[0] | Should -Match '^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\] \[WARN\] Keep the USB flash drive connected'
+        [string]$records[0] | Should -Not -Match '\x1b'
+    }
+
+    It 'keeps the first visible USB warning after suppressed calls during staging' {
+        InModuleScope OSDStage {
+            $script:OSDStageCacheMediaWarningShown = $false
+            Mock Get-OSDStageCachePath { Join-Path $TestDrive 'UsbCache' }
+            $target = Join-Path $TestDrive 'WindowsVolume'
+            $cache = Join-Path $TestDrive 'UsbCache/BuiltIn/7Zip/x64'
+            New-Item -ItemType Directory -Path $target,$cache -Force | Out-Null
+            $options = @{ WindowsPath=$target; Architecture='x64'; Confirm=$false }
+            try {
+                $pending = @(Add-OSDStage7Zip @options 3>&1)
+                $pending.Count | Should -Be 1
+                $pending[0].CacheAvailable | Should -BeFalse
+                $file = Join-Path $cache '7z2604-x64.exe'
+                Set-Content -LiteralPath $file -Value 'offline fixture' -Encoding ASCII
+                $payload = Get-Item -LiteralPath $file
+                @{
+                    Id='7Zip'; Architecture='x64'; PayloadFileName=$payload.Name
+                    Size=$payload.Length; Sha256=(Get-FileHash -LiteralPath $file).Hash
+                } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $cache 'CacheInfo.json') -Encoding UTF8
+
+                foreach ($action in 'Ignore','SilentlyContinue') {
+                    $quiet = @(Add-OSDStage7Zip @options -WarningAction $action -WarningVariable captured 3>&1)
+                    $quiet.Count | Should -Be 1
+                    $quiet[0].CacheAvailable | Should -BeTrue
+                    $captured.Count | Should -Be 1
+                    [string]$captured[0] | Should -Match 'Keep the USB flash drive connected'
+                    $script:OSDStageCacheMediaWarningShown | Should -BeFalse
+                }
+                $first = @(Add-OSDStage7Zip @options -WarningAction Continue 3>&1)
+                $first.Count | Should -Be 2
+                $first[0] | Should -BeOfType ([System.Management.Automation.WarningRecord])
+                $first[1].PSObject.TypeNames | Should -Contain 'OSDStage.StagedApp'
+                $first[1].CacheAvailable | Should -BeTrue
+                Test-Path -LiteralPath (Join-Path $first[1].StagedPath $payload.Name) | Should -BeTrue
+                $next = @(Add-OSDStage7Zip @options -WarningAction Continue 3>&1)
+                $next.Count | Should -Be 1
+                $next[0].PSObject.TypeNames | Should -Contain 'OSDStage.StagedApp'
+            }
+            finally { $script:OSDStageCacheMediaWarningShown = $false }
+        }
+    }
+
+    It 'respects NO_COLOR, propagates WarningAction Stop and restores the host warning style' {
+        InModuleScope OSDStage {
+            Get-OSDStageCacheWarningStyle | Should -BeNullOrEmpty
+            $script:OSDStageCacheMediaWarningShown = $false
+            $cached = [pscustomobject]@{CacheAvailable=$true}
+            $hasStyle = $PSVersionTable.PSVersion -ge [version]'7.2'
+            if ($hasStyle) {
+                $saved = $PSStyle.Formatting.Warning
+                Mock Get-OSDStageCacheWarningStyle { $PSStyle }
+            }
+            try {
+                { Write-OSDStageCacheMediaWarning $cached 'D:\OSDStage' -WarningAction Stop 3>$null } | Should -Throw '*Keep the USB flash drive connected*'
+                if ($hasStyle) { $PSStyle.Formatting.Warning | Should -BeExactly $saved }
+                $script:OSDStageCacheMediaWarningShown = $false
+                $record = Write-OSDStageCacheMediaWarning $cached 'D:\OSDStage' -WarningAction Continue 3>&1
+                $record | Should -BeOfType ([System.Management.Automation.WarningRecord])
+                [string]$record | Should -Not -Match '\x1b'
+                if ($hasStyle) { $PSStyle.Formatting.Warning | Should -BeExactly $saved }
+            }
+            finally {
+                if ($hasStyle) { $PSStyle.Formatting.Warning = $saved }
+                $script:OSDStageCacheMediaWarningShown = $false
+            }
+        }
+    }
+
+    It 'includes manifest counts and the selected final action only when present' {
+        $item = New-Result DeploymentValidation @{Valid=$true;PackageCount=5;OfflineReady=$false;NetworkRequired=$true;AppCount=2;ConfigurationCount=1;WindowsUpdateCount=1;OtherPackageCount=1;FinalAction='Reboot'}
+        Format-Summary $item | Should -Be '[INFO] Deployment ready: 5 packages; offline not ready, network required; apps 2, configuration 1, Windows Update 1, other 1; final action Reboot.'
+    }
+
+    It 'shows repository availability without implying downloads have been tested' {
+        $package = [pscustomobject]@{Name='Example';Available=$true;CatalogDetail='sensitive'}
+        Format-Summary (New-Result RepositoryAvailability @{Valid=$true;UsesCacheFallback=$false;Packages=@($package)}) | Should -Match 'compatible catalog metadata; downloads not tested'
+        Format-Summary (New-Result RepositoryAvailability @{Valid=$true;UsesCacheFallback=$true;Packages=@($package)}) | Should -Match '^\[WARN\].*validated cache'
+        $package.Available=$false
+        $summary = Format-Summary (New-Result RepositoryAvailability @{Valid=$false;Packages=@($package)})
+        $summary | Should -Match '^\[ERROR\].*Example'
+        $summary | Should -Not -Match 'sensitive'
+    }
+
     It 'uses local display timestamps and dense lines for consecutive commands' {
         $before = (Get-Date).AddSeconds(-1)
         $text = (& { Get-OSDStageConfiguration; Get-OSDStageConfiguration } | Out-String -Width 240).Trim()

@@ -1,5 +1,5 @@
 // Edits belong to the dialog until the user applies them.
-function editAppOptions(app, saved, validate) {
+function editAppOptions(app, saved, validate, targetArchitecture) {
  const C=BuilderCore, $=byId, esc=h;
  const s=clone(saved);
  const root=$('appsettings');
@@ -10,7 +10,7 @@ function editAppOptions(app, saved, validate) {
 function get(path){return path.split('.').reduce((o,k)=>o[k],s)}function set(path,value){let p=path.split('.'),k=p.pop(),o=p.reduce((o,k)=>o[k],s);o[k]=value}
 function field(label,path,type='text',hint='',placeholder=''){const id='f-'+path.replaceAll('.','-');return `<label class="field" for="${id}">${label}<input id="${id}" data-field="${path}" type="${type}" value="${esc(get(path))}" placeholder="${esc(placeholder)}" ${type==='number'?'min="1" max="120"':''}>${hint?`<small>${hint}</small>`:''}</label>`}
 function area(label,path,hint=''){const id='f-'+path.replaceAll('.','-');return `<label class="field" for="${id}">${label}<textarea id="${id}" data-field="${path}" rows="2">${esc(get(path))}</textarea>${hint?`<small>${hint}</small>`:''}</label>`}
-function select(label,path,options){return `<label class="field">${label}<select data-field="${path}" aria-label="${label}">${options.map(x=>{const [v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${String(get(path))===String(v)?'selected':''}>${esc(t)}</option>`}).join('')}</select></label>`}
+function select(label,path,options){return `<label class="field">${label}<select data-field="${path}" aria-label="${label}">${options.map(x=>{const [v,t,disabled]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${String(get(path))===String(v)?'selected':''} ${disabled?'disabled':''}>${esc(t)}</option>`}).join('')}</select></label>`}
 function toggle(path,title,text='',disabled=false){return `<label class="option ${disabled?'disabled':''}"><input type="checkbox" data-field="${path}" ${get(path)?'checked':''} ${disabled?'disabled':''}><div><strong>${title}</strong>${text?`<p>${text}</p>`:''}</div></label>`}
 
  function bind(root) {
@@ -20,8 +20,11 @@ function toggle(path,title,text='',disabled=false){return `<label class="option 
        const key = el.dataset.field;
        if(el.hasAttribute('data-architecture-choice')){
          set(key,Array.from(root.querySelectorAll('[data-architecture-choice]:checked'),check=>check.value).join('+'));
+         // Keep an old incompatible selection editable so it can be removed, never re-selected.
+         if(!el.checked&&!BuilderScopes.architectureCompatible(el.value,targetArchitecture))el.disabled=true;
        }else set(key, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value);
        if(app.Id==='Microsoft365Apps'&&['officeVisio','officeProject'].includes(key)&&s.officeAddonLanguage)renderOfficeField('[data-field="'+key+'"]');
+       updateModuleNote();
        validateConferenceFields();
        validate();
      };
@@ -165,11 +168,18 @@ function firefoxHelpField(label,path,control,hint){
    return `<section class="app-preferences app-stacked-fields teams-fields">${appArchitecture()}${plainCheck('appOptions.MicrosoftTeams.addin','Outlook meeting add-in')}</section>`;
  }
  const archLabels={x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64','x86+x64':'x86 + x64'};
+ function architectureOption(value){
+   const compatible=BuilderScopes.architectureCompatible(value,targetArchitecture);
+   return [value,(archLabels[value]||value)+(compatible?'':' — not compatible with '+targetArchitecture),!compatible];
+ }
  function appArchitecture(){
    const path='appOptions.'+app.Id+'.architecture';
-   if(!C.isPrerequisiteApp(app.Id))return select('Architecture',path,C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(v=>[v,archLabels[v]||v]));
+   if(!C.isPrerequisiteApp(app.Id))return select('Architecture',path,C.APP_OPTIONS[app.Id].find(d=>d.key==='architecture').values.map(architectureOption));
    const selected=String(get(path)||'').split('+');
-   return '<fieldset class="app-architecture-choices"><legend>Architecture</legend>'+['x86','x64','arm64'].filter(value=>app.Architectures.includes(value)).map(value=>`<label class="teams-addin app-plain-check"><input type="checkbox" data-field="${path}" data-architecture-choice value="${value}" ${selected.includes(value)?'checked':''}><span>${archLabels[value]}</span></label>`).join('')+'</fieldset>';
+   return '<fieldset class="app-architecture-choices"><legend>Architecture</legend>'+['x86','x64','arm64'].filter(value=>app.Architectures.includes(value)).map(value=>{
+     const [,label,incompatible]=architectureOption(value);
+     return `<label class="teams-addin app-plain-check"><input type="checkbox" data-field="${path}" data-architecture-choice value="${value}" ${selected.includes(value)?'checked':''} ${incompatible&&!selected.includes(value)?'disabled':''}><span>${esc(label)}</span></label>`;
+   }).join('')+'</fieldset>';
  }
  function plainCheck(path,label,hint=''){return `<div class="component-help-field app-check-row"><label class="teams-addin app-plain-check"><input type="checkbox" data-field="${path}" ${get(path)?'checked':''}><span>${esc(label)}</span></label>${FoundationHelp.control(label,path.replaceAll('.','-'),hint)}</div>`;}
  function appHelpField(key,label,hint,{options=null,editor=false,example='',error=false}={}){
@@ -192,6 +202,12 @@ function firefoxHelpField(label,path,control,hint){
    return `<section class="app-preferences app-stacked-fields">${appArchitecture()}${plainCheck(path+'autoStart','Start with Windows')}${outlook}${plainCheck(path+'eula','Accept licence terms','The organization must have approved Cisco’s licence terms before accepting on behalf of users.')}${plainCheck(path+'preventUpdates','Prevent pre-login updates','Suppress updates before sign-in. Updates after sign-in remain managed by Webex or Control Hub.')}${theme}${email}${msi}</section>`;
  }
  function validateConferenceFields(){const zoom=app.Id==='ZoomWorkplace';if(!zoom&&app.Id!=='CiscoWebex')return;for(const key of (zoom?['sso','config','recommend']:['email','msi'])){const control=root.querySelector('#app-'+key),message=root.querySelector('#app-'+key+'-error');if(!control||!message)continue;const error=(zoom?C.zoomOptionError:C.webexOptionError)(key,get('appOptions.'+app.Id+'.'+key));control.setAttribute('aria-invalid',error?'true':'false');message.textContent=error;}}
+function updateModuleNote(){
+ const note=root.querySelector('[data-app-module-note]');
+ if(!note)return;
+ const options=s.appOptions[app.Id]||{};
+ note.hidden=!C.appVersionParameters(app.Id,options.architecture,options.channel).length;
+}
 function renderAppSettings(){let h='';
  if(app.Id==='Microsoft365Apps')h+=officeSettings();
  if(app.Id==='MicrosoftTeams')h+=teamsSettings();
@@ -213,19 +229,23 @@ function renderAppSettings(){let h='';
    h+=`<section class="app-preferences app-stacked-fields">${appArchitecture()}${select('.NET version','appOptions.'+app.Id+'.channel',options)}</section>`;
  }
  if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetStandaloneRuntime','DotNetDesktopRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
+ if(C.isLegacyGallery(project.base)&&(C.isRuntimeApp(app.Id)||['GoogleChromeEnterprise','VisualCRedist','ZoomWorkplace'].includes(app.Id))){
+   h+='<p class="component-caption" data-app-module-note role="status" hidden>The selected module version does not support this option. Choose Current in Foundation or select a compatible version.</p>';
+ }
  root.innerHTML=h;
+ updateModuleNote();
  bind(root);
  FoundationHelp.mount(root);
  validateConferenceFields();
  bindOffice();
 }
-function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];if(!defs.length)return '';return `${hasPreferences ? '<details class="appdetail"><summary>Advanced settings</summary>' : '<section>'}<div class="app-stacked-fields">${defs.map(d=>{const path='appOptions.'+app.Id+'.'+d.key;return d.kind==='boolean'?plainCheck(path,d.label):d.values?select(d.label,path,d.values.map(v=>[v,d.key==='architecture'?({x64:'64-bit (x64)',x86:'32-bit (x86)',arm64:'ARM64'}[v]||v):v||'Module default'])):['json','lines'].includes(d.kind)?area(d.label,path):field(d.label,path,d.kind==='number'?'number':d.kind==='url'?'url':'text')}).join('')}</div>${hasPreferences ? '</details>' : '</section>'}`}
+function appAdvanced(app, hasPreferences){const defs=C.APP_OPTIONS[app.Id]||[];if(!defs.length)return '';return `${hasPreferences ? '<details class="appdetail"><summary>Advanced settings</summary>' : '<section>'}<div class="app-stacked-fields">${defs.map(d=>{const path='appOptions.'+app.Id+'.'+d.key;return d.kind==='boolean'?plainCheck(path,d.label):d.values?select(d.label,path,d.values.map(v=>d.key==='architecture'?architectureOption(v):[v,v||'Module default'])):['json','lines'].includes(d.kind)?area(d.label,path):field(d.label,path,d.kind==='number'?'number':d.kind==='url'?'url':'text')}).join('')}</div>${hasPreferences ? '</details>' : '</section>'}`}
 
 
  renderAppSettings();
  return {
    errors() {
-     return BuilderScopes.validateApps({...s, source:'builtin', selected:[app.Id], repoSelected:[], repoItems:[]}, APPS);
+     return BuilderScopes.validateApps({...s, source:'builtin', selected:[app.Id], repoSelected:[], repoItems:[]}, APPS, targetArchitecture);
    },
    apply(target) {
      const group={Microsoft365Apps:'office', MozillaFirefoxEnterprise:'firefox'}[app.Id];

@@ -1,25 +1,28 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="description" content="Explore supported components or create a Windows deployment with OSDStage."><title>Catalog &amp; Builder preview · OSDStage</title><link rel="icon" href="../favicon.ico"><meta name="color-scheme" content="light dark">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="description" content="Explore supported components or create a Windows deployment with OSDStage."><title>Catalog &amp; Builder · OSDStage</title><link rel="icon" href="../favicon.ico"><meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/report.css">
-<link id="editor-style" rel="stylesheet" href="../builders/builder.css?v=site-5">
+<link id="editor-style" rel="stylesheet" href="../builders/builder.css?v=ps-rows-2">
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
-<link rel="stylesheet" href="../builders/project.css?v=app-layout-5">
+<link rel="stylesheet" href="../builders/project.css?v=output-folders-1">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=25">
+<link rel="stylesheet" href="workspace.css?v=48">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
-<header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="index.html" aria-current="page">Catalog &amp; Builder</a><a href="../guides.html">Documentation</a><a href="../report.html">Delivery report</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
+<header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="#/start" aria-current="page" data-workspace-nav="builder">Builder</a><a href="../guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
+  <div class="workspace-intro-row">
   <div class="page-intro">
     <p class="eyebrow" id="workspace-landing-eyebrow">Pick a task</p>
-    <p class="eyebrow" id="workspace-deployment-eyebrow" hidden>Catalog &amp; Builder</p>
-    <div class="workspace-kicker" id="workspace-kicker" hidden>OSDStage Workspace <span>Website preview</span></div>
+    <p class="eyebrow" id="workspace-deployment-eyebrow" hidden>Deployment Builder</p>
+    <p class="eyebrow" id="workspace-kicker" hidden>Component reference</p>
     <h1 id="workspace-page-title" tabindex="-1">Catalog &amp; Builder</h1>
     <p class="lead" id="workspace-intro">Explore available components or build your own deployment.</p>
+  </div>
+  <a id="browse-create" class="project-action primary" href="#/start" hidden>Open Builder →</a>
   </div>
   <section id="workspace-landing" class="workspace-landing" aria-labelledby="landing-title" tabindex="-1">
     <div class="report-callout">
       <p class="eyebrow">Your deployment. Your choices.</p>
       <h2 id="landing-title">Ready before OOBE.</h2>
-      <p>Stage applications, Windows updates and device settings in WinPE. OSDStage applies them during SetupComplete, before OOBE.</p>
+      <p>After installing Windows, use OSDStage in WinPE to stage apps, updates and settings. SetupComplete runs the staged commands before OOBE.</p>
     </div>
     <div class="workspace-choices" role="group" aria-label="Choose your task">
       <a class="workspace-choice" href="#/start">
@@ -42,85 +45,128 @@
     <nav class="project-steps project-toolbar workspace-tabs" id="workspace-steps" aria-label="Deployment steps">
       <ol>
         <li><a href="#/start" id="start-step"><span>1</span> Foundation</a></li>
-        <li><a href="#/repository" id="repository-step"><span>2</span> Your catalog</a></li>
+        <li><a href="#/repository" id="repository-step"><span>2</span> Content sources</a></li>
         <li><a href="#/home" id="choose-step"><span>3</span> Components</a></li>
         <li><a href="#/review" id="review-step"><span>4</span> Review &amp; Download</a></li>
       </ol>
     </nav>
-    <a class="workspace-back workspace-overview-link" href="#/landing"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7"/></svg>Back to overview</a>
+    <div class="workspace-shortcuts">
+      <a class="workspace-overview-link" href="../index.html"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7"/></svg>Back to home</a>
+      <a id="workspace-explore" href="#/browse" hidden>Explore catalog<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></a>
+    </div>
   </div>
   <div class="project-columns workspace-single" id="workspace-columns" hidden>
     <section id="foundation-view" class="project-content" aria-labelledby="foundation-title" tabindex="-1">
       <header class="foundation-heading">
         <h2 id="foundation-title" tabindex="-1" class="builder-group-title">Deployment foundation</h2>
-        <p>Choose how OSDStage is installed and what happens after deployment. The defaults are ready to use.</p>
+        <p>Choose how the script loads OSDStage in WinPE and what happens after a successful deployment.</p>
       </header>
       <div id="base-form" class="workspace-base-form"></div>
       <div id="base-errors" class="project-messages" role="status"></div>
       <div id="base-removals" class="project-empty" hidden></div>
       <div class="workspace-next">
         <span id="foundation-notice" role="status"></span>
-        <button class="project-action primary" type="button" id="foundation-continue">Next: Your catalog</button>
+        <button class="project-action primary" type="button" id="foundation-continue">Next: Content sources</button>
       </div>
     </section>
     <section id="workspace-repository" class="project-content" aria-labelledby="workspace-repository-title" tabindex="-1" hidden>
       <header class="foundation-heading">
-        <h2 id="workspace-repository-title" tabindex="-1" class="builder-group-title">Your catalog</h2>
-        <p id="catalog-intro">A custom catalog is entirely optional. You can use all built-in applications and Windows settings without connecting your own catalog. Simply continue to the next step.</p>
+        <h2 id="workspace-repository-title" tabindex="-1" class="builder-group-title">Content sources</h2>
+        <p id="catalog-intro">Built-in apps, Windows updates and settings are available by default. Connect your own catalog to include additional content from your repository.</p>
       </header>
-      <div class="workspace-catalog-guide" id="catalog-build-guide" data-repo-guide>
-        <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1Zm0 0v15"/></svg></span>
+      <div class="workspace-source-card workspace-catalog-primary" id="catalog-primary-card">
+        <span class="workspace-catalog-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v8l9 5 9-5v-8M12 13v8M7.5 5.5l9 5"/></svg></span>
         <div class="workspace-catalog-copy">
-          <strong>Want to stage your own content?</strong>
-          <p>Build your own repository with applications, scripts, fonts, certificates and drivers. Publish your catalog and connect it below.</p>
-          <a class="project-action" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository</a>
+          <h3 id="catalog-primary-title">Use built-in content</h3>
+          <p id="catalog-primary-detail">In the next step, you can select apps such as Microsoft 365 Apps and Company Portal, configure Windows SSO consent and include Windows Update.</p>
+          <div class="workspace-catalog-actions">
+            <button type="button" class="project-action primary" id="repository-continue">Continue to Components</button>
+          </div>
         </div>
       </div>
       <div class="workspace-catalog-options">
         <div class="workspace-repository-state" id="foundation-repository-state">
-          <span class="workspace-catalog-icon" id="foundation-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg></span>
-          <div class="workspace-catalog-copy" role="status"><strong id="foundation-catalog">Connect your own catalog</strong><p id="foundation-repository-detail">Already have a repository? Connect your published catalog.json.</p></div>
-          <button type="button" class="project-action" id="foundation-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
+          <span class="workspace-catalog-icon" id="foundation-catalog-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg></span>
+          <div class="workspace-catalog-copy">
+            <div class="workspace-catalog-heading">
+              <h3 id="foundation-catalog">Connect your own catalog</h3>
+              <span class="catalog-optional" id="catalog-optional">Optional</span>
+            </div>
+            <p id="foundation-repository-detail" role="status">Connect your repository using the URL of your <code>catalog.json</code> file to add your own apps, scripts, fonts, certificates, drivers, wallpapers and lock screen images.</p>
+            <div class="workspace-catalog-actions">
+              <button type="button" class="project-action" id="foundation-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
+              <span id="catalog-build-guide" data-repo-guide><a class="workspace-repository-guide-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository</a></span>
+            </div>
+          </div>
         </div>
       </div>
       <div class="workspace-next">
         <a class="workspace-back workspace-step-back" href="#/start"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg> Foundation</a>
-        <button type="button" class="project-action primary" id="repository-continue">Next: Components</button>
       </div>
     </section>
     <section id="choose-view" class="project-content" aria-label="Apps and settings" hidden>
       <section id="workspace-catalog" aria-labelledby="workspace-catalog-title">
-        <div class="workspace-section-head"><div><h2 id="workspace-catalog-title" class="builder-group-title">Choose components</h2><p id="workspace-catalog-description">Choose what to stage on your next Windows deployment.</p></div><a id="browse-create" class="project-action primary" href="#/start" hidden>Create a deployment →</a></div>
-        <div class="workspace-repo-line" id="catalog-repo-line">
-          <span id="workspace-connection">Built-in components</span>
-          <button type="button" class="project-action" id="catalog-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
+        <div class="workspace-section-head">
+          <h2 id="workspace-catalog-title" class="builder-group-title">Choose components</h2>
+          <p class="workspace-muted" id="workspace-catalog-count" role="status"></p>
+          <p id="components-intro">Select a component to review its settings before adding it to your deployment.</p>
         </div>
-        <div class="workspace-guide workspace-guide-small" id="browse-repo-guide" data-repo-guide hidden><div><strong>Want to stage your own content?</strong><p>Build your own repository and use it with OSDStage.</p></div><a href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository →</a></div>
-        <nav class="workspace-categories" aria-label="Catalog categories">
-          <button type="button" data-workspace-category="all" aria-pressed="true">All</button>
-          <button type="button" data-workspace-category="apps" aria-pressed="false">Apps</button>
-          <button type="button" data-workspace-category="settings" aria-pressed="false">Windows settings</button>
-          <button type="button" data-workspace-category="drivers" aria-pressed="false">Drivers</button>
-          <button type="button" data-workspace-category="fonts" aria-pressed="false">Fonts</button>
-          <button type="button" data-workspace-category="certificates" aria-pressed="false">Certificates</button>
-          <button type="button" data-workspace-category="scripts" aria-pressed="false">Scripts</button>
+        <div class="catalog-sidebar">
+          <h2>Categories</h2>
+          <select class="browse-category-picker" id="browse-category" aria-label="Category"></select>
+          <nav class="workspace-categories" aria-label="Component categories">
+          <button type="button" data-workspace-category="all" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>All</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="apps" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.1m3 0h.1"/></svg><span>Apps</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="settings" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span>Windows settings</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="drivers" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M10 10h4v4h-4z"/></svg><span>Drivers</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="fonts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9 5l6 14M5 14h8m7.5 5v-6a3 3 0 0 0-5-2m5 3c-7-1-6 7 0 4"/></svg><span>Fonts</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="certificates" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="m8 14-1 7 5-3 5 3-1-7m-6-5 1.5 1.5L14 8"/></svg><span>Certificates</span><span class="category-count" aria-hidden="true"></span></button>
+          <button type="button" data-workspace-category="scripts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg><span>Scripts</span><span class="category-count" aria-hidden="true"></span></button>
         </nav>
+          <div class="workspace-repo-line" id="catalog-repo-line" hidden>
+            <h2>Your repository</h2>
+            <p id="workspace-connection"></p>
+            <button type="button" class="project-action" id="catalog-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
+            <a id="browse-repo-guide" data-repo-guide href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer" hidden>Build your own repository <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div class="catalog-results">
+        <div class="catalog-validation-summary" id="catalog-validation-summary" hidden>
+          <div id="catalog-validation-text" aria-live="polite" aria-atomic="true">
+            <strong id="catalog-validation-result"></strong>
+            <div id="catalog-validation-issues" class="workspace-unknown" hidden></div>
+            <div>Package archives are not verified in the browser.</div>
+            <div id="catalog-validation-notice"></div>
+          </div>
+          <details id="workspace-catalog-findings" hidden>
+            <summary id="workspace-catalog-findings-title">Validation details</summary>
+            <div id="workspace-catalog-findings-list" class="workspace-findings-list"></div>
+          </details>
+          <div class="workspace-report-actions" id="workspace-catalog-report-actions" role="group" aria-label="Catalog validation results" hidden>
+            <button type="button" class="project-action" id="workspace-catalog-download-report">Download report (JSON)</button>
+            <button type="button" class="project-action" id="workspace-catalog-copy-summary">Copy summary</button>
+            <span id="workspace-catalog-report-status" role="status"></span>
+          </div>
+        </div>
         <div class="workspace-catalog-toolbar">
           <div class="workspace-component-search">
             <label class="sr-only" for="workspace-search">Search components</label>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
             <input id="workspace-search" type="search" placeholder="Search components…">
           </div>
+          <select id="workspace-architecture-filter" aria-label="Filter by architecture" hidden>
+            <option value="">All architectures</option><option value="x64">x64</option><option value="x86">x86</option><option value="arm64">ARM64</option><option value="any">Architecture-neutral</option>
+          </select>
           <select id="workspace-source-filter" aria-label="Component source" hidden>
             <option value="all">All sources</option>
             <option value="builtin">Built-in</option>
             <option value="repository">Your catalog</option>
           </select>
         </div>
-        <p class="workspace-muted workspace-count" id="workspace-catalog-count"></p>
         <div class="workspace-items" id="workspace-items" aria-live="polite"></div>
         <button id="workspace-more" type="button" class="project-action" hidden>Show more</button>
-        <p class="workspace-note" id="workspace-arch-note">This preview generates x64 deployments. Repository metadata is checked for all published architectures.</p>
+        <p class="workspace-note" id="workspace-arch-note">The Builder generates scripts for Windows 11 x64. Some built-in apps also offer a 32-bit (x86) version.<span id="workspace-arch-catalog" hidden> Packages from your catalog must include an <code>x64</code> or <code>any</code> variant.</span></p>
+        </div>
       </section>
       <div id="workspace-legacy-controls" hidden>
       <nav class="project-categories" aria-label="Component categories">
@@ -228,7 +274,7 @@
     <section class="project-category" data-category-panel="repository" aria-labelledby="repository-title" tabindex="-1" hidden>
       <h2 id="repository-title" class="builder-group-title">Repository packages</h2>
       <div id="repository-setup" class="project-empty">
-        <p>Connect your catalog to add certificates, fonts, drivers and scripts.</p>
+        <p>Connect your catalog to add certificates, fonts, drivers, scripts and images.</p>
         <a class="project-action" href="../builders/deployment.html" data-route="base" data-base-focus="source">Connect a repository</a>
       </div>
       <div id="repository-packages" class="builder-grid" hidden>
@@ -240,6 +286,16 @@
         <a class="builder-card deployment-card" href="../builders/component.html?type=fonts" data-route="fonts">
           <span class="builder-icon catalog-icon"><img src="../metadata/icons/fonts.svg" alt="" width="28" height="28"></span>
           <div><h3>Fonts</h3><p>Stage font packages from your own catalog.</p></div>
+          <svg class="builder-arrow" viewbox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+        </a>
+        <a class="builder-card deployment-card" href="../builders/component.html?type=wallpaper" data-route="wallpaper">
+          <span class="builder-icon catalog-icon"><img src="../metadata/icons/wallpaper.svg" alt="" width="28" height="28"></span>
+          <div><h3>Wallpaper</h3><p>Set the desktop background from an image package.</p></div>
+          <svg class="builder-arrow" viewbox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+        </a>
+        <a class="builder-card deployment-card" href="../builders/component.html?type=lockscreen" data-route="lockscreen">
+          <span class="builder-icon catalog-icon"><img src="../metadata/icons/lockscreen.svg" alt="" width="28" height="28"></span>
+          <div><h3>Lock screen</h3><p>Set the lock screen background from an image package.</p></div>
           <svg class="builder-arrow" viewbox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
         </a>
         <a class="builder-card deployment-card" href="../builders/component.html?type=drivers" data-route="drivers">
@@ -258,12 +314,18 @@
   </section>
   <section id="review-view" class="project-content project-review" aria-labelledby="review-title" tabindex="-1" hidden>
     <h2 id="review-title" tabindex="-1" class="builder-group-title">Review &amp; Download</h2>
-    <p class="review-intro">Review your deployment and the generated x64 PowerShell script. Run the script in WinPE after Windows has been applied and before the first reboot.</p>
+    <p class="review-intro" id="review-intro">Configure your Windows deployment to run the generated PowerShell script in WinPE after the Windows image is applied and before the first reboot.</p>
     <div id="review-help"></div>
+    <template id="review-wifi-warning">
+      <div class="wifi-credential-warning" role="note" aria-labelledby="review-wifi-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
+        <div><strong id="review-wifi-title">Wi-Fi password included</strong><p>This script contains your Wi-Fi password in plain text. Anyone with a copy can read it.</p></div>
+      </div>
+    </template>
     <div id="review-output" hidden>
       <div class="project-actions review-actions">
         <button type="button" class="project-action" id="copy-script">Copy script</button>
-        <button type="button" class="project-action primary" id="download-script">Download PowerShell script</button>
+        <button type="button" class="project-action primary" id="download-script">Download script</button>
       </div>
       <div class="codebox">
         <div class="codebar"><span>Stage-OSDStage.ps1</span></div>
@@ -280,7 +342,7 @@
   <div id="selection-panel" class="selection-panel">
     <dl id="workspace-cart-base" class="workspace-cart-base"><div><dt>Foundation</dt><dd id="cart-foundation">Default settings</dd></div><div><dt>Catalog</dt><dd id="cart-repository">Built-in only</dd></div></dl>
     <ul id="selection-list" class="project-list" aria-label="Selected items" hidden></ul>
-    <p id="selection-empty">Selected apps and settings will appear here.</p>
+    <p id="selection-empty">Components you add in step 3 will appear here.</p>
     <a id="selection-review" class="project-action primary" href="#/review" hidden>Review &amp; Download</a>
   </div>
 </section></aside></div>
@@ -290,7 +352,7 @@
 <dialog id="workspace-repo-dialog" class="builder-dialog workspace-repo-dialog" aria-labelledby="workspace-repo-title">
   <div class="dialog-head"><h2 id="workspace-repo-title">Connect your catalog</h2><button class="dialog-close" id="workspace-repo-close" type="button" aria-label="Close catalog dialog">×</button></div>
   <div class="dialog-body">
-    <p>Enter the URL of your published <code>catalog.json</code> to include your own packages in OSDStage.</p>
+    <p>Enter the HTTPS URL of your <code>catalog.json</code> file. The Builder validates the catalog and package manifests before connecting.</p>
     <form id="workspace-connect-form" class="workspace-connect-form" autocomplete="off">
       <label for="workspace-url">Catalog URL</label>
       <div class="workspace-connect-row">
@@ -300,18 +362,23 @@
     </form>
     <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p>
     <ol id="workspace-checks" class="workspace-checks" aria-label="Catalog validation progress"></ol>
-    <details id="workspace-findings" hidden><summary id="workspace-findings-title">Validation details</summary><div id="workspace-findings-list"></div></details>
+    <details id="workspace-findings" hidden><summary id="workspace-findings-title">Validation details</summary><div id="workspace-findings-list" class="workspace-findings-list"></div></details>
+    <div class="workspace-report-actions" id="workspace-report-actions" role="group" aria-label="Catalog validation results" hidden>
+      <button type="button" class="project-action" id="workspace-download-report">Download report (JSON)</button>
+      <button type="button" class="project-action" id="workspace-copy-summary">Copy summary</button>
+      <span id="workspace-report-status" role="status"></span>
+    </div>
     <div class="workspace-catalog-messages">
       <div class="workspace-catalog-message">
         <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 3v6c0 4.5-3.1 7.5-8 9-4.9-1.5-8-4.5-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span>
         <div><div class="workspace-message-heading"><strong>Package integrity</strong>
           <button type="button" class="field-help-toggle" aria-label="Help: Catalog validation" aria-expanded="false" aria-controls="help-catalog-validation" popovertarget="help-catalog-validation"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button>
           <div class="field-help-popover" id="help-catalog-validation" popover="auto" role="group" tabindex="-1" aria-labelledby="help-title-catalog-validation" aria-describedby="help-body-catalog-validation"><div class="field-help-body"><strong id="help-title-catalog-validation">Catalog validation</strong><div id="help-body-catalog-validation" class="field-help-copy">HTTPS and CORS are required. No package archives are downloaded by the Builder. For SHA-256 and archive validation use <code>Test-OSDStageRepository</code> or <code>Test-OSDStagePackage</code>.<br><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/repository.md" target="_blank" rel="noopener noreferrer">Repository documentation →</a></div></div></div>
-        </div><p id="workspace-integrity-copy">Catalog and manifest metadata are checked here. Package integrity is checked separately by OSDStage during staging.</p></div>
+        </div><p id="workspace-integrity-copy">The Builder does not download packages. In WinPE, OSDStage verifies each selected package against the SHA-256 hash in its manifest.</p></div>
       </div>
       <div class="workspace-catalog-message">
         <span class="workspace-catalog-icon"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
-        <div><strong>Your data stays yours</strong><p>Your catalog URL, deployment settings and selections remain in this browser tab. The Builder does not collect, track or store your input. Reloading or closing the tab clears your workspace. Catalog requests go directly to your repository host, which may log them.</p></div>
+        <div><strong>Your data stays yours</strong><p>Your deployment settings and selections stay in this browser tab. Reloading or closing the tab clears your workspace. Your browser requests the catalog and package manifests directly from their hosts, which may log these requests.</p></div>
       </div>
     </div>
   </div>
@@ -343,23 +410,23 @@
 </dialog></main>
 <footer class="site-footer">
   <div class="footer-brand"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><p>Your choices. Ready before OOBE.</p><span class="footer-license">Open source · MIT licensed</span></div>
-  <nav class="footer-links" aria-label="Project links"><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a><a href="https://github.com/roryvossepoel/OSDStage/releases">Releases</a><a href="https://github.com/roryvossepoel/OSDStage">Source on GitHub</a><a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources &amp; references</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE">MIT license</a></nav>
+  <nav class="footer-links" aria-label="Project links"><a href="../get-started.html">Getting started</a><a href="#/browse">Catalog</a><a href="../report.html">Delivery report</a><a href="../faq.html">FAQ</a><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a><a href="../release-notes.html">Release notes</a><a href="https://github.com/roryvossepoel/OSDStage">Source on GitHub</a><a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources &amp; references</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE">MIT license</a></nav>
 </footer>
 <div id="toast" class="toast hide" role="status"></div><div id="project-notice" role="status" aria-live="polite"></div>
 <script defer src="../builders/apps.js?v=app-layout-4"></script>
-<script defer src="../builders/core.js?v=app-layout-4"></script>
-<script defer src="../builders/scopes.js?v=app-layout-4"></script>
-<script defer src="../builders/components.js?v=split-1"></script>
+<script defer src="../builders/core.js"></script>
+<script defer src="../builders/scopes.js?v=output-folders-1"></script>
+<script defer src="../builders/components.js?v=win-settings-1"></script>
 <script defer src="../builders/code-view.js?v=inline-1"></script>
-<script defer src="../builders/project-model.js?v=runtime-split-1"></script>
+<script defer src="../builders/project-model.js"></script>
 <script defer src="../builders/project-views.js?v=documentation-1"></script>
 <script defer src="../builders/field-help.js?v=1"></script>
-<script defer src="base-preview.js?v=8"></script>
-<script defer src="../builders/component-ui.js?v=capabilities-2"></script>
-<script defer src="repository-engine.js?v=3"></script>
-<script defer src="workspace.js?v=runtime-split-1"></script>
-<script defer src="../builders/app-options-ui.js?v=app-layout-4"></script>
-<script defer src="deployment-preview.js?v=runtime-split-1"></script>
-<script defer src="workspace-code.js?v=office-native-1"></script>
-<script defer src="project-preview.js?v=review-1"></script>
+<script defer src="base-preview.js"></script>
+<script defer src="../builders/component-ui.js"></script>
+<script defer src="repository-engine.js"></script>
+<script defer src="workspace.js?v=component-help-17"></script>
+<script defer src="../builders/app-options-ui.js"></script>
+<script defer src="deployment-preview.js?v=architecture-1"></script>
+<script defer src="workspace-code.js"></script>
+<script defer src="project-preview.js?v=preview-catalog-9"></script>
 </body></html>

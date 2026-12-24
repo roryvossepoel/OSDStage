@@ -2,27 +2,20 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Release availability](release-status.md)
 
-**Status baseline: 12 November 2026.** OSDStage `1.0.0` is the stable release line. It includes Windows Update, JSON/HTML delivery reports, repository availability preflight, cache recovery and optional final power actions. See [release availability](release-status.md) for exact package links and [combined source-build acceptance](testing.md#combined-10-preparation-acceptance--12-november-2026) for the accepted deployment evidence.
+See [release availability](release-status.md) for module versions and [test evidence](testing.md#december-preview-checks) for the builds used to prepare **1.1.0**. The Builder generates PowerShell and ships separately from the module.
 
-The combined, repository-only, renamed empty-cache and published RC4 deployments have recorded acceptance within their stated limits. Identify development test modules by commit and published packages by release version and tag. No migration or old-command aliases are planned.
+## 1.1.0 validation scope
 
-## Current work order
+| Feature | What is covered | Remaining check |
+| --- | --- | --- |
+| [Start and taskbar pins](desktop-settings.md) | The x64 laptop retained the user's taskbar change after sign-out and sign-in. | Verify the visible layout under the intended management policies. |
+| [Wallpaper and lock screen](personalization.md) | The [RC1 test](testing.md#image-and-taskbar-validation) confirmed both repository packages on Pro with explicit registry fallback. Managed branding later replaced both registry paths. | Check that choosing a single image leaves the other setting untouched. |
+| [Five Builder settings](registry-staging.md#builder-settings) | All five expected registry values matched in Lab3. | Verify the intended behavior on managed devices. |
+| [Windows Update](windows-update.md) | On Windows 11 24H2 x64, RC1 installed 7-Zip and Chrome before all four selected updates. Two earlier x64 deployments excluded five firmware offers by class. A separate run excluded two. | A scan with no firmware offers cannot establish the effect of the exclusion. Check for additional offers after restart. |
+| [Manual recovery](manual-recovery.md) | The controlled x64 run preserved four successes across two attempts and recovered the fifth package. | Package-specific effects still require review before a retry. |
+| [Apps and runtime variants](built-in-apps.md) | The two x64 deployments exercised .NET 10 and 11, including x86 and x64 runtimes. | Each architecture, app and channel combination has its own coverage. |
 
-1. Preserve the accepted deployment evidence and technical contracts; investigate
-   changed behavior or a specific remaining coverage gap.
-2. Preserve the recorded November Windows cumulative-update results and final
-   power-action acceptance. Separate .NET servicing remains unrecorded.
-3. Maintain the stable `1.0.0` scope using the [release procedure](releasing.md);
-   keep website builder development independent of the module.
-
-The Windows Viewer and deployment-profile experiments have been withdrawn from the 1.0 scope. Configuration and staging use PowerShell; the web catalog remains a read-only metadata browser. See [inspection and diagnostics](viewer.md).
-
-The OSDStage name and public GitHub Pages site at [osdstage.com](https://osdstage.com/)
-are delivered, including the mobile navigation in
-[PR #124](https://github.com/roryvossepoel/OSDStage/pull/124). Website Configuration Builders are available as an independent preview; they are not packaged in the module.
-
-The tables retain earlier device evidence with its original commit and deployment
-IDs. Earlier test completion does not establish every architecture or variant.
+The sections below preserve earlier records with their original source revisions and limits. The Windows Viewer and deployment-profile experiments were withdrawn from 1.0. Use [PowerShell inspection](viewer.md) for local state and the web catalog for metadata.
 
 ## RC4 acceptance — 3 November 2026
 
@@ -46,16 +39,11 @@ limits below remain outside the recorded physical coverage.
 
 ## Deployment contract
 
-- Prepare content on full Windows; stage against the applied Windows image in
-  WinPE after OSDCloud. Discover USB media by label `OSDCloud`, never a fixed letter.
+- Optionally prepare content on full Windows. Stage in WinPE after applying the Windows image and before first boot. Discover the cache by its configured volume label (default `OSDCloud`).
 - Repository payloads use `Package.zip` with the existing catalog, version,
   cache and SHA-256 checks. Use WinPE-compatible ZIP handling, not a dependency
   on `Expand-Archive` being loadable there.
-- Execute once during the normal deployment flow. The optional [final action](runtime.md#final-action)
-  runs after successful completion and cleanup; it defaults to no power action.
-  No scheduled retry, post-sign-in correction or recurring enforcement is added.
-  Report a Windows restart requirement; only an explicitly selected final action
-  requests a restart or shutdown.
+- SetupComplete runs once. The optional [final action](runtime.md#final-action) defaults to no power action. Manual recovery requires confirmation and never requests a restart. Windows applies the selected Start and taskbar settings. OSDStage runs no post-sign-in repair.
 - Manual observation during a test is evidence collection, not a new automated
   deployment step. Do not introduce post-reboot repair to make a test pass.
 - Keep the module international: no implicit regional defaults, organization
@@ -121,8 +109,8 @@ guide define the supported parameters; this table records the practical state.
 | Inbox app removal: `Add-OSDStageWindowsInboxCleanup` | Explicit selection or Tested13 preset, optional diagnosis. [Built-in guide](built-in-apps.md). | **Recorded pass:** 13 selected packages removed and reported absent after Autopilot; separate three-package run also recorded in [testing](testing.md). No blanket claim for every inbox package/build. |
 | Windows capabilities: `Add-OSDStageWindowsCapability` | Explicit Add/Remove by full capability identity; Windows 11 client 25H2+ at runtime; online servicing sources under existing policy. No custom source/repository integration, reboot or follow-up correction. [Contract](windows-capabilities.md). | **Log-backed, 30 October:** actual XPS `NotPresent` to `Installed` and OpenSSH Client `Installed` to `NotPresent`; both exit 0, no restart required/requested. One successful SetupComplete Script, zero failures, 328.2 seconds; independent OOBE query confirms final states. DISM target is build **26300.9711 x64**, not a separate build-26200/25H2 test. [Evidence and limits](windows-capabilities.md#physical-acceptance-on-30-october-2026). **Recorded pass, 3 November:** published Gallery RC4 installed XPS Viewer from `NotPresent` to `Installed` on both Dell and Surface with exit 0 and no restart requested; see [RC4 acceptance](rc4-gallery-acceptance.md). These passes do not diagnose or establish a fix for the earlier Surface `0x800f0831` failure. ARM64 and other capabilities remain unvalidated in practice. |
 | Initial file/protocol associations: `Add-OSDStageDefaultAssociation` | Explicit identifier/ProgId/app-name parameters or XML input. Install apps first, then select associations; installing an app does not implicitly select it. One-shot DISM baseline export/merge/import during SetupComplete; user-editable initial defaults, no enforcement. [Contract](default-associations.md), [PR #91](https://github.com/roryvossepoel/OSDStage/pull/91). | **Operator-confirmed on PC1, 30 October:** corrected test revision `2b9dfd303c186302414d52b94f306215883904d4` opens `.pdf` in Adobe Acrobat and HTTP/HTTPS in Chrome. Changing PDF and both protocol defaults through Windows Settings also worked. No new runtime logs were supplied for this run. Separate HTML opening, XML-input deployment and ARM64 are not physically confirmed. |
-| Start pins: `Add-OSDStageStartPins` | Supplied ordered pin list or JSON; applyOnce; supported Windows build/ADMX required. [Contract](desktop-settings.md). | **Operator-confirmed:** Edge/Explorer/Settings pins correct. Continued user editability not separately confirmed. |
-| Taskbar pins: `Add-OSDStageTaskbarPins` | Native persistent layout policy with Replace and PinGeneration; supplied ordered list. [Contract](desktop-settings.md). | **Operator-confirmed with accepted limit:** Settings/Explorer appeared, with extra Outlook. Maintainer accepted this result; Outlook's source is unproven. Do not promise exact exclusion of all additional pins. Continued user editability remains unconfirmed. |
+| Start pins: `Add-OSDStageStartPins` | Ordered pin list or JSON. Applies once by default or at each sign-in with `-ApplyOnce:$false`. Requires a supported Windows build and ADMX. [Contract](desktop-settings.md). | **Operator-confirmed:** Edge/Explorer/Settings pins correct. A later test restored Calculator after sign-in. Verify recurring pins under the intended management policies. |
+| Taskbar pins: `Add-OSDStageTaskbarPins` | [Initial layout](desktop-settings.md#taskbar-mode) with removable app pins. | Edge and Explorer appeared on the x64 laptop. After removal, Edge stayed unpinned at the next sign-in. |
 
 ### Wi-Fi credential acceptance
 
@@ -189,43 +177,28 @@ cleanup claim.
 These logs establish execution/configuration success, not additional proof of
 rendered user pins, actual Wi-Fi connectivity, hardware binding or every parameter
 set. Existing operator-confirmed PDF/protocol behavior and accepted extra Outlook
-pin remain valid. Parameter-generated Wi-Fi and pin editability are still explicit
-coverage limits, not reasons to repeat these completed installations.
+pin remain valid. For pin editability, see the later [taskbar check](testing.md#image-and-taskbar-validation).
+Parameter-generated Wi-Fi remains outside this earlier record.
 
 ## Excluded or deferred decisions
 
 | Item | Decision |
 | --- | --- |
 | Language packs and multilingual OOBE preparation | Excluded on 31 October 2026. The standalone Dutch-image/English-language experiment passed after the update step was included, but language-media, build matching and cumulative/checkpoint update management are outside OSDStage. Select the base language in OSDCloud; prepare a multilingual WIM separately when needed, or add languages later in Windows. No language-installation cmdlet is introduced. [Evidence and limits](language-evaluation.md). |
-| Wallpaper, lock screen, themes, colors and screensavers | Excluded from OSDStage. [PR #89](https://github.com/roryvossepoel/OSDStage/pull/89) closed without merge. Do not replace/delete Windows-owned images as a workaround. Start/taskbar pins remain in scope. |
+| Themes, colors and screensavers | Deferred. Earlier [PR #89](https://github.com/roryvossepoel/OSDStage/pull/89) closed without merge. The new [image packages](personalization.md) avoid replacing Windows-owned files. |
 | Regional settings | Dropped from the current feature scope; leave the normal OOBE/Autopilot choices to that flow. |
 | Time zone | Dropped after the test still showed Western Europe instead of the requested Tokyo zone. No working time-zone feature is claimed. |
 | Browser first-run experience | Dropped; handled through browser policy. |
-| First-sign-in animation and support information | Not requested for this module. |
+| Support information | Deferred. First sign-in animation is a separate [Builder setting](registry-staging.md#builder-settings). |
 | Shortcut creation | Not selected. Pin configuration does not create missing shortcuts/apps. |
 | Separate OneDrive per-machine integration | No new work selected. Revisit only after an explicit need and current installation behavior are established. |
 | Interactive Viewer expansion | Withdrawn from 1.0. The Windows Viewer is removed from current source; published RC4 remains unchanged. The website catalog remains available. |
 
 ## Next closeout work
 
-1. Preserve the published RC4 Gallery acceptance, broad 19-package report
-   acceptance and earlier operator confirmations. No additional installation is
-   required solely to repeat those completed scenarios.
-2. Preserve the [12 November combined acceptance](testing.md#combined-10-preparation-acceptance--12-november-2026):
-   November Windows cumulative servicing, both final power actions, warm-cache
-   reuse, report improvements and cleanup. Separate .NET servicing and independent
-   post-startup build verification remain outside that record.
-3. Keep parameter-generated Wi-Fi and Start/taskbar editability marked as
-   unconfirmed in practice, alongside the architecture and variant limits in
-   this register. If separately selected, collect only the relevant observation;
-   do not introduce a follow-up task or force a reboot.
-4. The accepted legacy-cache helper test remains limited to the tested isolated
-   full-Windows refresh. The accepted deployments used valid cache generations
-   and do not broaden legacy-cache recovery evidence to new failure scenarios.
-5. Make an explicit stable `1.0.0` release decision against this scope and its
-   recorded limits, then follow the [release procedure](releasing.md). This
-   documentation closeout does not publish or change RC4. Language packs,
-   branding, regional settings and time zone remain outside scope.
+1. Keep the [Lab3 image and taskbar results](testing.md#image-and-taskbar-validation) tied to the build and edition used during SetupComplete.
+2. Keep the [November acceptance](testing.md#combined-10-preparation-acceptance--12-november-2026) for cumulative servicing, final power actions, warm-cache reuse, reports and cleanup. Separate .NET cumulative servicing remains outside that record.
+3. Preserve the limits of the isolated legacy-cache recovery test and the earlier device-specific observations. Review the [release procedure](releasing.md) separately from technical validation.
 
 For each accepted scenario record: feature, source commit, Windows build/edition
 and architecture, input excluding secrets, expected change, observed change,

@@ -33,37 +33,43 @@
         DisplayName = 'Human-readable repository app name for command-line discovery.'
         Vendor = 'Optional descriptive publisher metadata, not a cryptographic result or installer argument.'
         Version = 'Repository package version written into authoring metadata and paths. Does not query installed apps.'
-        PackagePath = 'Existing Package.zip archive. App and Script packages require Package/Install.ps1; Font packages require at least one .ttf or .otf under Package/. Driver packages require INFs and their complete vendor payload under Package/.'
-        PackageType = 'Repository package semantics: App, Script, Font, Certificate or Driver. App and Script execute Package/Install.ps1; Font, Certificate and Driver use dedicated OSDStage runtimes and do not require Install.ps1.'
-        RepositoryPath = 'Local repository root containing catalog.json and Apps; not a remote URL or deployment target.'
-        SuccessCodes = 'App/Script installer exit codes treated as success. Default accepts 0 and 3010. Dedicated Font, Certificate and Driver runtimes use fixed result semantics.'
+        PackagePath = 'Existing Package.zip archive. Wallpaper and LockScreen use one PNG or JPEG directly under Package/. App and Script packages require Package/Install.ps1; Font packages require at least one .ttf or .otf under Package/. Driver packages require INFs and their complete vendor payload under Package/.'
+        PackageType = 'Repository package semantics: App, Script, Font, Certificate, Driver, Wallpaper or LockScreen. App and Script execute Package/Install.ps1; Font, Certificate, Driver, Wallpaper and LockScreen use dedicated OSDStage runtimes and do not require Install.ps1.'
+        RepositoryPath = 'Local repository root containing catalog.json and the Packages directory.'
+        SuccessCodes = 'App/Script installer exit codes treated as success. Default accepts 0 and 3010. Dedicated Font, Certificate, Driver, Wallpaper and LockScreen runtimes use fixed result semantics.'
     }
     Commands = @{
         'Add-OSDStageStartPins' = @{
-            Synopsis = 'Stage a user-editable initial Start pinned list.'
-            Description = 'Accepts ordered pin objects or exported Start JSON. Always uses applyOnce=true. Replaces default pins; does not install apps. Requires Windows 11 build 26100.4770 or later, a supported business edition and the Configure Start Pins ADMX. SetupComplete writes the file-based machine policy and durable JSON for future sign-ins.'
-            Environment = 'WinPE after OSDCloud. Validates the offline target; configuration is installed during SetupComplete.'
-            Output = 'OSDStage.StagedApp. ConfiguredForFirstSignIn at runtime is not proof of the rendered Start menu.'
+            Synopsis = 'Stage Start pins once per user or reapply them at every sign-in.'
+            Description = 'Stage an ordered list of app pins or import Start JSON. SetupComplete writes the device policy and its JSON file. By default Windows applies the list once per user. Use -ApplyOnce:$false to apply it at every sign-in. Pinning an app does not install it.'
+            Environment = 'WinPE after applying Windows and before first boot. The offline target must support Configure Start Pins and run a supported Windows 11 business edition, build 26100.4770 or later.'
+            Output = 'OSDStage.StagedApp with Settings and OperationCount. Start and taskbar pins share one DesktopSettings package. Check the delivery report for the recorded Start mode and sign in to verify the layout.'
             Parameters = @{
                 Pins = 'Ordered array with exactly one desktopAppId, packagedAppId or desktopAppLink property per object. Empty array requests no pins. IDs identify Windows apps, not repository packages. Local .lnk paths can contain literal target environment variables.'
-                JsonPath = 'UTF-8 Start JSON with pinnedList and optional applyOnce=true. Normalized into staging. applyOnce=false and unsupported keys are rejected.'
+                JsonPath = 'UTF-8 Start JSON with pinnedList and an optional Boolean applyOnce. Normalized into staging; unsupported keys and conflicts with an explicit ApplyOnce argument are rejected.'
+                ApplyOnce = 'Defaults to true for -Pins and for JSON without applyOnce. Use false for every sign-in. When the JSON specifies applyOnce, an explicit argument must match it.'
             }
-            Examples = @(@{Code='Add-OSDStageStartPins -Pins @(@{desktopAppId=''MSEdge''},@{desktopAppId=''Microsoft.Windows.Explorer''})';Remarks='Use language-independent app IDs in the desired order.'})
+            Examples = @(@{Code='Add-OSDStageStartPins -Pins @(@{desktopAppId=''MSEdge''},@{desktopAppId=''Microsoft.Windows.Explorer''})';Remarks='Use language-independent app IDs in the desired order.'},@{Code='Add-OSDStageStartPins -Pins @(@{desktopAppId=''MSEdge''}) -ApplyOnce:$false';Remarks='Set Edge as the Start pin at every sign-in.'})
             Link = 'docs/desktop-settings.md'
         }
         'Add-OSDStageTaskbarPins' = @{
-            Synopsis = 'Prepare an initial taskbar layout directly in a freshly applied offline Windows image.'
-            Description = 'Generates Replace taskbar XML and sets the native Start Layout file policy in the target SOFTWARE hive. PinGeneration=1 permits user unpinning. The native policy persists; no OSDStage logon script or correction task is added. Requires build 26100.4770 or later and a supported business edition. Foreign or modified layouts are refused. Reapply Windows to discard offline changes.'
-            Environment = 'WinPE immediately after OSDCloud has applied Windows, before the first boot into Windows Setup. Windows 11 business editions, build 26100.4770 or later.'
-            Output = 'OSDStage.StagedApp. Runtime records PreparedOffline; it does not verify the rendered taskbar or reapply pins.'
-            Parameters = @{ Pins = 'Ordered array using desktopAppId, packagedAppId or desktopAppLink. Empty array requests no app pins. Taskbar controls such as Start and Search are outside this setting.' }
-            Examples = @(@{Code='Add-OSDStageTaskbarPins -Pins @(@{desktopAppId=''MSEdge''},@{desktopAppId=''Microsoft.Windows.Explorer''})';Remarks='Prepare Edge and Explorer app pins before Windows Setup.'})
+            Synopsis = 'Set the ordered taskbar app pins in an offline Windows image.'
+            Description = 'Sets the starting app list in the offline Windows image. Users can unpin apps and keep their changes when they sign in again.'
+            Environment = 'WinPE after applying Windows and before first boot. Windows 11 business editions, build 26100.4770 or later.'
+            Output = 'OSDStage.StagedApp with Settings and OperationCount. Start and taskbar pins share one DesktopSettings package. SetupComplete records PreparedOffline and PinMode in the component result.'
+            Parameters = @{
+                Pins = 'Ordered array using desktopAppId, packagedAppId or desktopAppLink. Initial accepts an empty list.'
+                Mode = 'Initial (default) sets the starting layout. This is the only supported mode.'
+            }
+            Examples = @(
+                @{Code='Add-OSDStageTaskbarPins -Pins @(@{desktopAppId=''MSEdge''},@{desktopAppId=''Microsoft.Windows.Explorer''})';Remarks='Set Edge and Explorer as the initial pins.'}
+            )
             Link = 'docs/desktop-settings.md'
         }
         'Add-OSDStageRegistryKey' = @{
             Synopsis = 'Stage a registry key change without writing to the preparation PC or WinPE registry.'
             Description = 'Adds or replaces an operation in one local RegistrySettings Script package. SetupComplete creates missing keys, preserves unrelated values and verifies every change by read-back. No view switch means the runtime host default. No external repository, download, registry ACL changes or profile loading is required.'
-            Environment = 'WinPE after OSDCloud has applied Windows. Execution happens later in full Windows under SetupComplete.'
+            Environment = 'WinPE after applying Windows and before first boot. Execution happens later in full Windows under SetupComplete.'
             Output = 'OSDStage.StagedApp with OperationCount. One RegistrySettings queue entry represents all registry operations; staging is not execution proof.'
             Parameters = @{
                 Path = 'Absolute HKLM, HKCR or loaded HKU path. HKCR explicitly targets machine SOFTWARE\Classes. Missing child keys are created at runtime. HKCU, HKCC and explicit WOW6432Node are rejected.'
@@ -76,7 +82,7 @@
         'Add-OSDStageRegistryValue' = @{
             Synopsis = 'Stage a registry value change without writing to the preparation PC or WinPE registry.'
             Description = 'Adds or replaces an operation in one local RegistrySettings Script package. SetupComplete creates missing keys, preserves unrelated values and verifies every change by read-back. No view switch means the runtime host default. No external repository, download, registry ACL changes or profile loading is required.'
-            Environment = 'WinPE after OSDCloud has applied Windows. Execution happens later in full Windows under SetupComplete.'
+            Environment = 'WinPE after applying Windows and before first boot. Execution happens later in full Windows under SetupComplete.'
             Output = 'OSDStage.StagedApp with OperationCount. One RegistrySettings queue entry represents all registry operations; staging is not execution proof.'
             Parameters = @{
                 Path = 'Absolute HKLM, HKCR or loaded HKU path. HKCR explicitly targets machine SOFTWARE\Classes. Missing child keys are created at runtime. HKCU, HKCC and explicit WOW6432Node are rejected.'
@@ -92,7 +98,7 @@
         'Add-OSDStageMicrosoftCompanyPortal' = @{
             Synopsis = 'Stage the Microsoft Company Portal offline Preinstall Kit for Windows provisioning.'
             Description = 'Stages intent and any verified cached Microsoft kit. Online PreInstall acquires or refreshes the official bundle, license and five matching dependencies, using an OSDCloud cache when available. SetupComplete provisions the package for newly created users; it does not directly deploy into an existing signed-in user session.'
-            Environment = 'WinPE after OSDCloud has applied Windows; online first boot or verified content for offline deployment.'
+            Environment = 'WinPE after applying Windows and before first boot; online first boot or verified content for offline deployment.'
             Output = 'OSDStage.StagedApp with target, selected architecture and preinstall kit version. Staging does not prove provisioning succeeded.'
             Parameters = @{}
             Examples = @(@{ Code = 'Add-OSDStageMicrosoftCompanyPortal -Architecture x64'; Remarks = 'Stage x64 Company Portal for automatic acquisition and provisioning.' })
@@ -110,7 +116,7 @@
         'Add-OSDStageCMTraceOpen' = @{
             Synopsis = 'Stage a signed CMTrace Open MSI for setup before Windows OOBE.'
             Description = 'Stages CMTrace Open intent and any verified cache. SetupComplete checks the latest stable release, refreshes an available OSDCloud cache or downloads locally without USB, and installs the verified MSI. Optionally controls vendor update checks.'
-            Environment = 'WinPE after OSDCloud has applied Windows, with a populated OSDCloud USB cache.'
+            Environment = 'WinPE after applying Windows and before first boot. Use an online first boot or a matching verified cache.'
             Output = 'OSDStage.StagedApp containing the selected version and target Windows root. Staging does not establish installation success.'
             Parameters = @{ DisableUpdateChecks = 'When true, install with DISABLEUPDATECHECKS=1 so managed devices do not automatically check for in-app updates.' }
             Examples = @(@{ Code = 'Add-OSDStageCMTraceOpen -Architecture x64 -DisableUpdateChecks $true'; Remarks = 'Stage the x64 app for automatic acquisition and disable vendor update checks for managed deployment.' })
@@ -195,7 +201,7 @@
         'Add-OSDStageDirectory' = @{
             Synopsis = 'Stage directory creation or removal for SetupComplete.'
             Description = 'Appends ordered operations to one integrity-checked FileSystem entry. Creates missing parent directories and leaves existing directories unchanged. Remove is idempotent for absent paths. Recurse is required for nonempty directories; Force only permits read-only removal and never implies Recurse. Rejects reparse points, type conflicts, drive roots and deployment-owned paths. Runs once under SYSTEM without reboot or later enforcement.'
-            Environment = 'WinPE after OSDCloud has applied Windows; executes in full Windows during SetupComplete.'
+            Environment = 'WinPE after applying Windows and before first boot; executes in full Windows during SetupComplete.'
             Output = 'OSDStage.StagedApp with total operation count and destination paths.'
             Parameters = @{
                 Path = 'One or more literal local destination paths. Use single-quoted machine references such as %ProgramData%\Contoso for expansion in full Windows. Wildcards, UNC paths and user variables are not supported.'
@@ -212,7 +218,7 @@
         'Add-OSDStageFile' = @{
             Synopsis = 'Stage text, copied file content or file removal for SetupComplete.'
             Description = 'Appends ordered operations to one FileSystem entry. Content defaults to an empty UTF-8 file without BOM or implicit newline. SourcePath snapshots one file as raw bytes during staging. Missing parents are created. Identical content succeeds unchanged; different existing content requires Force. Removal of an absent file succeeds. File content is limited to 16 MiB per operation and is stored as readable Base64 in staged configuration, not secret storage. Runtime results omit content. No scheduled enforcement or forced reboot.'
-            Environment = 'WinPE after OSDCloud has applied Windows; executes once under SYSTEM during SetupComplete.'
+            Environment = 'WinPE after applying Windows and before first boot; executes once under SYSTEM during SetupComplete.'
             Output = 'OSDStage.StagedApp with total operation count and destination paths; no file content.'
             Parameters = @{
                 Path = 'Literal local Windows destination for Content or Remove. Machine directory variables are expanded during SetupComplete, not in WinPE.'
@@ -233,7 +239,7 @@
         'Add-OSDStageEnvironmentVariable' = @{
             Synopsis = 'Stage machine environment variables and PATH additions for SetupComplete.'
             Description = 'Stages one bundled Script for machine-scope Set, Remove or AppendPath operations. Ordinary values use REG_SZ; ExpandString uses REG_EXPAND_SZ without resolving percent references. PATH additions preserve existing content and type and skip lexical duplicates. Explicit Set/Remove supersedes earlier intent for the same name. No preparation-PC environment changes, user scope, forced reboot or later remediation. Values are omitted from runtime logs/results but remain readable in staging config; this is not secret storage. Existing processes, including the parent runner, keep their environment snapshots.'
-            Environment = 'WinPE after OSDCloud has applied Windows; executes once under SYSTEM in full Windows.'
+            Environment = 'WinPE after applying Windows and before first boot; executes once under SYSTEM in full Windows.'
             Output = 'OSDStage.StagedApp with operation count and variable names; no values.'
             Parameters = @{
                 Name = 'Machine variable name; required for Set and Remove, not for AppendPath.'
@@ -251,21 +257,24 @@
             Link = 'docs/environment-variables.md'
         }
         'Add-OSDStageWindowsUpdate' = @{
-            Synopsis = 'Stage an experimental Windows Update pass as the last deployment step.'
-            Description = 'Uses the native Windows Update Agent with the configured update source. Allows automatic security, critical, definition, Updates and Update Rollups classifications, including applicable Windows, .NET and Defender servicing. Excludes upgrades, feature packs, previews and unknown bundles. Installs one pass without rebooting or scheduling later retries. The last staging call replaces earlier Windows Update options. Earlier software installation has physical evidence; the expanded driver policy and Autopilot handoff still require acceptance.'
-            Environment = 'Stage in WinPE after OSDCloud. Runs last under native 64-bit SYSTEM during SetupComplete on Windows 11 25H2+; requires network access to the configured update source.'
+            Synopsis = 'Stage one Windows Update pass at the end of the SetupComplete queue.'
+            Description = 'Uses Windows Update Agent (WUA) and the configured update source. By default, OSDStage installs eligible software updates. Drivers require -IncludeDrivers. Use -ScanOnly to record selection decisions without installing anything. The last staging call replaces earlier options. This step never restarts Windows or schedules another scan.'
+            Environment = 'Stage in WinPE after applying Windows and before first boot. Runs as SYSTEM during SetupComplete on 64-bit Windows 11 24H2 or later (client build 26100+). Requires access to the configured update source.'
             Output = 'OSDStage.StagedApp. Runtime writes WindowsUpdate-Result.json and a progress log; deferred work and reboot requirements remain explicit.'
             Parameters = @{
-                IncludeDrivers = 'Opt in to all offered driver classes, including Firmware, System, Extension and OtherHardware. Optional/nonautomatic drivers remain eligible. Use DriverClass to narrow the selection. Installation always requests ForceQuiet, never an interactive fallback or a reboot. Does not mean Intune-approved drivers.'
-                DriverClass = 'Optional exact WUA class-name allowlist, for example Networking, Sound, Video. Requires IncludeDrivers. Omit to include all classes; supplying a list excludes all other classes. WUA OtherHardware is broader than INF System/Bluetooth classes. Firmware can be scheduled for a later restart when included.'
+                IncludeDrivers = 'Consider all eligible driver classes, including Firmware and optional drivers. Use DriverClass to include or ExcludeDriverClass to exclude specific classes. Installation requests silent operation without an interactive fallback.'
+                DriverClass = 'Allow only the named WUA driver classes. Use exact names such as Networking, Sound or Video. Requires IncludeDrivers. Cannot be combined with ExcludeDriverClass. A WUA class can cover several INF classes.'
+                ExcludeDriverClass = 'Skip the named WUA driver classes. Use exact names, matched without regard to case. Requires IncludeDrivers. Cannot be combined with DriverClass. Other eligible classes remain allowed. Excluding Firmware cannot prevent firmware changes embedded in other packages.'
                 ScanOnly = 'Record candidates and selection reasons without accepting EULAs, downloading or installing updates.'
                 TimeoutMinutes = 'Cancellation threshold per scan, download batch and individual installation, from 5 to 180 minutes. Default 30. WUA cancellation is cooperative; OSDStage waits for safe completion and does not forcibly terminate servicing.'
             }
             Examples = @(
-                @{Code='Add-OSDStageWindowsUpdate -ScanOnly';Remarks='First test: inspect update metadata and selection inside SetupComplete.'}
-                @{Code='Add-OSDStageWindowsUpdate';Remarks='Stage one quality-update installation pass; first confirm physical acceptance for this test build.'}
+                @{Code='Add-OSDStageWindowsUpdate -ScanOnly';Remarks='Inspect update metadata and selection during SetupComplete.'}
+                @{Code='Add-OSDStageWindowsUpdate';Remarks='Install eligible software updates without drivers.'}
                 @{Code='Add-OSDStageWindowsUpdate -IncludeDrivers';Remarks='Explicitly include all driver classes, including firmware and offers not marked for automatic selection.'}
                 @{Code='Add-OSDStageWindowsUpdate -IncludeDrivers -DriverClass Networking,Sound,Video';Remarks='Include only these exact WUA driver classes; all other driver classes are excluded.'}
+                @{Code='Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware -ScanOnly';Remarks='Inspect candidates without installing updates.'}
+                @{Code='Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass Firmware';Remarks='Install eligible software updates and drivers except those in the WUA Firmware class.'}
             )
             Link = 'docs/windows-update.md'
         }
@@ -276,7 +285,7 @@
             }
             Synopsis = 'Stage explicit Windows capability additions or removals for one SetupComplete attempt.'
             Description = 'Combines calls into one WindowsCapabilities Script entry; the last action for each name wins. Runtime checks Windows 11 25H2 or later, validates exact availability, invokes native DISM with NoRestart and records immediate before/after states. Add is conservatively network-required in preflight; no repository payload, cache synchronization, source-policy override or later correction is provided.'
-            Environment = 'Stage in WinPE after OSDCloud. Apply in full Windows 11 25H2+ under native 64-bit SYSTEM during SetupComplete.'
+            Environment = 'Stage in WinPE after applying Windows and before first boot. Apply in full Windows 11 25H2+ under native 64-bit SYSTEM during SetupComplete.'
             Output = 'OSDStage.StagedApp with operation count, Added and Removed identities, and conservative NetworkRequired; staging is not installation proof.'
             Examples = @(
                 @{ Code = 'Add-OSDStageWindowsCapability -Name ''XPS.Viewer~~~~0.0.1.0'' -Action Add'; Remarks = 'Stage XPS Viewer installation; Windows may need to download the content during SetupComplete.' }
@@ -291,7 +300,7 @@
             }
             Synopsis = 'Stage declarative Windows optional feature enable/disable operations.'
             Description = 'Stages one OSDStage-owned built-in Script that applies Windows optional feature operations during SetupComplete. Operations are processed independently; invalid or unavailable feature names are reported as failures without preventing later operations from being attempted. Native Windows servicing runs with NoRestart. OSDStage records restart-needed state but never reboots the device. Re-adding a feature replaces its earlier desired state.'
-            Environment = 'WinPE after OSDCloud has applied Windows; execution happens later in full Windows under SYSTEM.'
+            Environment = 'WinPE after applying Windows and before first boot; execution happens later in full Windows under SYSTEM.'
             Output = 'OSDStage.StagedApp with the combined operation count and desired enable/disable lists.'
             Examples = @(
                 @{ Code = 'Add-OSDStageWindowsFeature -Enable @(''NetFx3'',''Microsoft-Windows-Subsystem-Linux'') -Disable ''Printing-XPSServices-Features'''; Remarks = 'Stage explicit desired Windows optional feature states.' }
@@ -306,7 +315,7 @@
             }
             Synopsis = 'Stage optional built-in Windows inbox package cleanup.'
             Description = 'Copies the signed-module bundled cleanup PowerShell script and selected config to the offline Windows installation. Both files receive SHA-256 integrity metadata in DeviceManifest.json and are validated before SetupComplete. During first boot, SYSTEM removes provisioned packages and user registrations, verifies they are absent, and writes dedicated logs and per-package results. No cloud repository or USB cache is required. Protected packages are skipped; failures return non-zero. No removal is performed merely by importing OSDStage.'
-            Environment = 'WinPE after OSDCloud has applied Windows; operation runs later in SetupComplete under SYSTEM.'
+            Environment = 'WinPE after applying Windows and before first boot; operation runs later in SetupComplete under SYSTEM.'
             Output = 'OSDStage.StagedApp with selected package count. Staging is not proof of removal.'
             Examples = @(
                 @{ Code = 'Add-OSDStageWindowsInboxCleanup -Preset Tested13'; Remarks = 'Stage the explicit previously tested set.' },
@@ -315,48 +324,54 @@
             Link = 'docs/built-in-apps.md'
         }
         'Add-OSDStageVisualCRedist' = @{
-            Parameters = @{ Architecture = 'Required single package architecture: x86, x64 or arm64. No default and no combined selection.' }
-            Synopsis = 'Add Microsoft runtime prerequisites.'
-            Description = 'Specify one architecture explicitly: x86 or x64. DotNetRuntime defaults to Desktop and channel 10.0; choose Runtime for the standalone runtime. Only supported stable .NET channels are offered; expired channels cannot use cached fallback. Each architecture, runtime type and channel has a separate cache and deployment identity. Downloads require Microsoft Authenticode; .NET also requires the official release SHA-512. Existing suitable installed versions are retained. No SDK, ASP.NET Core or legacy .NET Framework is installed.'
+            Parameters = @{ Architecture = 'Choose one package architecture per call. Supported values are x86, x64 and arm64. This parameter is required.' }
+            Synopsis = 'Stage the Microsoft Visual C++ v14 Redistributable.'
+            Description = 'Stage the signed v14 installer or its acquisition instructions. SetupComplete retains a suitable installed version. Select the architecture required by the app. Use separate calls for x86 and x64 prerequisites.'
             Environment = 'WinPE after applying Windows.'
             Output = 'OSDStage.StagedApp.'
-            Examples = @(@{ Code = 'Add-OSDStageVisualCRedist -Architecture x64'; Remarks = 'Select x64 explicitly.' })
-            Link = 'docs/built-in-apps.md'
+            Examples = @(@{ Code = 'Add-OSDStageVisualCRedist -Architecture x64'; Remarks = 'Select the x64 Visual C++ v14 installer.' })
+            Link = 'docs/runtime-prerequisites.md'
         }
         'Sync-OSDStageVisualCRedist' = @{
-            Parameters = @{ Architecture = 'Required single package architecture: x86, x64 or arm64. No default and no combined selection.' }
-            Synopsis = 'Sync Microsoft runtime prerequisites.'
-            Description = 'Specify one architecture explicitly: x86 or x64. DotNetRuntime defaults to Desktop and channel 10.0; choose Runtime for the standalone runtime. Only supported stable .NET channels are offered; expired channels cannot use cached fallback. Each architecture, runtime type and channel has a separate cache and deployment identity. Downloads require Microsoft Authenticode; .NET also requires the official release SHA-512. Existing suitable installed versions are retained. No SDK, ASP.NET Core or legacy .NET Framework is installed.'
+            Parameters = @{ Architecture = 'Choose one package architecture per call. Supported values are x86, x64 and arm64. This parameter is required.' }
+            Synopsis = 'Prepare the cache for the Microsoft Visual C++ v14 Redistributable.'
+            Description = 'Download or reuse the signed v14 installer in the configured cache. Select the same architecture when staging.'
             Environment = 'Full Windows preparation computer.'
             Output = 'OSDStage.BuiltInCache.'
-            Examples = @(@{ Code = 'Sync-OSDStageVisualCRedist -Architecture x64'; Remarks = 'Select x64 explicitly.' })
-            Link = 'docs/built-in-apps.md'
+            Examples = @(@{ Code = 'Sync-OSDStageVisualCRedist -Architecture x64'; Remarks = 'Select the x64 Visual C++ v14 installer.' })
+            Link = 'docs/runtime-prerequisites.md'
         }
         'Add-OSDStageDotNetRuntime' = @{
             Parameters = @{
-                Architecture = 'Required single package architecture: x86, x64 or arm64. No default and no combined selection.'
+                Architecture = 'Choose one package architecture per call. Supported values are x86, x64 and arm64. This parameter is required.'
                 RuntimeType = 'Runtime selects the standalone Microsoft.NETCore.App runtime. Desktop includes Microsoft.WindowsDesktop.App and the ordinary runtime. Default: Desktop.'
-                Channel = 'Supported stable release channel: 8.0, 9.0 or 10.0. Default: 10.0. Selects its newest stable patch. The support deadline is enforced even offline; preview and EOL channels are rejected.'
+                Channel = 'Select 10.0 (default) or 11.0 for the latest stable patch in that channel. The parameter also recognizes legacy values 8.0 and 9.0. OSDStage blocks expired channels even when cached.'
             }
-            Synopsis = 'Add Microsoft runtime prerequisites.'
-            Description = 'Specify one architecture explicitly: x86 or x64. DotNetRuntime defaults to Desktop and channel 10.0; choose Runtime for the standalone runtime. Only supported stable .NET channels are offered; expired channels cannot use cached fallback. Each architecture, runtime type and channel has a separate cache and deployment identity. Downloads require Microsoft Authenticode; .NET also requires the official release SHA-512. Existing suitable installed versions are retained. No SDK, ASP.NET Core or legacy .NET Framework is installed.'
+            Synopsis = 'Stage the .NET Runtime or .NET Desktop Runtime.'
+            Description = 'Stage the selected runtime from cache or for acquisition at first boot. SetupComplete retains a suitable installed version. Each architecture, runtime type and channel has its own deployment entry. This command does not install the SDK, ASP.NET Core or .NET Framework.'
             Environment = 'WinPE after applying Windows.'
             Output = 'OSDStage.StagedApp.'
-            Examples = @(@{ Code = 'Add-OSDStageDotNetRuntime -Architecture x64'; Remarks = 'Select x64 explicitly.' })
-            Link = 'docs/built-in-apps.md'
+            Examples = @(
+                @{ Code = 'Add-OSDStageDotNetRuntime -Architecture x64'; Remarks = 'Select the .NET 10 Desktop Runtime for x64.' }
+                @{ Code = 'Add-OSDStageDotNetRuntime -Architecture arm64 -RuntimeType Runtime -Channel 11.0'; Remarks = 'Select the standalone .NET 11 runtime for ARM64.' }
+            )
+            Link = 'docs/runtime-prerequisites.md'
         }
         'Sync-OSDStageDotNetRuntime' = @{
             Parameters = @{
-                Architecture = 'Required single package architecture: x86, x64 or arm64. No default and no combined selection.'
+                Architecture = 'Choose one package architecture per call. Supported values are x86, x64 and arm64. This parameter is required.'
                 RuntimeType = 'Runtime selects the standalone Microsoft.NETCore.App runtime. Desktop includes Microsoft.WindowsDesktop.App and the ordinary runtime. Default: Desktop.'
-                Channel = 'Supported stable release channel: 8.0, 9.0 or 10.0. Default: 10.0. Selects its newest stable patch. The support deadline is enforced even offline; preview and EOL channels are rejected.'
+                Channel = 'Select 10.0 (default) or 11.0 for the latest stable patch in that channel. The parameter also recognizes legacy values 8.0 and 9.0. OSDStage blocks expired channels even when cached.'
             }
-            Synopsis = 'Sync Microsoft runtime prerequisites.'
-            Description = 'Specify one architecture explicitly: x86 or x64. DotNetRuntime defaults to Desktop and channel 10.0; choose Runtime for the standalone runtime. Only supported stable .NET channels are offered; expired channels cannot use cached fallback. Each architecture, runtime type and channel has a separate cache and deployment identity. Downloads require Microsoft Authenticode; .NET also requires the official release SHA-512. Existing suitable installed versions are retained. No SDK, ASP.NET Core or legacy .NET Framework is installed.'
+            Synopsis = 'Prepare the cache for the .NET Runtime or .NET Desktop Runtime.'
+            Description = 'Prepare a separate cache entry for each architecture, runtime type and channel. OSDStage validates the Microsoft signature and published SHA-512. Select the same variant when staging.'
             Environment = 'Full Windows preparation computer.'
             Output = 'OSDStage.BuiltInCache.'
-            Examples = @(@{ Code = 'Sync-OSDStageDotNetRuntime -Architecture x64'; Remarks = 'Select x64 explicitly.' })
-            Link = 'docs/built-in-apps.md'
+            Examples = @(
+                @{ Code = 'Sync-OSDStageDotNetRuntime -Architecture x64'; Remarks = 'Select the .NET 10 Desktop Runtime for x64.' }
+                @{ Code = 'Sync-OSDStageDotNetRuntime -Architecture arm64 -RuntimeType Runtime -Channel 11.0'; Remarks = 'Select the standalone .NET 11 runtime for ARM64.' }
+            )
+            Link = 'docs/runtime-prerequisites.md'
         }
 
         'Add-OSDStageVisualStudioCode' = @{
@@ -403,16 +418,19 @@
                 EnableBuiltIns = 'Enable or disable built-in apps and OSDStage-owned staging features for Add/discovery. Default is True.'
                 EnableRepository = 'Enable or disable repository/catalog packages for Add/discovery. Default is True.'
                 FinalAction = 'None (default), Reboot or Shutdown after the complete successful deployment. Set before staging. A one-shot SYSTEM worker waits for Runner, SetupComplete and Windows Setup to exit successfully, then completes cleanup and report writes before submitting the power request. Failures, filtered runs, incomplete evidence or a 30-minute wait timeout skip the action. No startup trigger or retry.'
-                CleanupMode = 'OnSuccess schedules local staging cleanup after installation success; Never retains it. Failures retain source. Does not clear USB cache.'
+                CleanupMode = 'OnSuccess removes temporary staging after a successful normal run. Never keeps it. Failed deployments and manual recovery attempts retain staging for review. The USB cache is independent.'
                 CacheVolumeLabel = 'Label used to find the cache volume; default configuration is OSDCloud. Does not rename or format a volume.'
-                LogPath = 'Runtime log path recorded during staging. Default configuration is %ProgramData%\OSDStage\Logs\Runtime.log.'
-                ResultPath = 'Machine-readable final deployment result path recorded during staging. Default configuration is %ProgramData%\OSDStage\Results\Latest.json.'
+                LogPath = 'Complete runtime log file path recorded during staging. Default: %ProgramData%\OSDStage\Logs\Runtime.log. Cannot be combined with LogDirectory in the same call.'
+                ResultPath = 'Complete machine-readable final deployment result file path. Default: %ProgramData%\OSDStage\Results\Latest.json. Cannot be combined with ResultDirectory in the same call.'
+                LogDirectory = 'Target Windows directory for runtime logging. Appends Runtime.log automatically; environment variables are preserved until runtime. Use LogPath instead for a custom file name. Does not create directories during configuration. Keep logs outside the staging folder when cleanup runs.'
+                ResultDirectory = 'Target Windows directory for deployment results. Appends Latest.json automatically; delivery reports are saved in the same directory. Environment variables are preserved until runtime. Use ResultPath for a custom result file name. Choose a persistent directory outside staging before adding the first package. Keep it unchanged for that deployment.'
                 PassThru = 'Return effective configuration after updating it.'
             }
             Examples = @(
                 @{ Code = 'Set-OSDStageConfiguration -CleanupMode OnSuccess -CacheVolumeLabel ''OSDCloud'' -PassThru'; Remarks = 'Windows or WinPE: configure the session without staging.' },
                 @{ Code = 'Set-OSDStageConfiguration -CatalogUri ''https://example.org/osdstage/catalog.json'''; Remarks = 'Replace the URL with your own published repository.' },
                 @{ Code = 'Set-OSDStageConfiguration -FinalAction Shutdown -PassThru'; Remarks = 'Configure shutdown after successful deployment; this command alone never shuts down the preparation PC.' },
+                @{ Code = 'Set-OSDStageConfiguration -LogDirectory ''%ProgramData%\OSDStage\Logs'' -ResultDirectory ''%ProgramData%\OSDStage\Results'' -PassThru'; Remarks = 'Choose output directories on the target Windows installation; OSDStage adds Runtime.log and Latest.json.' },
                 @{ Code = 'Set-OSDStageConfiguration -EnableRepository $false'; Remarks = 'Use built-ins only for this module session.' },
                 @{ Code = 'Set-OSDStageConfiguration -EnableBuiltIns $false'; Remarks = 'Use repository/catalog packages only for this module session.' }
             )
@@ -487,11 +505,11 @@
         }
         'Get-OSDStageDeploymentResult' = @{
             Synopsis = 'Read the latest machine-readable SetupComplete deployment result.'
-            Description = 'Reads and minimally validates the JSON written atomically by the standalone one-shot runner. It reports PreInstall context, succeeded/failed/skipped counts and per-app outcomes; it does not retry deployment or infer licensing, sign-in or later app health.'
+            Description = 'Read and validate the schema and status of the Runner result in Latest.json. After manual recovery, also check DeliveryReport.json for attempt history. If preparation failed before Runner started, Latest.json can still describe the previous run.'
             Environment = 'Full Windows after or during SetupComplete; any host with access to a copied result file can use Path.'
-            Output = 'OSDStage.DeploymentResult with status, timing, PreInstall context and app results.'
+            Output = 'OSDStage.DeploymentResult with status, timing, PreInstall context and per-package results. A recorded restart requirement describes the time of execution.'
             Parameters = @{
-                Path = 'Optional explicit result JSON path. Omit it to use the current session ResultPath configuration.'
+                Path = 'Path to the Runner result, usually Latest.json. Omit it to use the current session ResultPath. DeliveryReport.json uses a different schema.'
             }
             Examples = @(
                 @{ Code = 'Get-OSDStageDeploymentResult | Select-Object Status, SuccessfulPackageCount, FailedPackageCount, SkippedPackageCount'; Remarks = 'Read the configured Latest.json after first boot.' },
@@ -564,6 +582,40 @@
             )
             Link = 'docs/getting-started.md'
         }
+        'Add-OSDStageWallpaper' = @{
+            Synopsis = 'Stage a repository image for the Windows desktop background.'
+            Description = 'Select one Wallpaper package containing a PNG or JPEG. SetupComplete checks the installed edition and policy prerequisites. It uses the Personalization CSP where available. Unknown eligibility, policy conflicts and CSP errors never trigger a registry write.'
+            Environment = 'WinPE after applying Windows. SetupComplete runs as LocalSystem in 64-bit Windows PowerShell on Windows 11.'
+            Output = 'OSDStage.StagedApp with package identity and staging paths. Check the Delivery Report for the route and confirm the image visually after sign-in.'
+            Parameters = @{
+                PackageId = 'Canonical ID of the Wallpaper package in the connected repository or cache.'
+                AllowRegistryFallback = 'Off by default. Allow direct registry settings for this image only if the CSP does not apply and licensing permits it.'
+                WindowsPath = 'Optional root of the offline Windows volume. Auto-detected when omitted.'
+                SkipCacheRefresh = 'Use the validated package already present in the cache.'
+            }
+            Examples = @(
+                @{ Code = 'Add-OSDStageWallpaper -PackageId ''OfficeWallpaper'''; Remarks = 'Use only the Personalization CSP.' }
+                @{ Code = 'Add-OSDStageWallpaper -PackageId ''OfficeWallpaper'' -AllowRegistryFallback'; Remarks = 'Permit registry fallback for this image where licensed.' }
+            )
+            Link = 'docs/personalization.md'
+        }
+        'Add-OSDStageLockScreen' = @{
+            Synopsis = 'Stage a repository image for the Windows lock screen.'
+            Description = 'Select one LockScreen package containing a PNG or JPEG. SetupComplete checks the installed edition and policy prerequisites. It uses the Personalization CSP where available. Unknown eligibility, policy conflicts and CSP errors never trigger a registry write.'
+            Environment = 'WinPE after applying Windows. SetupComplete runs as LocalSystem in 64-bit Windows PowerShell on Windows 11.'
+            Output = 'OSDStage.StagedApp with package identity and staging paths. Check the Delivery Report for the route and confirm the image visually after sign-in.'
+            Parameters = @{
+                PackageId = 'Canonical ID of the LockScreen package in the connected repository or cache.'
+                AllowRegistryFallback = 'Off by default. Allow direct registry settings for this image only if the CSP does not apply and licensing permits it.'
+                WindowsPath = 'Optional root of the offline Windows volume. Auto-detected when omitted.'
+                SkipCacheRefresh = 'Use the validated package already present in the cache.'
+            }
+            Examples = @(
+                @{ Code = 'Add-OSDStageLockScreen -PackageId ''OfficeLockScreen'''; Remarks = 'Use only the Personalization CSP.' }
+                @{ Code = 'Add-OSDStageLockScreen -PackageId ''OfficeLockScreen'' -AllowRegistryFallback'; Remarks = 'Permit registry fallback for this image where licensed.' }
+            )
+            Link = 'docs/personalization.md'
+        }
         'Add-OSDStageDriver' = @{
             Synopsis = 'Stage a repository driver ZIP for one-shot import during SetupComplete.'
             Description = 'Requires PackageType Driver and reuses repository synchronization, USB caching and SHA-256 verification. Keeps the complete vendor directory structure. SetupComplete adds each INF to the Driver Store, then asks PnPUtil to apply it to matching devices. Windows selects applicable drivers. No forced reboot, vendor detection, scheduled retry or later remediation.'
@@ -583,7 +635,7 @@
         'Add-OSDStageFont' = @{
             Synopsis = 'Stage a repository Font package for machine-wide installation.'
             Description = 'Requires a repository package classified as Font, then reuses the normal catalog, cache, SHA-256 and offline staging pipeline. SetupComplete extracts the package and installs supported TTF/OTF files machine-wide; no package Install.ps1 is executed for Font packages.'
-            Environment = 'WinPE after OSDCloud has applied Windows, with a configured catalog or a valid existing repository cache.'
+            Environment = 'WinPE after applying Windows and before first boot, with a configured catalog or a valid existing repository cache.'
             Output = 'OSDStage.StagedApp for the selected repository Font package; staging is not installation proof.'
             Parameters = @{
                 Id = 'Exact canonical repository Id of a package classified as Font.'
@@ -669,8 +721,11 @@
             Description = 'Stages intent and existing cache when available. SetupComplete acquires/validates the local MSI and expected Google publisher before installation. Does not install on the preparation computer.'
             Environment = 'WinPE after applying Windows, before first boot.'
             Output = 'Staging summary.'
-            Examples = @(@{ Code = 'Add-OSDStageGoogleChromeEnterprise -Architecture x64 -WindowsPath ''C:\'''; Remarks = 'Stage Chrome for the indicated Windows root.' })
-            Link = 'docs/built-in-apps.md'
+            Examples = @(
+                @{ Code = 'Add-OSDStageGoogleChromeEnterprise -Architecture x64 -WindowsPath ''C:\'''; Remarks = 'Stage Chrome for the indicated Windows root.' }
+                @{ Code = 'Add-OSDStageGoogleChromeEnterprise -Architecture arm64'; Remarks = 'Select the ARM64 Chrome Enterprise MSI.' }
+            )
+            Link = 'docs/google-chrome.md'
         }
         'Add-OSDStageMozillaFirefoxEnterprise' = @{
             Synopsis = 'Stage a Firefox channel, architecture and language variant.'
@@ -693,9 +748,10 @@
             }
             Examples = @(
                 @{ Code = 'Add-OSDStageZoomWorkplace'; Remarks = 'Stage the x64 standard Workplace client with vendor defaults.' },
+                @{ Code = 'Add-OSDStageZoomWorkplace -Architecture x86'; Remarks = 'Stage the 32-bit Zoom Workplace installer.' },
                 @{ Code = 'Add-OSDStageZoomWorkplace -NoDesktopShortcut -ZConfig @{ DisableZoomOnboarding = $true }'; Remarks = 'Disable the desktop shortcut and enforce the documented onboarding setting.' }
             )
-            Link = 'docs/built-in-apps.md'
+            Link = 'docs/zoom-workplace.md'
         }
         'Sync-OSDStageZoomWorkplace' = @{
             Synopsis = 'Synchronize the Zoom Workplace MSI cache transactionally.'
@@ -703,7 +759,7 @@
             Environment = 'Full Windows preparation machine; not WinPE.'
             Output = 'Built-in cache summary with version, architecture and Updated.'
             Examples = @(@{ Code = 'Sync-OSDStageZoomWorkplace -Architecture x64'; Remarks = 'Prepare the optional USB flash drive cache without installing Zoom.' })
-            Link = 'docs/built-in-apps.md'
+            Link = 'docs/zoom-workplace.md'
         }
         'Add-OSDStageCiscoWebex' = @{
             Synopsis = 'Stage Cisco Webex App MSI and per-machine settings.'
@@ -743,7 +799,7 @@
             Environment = 'Full Windows only; configured cache required. WinPE is rejected.'
             Output = 'OSDStage.BuiltInCache with version, Cached and Updated.'
             Examples = @(@{ Code = 'Sync-OSDStageGoogleChromeEnterprise -Architecture x64'; Remarks = 'Prepare or refresh x64 Chrome content.' })
-            Link = 'docs/built-in-apps.md'
+            Link = 'docs/google-chrome.md'
         }
         'Sync-OSDStageMozillaFirefoxEnterprise' = @{
             Synopsis = 'Synchronize the selected Firefox MSI variant.'
@@ -780,37 +836,37 @@
         }
         'New-OSDStagePackage' = @{
             Synopsis = 'Build Package.zip from a local repository source folder.'
-            Description = 'App and Script packages require Install.ps1 at source root. Font packages require at least one TTF/OTF file and do not require Install.ps1. Certificate packages accept only public CA .cer/.crt files. Driver packages require an INF and preserve all vendor files, including hidden files; INF applicability and signatures are checked later by Windows. After source validation, normal execution wraps files under Package/ and replaces OutputPath/Package.zip; source content is never executed.'
+            Description = 'Wallpaper and LockScreen packages contain one PNG or JPEG and no script. App and Script packages require Install.ps1 at source root. Font packages require at least one TTF/OTF file and do not require Install.ps1. Certificate packages accept only public CA .cer/.crt files. Driver packages require an INF and preserve all vendor files, including hidden files; INF applicability and signatures are checked later by Windows. After source validation, normal execution wraps files under Package/ and replaces OutputPath/Package.zip; source content is never executed.'
             Environment = 'Repository preparation machine with source and writable build/TEMP directories.'
             Output = 'OSDStage.Package with Id, Version, PackagePath and Sha256 after building; no package-success object when previewed or declined.'
             Parameters = @{
-                SourcePath = 'Existing source folder. App/Script requires Install.ps1; Font requires one or more .ttf/.otf files. Driver requires at least one INF and its complete vendor payload.'
+                SourcePath = 'Existing source folder. For Wallpaper or LockScreen supply one PNG or JPEG directly in this folder. App/Script requires Install.ps1; Font requires one or more .ttf/.otf files. Driver requires at least one INF and its complete vendor payload.'
                 OutputPath = 'Build directory; Package.zip may be replaced during normal execution. Do not use the only copy of an existing package.'
-                PackageType = 'App, Script, Font, Certificate or Driver. Defaults to App and controls structural validation only; package source is never executed during authoring.'
+                PackageType = 'App, Script, Font, Certificate, Driver, Wallpaper or LockScreen. Defaults to App and controls structural validation only; package source is never executed during authoring.'
             }
             Examples = @(@{ Code = 'New-OSDStagePackage -Id ExampleApp -Version 1.0.0 -SourcePath ''C:\Work\ExampleApp'' -OutputPath ''C:\Work\Build\ExampleApp'''; Remarks = 'Provide your own unattended installer script and payload.' })
             Link = 'docs/repository.md'
         }
         'Add-OSDStagePackage' = @{
             Synopsis = 'Publish an existing package into a local repository.'
-            Description = 'Validates input structure and the canonical Id/alias graph before asking for destination approval. Only after approval does it copy the archive, write its manifest and update the Id/architecture catalog reference. PackageType selects App, Script, Font, Certificate or Driver semantics; Font packages use the OSDStage font runtime rather than Package/Install.ps1. Omitting Alias on an update preserves existing aliases; an explicitly empty Alias removes them. WhatIf or declined confirmation leaves the destination unchanged. Older repository source folders may remain. Does not upload or execute installers; normal publication is not transactional rollback.'
+            Description = 'Validates input structure and the canonical Id/alias graph before asking for destination approval. Only after approval does it copy the archive, write its manifest and update the Id/architecture catalog reference. PackageType selects App, Script, Font, Certificate, Driver, Wallpaper or LockScreen semantics; Font packages use the OSDStage font runtime rather than Package/Install.ps1. Omitting Alias on an update preserves existing aliases; an explicitly empty Alias removes them. WhatIf or declined confirmation leaves the destination unchanged. Older repository source folders may remain. Does not upload or execute installers; normal publication is not transactional rollback.'
             Environment = 'Repository preparation machine with writable local repository.'
             Output = 'OSDStage.RepositoryPackage with archive SHA-256 and manifest reference after publication; no package-success object when previewed or declined.'
             Parameters = @{
                 Alias = 'Optional retired Ids that resolve to this canonical Id and are eligible for renamed-cache detection. Values cannot collide with another Id or alias.'
                 CertificateStore = 'Required for new Certificate packages: Root or CA under LocalMachine. Existing variants preserve their store when omitted. Invalid for other package types.'
-                PackageType = 'Optional App, Script, Font, Certificate or Driver classification. New packages default to App; republishing an existing variant preserves its current type when omitted. Font uses the dedicated machine-wide font runtime.'
+                PackageType = 'Optional App, Script, Font, Certificate, Driver, Wallpaper or LockScreen classification. New packages default to App; republishing an existing variant preserves its current type when omitted. Font uses the dedicated machine-wide font runtime.'
             }
             Examples = @(@{ Code = 'Add-OSDStagePackage -Id ConfigureWindows -DisplayName ''Configure Windows'' -Version 1.0.0 -Architecture x64 -PackageType Script -PackagePath ''C:\Work\Build\ConfigureWindows\Package.zip'' -RepositoryPath ''C:\Work\Repository'''; Remarks = 'Publish a script package using the same repository and SetupComplete runtime contract as an app.' })
             Link = 'docs/repository.md'
         }
         'Test-OSDStagePackage' = @{
             Synopsis = 'Validate repository archive structure and report SHA-256.'
-            Description = 'Extracts into owned temporary storage and validates structure for the selected PackageType. App/Script require Package/Install.ps1; Font requires at least one TTF/OTF file. Certificate requires only public CA .cer/.crt files under Package/; no scripts or private keys. Driver checks are structural only: at least one INF, complete Package directory layout and no reparse points. Windows validates INF content and signatures during import. Validation never executes package content.'
+            Description = 'Validates the archive for the selected PackageType. Image packages are checked in memory and must contain exactly one PNG or JPEG under Package/. App/Script require Package/Install.ps1; Font requires at least one TTF/OTF file. Certificate requires only public CA .cer/.crt files under Package/; no scripts or private keys. Driver checks are structural only: at least one INF, complete Package directory layout and no reparse points. Windows validates INF content and signatures during import. Validation never executes package content.'
             Environment = 'Preparation machine or suitable PowerShell with archive support and writable TEMP.'
             Output = 'OSDStage.PackageValidation with PackageType, structure flags, FontCount, DriverInfCount, CertificateCount, Sha256 and Valid.'
             Parameters = @{
-                PackageType = 'Validate the archive as App, Script, Font, Certificate or Driver. Defaults to App.'
+                PackageType = 'Validate the archive as App, Script, Font, Certificate, Driver, Wallpaper or LockScreen. Defaults to App.'
                 CertificateStore = 'Optional Root or CA destination for Certificate validation. Without a destination, validates public CA content; Root additionally requires self-issued certificates.'
             }
             Examples = @(@{ Code = 'Test-OSDStagePackage -PackagePath ''C:\Work\Build\ExampleApp\Package.zip'' -PackageType App'; Remarks = 'Inspect an existing package using its intended semantic type.' })

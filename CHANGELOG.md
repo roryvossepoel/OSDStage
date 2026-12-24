@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.1.0
+
+OSDStage 1.1.0 adds Windows Update support for Windows 11 24H2, separate wallpaper and lock screen packages, and manual recovery before first sign-in.
+
+### Installation and upgrade
+
+- Install the release with `Install-Module OSDStage -Repository PSGallery -RequiredVersion '1.1.0' -Force` and load it with `Import-Module OSDStage -RequiredVersion '1.1.0' -Force`. For offline use, refresh the complete module folder before staging.
+- If a local RC1 copy was used, start a fresh PowerShell session and verify the loaded path and version. The numeric version is the same. The final module has no prerelease label.
+- Existing schema 2 repositories and USB caches remain compatible. Use the same module version and results directory throughout a deployment.
+
+### Start, taskbar and updates
+
+- [Windows Update](https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-update.md) now accepts Windows 11 24H2 (client build 26100) for both scans and installations. Windows Server remains excluded.
+- [Start pins](https://github.com/roryvossepoel/OSDStage/blob/main/docs/desktop-settings.md) apply once by default. Choose every sign-in with `-ApplyOnce:$false` or a Boolean `applyOnce: false` in the imported JSON (#236).
+- [Taskbar pins](https://github.com/roryvossepoel/OSDStage/blob/main/docs/desktop-settings.md#taskbar-mode) provide an initial layout. Users can remove individual pins. Replace the experimental `Enforced` mode in older preview projects with `Initial` before staging.
+- [Windows Update](https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-update.md) can skip specific driver classes. Use `-IncludeDrivers -ExcludeDriverClass Firmware` to exclude drivers classified as Firmware while keeping other eligible drivers. This filter uses the class reported by Windows Update (#237).
+
+### Apps and configuration
+
+- Stage a [wallpaper or lock screen](https://github.com/roryvossepoel/OSDStage/blob/main/docs/personalization.md) from separate image-only repository packages using `Add-OSDStageWallpaper` and `Add-OSDStageLockScreen`. SetupComplete checks CSP eligibility for each selection. Optional `-AllowRegistryFallback` applies only to the named image when CSP eligibility is ruled out.
+- Choose .NET 11 for the .NET Runtime or Desktop Runtime. Additional installer options include ARM64 for Chrome Enterprise, Visual C++ Redistributable and .NET, plus x86 for Zoom Workplace.
+- Accept both known Zoom publisher names while continuing to require a valid Authenticode signature.
+- Set `-LogDirectory` or `-ResultDirectory` to keep the default filenames in another folder. Existing file paths still work. Choose either a directory or a full path for each output.
+
+### Deployment results and recovery
+
+- Keep log and result paths outside the staging folder when automatic cleanup is enabled. Staging rejects a change of results directory after the first package. Validation checks for component results that would be written elsewhere.
+- Manual recovery copies only the deployment's own evidence from the results folder. Unrelated files in a shared folder stay in place.
+- [Delivery reports](https://github.com/roryvossepoel/OSDStage/blob/main/docs/delivery-report.md) show progress snapshots during execution, distinct restart and follow-up scan reasons, cache fallback and UTC timestamps. A checkpoint alone cannot establish whether the runner is still active.
+- App summaries show the staged source or pending acquisition state. A USB cache warning appears once per session when a staged app has cache evidence (#195).
+- The offline delivery report embeds the website logo in the header, execution overview and footer (#196).
+- Staging summaries preserve package types, distinguish configuration from other packages and display the selected .NET runtime correctly. Windows Update progress and final results are tied to the same execution.
+- [Manual recovery](https://github.com/roryvossepoel/OSDStage/blob/main/docs/manual-recovery.md) lets an operator review the plan after a failure, preserve successful packages and explicitly retry pending work before first sign-in. The report retains the original results and attempt history. Recovery never schedules another retry or restarts the PC.
+
+### Builder
+
+- Select [Fast Startup, Windows SSO consent, first sign-in animation, detailed status messages and Win32 long paths](https://github.com/roryvossepoel/OSDStage/blob/main/docs/registry-staging.md#builder-settings) individually. The Builder adds a short comment before each registry command.
+- Save catalog metadata findings locally as JSON or copy a summary without repository URLs. ZIP contents and SHA-256 verification remain outside the browser scan (#198).
+- Choose wallpaper and lock screen separately. Each starts with registry fallback off. Use [OSDStage 1.1.0 or later](https://github.com/roryvossepoel/OSDStage/blob/main/docs/release-status.md) with these packages, recurring Start pins and driver class exclusions.
+
 ## 1.0.0
 
 - First stable OSDStage release. Stage built-in apps, repository packages and device configuration in WinPE after Windows is applied; execute before OOBE with optional validated USB caching. Includes automatic JSON/HTML delivery reports and one final Windows Update pass with opt-in drivers/firmware.

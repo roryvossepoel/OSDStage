@@ -7,7 +7,7 @@ function Save-OSDStageDesktopStaging {
     if (-not (Test-OSDStageWinPE)) { throw 'Stage desktop settings in WinPE after OSDCloud, not on the preparation PC.' }
     Assert-OSDStageDesktopOperation -Operation $Operation
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\DesktopSettings'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'
@@ -103,7 +103,7 @@ function Save-OSDStageDesktopStaging {
             }
         }
         if ($Operation.Kind -eq 'TaskbarPins') {
-            Set-OSDStageOfflineTaskbar -WindowsPath $target -Pins @($Operation.Pins) -Commit $commitFiles
+            Set-OSDStageOfflineTaskbar -WindowsPath $target -Pins @($Operation.Pins) -PinMode (Get-OSDStageTaskbarPinMode $Operation) -Commit $commitFiles
         }
         else { & $commitFiles }
         $committed=$true

@@ -1,8 +1,13 @@
 function Set-OSDStageOfflineTaskbar {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$WindowsPath,[Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Pins,[Parameter(Mandatory)][scriptblock]$Commit)
+    param(
+        [Parameter(Mandatory)][string]$WindowsPath,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Pins,
+        [Parameter(Mandatory)][scriptblock]$Commit,
+        [ValidateSet('Initial')][string]$PinMode = 'Initial'
+    )
     $mapping=Get-OSDStageTaskbarPinsPolicy -WindowsDirectory (Join-Path $WindowsPath 'Windows')
-    $xml=ConvertTo-OSDStageTaskbarXml -Pins $Pins
+    $xml=ConvertTo-OSDStageTaskbarXml -Pins $Pins -PinMode $PinMode
     $path=Join-Path $WindowsPath 'Windows\OEM\OSDStage\TaskbarLayoutModification.xml'
     Invoke-OSDStageOfflineSoftware -WindowsPath $WindowsPath -Action {
         param($Software)

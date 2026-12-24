@@ -1,6 +1,6 @@
 @{
     RootModule        = 'OSDStage.psm1'
-    ModuleVersion     = '1.0.0'
+    ModuleVersion     = '1.1.0'
     GUID              = 'e06a7e0b-f50e-4cd9-821c-97723b3f1730'
     Author            = 'Rory Vossepoel'
     Copyright         = '(c) 2026 Rory Vossepoel. Licensed under the MIT License.'
@@ -49,6 +49,8 @@
     'Add-OSDStageService',
     'Add-OSDStageStartPins',
     'Add-OSDStageTaskbarPins',
+    'Add-OSDStageWallpaper',
+    'Add-OSDStageLockScreen',
     'Add-OSDStageWiFiProfile',
     'Add-OSDStageCertificate',
     'Add-OSDStageWindowsInboxCleanup',
@@ -79,7 +81,7 @@
             Tags = @('PowerShell','OSDCloud','OSDCloudV2','WinPE','WindowsDeployment','AppDeployment','ScriptDeployment','OOBE','Autopilot','SetupComplete','OfflineCache','AppCache','AppPackaging','Repository')
             ProjectUri = 'https://github.com/roryvossepoel/OSDStage'
             LicenseUri = 'https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE'
-            ReleaseNotes = 'OSDStage 1.0.0: first stable release. Built-in apps and repository packages, device configuration, validated USB caching, Windows Update with optional drivers/firmware, JSON/HTML delivery reports and optional final Reboot/Shutdown after successful completion. Includes repository availability preflight, cache recovery and report improvements. Physical acceptance covers x64; see the validation register for remaining variant limits.'
+            ReleaseNotes = 'OSDStage 1.1.0 supports Windows Update on Windows 11 24H2 and later, with optional driver class exclusions. Stage wallpaper and lock screen images separately, choose how often Start pins apply and set initial taskbar pins. Includes additional app architectures, progress reports, protected log and result locations, and manual recovery before first sign-in.'
             RequireLicenseAcceptance = $false
         }
     }

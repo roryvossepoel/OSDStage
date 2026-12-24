@@ -1,6 +1,6 @@
 # Sources and design references
 
-[Documentation](README.md) · [GitHub Pages](https://roryvossepoel.github.io/OSDStage/)
+[Documentation](README.md) · [OSDStage website](https://osdstage.com/)
 
 This register records external documentation and upstream implementations used to
 inform OSDStage. It is not a list of required services or a claim that an upstream
@@ -58,6 +58,8 @@ reboot completion or Autopilot handoff. Follow #109 for later evidence.
 | --- | --- | --- |
 | [Microsoft: export/import default associations](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/export-or-import-default-application-associations) and [DISM association servicing](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/dism-default-application-association-servicing-command-line-options) | Initial file/protocol associations | [Default associations](default-associations.md) |
 | [Microsoft: ConfigureStartPins](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-start#configurestartpins) and [Start layout](https://learn.microsoft.com/windows/configuration/start/layout) | Initial Start pin configuration and supported builds | [Desktop settings](desktop-settings.md) |
+| [Microsoft Personalization CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/personalization-csp) and [CloudDesktop CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/clouddesktop-csp) | Image nodes, copy status and Pro prerequisites | [Wallpaper and lock screen](personalization.md) |
+| [Microsoft Entra SSO control](https://learn.microsoft.com/en-us/entra/identity/devices/sso-admin-control) | Consent policy and eligible Windows builds | [Windows settings](registry-staging.md#builder-settings) |
 | [Microsoft: taskbar pinned apps](https://learn.microsoft.com/windows/configuration/taskbar/pinned-apps) | Taskbar layout and timing | Desktop settings |
 | [Microsoft: PnPUtil syntax](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/pnputil-command-syntax) and [return values](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/pnputil-return-values) | Driver package installation and result interpretation | [Driver packages](driver-packages.md) |
 | [Microsoft: WlanSetProfile](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlansetprofile) and [WlanEnumInterfaces](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanenuminterfaces) | Native WLAN profile import and interface enumeration | Retained in [Wi-Fi staging](wifi-staging.md); import success does not prove connectivity |

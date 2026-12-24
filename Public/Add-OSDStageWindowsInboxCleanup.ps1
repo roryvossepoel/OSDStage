@@ -53,7 +53,7 @@ function Add-OSDStageWindowsInboxCleanup {
         throw ('Built-in cleanup script was not packaged: {0}' -f $scriptSource)
     }
 
-    $target = Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target = Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stageRoot = Join-Path $target 'Windows\Temp\OSDStage'
     $builtInRoot = Join-Path $stageRoot 'BuiltIn'
     $payloadRoot = Join-Path $builtInRoot 'WindowsInboxCleanup'

@@ -2,6 +2,10 @@
 
 Contributions, issue reports, and built-in app requests are welcome.
 
+## Project language
+
+Use English for GitHub documentation, issues, pull requests, and release notes. Write module help, messages, reports, website copy, Builder labels, and generated script comments in English. Keep locale identifiers, configuration values, and user-provided content intact.
+
 ## Development and validation
 
 Use a Windows development machine, not a device waiting to run SetupComplete. Clone the repository, use a separate branch and keep unrelated behavior changes in separate pull requests. Never commit private device logs, credentials, repository tokens or vendor installers.

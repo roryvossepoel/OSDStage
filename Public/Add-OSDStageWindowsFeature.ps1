@@ -21,7 +21,7 @@ function Add-OSDStageWindowsFeature {
     $conflicts=@($enableNames | Where-Object { $_ -in $disableNames })
     if ($conflicts.Count -gt 0) { throw "A Windows feature cannot be enabled and disabled in the same call: $($conflicts -join ', ')." }
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\WindowsFeatures'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

@@ -15,6 +15,9 @@ The public Add cmdlets prepare the selected offline Windows target. Runtime sour
     DeviceManifest.json
     Invoke-OSDStagePreInstall.ps1
     Invoke-OSDStageRunner.ps1
+    OSDStageDeliveryReport.ps1
+    OSDStageRecovery.ps1
+    Retry-OSDStage.ps1
     Restore-OSDStageCacheGeneration.ps1
     Assert-OSDStageTransactionSpace.ps1
     Enter-OSDStageCacheLock.ps1
@@ -25,7 +28,7 @@ The public Add cmdlets prepare the selected offline Windows target. Runtime sour
     Work\
 ```
 
-This is **device staging**, separate from the optional `\OSDStage` USB cache. `DeviceManifest.json` contains one ordered `Packages` array. PreInstall processes its built-ins; Runner processes the full queue in order.
+The two recovery scripts are included in [builds with manual recovery support](release-status.md). This is **device staging**, separate from the optional `\OSDStage` USB cache. `DeviceManifest.json` contains one ordered `Packages` array. PreInstall processes its built-ins; Runner processes the full queue in order.
 
 ## SetupComplete order
 
@@ -37,7 +40,7 @@ This is **device staging**, separate from the optional `\OSDStage` USB cache. `D
 
 The CLI stages these scripts and updates its owned SetupComplete blocks. Do not replace the whole SetupComplete file to change OSDStage settings; other deployment tooling may have its own commands there.
 
-This is a **one-shot execution path**. Windows Setup does not resume `SetupComplete.cmd` after a reboot, and OSDStage does not create a scheduled task, RunOnce value, service or other persistence mechanism to retry it. A retained staging directory is diagnostic/recovery evidence, not a pending automatic run.
+Windows Setup runs SetupComplete once. A restart does not trigger another attempt. The [manual recovery procedure](#manual-recovery) uses the retained runtime and previous results. It requires operator confirmation.
 
 ### PreInstall
 
@@ -53,7 +56,7 @@ Signature scope is product-specific. Examples include Office `setup.exe`, Teams 
 
 ### Runner
 
-Runner reads the ordered queue and installs from **local staging**. Before starting the first installer, it validates every available selected repository archive against its SHA-256. A mismatch aborts the complete queue. It then extracts each repository ZIP. App/Script packages execute `Package/Install.ps1`; Font, Certificate and Driver packages use their type-specific handlers. It does not synchronize the repository after boot.
+Runner reads the ordered queue and installs from **local staging**. Before starting the first installer, it validates every available selected repository archive against its SHA-256. A mismatch aborts the complete queue. It then extracts each repository ZIP. App/Script packages execute `Package/Install.ps1`; Font, Certificate, Driver, Wallpaper and LockScreen packages use their type-specific handlers. It does not synchronize the repository after boot.
 
 For built-ins it invokes the corresponding local installer/provisioning mechanism. Adobe's archive is extracted locally before Adobe Setup runs. Vendor MSI built-ins use Windows Installer with silent arguments. Installer exit codes, timeouts and missing app-local source are isolated to that queue entry; Runner records the error and proceeds to the next independent app. Invalid manifest state and integrity/trust failures stop the queue. Any failed or skipped entry makes the final deployment `Failed` and prevents cleanup.
 
@@ -72,6 +75,25 @@ Set-OSDStageConfiguration `
     -ResultPath '%ProgramData%\OSDStage\Results\Latest.json'
 ```
 
+To keep the default file names in another folder, set the directory parameters in WinPE before staging any components.
+
+```powershell
+Set-OSDStageConfiguration `
+    -LogDirectory '%ProgramData%\Deployment\Logs' `
+    -ResultDirectory '%ProgramData%\Deployment\Results'
+```
+
+- `LogDirectory` appends `Runtime.log` (the runtime keeps the usual numbered log rotations).
+- `ResultDirectory` appends `Latest.json`. `PreInstall.json` and `DeliveryReport.json` / `DeliveryReport.html` are written beside the final result. Component-specific evidence continues to follow the existing component output-path rules.
+- Use a fully qualified Windows directory or a directory rooted at an environment variable, such as `%ProgramData%`. Environment variables are not expanded on the preparation machine and no directories are created by this command. Use persistent locations outside the staging cleanup tree, writable by SYSTEM during SetupComplete. Network paths also depend on runtime connectivity and permissions.
+- `LogPath` and `ResultPath` remain supported for custom file names. Do not specify both the directory and file-path parameter for the same output in a single call. The effective file paths returned by `Get-OSDStageConfiguration` and written into the device manifest are unchanged in structure. A later configuration call can replace an earlier path before staging.
+
+When cleanup runs on success, choose log and result locations outside `%SystemRoot%\Temp\OSDStage`. OSDStage checks the target paths during configuration and deployment validation. The runner checks the expanded paths again before cleanup. Use ordinary directories and files. If a link or junction redirects an output path, the runner stops to protect the results.
+
+Keep the same results directory after the first package is staged. Components such as Windows Update record their result path in the staged configuration. Adding a package with a different results directory now stops before changing the deployment. Restore the original directory to continue. To move the results, stage the deployment again from a clean starting point. Changing the result file name within the same directory is supported.
+
+In the Builder, open **Foundation** and expand **Advanced settings**. Leave **Log folder** and **Results folder** empty to keep the module defaults. To move just the log, enter a folder such as `%ProgramData%\Deployment\Logs` in **Log folder**. The script uses `-LogDirectory` and `-ResultDirectory` only for the folders you change. If you select an older Gallery version without these parameters, the Builder supplies the equivalent full file paths. Both delivery report files follow the results folder.
+
 Configure a real `CatalogUri` in the same session when staging online repository apps. It is not needed for built-ins-only deployment.
 
 The session's `CleanupMode`, `FinalAction`, `PreventSleep`, `CacheVolumeLabel`, `LogPath` and `ResultPath` are written into the device manifest by the Add commands. A unique `DeploymentId` is also added when the manifest is first staged. SetupComplete therefore does not depend on the preparation machine's session or on importing the module. Changing session configuration alone does not retroactively rewrite an existing device manifest.
@@ -81,7 +103,7 @@ The session's `CleanupMode`, `FinalAction`, `PreventSleep`, `CacheVolumeLabel`, 
 | `OnSuccess` | Schedule removal of temporary runtime source after a successful complete run. |
 | `Never` | Retain staging, payloads and Work for troubleshooting. |
 
-On failure, source is retained automatically.
+On failure, OSDStage retains staging for diagnosis. The [Wi-Fi handler](wifi-staging.md) can still remove a credential-bearing configuration after an import attempt.
 
 ## Final action
 
@@ -171,7 +193,9 @@ $Result | Select-Object Status, SuccessfulPackageCount, FailedPackageCount, Skip
 $Result.Packages | Select-Object Id, Status, FailureType, ExitCode, Version, DurationSeconds, Integrity, CacheUsed, PackageUpdated
 ```
 
-The top-level status is `Running`, `Succeeded` or `Failed`. The final record includes the deployment ID, timestamps, duration, expected/success/failed/skipped counts, configured cleanup/log paths, the PreInstall phase record and one entry for every selected package. Each result includes `PackageType` (`App`, `Script`, `Font`, `Certificate` or `Driver`; missing package-type metadata defaults to `App`). Status is `Succeeded`, `Failed` or `Skipped`; `Skipped` means OSDStage deliberately did not invoke that package, for example because its PreInstall acquisition failed or a preceding critical safety failure aborted the queue. Runner updates through a temporary file and rename so readers do not observe partially written JSON.
+The top-level status is `Running`, `Succeeded` or `Failed`. The final record includes the deployment ID, timestamps, duration, expected/success/failed/skipped counts, configured cleanup/log paths, the PreInstall phase record and one entry for every selected package. Each result includes `PackageType` (`App`, `Script`, `Font`, `Certificate`, `Driver`, `Wallpaper` or `LockScreen`; missing package-type metadata defaults to `App`). Status is `Succeeded`, `Failed` or `Skipped`; `Skipped` means OSDStage deliberately did not invoke that package, for example because its PreInstall acquisition failed or a preceding critical safety failure aborted the queue. Runner updates through a temporary file and rename so readers do not observe partially written JSON.
+
+For the [1.1.0 image types](personalization.md), Runner keeps the image in a persistent folder and checks the edition and configuration during SetupComplete. A CSP error fails that image even if registry fallback was allowed.
 
 `Integrity` records the check actually performed by Runner. Repository archives report SHA-256 validation; supported built-in publishers are validated in PreInstall and carried as phase context. Acquisition flags come only from the uniquely matching app in this deployment's `PreInstall.json`, never from a previous sync in `CacheInfo.json`. Both reports must have the same non-empty `DeploymentId`; missing or mismatched identities are ignored.
 
@@ -262,7 +286,13 @@ No retry, extra download or changed fallback acceptance rule is introduced.
 
 Result writing is best effort so an evidence-path problem does not convert an otherwise successful installer run into a failed deployment. A `ResultWriteFailed` warning in `Runtime.log` means the JSON is incomplete or unavailable; use the log as the authoritative fallback. A successful JSON status remains installer/provisioning evidence, not proof of activation, user sign-in or later interactive health.
 
+## Manual recovery
+
+In [builds with recovery support](release-status.md), staging sets `Runtime.ManualRecovery` to `true` and includes `Retry-OSDStage.ps1` automatically. Before first sign-in, an operator can [review and retry pending packages](manual-recovery.md). A confirmed attempt uses the staged PreInstall and Runner scripts, preserves successful results and retains staging even on success. Recovery never requests a restart or shutdown.
+
 ## Cleanup policy
+
+The following rules apply to the original SetupComplete run. Manual recovery always retains staging.
 
 With `FinalAction None` and `OnSuccess`, Runner writes its final events, starts a cleanup helper and exits only after every selected app succeeded; the helper removes the staging directory and itself. With `Never`, cleanup is skipped. A failed or skipped app also produces `CleanupSkipped` and retains staging regardless of the configured mode.
 
@@ -347,7 +377,7 @@ The [validation matrix](testing.md) and [performance history](performance.md) di
 
 ## Delivery report
 
-Runner completion writes `DeliveryReport.json` and `DeliveryReport.html` beside `Latest.json`; terminal PreInstall failure also produces a report. These files remain outside staging with the default result path, so normal successful staging cleanup preserves them. No additional Add command or module installation in the target Windows system is required.
+PreInstall writes `DeliveryReport.json` and `DeliveryReport.html` at phase start and at its recorded outcome, beside the configured result file. Runner replaces the pair at each recorded checkpoint and at completion. A Running checkpoint is not proof that the process is still active; it indicates that completion has not been confirmed. An interrupted PreInstall with a matching Running record cannot start installation. The Windows Update worker is observed directly and writes periodic `WindowsUpdateProgress` events to the main runtime log while it runs; final success requires an accepted exit code and fresh, correlated terminal evidence. Heartbeats never initiate retries, terminate servicing or request restart. These files remain outside staging with the default result path, so normal successful staging cleanup preserves them. No additional Add command or module installation in the target Windows system is required.
 
 The [delivery report](delivery-report.md) includes module/device information, one Apps card split into built-in and repository sources, separate configuration cards, matched component operations and correlated Windows Update outcomes. HTML displays minutes and seconds; JSON retains numeric durations. Its `Status` describes evidence and follow-up needs separately from `ExecutionStatus`: a successful run can correctly show `Attention` for a restart or later scan. Reporting errors do not replace the original runtime exit code.
 

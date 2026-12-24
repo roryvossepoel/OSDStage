@@ -1,28 +1,256 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Practical OSDStage guides for apps, configuration, caching and offline preparation before OOBE."><meta name="color-scheme" content="light dark"><title>Guides · OSDStage</title><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/report.css"><script defer src="assets/site.js"></script></head><body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="catalog/index.html">Catalog</a><a aria-current="page" href="guides.html">Guides</a><a href="report.html">Report</a><a href="faq.html">FAQ</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main"><div class="page-intro"><p class="eyebrow">Pick a task</p><h1>A short path to what you need.</h1><p class="lead">Choose what you want to stage and follow the matching guide.</p></div><div class="report-callout"><p class="eyebrow">After your deployment</p><h2>See the result of your choices.</h2><p>The automatic delivery report brings apps, component operations and update outcomes together.</p><a class="text-link" href="report.html">Explore the delivery report</a></div><div class="guide-list"><details class="guide" id="apps"><summary><span><strong>Stage apps</strong><small>Use a built-in integration or your own package.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE, after Windows is applied</span><p>Use the dedicated Add command to stage each app in WinPE. Installation runs during SetupComplete, before OOBE.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageGoogleChromeEnterprise -Architecture x64
-Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us</code></pre></div><p>Built-in app integrations are evergreen at deployment time: during an online deployment, OSDStage resolves supported vendor content when acquisition runs. A connected OSDCloud-labeled cache can be refreshed or reused automatically where supported. Use Sync commands beforehand only when preparing content explicitly, such as for a fully offline deployment.</p><p>If the same app is also managed by Intune or another MDM/application platform, keep it assigned there for lifecycle and reset scenarios. Make sure that platform’s detection logic recognizes the version OSDStage installs instead of unnecessarily pinning an older exact version.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/built-in-apps.md">Full reference</a></div></details><details class="guide" id="repository"><summary><span><strong>Use your repository</strong><small>Your own packages for apps, scripts, fonts, certificates and drivers.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>A repository hosts your packages. Its <code>catalog.json</code> lists the available packages and their manifests. Use that file’s URL and your actual package IDs below.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Set-OSDStageConfiguration -CatalogUri &#x27;https://example.com/catalog.json&#x27;
-Add-OSDStage -Name &#x27;MyPackage&#x27;</code></pre></div><p>Catalogs and manifests use schema 2. Each package has a manifest and a SHA-256-checked <code>Package.zip</code>.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/repository.md">Build and publish your repository</a></div></details><details class="guide" id="content"><summary><span><strong>Add fonts, certificates or drivers</strong><small>Typed packages from your configured repository.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Connect your repository using its catalog URL first. Replace these example IDs with your own.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageFont -Id &#x27;CompanyFonts&#x27;
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Practical OSDStage guides for apps, configuration, caching and offline preparation before OOBE."><meta name="color-scheme" content="light dark"><title>Documentation · OSDStage</title><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/report.css"><script defer src="assets/site.js"></script></head><body class="docs-surface guides-page"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="get-started.html">Get started</a><a href="workspace-preview/index.html#/start">Builder</a><a href="guides.html" data-documentation-link aria-current="page">Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main">
+  <div class="docs-intro">
+    <div class="page-intro">
+      <p class="eyebrow">OSDStage guides</p>
+      <h1>Documentation</h1>
+      <p class="lead">Find practical PowerShell examples for deploying apps, configuring Windows settings, installing updates and preparing offline content.</p>
+    </div>
+    <div class="docs-search" hidden><label class="docs-search-label" for="guide-search">Search documentation</label><div class="docs-search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="guide-search" type="search" placeholder="Search guides and commands…" autocomplete="off" aria-controls="guide-entries"><button class="docs-search-clear" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><p class="docs-search-status" role="status" aria-live="polite"></p></div>
+  </div>
+  <div class="docs-layout">
+    <div class="docs-sidebar">
+      <nav class="docs-topics" aria-label="Documentation topics">
+        <h2>Topics</h2>
+        <a href="#apps-packages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2.8 7v10l9.2 5 9.2-5V7L12 2Zm0 10L2.8 7M12 12l9.2-5M12 12v10M7.4 4.5l9.2 5"/></svg>
+          <span>Apps and packages</span>
+        </a>
+        <a href="#device-settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          <span>Device configuration</span>
+        </a>
+        <a href="#windows-servicing">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>
+          <span>Windows servicing</span>
+        </a>
+        <a href="#deployment-completion">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 14 2.8-9a2 2 0 0 1 1.9-1.4h8.6A2 2 0 0 1 18.2 5l2.8 9"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M6.5 16.5h.2m3 0h.2"/></svg>
+          <span>Cache and completion</span>
+        </a>
+      </nav>
+      <nav class="documentation-links" aria-label="Quick links">
+        <h2>Quick links</h2>
+        <a class="text-link" href="get-started.html" title="Stage apps and settings in WinPE.">Get started</a>
+        <a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/commands.md" title="Find a PowerShell command by task.">Command reference</a>
+        <a class="text-link" href="#repository" title="Connect a catalog and check packages.">Repository guide</a>
+        <a class="text-link" href="report.html" title="Check results and follow-up actions.">Delivery report</a>
+        <a class="text-link" href="faq.html" title="Find answers and investigate failures.">FAQ &amp; troubleshooting</a>
+        <a class="text-link" href="release-notes.html" title="See what changed in each version.">Release notes</a>
+      </nav>
+    </div>
+    <div class="docs-list guide-list" id="guide-entries">
+      <section class="docs-group" aria-labelledby="apps-packages">
+        <div class="docs-group-heading">
+          <h2 id="apps-packages">Apps and packages</h2>
+          <button class="docs-group-toggle" type="button" aria-describedby="apps-packages" hidden>Expand all</button>
+        </div>
+<details class="guide" id="apps"><summary><span><strong>Stage built-in apps</strong><small>Examples for Google Chrome Enterprise and Microsoft 365 Apps.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Find the PowerShell command for each built-in app in the <a href="workspace-preview/index.html#/browse">Catalog</a>. Add the following commands to your WinPE deployment script to stage the 64-bit versions of both apps.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageGoogleChromeEnterprise -Architecture x64
+Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us -Architecture x64</code></pre></div><p>This example uses the Monthly Enterprise Channel and US English for Microsoft 365 Apps. Adjust <code>-Channel</code> and <code>-Language</code> to match your deployment.</p><p>Run <code>Get-Help Add-OSDStageMicrosoft365Apps -Full</code> to explore all available options.</p><p>On first boot, the scripts check Google and Microsoft for the latest versions that match your settings. An optional OSDCloud USB cache lets you reuse up-to-date downloads across devices.</p><p>For offline deployments, <a href="#cache">prepare the cache</a> in advance.</p><p><strong>Using Microsoft Intune?</strong><br>If you also deploy these apps through Intune, make sure your detection rules recognize newer versions installed by OSDStage. This helps prevent unnecessary reinstallations after enrollment.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/built-in-apps.md">Built-in app reference</a></div></details>
+<details class="guide" id="repository"><summary><span><strong>Stage your own packages</strong><small>Connect to your repository and check package availability.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Replace the sample URL with your catalog URL and specify the package IDs you want to deploy. Check the availability of all selected repository packages before staging any components.</p><p>The Builder automatically includes this check when you select repository packages.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>$RepositoryIds = @(&#x27;ExampleApp&#x27;, &#x27;ExampleScript&#x27;)
+Set-OSDStageConfiguration -CatalogUri &#x27;https://example.invalid/catalog.json&#x27;
+Test-OSDStageRepositoryAvailability -Name $RepositoryIds -ThrowOnFailure
+
+Add-OSDStage -Name $RepositoryIds</code></pre></div><p>The availability check validates package information in your repository or local cache. The actual package files are downloaded or retrieved from the cache during staging.</p><p>Once all components have been staged, run <code>Test-OSDStageDeployment -ThrowOnFailure</code> to validate your deployment before restarting.</p><p><strong>Using cached packages only?</strong><br>Add <code>-SkipCacheRefresh</code> to both <code>Test-OSDStageRepositoryAvailability</code> and <code>Add-OSDStage</code>.</p><div class="link-row"><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/repository.md">Build and publish a repository</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/repository-availability.md">Repository availability check</a></div></div></details>
+<details class="guide" id="content"><summary><span><strong>Add fonts, certificates or drivers</strong><small>Stage content from your repository.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Replace the sample IDs with the corresponding package IDs from your repository catalog. Include these IDs in the <a href="#repository">repository availability check</a> before staging any components.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageFont -Id &#x27;CompanyFonts&#x27;
 Add-OSDStageCertificate -Id &#x27;CompanyRootCA&#x27;
-Add-OSDStageDriver -Id &#x27;WorkstationDrivers&#x27;</code></pre></div><ul><li>Fonts: machine-wide TTF/OTF installation.</li><li>Certificates: public CA certificates; machine Root or CA store, selected in the manifest.</li><li>Drivers: import into the Windows Driver Store. Supply boot-critical drivers through Windows deployment.</li></ul><div class="link-row"><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/repository.md">Fonts</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/certificate-staging.md">Certificates</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/driver-packages.md">Drivers</a></div></div></details><details class="guide" id="settings"><summary><span><strong>Configure device settings</strong><small>Registry, machine variables and services.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageEnvironmentVariable -Name DeploymentRing -Value &#x27;Pilot&#x27;
-Add-OSDStageRegistryValue -Path &#x27;HKLM:\SOFTWARE\Company\Deployment&#x27; `
-    -Name Ring -Type String -Value &#x27;Pilot&#x27; -Registry64</code></pre></div><p>Services must exist when their configuration runs. Choose startup mode and state explicitly; no recurring enforcement is added.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code># Example: replace with an existing service name.
-Add-OSDStageService -Name &#x27;VendorService&#x27; -StartupType Automatic -State Running</code></pre></div><div class="link-row"><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/environment-variables.md">Variables</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/registry-staging.md">Registry</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/services.md">Services</a></div></div></details><details class="guide" id="defaults"><summary><span><strong>Initial file- and protocol type associations</strong><small>Browser protocols, PDF and other file associations.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Stage the apps first, then explicitly select their registered handlers. Users can change these defaults later.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageGoogleChromeEnterprise -Architecture x64
+Add-OSDStageDriver -Id &#x27;WorkstationDrivers&#x27;</code></pre></div><ul><li><strong>Fonts</strong> — Install TTF and OTF fonts for all users.</li><li><strong>Certificates</strong> — Import trusted root or intermediate CA certificates into the local machine certificate store specified in your package manifest.</li><li><strong>Drivers</strong> — Add drivers to the Windows Driver Store and let Windows apply them to matching devices.</li></ul><p>Drivers required to boot Windows must be included in the Windows deployment itself.</p><div class="link-row"><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/repository.md">Fonts</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/certificate-staging.md">Certificates</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/driver-packages.md">Drivers</a></div></div></details>
+      </section>
+      <section class="docs-group" aria-labelledby="device-settings">
+        <div class="docs-group-heading">
+          <h2 id="device-settings">Device configuration</h2>
+          <button class="docs-group-toggle" type="button" aria-describedby="device-settings" hidden>Expand all</button>
+        </div>
+<details class="guide" id="settings"><summary><span><strong>Configure device settings</strong><small>Set registry values, system variables and services.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Use OSDStage to configure system environment variables, registry values and Windows services. These settings are applied during SetupComplete, before OOBE.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code># Set a system environment variable
+Add-OSDStageEnvironmentVariable -Name DeploymentRing -Value &#x27;Pilot&#x27;
+
+# Automatically accept Windows SSO consent for eligible Microsoft Entra accounts
+Add-OSDStageRegistryValue -Path &#x27;HKLM:\SOFTWARE\Policies\Microsoft\Windows\AAD&#x27; `
+    -Name AutoAcceptSsoPermission -Type DWord -Value 1 -Registry64</code></pre></div><p>Configure the startup type and running state of a Windows service. If the service is installed by an application, stage that application first.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code># Replace VendorService with an existing service name.
+Add-OSDStageService -Name &#x27;VendorService&#x27; -StartupType Automatic -State Running</code></pre></div><div class="link-row"><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/environment-variables.md">Variables</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/registry-staging.md">Registry</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/services.md">Services</a></div></div></details>
+<details class="guide" id="windows-settings"><summary><span><strong>Configure Windows settings with the Builder</strong><small>Customize Windows without writing registry commands yourself.</small></span></summary>
+<div class="guide-body"><span class="where">Builder · Components</span>
+<p>In the <strong>Components</strong> step of the Builder, you can configure Windows settings such as Fast Startup, Windows SSO consent and detailed status messages.</p>
+<p>Only select the settings you want to change. All other settings remain untouched.</p>
+<p>Each selected card adds a short comment and a registry command. For example, choosing a full shutdown produces the following lines.</p>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code># Disable Fast Startup - Use a full shutdown.
+Add-OSDStageRegistryValue -Path &#x27;HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power&#x27; `
+    -Name HiberbootEnabled -Type DWord -Value 0 -Registry64</code></pre></div>
+<a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/registry-staging.md#builder-settings">Explore Windows settings and registry values</a></div></details>
+<details class="guide" id="files"><summary><span><strong>Stage files and directories</strong><small>Create folders and write or copy files.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Use <code>%ProgramData%</code> in your file and folder paths. These paths are resolved during SetupComplete on the deployed Windows installation.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageDirectory -Path &#x27;%ProgramData%\Deployment&#x27;
+
+Add-OSDStageFile -Path &#x27;%ProgramData%\Deployment\settings.json&#x27; `
+    -Content &#x27;{&quot;ring&quot;:&quot;Pilot&quot;}&#x27;</code></pre></div><p>If the file already exists with identical content, it remains unchanged. To overwrite a file with different content, add <code>-Force</code> to <code>Add-OSDStageFile</code>.</p><p><strong>Important</strong><br>Staged content is not encrypted. Never include passwords or other sensitive information.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/file-system.md">File and directory reference</a></div></details>
+<details class="guide" id="defaults"><summary><span><strong>Configure file type and protocol associations</strong><small>Set default applications for file extensions and protocols.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Stage the applications first. In this example, Google Chrome becomes the default browser for HTTP and HTTPS, while Adobe Acrobat becomes the default PDF viewer.</p><p>These defaults are applied at first sign-in and can be changed by the user afterwards.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageGoogleChromeEnterprise -Architecture x64
 Add-OSDStageAdobeAcrobatUnified -Architecture x64
 
 Add-OSDStageDefaultAssociation -Identifier @(&#x27;http&#x27;,&#x27;https&#x27;) `
     -ProgId &#x27;ChromeHTML&#x27; -AppName &#x27;Google Chrome&#x27;
 Add-OSDStageDefaultAssociation -Identifier &#x27;.pdf&#x27; `
-    -ProgId &#x27;Acrobat.Document.DC&#x27; -AppName &#x27;Adobe Acrobat&#x27;</code></pre></div><p>Handler IDs depend on the installed app. No defaults are selected automatically.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/default-associations.md">Full reference</a></div></details><details class="guide" id="pins"><summary><span><strong>Set initial Start and taskbar pins</strong><small>Define the initial layout while keeping later user changes possible.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageStartPins -Pins @(
+    -ProgId &#x27;Acrobat.Document.DC&#x27; -AppName &#x27;Adobe Acrobat&#x27;</code></pre></div><p>Verify the <code>ProgId</code> values on a reference PC with the same applications installed.</p><p>Alternatively, use <code>-XmlPath</code> to import an existing default app associations XML file exported with DISM.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/default-associations.md">Default associations reference</a></div></details>
+<details class="guide" id="pins"><summary><span><strong>Configure Start menu and taskbar pins</strong><small>Choose which apps to pin and in what order.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>This example pins Microsoft Edge and File Explorer to the Start menu and File Explorer to the taskbar. Make sure the selected apps are installed before the user first signs in.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageStartPins -Pins @(
     @{ desktopAppId = &#x27;MSEdge&#x27; }
     @{ desktopAppId = &#x27;Microsoft.Windows.Explorer&#x27; }
 )
 Add-OSDStageTaskbarPins -Pins @(
     @{ desktopAppId = &#x27;Microsoft.Windows.Explorer&#x27; }
-)</code></pre></div><p>These are initial pins, not recurring enforcement; users can change them later. Start uses an initial layout. Taskbar configuration replaces the default pins for the initial state, while Windows or apps can still add pins separately.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/desktop-settings.md">Full reference</a></div></details><details class="guide" id="wifi"><summary><span><strong>Add a Wi-Fi profile</strong><small>Use a Windows WLAN XML export or explicit parameters.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code># Select an existing profile file.
-$profile = Read-Host &#x27;Full path to the Wi-Fi XML export&#x27;
-Add-OSDStageWiFiProfile -Path $profile</code></pre></div><p>Supports WPA2-Personal, WPA3-Personal and open profiles. Enterprise/EAP is outside scope. A working Wi-Fi adapter and driver are required.</p><p>The runtime removes its credential-bearing configuration after the import attempt. Keep your original XML private; OSDStage does not delete that source file.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/wifi-staging.md">Parameters and credential handling</a></div></details><details class="guide" id="features"><summary><span><strong>Add or remove Windows components</strong><small>Optional features and Features on Demand.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE · Windows 11 25H2+</span><p>Choose exact feature or capability names supported by the target Windows version.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWindowsCapability -Name &#x27;XPS.Viewer~~~~0.0.1.0&#x27; -Action Add
-Add-OSDStageWindowsCapability -Name &#x27;OpenSSH.Client~~~~0.0.1.0&#x27; -Action Remove</code></pre></div><div class="code-block"><div class="code-heading"><span>PowerShell · optional feature example</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWindowsFeature -Disable WorkFolders-Client</code></pre></div><p>Capability additions may need Windows Update during SetupComplete. Windows optional features use the separate <code>Add-OSDStageWindowsFeature</code> command. Neither flow forces a restart or schedules a retry.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-capabilities.md">Full reference</a></div></details><details class="guide" id="cleanup"><summary><span><strong>Remove selected inbox apps</strong><small>Explicit selections; no automatic debloat list.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Choose exact provisioned package names. This example requests removal of Solitaire.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWindowsInboxCleanup -Remove Microsoft.MicrosoftSolitaireCollection</code></pre></div><p>Add <code>-DiagnoseOnly</code> to report the selection without removing it during SetupComplete.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/built-in-apps.md#windows-inbox-cleanup">Full reference</a></div></details><details class="guide" id="cache"><summary><span><strong>Optional: reuse downloads or prepare for offline deployment</strong><small>Online deployments work without USB; caching and offline preparation are optional.</small></span><span class="plus" aria-hidden="true">+</span></summary><div class="guide-body"><p><strong>Caching is optional.</strong> Online deployments can run without a USB cache. If a volume labeled <code>OSDCloud</code> is attached, OSDStage detects it automatically by label and can reuse supported matching content regardless of drive letter. Repository content is acquired while staging; most vendor content is acquired in full Windows.</p><p>For a fully offline deployment, prepare and verify every required selected variant before first boot. The preparation commands below are not required for a normal online deployment.</p><span class="where">Optional preparation PC · Full Windows, with the module loaded</span><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Sync-OSDStageGoogleChromeEnterprise -Architecture x64
-Sync-OSDStageAdobeAcrobatUnified -Architecture x64</code></pre></div><span class="where">Fully offline only · target PC · WinPE, after adding all selections</span><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Test-OSDStageDeployment -RequireOfflineReady -ThrowOnFailure</code></pre></div><p>For disconnected deployments, prepare every selected variant first. A successful online staging check alone does not establish offline readiness.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Prepare-UsbCache.md">Full USB preparation guide</a></div></details></div><p class="reference-note">Need every parameter? Use <code>Get-Help &lt;command&gt; -Full</code> or the linked reference.</p></main><footer class="site-footer">
+)</code></pre></div><p>By default, Windows applies both layouts at first sign-in. Users can then add, remove or rearrange pins, and their changes are preserved across subsequent sign-ins.</p><p>To restore the configured Start menu layout at every sign-in, select <strong>Reapply at every sign-in</strong> in the Builder or add <code>-ApplyOnce:$false</code> to <code>Add-OSDStageStartPins</code>.</p><p>This resets user changes to the Start menu while preserving their taskbar customizations.</p><p>The delivery report confirms whether the layouts were prepared successfully. After the first sign-in, verify that the expected apps are pinned in the correct order.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/desktop-settings.md">Start and taskbar reference</a></div></details>
+<details class="guide" id="personalization"><summary><span><strong>Configure the desktop wallpaper and lock screen</strong><small>Choose one or both images from your repository.</small></span></summary>
+<div class="guide-body"><span class="where">Target PC · WinPE</span>
+<p>In the Builder, connect your repository under <strong>Content sources</strong>. Select the wallpaper, lock screen or both under <strong>Components</strong>.</p>
+<p>Create a separate <code>Wallpaper</code> or <code>LockScreen</code> package for each image. Each package contains a single PNG or JPEG file and requires no installation script.</p>
+<p>This example configures both the desktop wallpaper and lock screen. Replace the catalog URL and package IDs with your own.</p>
+<p>To configure only one image, remove the unused package ID from the availability check and omit the corresponding command.</p>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Set-OSDStageConfiguration -CatalogUri &#x27;https://packages.example.com/images/catalog.json&#x27;
+Test-OSDStageRepositoryAvailability -Name &#x27;OfficeDesktop&#x27;,&#x27;OfficeLock&#x27; -ThrowOnFailure
+Add-OSDStageWallpaper -PackageId &#x27;OfficeDesktop&#x27;
+Add-OSDStageLockScreen -PackageId &#x27;OfficeLock&#x27;
+Test-OSDStageDeployment -ThrowOnFailure</code></pre></div>
+<p>OSDStage uses the Windows Personalization CSP when supported.</p>
+<p>If the CSP is unavailable on your Windows edition, you can enable <strong>Allow registry fallback</strong> separately for each image. This option is disabled by default and should only be enabled where licensing permits.</p>
+<p>A CSP failure is reported in the delivery report and does not trigger a registry fallback.</p>
+<a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/personalization.md">Build and verify image packages</a></div></details>
+<details class="guide" id="wifi"><summary><span><strong>Add a Wi-Fi profile</strong><small>Configure a wireless network using PowerShell parameters or an existing XML profile.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span>
+<p class="wifi-warning" role="note"><strong>Warning — Not recommended for production</strong><br>
+Both methods store Wi-Fi passwords in plain text during staging, even with <code>SecureString</code>. Use <code>Add-OSDStageWiFiProfile</code> only in controlled test environments.</p>
+<p>OSDStage supports WPA2-Personal, WPA3-Personal and open Wi-Fi networks. Enterprise Wi-Fi profiles (802.1X/EAP) are not supported.</p>
+<p>The Wi-Fi adapter must be enabled and its driver installed when SetupComplete runs.</p>
+<h3>Option 1 – Using PowerShell parameters</h3>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWiFiProfile `
+    -SSID &#x27;DeploymentWiFi&#x27; `
+    -Security WPA2Personal `
+    -Password $WiFiPassword `
+    -ConnectionMode Auto</code></pre></div>
+<p>Supply <code>$WiFiPassword</code> through your deployment script. Avoid hardcoding credentials.</p>
+<h3>Option 2 – Using an XML profile</h3>
+<p>Place the exported Wi-Fi profile in the <code>Files</code> folder alongside your deployment script.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWiFiProfile -Path "$PSScriptRoot\Files\WiFi.xml"</code></pre></div>
+<p>The Wi-Fi profile is imported after built-in app downloads. If your deployment requires internet access, make sure a network connection is already available.</p><p>OSDStage removes the staged configuration after the import attempt. The original XML file stays on the source drive.</p>
+<p>OSDStage reports whether the Wi-Fi profile was imported successfully. Network connectivity is not verified during deployment.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/wifi-staging.md">Parameters and credential handling</a></div></details>
+      </section>
+      <section class="docs-group" aria-labelledby="windows-servicing">
+        <div class="docs-group-heading">
+          <h2 id="windows-servicing">Windows servicing</h2>
+          <button class="docs-group-toggle" type="button" aria-describedby="windows-servicing" hidden>Expand all</button>
+        </div>
+<details class="guide" id="features"><summary><span><strong>Manage Windows components</strong><small>Enable or disable optional features and install or remove Features on Demand.</small></span></summary><div class="guide-body"><span class="where">Reference PC · Windows</span>
+<p>Use the exact component names supported by your Windows image. To find the available components, run the following commands on a reference PC with the same Windows version.</p>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Get-WindowsOptionalFeature -Online
+Get-WindowsCapability -Online</code></pre></div>
+<p>Managing Features on Demand with OSDStage requires Windows 11 25H2 or later.</p>
+<span class="where">Target PC · WinPE</span>
+<h3>Features on Demand</h3>
+<p>The following example installs XPS Viewer and removes the OpenSSH Client.</p>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWindowsCapability -Name &#x27;XPS.Viewer~~~~0.0.1.0&#x27; -Action Add
+Add-OSDStageWindowsCapability -Name &#x27;OpenSSH.Client~~~~0.0.1.0&#x27; -Action Remove</code></pre></div>
+<h3>Optional features</h3>
+<p>This example disables the Work Folders Client.</p>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWindowsFeature -Disable WorkFolders-Client</code></pre></div><p>Installing Features on Demand may require access to Windows Update. Neither command restarts the device automatically.</p>
+<p>Check the <a href="report.html#status">delivery report</a> to see which changes succeeded and whether a restart is required.</p><div class="link-row"><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-capabilities.md">Capabilities</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-features.md">Optional features</a></div></div></details>
+<details class="guide" id="cleanup"><summary><span><strong>Remove preinstalled Windows apps</strong><small>Select which provisioned apps to remove during SetupComplete.</small></span></summary><div class="guide-body"><span class="where">Reference PC · Windows</span>
+<p>Run the following command on a reference PC with the same Windows image to list all provisioned apps.</p>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Get-AppxProvisionedPackage -Online |
+    Select-Object -ExpandProperty DisplayName |
+    Sort-Object</code></pre></div>
+<span class="where">Target PC · WinPE</span>
+<p>Use the exact names returned by the command above. Choose one of the following examples to remove apps during SetupComplete.</p>
+<h3>Remove a single app</h3>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWindowsInboxCleanup -Remove &#x27;Microsoft.MicrosoftSolitaireCollection&#x27;</code></pre></div>
+<h3>Remove multiple apps</h3>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWindowsInboxCleanup -Remove @(
+    &#x27;Microsoft.MicrosoftSolitaireCollection&#x27;
+    &#x27;Microsoft.BingWeather&#x27;
+)</code></pre></div>
+<p>Add <code>-DiagnoseOnly</code> to inspect the selected apps during SetupComplete without removing them.</p>
+<p>Review the results on the deployed device in <code>%ProgramData%\OSDStage\Results\InboxCleanup-Result.json</code>.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-inbox-cleanup.md">Inbox app reference</a></div></details>
+<details class="guide" id="updates"><summary><span><strong>Run Windows Update</strong><small>Install Windows updates during SetupComplete or run a scan only.</small></span></summary><div class="guide-body"><span class="where">Target PC · WinPE</span><p>Windows Update runs once during SetupComplete, after all other packages have been processed. It uses the device’s configured update source and excludes drivers by default.</p>
+<p>OSDStage can scan for and install updates on Windows 11 24H2 (build 26100) or later. Windows Server is excluded.</p><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Add-OSDStageWindowsUpdate</code></pre></div><p>Use <code>-ScanOnly</code> to see which updates are available without downloading or installing them. If you run <code>Add-OSDStageWindowsUpdate</code> multiple times, only the last configuration is used.</p>
+<h3 id="driver-options">Include drivers and firmware</h3>
+<p>Drivers and firmware are excluded by default. Choose which drivers to include using the following parameters.</p>
+<table class="guide-table driver-options" aria-labelledby="driver-options">
+  <thead><tr><th scope="col">Parameters</th><th scope="col">Result</th></tr></thead>
+  <tbody>
+    <tr><th scope="row"><code>-IncludeDrivers</code></th><td>Include all eligible drivers and firmware.</td></tr>
+    <tr><th scope="row"><code>-IncludeDrivers <span>-DriverClass</span> Networking</code></th><td>Include only network drivers.</td></tr>
+    <tr><th scope="row"><code>-IncludeDrivers <span>-ExcludeDriverClass</span> Firmware</code></th><td>Include all eligible drivers except those classified as Firmware.</td></tr>
+  </tbody>
+</table>
+<p>Use either <code>-DriverClass</code> or <code>-ExcludeDriverClass</code>. Both require <code>-IncludeDrivers</code> and use the exact driver class names reported by Windows Update.</p>
+<p>Check the <a href="report.html#status">delivery report</a> for a required restart or another scan. Further updates may appear after a restart. See the reference for the hardware and servicing scenarios tested.</p><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/windows-update.md">Windows Update reference</a></div></details>
+      </section>
+      <section class="docs-group" aria-labelledby="deployment-completion">
+        <div class="docs-group-heading">
+          <h2 id="deployment-completion">Cache and completion</h2>
+          <button class="docs-group-toggle" type="button" aria-describedby="deployment-completion" hidden>Expand all</button>
+        </div>
+<details class="guide" id="cache"><summary><span><strong>Prepare a USB cache</strong><small>Reuse downloaded content across devices or prepare for an offline deployment.</small></span></summary><div class="guide-body">
+<p>A USB cache is optional. Connect a USB drive labeled <code>OSDCloud</code> and OSDStage automatically detects it, regardless of the drive letter.</p>
+<h3>Online deployments</h3>
+<p>OSDStage reuses cached content when available and downloads missing content as needed.</p>
+<h3>Offline deployments</h3>
+<p>Prepare the OSDStage module and all required content in advance. Make sure the cached apps match the selected architecture, language and channel where applicable.</p>
+<p>Windows Update always requires network access.</p>
+<p>The following example caches Google Chrome Enterprise and Adobe Acrobat Unified for x64 devices.</p>
+<span class="where">Preparation PC · Windows with OSDStage loaded</span><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Sync-OSDStageGoogleChromeEnterprise -Architecture x64
+Sync-OSDStageAdobeAcrobatUnified -Architecture x64</code></pre></div><span class="where">Target PC · WinPE after staging all packages</span><div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Test-OSDStageDeployment -RequireOfflineReady -ThrowOnFailure</code></pre></div><p>Make the module available in WinPE as well. If the offline check fails, resolve any missing content or network dependencies before restarting.</p><div class="link-row"><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Prepare-UsbCache.md">USB preparation</a><a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/WinPE-Offline.md">Offline deployment</a></div></div></details>
+<details class="guide" id="output-paths">
+<summary><span><strong>Choose where to save logs and results</strong><small>Change the default folders on the deployed PC.</small></span></summary>
+<div class="guide-body">
+<span class="where">Target PC · WinPE</span>
+<p>OSDStage uses the following locations by default. Only specify a folder if you want to change where a file is saved.</p>
+<table class="guide-table" aria-label="Default log and result locations">
+  <thead><tr><th scope="col">File</th><th scope="col">Default location</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Runtime log</th><td><code>%ProgramData%\<wbr>OSDStage\<wbr>Logs\<wbr>Runtime.log</code></td></tr>
+    <tr><th scope="row">Deployment results</th><td><code>%ProgramData%\<wbr>OSDStage\<wbr>Results\<wbr>Latest.json</code></td></tr>
+  </tbody>
+</table>
+<p>To change only the log folder, run this command in WinPE before staging any components.</p>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Set-OSDStageConfiguration -LogDirectory &#x27;%ProgramData%\Deployment\Logs&#x27;</code></pre></div>
+<p>OSDStage adds <code>Runtime.log</code> automatically. The results and delivery report stay in their default folder.</p>
+<p>Set <code>-ResultDirectory</code> before staging the first package. It sets the folder for <code>Latest.json</code> and the delivery report. Keep this folder unchanged throughout staging.</p>
+<p>Choose permanent folders outside <code>%windir%\Temp\OSDStage</code> for both logs and results. Automatic cleanup removes the staging folder after a successful deployment.</p>
+<a class="text-link" href="report.html#open-report">Find the delivery report</a>
+</div></details>
+<details class="guide" id="final-action">
+<summary><span><strong>Choose a final power action</strong><small>Continue to OOBE, restart or shut down.</small></span></summary>
+<div class="guide-body">
+<span class="where">Target PC · WinPE</span>
+<p>By default, Windows continues to OOBE after SetupComplete. You can also choose to restart or shut down the device after a successful deployment.</p>
+<table class="guide-table" aria-label="Final power actions">
+  <thead><tr><th scope="col">Value</th><th scope="col">Behavior</th></tr></thead>
+  <tbody>
+    <tr><th scope="row"><code>None</code> (default)</th><td>Continue to OOBE without requesting a restart or shutdown.</td></tr>
+    <tr><th scope="row"><code>Reboot</code></th><td>Restart the device.</td></tr>
+    <tr><th scope="row"><code>Shutdown</code></th><td>Shut down the device.</td></tr>
+  </tbody>
+</table>
+<p>Configure the final action in WinPE before staging any components. This example shuts down the device after a successful deployment.</p>
+<div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Set-OSDStageConfiguration -FinalAction Shutdown</code></pre></div>
+<p>If the deployment fails, OSDStage skips the selected power action.</p>
+<p role="note"><strong>Tip</strong><br>A restart is recommended after a successful deployment so pending Windows updates and driver changes can take effect. Use <code>-FinalAction Reboot</code> to request a restart.</p>
+<a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#final-action">Final action behavior and limits</a>
+</div></details>
+        <details class="guide" id="deployment-results">
+          <summary><span><strong>Review deployment results</strong><small>Find the report and troubleshoot failures.</small></span></summary>
+          <div class="guide-body">
+            <span class="where">Target PC · Windows</span>
+            <p>By default, OSDStage saves the delivery report in <code>%ProgramData%\<wbr>OSDStage\<wbr>Results</code>.</p>
+            <ul>
+              <li><strong>DeliveryReport.html</strong> – Open in a browser to review deployment results offline.</li>
+              <li><strong>DeliveryReport.json</strong> – Use for automated analysis and reporting.</li>
+            </ul>
+            <p>If you configured a custom results folder, both files are saved in that location.</p>
+            <div class="link-row">
+              <a class="text-link" href="report.html">Explore the delivery report</a>
+              <a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/faq.md#failures-and-recovery">Troubleshoot a failed deployment</a>
+            </div>
+          </div>
+        </details>
+      </section>
+      <div class="docs-empty" hidden><h2>No matching guides</h2><p>Try a different search term or clear your search to see all guides.</p></div>
+    </div>
+  </div>
+</main><footer class="site-footer">
   <div class="footer-brand"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><p>Your choices. Ready before OOBE.</p><span class="footer-license">Open source · MIT licensed</span></div>
-  <nav class="footer-links" aria-label="Project links"><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a><a href="https://github.com/roryvossepoel/OSDStage/releases">Releases</a><a href="https://github.com/roryvossepoel/OSDStage">Source on GitHub</a><a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources &amp; references</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE">MIT license</a></nav>
+  <nav class="footer-links" aria-label="Project links"><a href="get-started.html">Getting started</a><a href="workspace-preview/index.html#/browse">Catalog</a><a href="report.html">Delivery report</a><a href="faq.html">FAQ</a><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a><a href="release-notes.html">Release notes</a><a href="https://github.com/roryvossepoel/OSDStage">Source on GitHub</a><a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources &amp; references</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE">MIT license</a></nav>
 </footer></body></html>

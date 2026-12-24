@@ -248,3 +248,27 @@ function Invoke-OSDStageFinalAction {
         }
     }
 }
+
+# At first boot even custom target variables can be resolved. Check before either
+# the normal runner or the deferred final action can remove the staging tree.
+function Assert-OSDStageCleanupOutput {
+    param([string]$StagedPath, [string]$LogPath, [string]$ResultPath)
+    $root = [IO.Path]::GetFullPath($StagedPath).TrimEnd('\','/')
+    foreach ($file in $LogPath, $ResultPath) {
+        $full = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($file))
+        if ($full -eq $root -or $full.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Log and result files must be outside the OSDStage staging directory when CleanupMode is OnSuccess.'
+        }
+        # Full paths do not resolve junctions. A seemingly separate folder
+        # can still redirect the output into the tree scheduled for deletion.
+        $info = [IO.FileInfo]::new($full)
+        if ($info.Exists -and ($info.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'Automatic staging cleanup cannot verify a redirected output file. Use a regular output location.'
+        }
+        for ($parent = $info.Directory; $null -ne $parent; $parent = $parent.Parent) {
+            if ($parent.Exists -and ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'Automatic staging cleanup cannot verify a redirected output directory. Use a regular output location.'
+            }
+        }
+    }
+}

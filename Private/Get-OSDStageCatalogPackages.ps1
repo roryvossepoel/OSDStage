@@ -140,10 +140,10 @@ function Get-OSDStageCatalogPackages {
             else {
                 'App'
             }
-            if ($packageType -notin @('App','Script','Font','Certificate','Driver')) {
-                throw "Package '$($app.Id)' has unsupported PackageType '$packageType'. Expected App, Script, Font, Certificate or Driver."
+            if ($packageType -notin @('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen')) {
+                throw "Package '$($app.Id)' has unsupported PackageType '$packageType'. Expected App, Script, Font, Certificate, Driver, Wallpaper or LockScreen."
             }
-            $packageType = if ($packageType -ieq 'Script') { 'Script' } elseif ($packageType -ieq 'Font') { 'Font' } elseif ($packageType -ieq 'Certificate') { 'Certificate' } elseif ($packageType -ieq 'Driver') { 'Driver' } else { 'App' }
+            $packageType = (@('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen') -eq $packageType)[0]
 
             if ($packageType -eq 'Certificate' -and [string]$packageManifest.CertificateStore -notin @('Root','CA')) {
                 throw "Certificate package '$($app.Id)' requires CertificateStore Root or CA."

@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Maintenance](maintenance.md)
 
-The Windows Viewer has been removed from development ahead of 1.0. Published RC4 packages retain their original contents. Current source uses the PowerShell commands below; no Windows Forms or STA session is needed for these inspection commands.
+Use PowerShell to inspect staging and cache state. The [delivery report](delivery-report.md) provides offline HTML and JSON results on the deployed PC. No separate Windows viewer is required.
 
 ## Staging before reboot
 
@@ -48,4 +48,4 @@ After SetupComplete, use [delivery reports](delivery-report.md), `Get-OSDStageDe
 
 ## Web catalog
 
-The separate website catalog remains available under `site/catalog`. It browses built-ins and a user-supplied repository URL. It does not inspect local USB media, stage packages or execute PowerShell. See [GitHub Pages](github-pages.md).
+The [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) lists built-in components and lets you connect a schema 2 repository. It checks metadata in the browser. Local cache inspection, payload verification and staging run separately in PowerShell. See [repository checks](repository.md#use-a-repository-in-the-builder).

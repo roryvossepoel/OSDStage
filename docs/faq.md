@@ -2,31 +2,49 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Inspection](viewer.md) · [Runtime](runtime.md)
 
-> Looking for a quick introduction? The [website FAQ](https://roryvossepoel.github.io/OSDStage/faq.html) covers general questions about OSDStage, privacy, networking, caching and deployment. This page focuses on technical behavior, edge cases and troubleshooting.
+> Looking for a quick introduction? The [website FAQ](https://osdstage.com/faq.html) covers general questions about OSDStage, privacy, networking, caching and deployment. This page focuses on technical behavior, edge cases and troubleshooting.
 
-Jump to [release differences](#does-main-match-the-gallery-module), [USB preparation](#do-i-need-to-prepare-every-usb-stick-first), [network failures](#what-happens-if-there-is-no-network), [signature checks](#why-did-a-signature-or-publisher-check-fail) or [logs](#where-are-the-logs).
+Jump to [release differences](#does-main-match-the-gallery-module), [USB preparation](#do-i-need-to-prepare-every-usb-stick-first), [network failures](#what-happens-if-there-is-no-network), [manual recovery](#can-i-retry-a-failed-deployment), [signature checks](#why-did-a-signature-or-publisher-check-fail) or [logs](#where-are-the-logs).
 
 ## Release and scope
 
 ## Does main match the Gallery module?
 
-Check [release availability](release-status.md) and the loaded module path first. RC4 includes JSON/HTML delivery reports and the final Windows Update attempt after individual package failures. Earlier candidates do not contain every current feature, and newer development changes may still be separate from Gallery.
+The GitHub branches and the Builder can include changes before a Gallery release. Check [release availability](release-status.md) and inspect the module loaded in the current WinPE session. A locally imported candidate can show a numeric version and a separate prerelease label.
+
+```powershell
+Get-Module OSDStage | Select-Object Version,
+    @{Name='Prerelease'; Expression={$_.PrivateData.PSData.Prerelease}}, Path
+```
+
+In the [Builder](https://osdstage.com/workspace-preview/index.html#/start), **Foundation → PowerShell Gallery → Current** installs the latest stable package at run time. Choose **Specific version** to pin a published release. With **Local module**, keep the entire module directory at the path specified in the script.
 
 ## What can OSDStage stage?
 
-Software and explicit device configuration before OOBE: vendor apps, repository
+In WinPE, after Windows is applied, you can stage vendor apps, repository
 App/Script packages, fonts, machine CA certificates, drivers, registry values,
 machine variables, services, Wi-Fi profiles, Windows optional features and
-capabilities, inbox app removal, initial file/protocol associations and Start/taskbar pins.
+capabilities, inbox app removal, initial file/protocol associations, Start and taskbar pins, file and directory operations and an optional final Windows Update pass.
 Nothing is selected just because another app was installed. See [feature scope](feature-status.md)
-for supported variants and recorded acceptance. Wallpaper/lock-screen branding,
-regional defaults, time zone and language-pack injection are outside the agreed scope.
+for supported variants and recorded acceptance. OSDStage 1.1.0 adds independent [wallpaper and lock screen packages](personalization.md). Regional defaults, time zone and language-pack injection remain out of scope.
 
 ## Staging and deployment
 
 ## How do I inspect a deployment?
 
 Use `Test-OSDStageDeployment` before reboot and the delivery report after SetupComplete. Cache and discovery commands remain available in PowerShell. The web catalog only browses metadata; it does not read local disks or deploy packages. See [inspection and diagnostics](viewer.md).
+
+## What is the difference between Start and taskbar modes?
+
+Start pins apply once per user by default. Choose **Reapply at every sign-in** to reset the Start list at each sign-in. The taskbar uses **Initial** only. The user can remove pins and keep those changes across sign-ins. Both settings share one `DesktopSettings` package. See [pin modes and requirements](desktop-settings.md) for the available options.
+
+## Why did the wallpaper use the registry on an Enterprise device?
+
+Check the edition recorded **during SetupComplete**. A PC can run Pro then upgrade to Enterprise during enrollment. OSDStage evaluates the installed system before OOBE. It never uses the registry automatically after a CSP failure. See [route selection](personalization.md#choosing-a-route).
+
+## Can I include drivers but skip firmware?
+
+With the [driver class filter](windows-update.md#selection-policy), select **Include drivers and firmware**, then **Exclude selected classes** and **Firmware**. This skips offers classified as Firmware by Windows Update. Other eligible classes can still contain firmware logic. Leave drivers disabled if you need to avoid driver-delivered firmware altogether.
 
 ## Are Windows features, capabilities and language packs the same thing?
 
@@ -46,7 +64,7 @@ Your own catalog and repository remain under your control. Deployment results ar
 
 ### What network access does OSDStage use?
 
-OSDStage accesses external sources only when needed for the deployment you configured. Depending on the selected workflow, that can include the PowerShell Gallery, supported vendor download sources, Windows trust or revocation endpoints, and a catalog or repository that you specify.
+OSDStage accesses external sources only when needed for the deployment you configured. Depending on the selected workflow, that can include the PowerShell Gallery, supported vendor downloads, Windows Update, Windows trust or revocation endpoints, and a catalog or repository that you specify.
 
 OSDStage does not require a connection to an OSDStage-hosted service and does not send deployment or usage data back to the project. An optional USB cache can reuse previously verified content, and fully offline deployments can use content prepared in advance.
 
@@ -69,6 +87,10 @@ Use a **full Windows preparation machine** to install/save the module, build rep
 The Add cmdlets write to a selected Windows target. Do not run deployment examples against your active preparation-machine Windows drive. The [examples](../Examples/README.md) state their environment. The short online example assumes you are already in WinPE; it does not check that for you.
 
 Inspection commands read existing deployment and cache state; see [inspection and diagnostics](viewer.md).
+
+## Can OSDStage restart or shut down automatically?
+
+The default final action is `None`. Choose `Reboot` or `Shutdown` in WinPE before the Add commands to opt in. The finalizer waits until successful deployment and SetupComplete process completion, performs required cleanup, and records the result before requesting the power action. Failed or incomplete deployments suppress the request. This is separate from recorded component restart requirements. See [final action](runtime.md#final-action).
 
 ## Does OSDStage need to be installed in Windows?
 
@@ -136,7 +158,7 @@ Configuration is session-scoped. Starting a new PowerShell process or reloading 
 
 An empty queue is expected before Add commands run, or after successful cleanup removes the temporary manifest. Pass the intended Windows target to `Test-OSDStageDeployment -WindowsPath`.
 
-An existing manifest means that target already has OSDStage staging; it does not by itself mean anything is installed. Inspect the target and entries before changing them. Re-adding an Id replaces its entry and moves it to the end of the queue. Use `Remove-OSDStageStaging` for intentional unstaging in WinPE; do not delete a whole SetupComplete file that may contain other commands.
+An existing manifest identifies staged work. Inspect the target and entries before changing them. Runtime prerequisites precede apps and the optional Windows Update pass runs last. `Remove-OSDStageStaging` can remove pending entries in WinPE. A prepared [taskbar layout](desktop-settings.md#taskbar-processing-and-ownership) requires a clean image to discard it. Never delete an entire SetupComplete file that may contain other commands.
 
 ## Do built-in apps require an OSDCloud USB flash drive?
 
@@ -271,6 +293,16 @@ Cache inspection reports unsupported checks separately: WinPE does not invoke Wi
 
 ## Failures and recovery
 
+## Can I retry a failed deployment?
+
+Yes, if the original deployment included [manual recovery support](release-status.md). Wait for SetupComplete to finish, identify the failure and fix its cause. Before first sign-in, open elevated native 64-bit Windows PowerShell on the deployed PC and preview the plan.
+
+```powershell
+& "$env:windir\Temp\OSDStage\Retry-OSDStage.ps1" -PlanOnly
+```
+
+Check whether each pending action can safely run again. To start one attempt, run the command without `-PlanOnly` and type **RETRY**. Completed package results are preserved. A deferred Windows Update pass may still be pending. See [manual recovery](manual-recovery.md) for prerequisites, evidence and cleanup.
+
 ## What happens if Office refresh hangs?
 
 The standalone Office refresh has a 20-minute timeout by default. On a failed refresh, an available staged Office fallback must still satisfy its source and ODT signature/publisher checks. Without an acceptable fallback, Office acquisition fails and Runner skips Office while independent entries can continue. A manifest or supported-publisher trust failure remains fatal. The timeout is not a promise that an arbitrary cached Office configuration can satisfy a changed deployment.
@@ -305,7 +337,7 @@ These commands **perform staging**; they are not read-only diagnostics. Their ou
 
 After SetupComplete, open `%ProgramData%\OSDStage\Results\DeliveryReport.html` in a browser. `DeliveryReport.json` sits beside it. The files are automatic and require no extra staging command or module import. With a custom result path, they sit beside the configured runtime result. A terminal PreInstall failure also produces a report, with queued work marked not run.
 
-HTML works offline and can be copied to a preparation PC. If OOBE has no usable browser, inspect JSON in an elevated console or view the copied HTML elsewhere. Review device names, component identifiers and target paths before sharing. See the [report guide](delivery-report.md) and [fictional website example](https://roryvossepoel.github.io/OSDStage/examples/DeliveryReport.html).
+HTML works offline and can be copied to a preparation PC. If OOBE has no usable browser, inspect JSON in an elevated console or view the copied HTML elsewhere. Review device names, component identifiers and target paths before sharing. See the [report guide](delivery-report.md) and [fictional website example](https://osdstage.com/examples/DeliveryReport.html).
 
 ## Why does the report show Attention when execution succeeded?
 
@@ -319,9 +351,11 @@ An ordinary individual package failure or skip does not suppress the final Windo
 
 ## Why did my runtime source disappear?
 
-The default `CleanupMode` is `OnSuccess`. After success, cleanup removes temporary source under `Windows\Temp\OSDStage`; persistent logs remain at the configured log location. Select `CleanupMode Never` before staging to retain source for troubleshooting.
+The default `CleanupMode` is `OnSuccess`. After a successful SetupComplete run, cleanup removes temporary source under `Windows\Temp\OSDStage`; persistent logs remain at the configured log location. Select `CleanupMode Never` before staging to retain source for troubleshooting.
 
-An empty Staged for device tab after cleanup does not mean installation failed. Consult `InstallComplete` and individual app outcomes.
+After [manual recovery](manual-recovery.md), OSDStage retains staging, even if the attempt succeeds.
+
+Check `InstallComplete` and the individual package results to confirm the recorded outcome.
 
 ## Does a failed installation remove the source?
 
@@ -329,7 +363,7 @@ The runtime retains general staging on failure so the manifest, payload and work
 
 ## Does SetupComplete retry a failed app after reboot?
 
-No. SetupComplete is a one-shot Windows Setup phase and OSDStage does not create a scheduled task, RunOnce value or service to repeat it. During that single run, an ordinary app-local acquisition or installer failure is recorded and independent remaining apps continue. The final result is still `Failed`, staging is retained and remediation is an explicit administrator action. Manifest, hash and supported-publisher trust failures stop the queue instead of continuing.
+No. SetupComplete runs once. Only an explicit [manual recovery attempt](manual-recovery.md) can retry pending packages using the retained runtime. During that single run, an ordinary app-local acquisition or installer failure is recorded and independent remaining apps continue. The final result is still `Failed`, staging is retained and remediation is an explicit administrator action. Manifest, hash and supported-publisher trust failures stop the queue instead of continuing.
 
 ## Repository and manifests
 
@@ -338,7 +372,7 @@ No. SetupComplete is a one-shot Windows Setup phase and OSDStage does not create
 | File | Role |
 | --- | --- |
 | `catalog.json` | Online repository index |
-| `Packages/<Id>/<Version>/<Architecture>/manifest.json` | Schema 2 metadata: `Payload.FileName`, `Payload.Sha256`, optional Vendor and type `App`, `Script`, `Font`, `Certificate` or `Driver` |
+| `Packages/<Id>/<Version>/<Architecture>/manifest.json` | Schema 2 metadata: `Payload.FileName`, `Payload.Sha256`, optional Vendor and type `App`, `Script`, `Font`, `Certificate`, `Driver`, `Wallpaper` or `LockScreen` |
 | `CacheCatalog.json` | Local repository-cache metadata snapshot |
 | `CacheInfo.json` | Per-built-in cache metadata |
 | `DeviceManifest.json` | The selected Windows target's ordered `Packages` queue and runtime configuration |

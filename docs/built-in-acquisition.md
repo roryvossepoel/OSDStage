@@ -75,7 +75,7 @@ On full Windows, the publisher-validated integrations listed below require:
 | Microsoft Teams | `teamsbootstrapper.exe` | Microsoft Corporation |
 | Google Chrome Enterprise | Vendor MSI | Google LLC |
 | Cisco Webex | Vendor MSI | Cisco Systems, Inc. |
-| Zoom Workplace | Vendor MSI | Zoom Communications, Inc. |
+| Zoom Workplace | Vendor MSI | Zoom Communications, Inc. or Zoom Video Communications, Inc. (previous legal name) |
 | Mozilla Firefox Enterprise | Vendor MSI | Mozilla Corporation |
 | Visual Studio Code | System installer EXE | Microsoft Corporation |
 | Visual C++ v14 | Redistributable EXE | Microsoft Corporation |
@@ -114,7 +114,7 @@ The freshness mechanism is product-specific:
 | Google Chrome Enterprise | HTTP metadata for the official Enterprise MSI: `ETag` preferred, otherwise `Last-Modified + Content-Length` | The vendor MSI is downloaded only when the remote metadata changed or no cached MSI exists. |
 | Mozilla Firefox Enterprise | HTTP metadata for the Mozilla latest MSI endpoint: `ETag` preferred, otherwise `Last-Modified + Content-Length` | The vendor MSI is downloaded only when the remote metadata changed or no cached MSI exists. Channel, architecture, and language are cached separately. |
 | Cisco Webex | Cisco MSI HTTP metadata, `ETag` preferred, otherwise `Last-Modified + Content-Length` | Reuse the MSI when unchanged; download when missing or changed. Separate x64/ARM64 cache folders. |
-| Zoom Workplace | Official MSI HTTP metadata | Reuse unchanged validated content; separate x64/ARM64 generations. |
+| Zoom Workplace | Official MSI HTTP metadata | Reuse unchanged validated content in separate x64, x86 and ARM64 generations. See [Zoom variants](zoom-workplace.md) for version requirements. |
 | 7-Zip | Official release version and SHA-256 | Reuse matching verified content; download and validate a changed release. |
 | Visual Studio Code | Microsoft stable system-installer metadata and SHA-256 | Reuse matching content after hash and publisher validation. |
 | Visual C++ v14 | Microsoft evergreen endpoint HTTP metadata | Verify a Microsoft-signed v14 installer before reuse or replacement. |
@@ -413,7 +413,7 @@ Verbose output shows:
 - SetupComplete integration;
 - the selected acquisition path.
 
-When OSDCloud cache media is detected, the Add cmdlet also emits a warning to keep the USB connected until OOBE is displayed.
+When app-specific USB cache content has been staged, the Add cmdlet emits one session-level warning to retain USB cache use until OOBE. Merely detecting a volume does not trigger it. A staged local fallback may remain usable without USB; runtime refresh and validation still determine the actual acquisition outcome.
 
 The same decisions are written to the CMTrace-compatible logs.
 

@@ -22,6 +22,10 @@ function Test-OSDStageRepositoryCache {
             else { $valid=(Test-OSDStagePackage -PackagePath $archivePath -PackageType Certificate -CertificateStore ([string]$package.CertificateStore)).Valid }
         }
 
+        if ($valid -and [string]$package.PackageType -in @('Wallpaper','LockScreen')) {
+            $valid = (Test-OSDStagePackage -PackagePath $archivePath -PackageType $package.PackageType).Valid
+        }
+
         [pscustomobject]@{
             Id      = $package.Id
             Version = $package.Version

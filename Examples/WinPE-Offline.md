@@ -4,7 +4,7 @@
 
 [Examples](README.md) · [USB preparation](Prepare-UsbCache.md) · [Online alternative](WinPE-Online.md)
 
-**Run on the x64 target PC in WinPE after OSDCloud has applied Windows and before the first Windows boot.** This is not a preparation-machine script.
+**Run on the x64 target PC in WinPE after applying Windows and before its first boot.**
 
 Complete [Prepare a USB cache](Prepare-UsbCache.md) first, including x64 Microsoft 365 Apps (MonthlyEnterprise/en-us), Adobe Acrobat Unified and Google Chrome Enterprise content. Disconnect LAN and Wi-Fi before using this example and keep networking disconnected through SetupComplete when testing the fully offline path. Leave the USB attached.
 
@@ -70,7 +70,10 @@ foreach ($Id in $RequiredIds) {
     })
     if ($Matching.Count -ne 1) { throw "Required x64 cache missing, invalid or ambiguous: $Id" }
 }
-$Office = $Entries | Where-Object Id -eq 'Microsoft365Apps'
+$Office = $Entries | Where-Object {
+    $_.Id -eq 'Microsoft365Apps' -and $_.Source -eq 'BuiltIn' -and
+    $_.Architecture -eq 'x64' -and $_.Valid
+}
 if ($Office.Channel -ne 'MonthlyEnterprise' -or $Office.Language -ne 'en-us') {
     throw 'Prepare the matching MonthlyEnterprise/en-us Office configuration first.'
 }
@@ -81,14 +84,23 @@ Write-Host "Windows target: $WindowsPath"
 
 The network guard checks whether Windows reports an available interface; it is not an Internet connectivity test. A virtual or additional active adapter can require investigation even when the physical LAN cable is disconnected. It also does not control networking after the reboot.
 
+### Optional repository check
+
+If you also plan to stage a cached repository app in step 3, check it **before the first Add command**. Enter the ID used when preparing the USB cache. If this check fails, stop and repair the cache before staging.
+
+```powershell
+$RepoPackageId = Read-Host 'Enter a repository package ID already cached on this USB flash drive'
+Test-OSDStageRepositoryAvailability -Name $RepoPackageId -WindowsPath $WindowsPath -SkipCacheRefresh -ThrowOnFailure
+```
+
 ## 2. Stage the cached built-ins
 
 **Run in the same WinPE session after step 1 succeeds.** These commands write the offline Windows staging queue and copy available cache content:
 
 ```powershell
-Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us -WindowsPath $WindowsPath
-Add-OSDStageAdobeAcrobatUnified -WindowsPath $WindowsPath
-Add-OSDStageGoogleChromeEnterprise -WindowsPath $WindowsPath
+Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us -Architecture x64 -WindowsPath $WindowsPath
+Add-OSDStageAdobeAcrobatUnified -Architecture x64 -WindowsPath $WindowsPath
+Add-OSDStageGoogleChromeEnterprise -Architecture x64 -WindowsPath $WindowsPath
 ```
 
 Do not run full-Windows built-in `Sync-OSDStage*` commands here. The content has already been prepared; the first Windows boot uses the staged fallback when networking remains unavailable.
@@ -98,7 +110,7 @@ Do not run full-Windows built-in `Sync-OSDStage*` commands here. The content has
 Omit this section for built-ins-only deployment. The app must already exist as a valid, compatible package in `CacheCatalog.json` and the USB cache. `-SkipCacheRefresh` explicitly prevents a repository synchronization attempt.
 
 ```powershell
-$RepoPackageId = Read-Host 'Enter a repository package Id already cached on this USB flash drive'
+# Use the ID verified in step 1.
 Add-OSDStage -Name $RepoPackageId -SkipCacheRefresh -WindowsPath $WindowsPath
 ```
 

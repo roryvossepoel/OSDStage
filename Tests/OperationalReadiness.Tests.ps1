@@ -19,6 +19,8 @@ Describe 'Operational readiness and deployment results' {
             New-Item -ItemType Directory -Path $stage,$setupDirectory,$packageDirectory -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\Invoke-OSDStagePreInstall.ps1') -Destination $stage
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\Invoke-OSDStageRunner.ps1') -Destination $stage
+            Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\OSDStageRecovery.ps1') -Destination $stage
+            Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\Retry-OSDStage.ps1') -Destination $stage
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\Enter-OSDStageCacheLock.ps1') -Destination $stage
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\Assert-OSDStageTransactionSpace.ps1') -Destination $stage
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\Restore-OSDStageCacheGeneration.ps1') -Destination $stage
@@ -31,7 +33,9 @@ Describe 'Operational readiness and deployment results' {
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\OSDStagePrerequisite.ps1') -Destination $stage
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\OSDStageFont.ps1') -Destination $stage
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\OSDStageCertificate.ps1') -Destination $stage
-            Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\OSDStageDriver.ps1') -Destination $stage
+            foreach ($helper in @('OSDStageDriver','OSDStageImagePackage','OSDStageImagePolicy','OSDStagePersonalization','OSDStageDeliveryReport')) {
+                Copy-Item -LiteralPath (Join-Path $script:moduleRoot "Runtime\$helper.ps1") -Destination $stage
+            }
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\OSDStageFinalAction.ps1') -Destination $stage
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\Invoke-OSDStageFinalAction.ps1') -Destination $stage
             Copy-Item -LiteralPath (Join-Path $script:moduleRoot 'Runtime\Invoke-OSDStageBuiltInCacheTransaction.ps1') -Destination $stage
@@ -128,9 +132,16 @@ Describe 'Operational readiness and deployment results' {
         ($result.Checks | Where-Object Name -eq 'RuntimeConfiguration').Passed | Should -Be $Expected
     }
 
-    It 'rejects missing or changed sleep prevention runtime content' {
-        $fixture = New-OperationalDeploymentFixture -Root (Join-Path $TestDrive 'SleepHelper')
-        $helper = Join-Path $fixture.Stage 'OSDStageSleepPrevention.ps1'
+    It 'rejects missing or changed runtime content for <HelperFile>' -TestCases @(
+        @{ HelperFile='OSDStageSleepPrevention.ps1' }
+        @{ HelperFile='OSDStageRecovery.ps1' }
+        @{ HelperFile='Retry-OSDStage.ps1' }
+    ) {
+        param($HelperFile)
+        $fixture = New-OperationalDeploymentFixture -Root (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
+        $helper = Join-Path $fixture.Stage $HelperFile
+        $result = Test-OSDStageDeployment -WindowsPath $fixture.Root -ThrowOnFailure
+        ($result.Checks | Where-Object Name -eq 'RuntimeVersion').Passed | Should -BeTrue
         Add-Content $helper '# Unexpected change'
         $result = Test-OSDStageDeployment -WindowsPath $fixture.Root
         ($result.Checks | Where-Object Name -eq 'RuntimeVersion').Passed | Should -BeFalse

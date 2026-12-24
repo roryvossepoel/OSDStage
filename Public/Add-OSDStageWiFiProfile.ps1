@@ -25,7 +25,7 @@ function Add-OSDStageWiFiProfile {
         $newOperations=@(New-OSDStageWiFiProfileDefinition @settings)
     }
 
-    $target=Resolve-OSDStageWindowsPath -WindowsPath $WindowsPath
+    $target=Resolve-OSDStageStagingTarget -WindowsPath $WindowsPath
     $stage=Join-Path $target 'Windows\Temp\OSDStage'
     $payloadRoot=Join-Path $stage 'BuiltIn\WiFiProfiles'
     $manifestPath=Join-Path $stage 'DeviceManifest.json'

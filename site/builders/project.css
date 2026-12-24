@@ -1,12 +1,14 @@
 .builders-home-page {
   --builder-selection: light-dark(#e1f3eb, #193931);
   --builder-border: light-dark(#b6d6c9, #42675d);
-  background: var(--paper);
+  --step-surface: light-dark(#fff, #17282d);
+  --step-selected: light-dark(#146451, #246950);
+  --step-edge: light-dark(#c9dfd6, #38564f);
   font-size: 1rem;
 }
 .builders-home-page:not(.workspace-landing-page) main { max-width: var(--site-width); }
-.builders-home-page:not(.workspace-landing-page):not(.workspace-deployment-page) .page-intro { padding-block: clamp(2rem, 3.5vw, 3rem) 1.25rem; }
-.builders-home-page:not(.workspace-landing-page):not(.workspace-deployment-page) .page-intro .lead { margin-top: .75rem; }
+.builders-home-page:not(.workspace-preview-page) .page-intro { padding-block: clamp(2rem, 3.5vw, 3rem) 1.25rem; }
+.builders-home-page:not(.workspace-preview-page) .page-intro .lead { margin-top: .75rem; }
 .builders-home-page [hidden] { display: none !important; }
 .builders-home-page main:focus:not(:focus-visible) { outline: none; }
 
@@ -28,9 +30,17 @@
   gap: .5rem;
   min-height: 2.75rem;
   padding: .5rem .75rem;
-  color: var(--soft);
-  border-radius: 8px;
+  color: var(--ink);
+  background: var(--step-surface);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--step-edge);
   font-weight: 650;
+}
+.project-steps a:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--builder-selection);
+  box-shadow: inset 0 0 0 1px var(--builder-border);
+  text-decoration: none;
 }
 .project-steps a span {
   display: grid;
@@ -38,7 +48,9 @@
   flex: none;
   width: 1.5rem;
   height: 1.5rem;
-  border: 1px solid var(--edge);
+  background: var(--builder-selection);
+  color: var(--accent);
+  border: 1px solid transparent;
   border-radius: 50%;
   font-size: .875rem;
   line-height: 1;
@@ -48,13 +60,17 @@
   font-variant-numeric: tabular-nums;
 }
 .project-steps a[aria-current] {
-  color: var(--accent);
-  background: var(--builder-selection);
+  color: #fff;
+  background: var(--step-selected);
+  box-shadow: none;
 }
 .project-steps a[aria-current] span {
-  color: var(--paper);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: #146451;
+  background: #fff;
+}
+@media (forced-colors: active) {
+  .project-steps a { outline: 1px solid ButtonText; }
+  .project-steps a[aria-current] { outline: 2px solid Highlight; text-decoration: underline; }
 }
 .project-action {
   display: inline-flex;
@@ -234,7 +250,13 @@
 #app-tools .project-actions, #script-preview .codebox { margin-top: .75rem; }
 
 .project-aside { position: sticky; top: 1.5rem; min-width: 0; }
-.project-summary { padding: 1rem; border: 1px solid var(--builder-border); border-radius: 9px; background: var(--builder-selection); }
+.project-summary {
+  padding: 1rem;
+  border: 1px solid var(--step-edge);
+  border-radius: 12px;
+  background: var(--step-surface);
+  box-shadow: 0 4px 16px light-dark(#163d3110, #0002);
+}
 .selection-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
 .selection-heading h2 { font-size: 1.125rem; }
 .selection-count { color: var(--soft); font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -374,12 +396,25 @@ body:has(.builder-dialog[open]){overflow:hidden}
 .builder-dialog .component-list-input{display:block;width:100%;min-height:0;line-height:1.5;resize:vertical;font-weight:400}
 .builder-dialog .component-list-feedback{color:#aa473c;font-weight:400;font-size:.875rem;line-height:1.5;margin:6px 0 0;overflow-wrap:anywhere}
 .builder-dialog .component-list-feedback:empty{display:none}
+.builder-dialog .component-list-label:has(#preset-question){flex-wrap:nowrap}
+.builder-dialog .preset-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 0}
+.builder-dialog .preset-choice{display:flex;align-items:flex-start;gap:10px;padding:14px;cursor:pointer;border:1px solid var(--edge);border-radius:11px;background:var(--paper)}
+.builder-dialog .preset-choice input[type=radio]{flex:none;width:17px;height:17px;margin:3px 0 0;accent-color:var(--accent)}
+.builder-dialog .preset-choice strong{display:block;color:var(--ink);font-size:1rem;font-weight:650;line-height:1.45}
+.builder-dialog .preset-choice span span{display:block;margin-top:3px;color:var(--soft);font-size:.875rem;line-height:1.5}
+.builder-dialog .preset-choice:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--edge))}
+.builder-dialog .preset-choice:has(:checked){background:color-mix(in srgb,var(--accent) 8%,var(--paper));border-color:color-mix(in srgb,var(--accent) 60%,var(--edge))}
+.builder-dialog .preset-choice:has(:checked) strong{color:var(--accent)}
+.builder-dialog .preset-choice:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.builder-dialog .dialog-body .preset-choices+.component-caption{margin:14px 0 0}
+@media(max-width:600px){.builder-dialog .preset-choices{grid-template-columns:minmax(0,1fr);gap:8px}}
+.builder-dialog .preset-key{display:block;margin-top:6px;overflow-wrap:anywhere;white-space:normal}
 
 /* Compact Wi-Fi choices: native radios, masked password and credential warning. */
-.builder-dialog .wifi-credential-warning{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:0 0 16px;border:1px solid #b68b49;border-radius:8px;background:color-mix(in srgb,var(--paper) 94%,#d99b37);color:var(--ink);font-size:.875rem;line-height:1.5}
-.builder-dialog .wifi-credential-warning svg{width:20px;height:20px;flex:none;margin-top:1px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#b08038}
-.builder-dialog .wifi-credential-warning strong{font-weight:650}
-.builder-dialog .dialog-body .wifi-credential-warning p{margin:2px 0 0}
+:is(.builder-dialog,.project-review) .wifi-credential-warning{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:0 0 16px;border:1px solid #b68b49;border-radius:8px;background:color-mix(in srgb,var(--paper) 94%,#d99b37);color:var(--ink);font-size:.875rem;line-height:1.5}
+:is(.builder-dialog,.project-review) .wifi-credential-warning svg{width:20px;height:20px;flex:none;margin-top:1px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#b08038}
+:is(.builder-dialog,.project-review) .wifi-credential-warning strong{font-weight:650}
+:is(.builder-dialog .dialog-body,.project-review) .wifi-credential-warning p{margin:2px 0 0}
 .builder-dialog .component-help-field{font-weight:600}
 .builder-dialog .wifi-password-options{border:0;padding:0;margin:18px 0 8px;min-width:0}
 .builder-dialog .wifi-password-options legend{font-weight:600;padding:0;margin-bottom:6px}
@@ -478,3 +513,10 @@ body:has(.builder-dialog[open]){overflow:hidden}
 /* Prerequisite architectures are independent, unboxed choices. */
 .builder-dialog .app-architecture-choices{border:0;padding:0;margin:0;min-width:0;width:100%;display:grid;gap:8px}
 .builder-dialog .app-architecture-choices legend{padding:0;margin:0 0 6px;font-size:1rem;font-weight:600;line-height:1.5}
+
+/* Keep the default folder examples visible without shrinking the input text. */
+@media(max-width: 22.5rem) {
+  #base-advanced :is(#base-logDirectory, #base-resultDirectory)::placeholder {
+    font-size: var(--type-label);
+  }
+}

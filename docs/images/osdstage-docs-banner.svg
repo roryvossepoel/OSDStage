@@ -1,23 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="288" viewBox="0 0 1200 288" role="img" aria-labelledby="title desc">
   <title id="title">OSDStage documentation</title>
-  <desc id="desc">OSDStage documentation for deployment, configuration and verification before OOBE.</desc>
+  <desc id="desc">Deploy, configure and verify Windows. Follow the process from staging in WinPE to the delivery report.</desc>
   <style>
-    text{font-family:'Segoe UI',Arial,sans-serif}
-    .eyebrow{font-size:17px;font-weight:700;letter-spacing:3px;fill:#147d5e}
-    .title{font-size:48px;font-weight:750;fill:#173c30}
-    .body{font-size:22px;fill:#60776b}
-    .pill{font-size:16px;font-weight:650;fill:#256b56}
+    text { font-family: 'Segoe UI', Arial, sans-serif; fill: #12362f; }
+    .kicker { fill:#90e6c6; font-size:22px; font-weight:700; letter-spacing:2.5px; }
+    .title { fill:#fff; font-size:52px; font-weight:700; letter-spacing:-2px; }
+    .subtitle { fill:#d3f0e5; font-size:27px; }
   </style>
-  <rect x="1" y="1" width="1198" height="278" rx="20" fill="#f7faf8" stroke="#d8e7e1"/>
-  <rect x="56" y="46" width="42" height="42" rx="10" fill="#17394b"/>
-  <path d="M67 59l10-6 10 6-10 6-10-6Zm0 8 10 6 10-6M67 75l10 6 10-6" fill="none" stroke="#8ed6bd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="118" y="62" class="eyebrow">OSDSTAGE / DOCUMENTATION</text>
-  <text x="56" y="132" class="title">Deploy. Configure. Verify.</text>
-  <text x="56" y="172" class="body">Practical guidance from WinPE staging to SetupComplete and deployment results.</text>
-  <g transform="translate(56 204)">
-    <rect width="132" height="38" rx="19" fill="#edf6f1" stroke="#d3e7dc"/><text x="66" y="25" text-anchor="middle" class="pill">Deployment</text>
-    <rect x="146" width="142" height="38" rx="19" fill="#edf6f1" stroke="#d3e7dc"/><text x="217" y="25" text-anchor="middle" class="pill">Repository</text>
-    <rect x="302" width="118" height="38" rx="19" fill="#edf6f1" stroke="#d3e7dc"/><text x="361" y="25" text-anchor="middle" class="pill">Cache</text>
-    <rect x="434" width="126" height="38" rx="19" fill="#edf6f1" stroke="#d3e7dc"/><text x="497" y="25" text-anchor="middle" class="pill">Reports</text>
+  <defs>
+    <linearGradient id="wash" x1="0" x2="1" y1="0.35" y2="0.8">
+      <stop stop-color="#092f2b"/><stop offset="1" stop-color="#10574a"/>
+    </linearGradient>
+    <pattern id="grid" width="112" height="56" patternUnits="userSpaceOnUse">
+      <path d="m0 0 112 56M112 0 0 56" fill="none" stroke="#8ff5cd" stroke-width="1" opacity=".17"/>
+      <circle cx="56" cy="28" r="2.3" fill="#91f7d1" opacity=".42"/>
+    </pattern>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset="0.85" stop-color="white"/></linearGradient>
+    <mask id="mesh"><rect x="480" width="720" height="288" fill="url(#fade)"/></mask>
+    <clipPath id="frame"><rect width="1200" height="288" rx="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="288" fill="url(#wash)"/>
+    <rect x="480" width="720" height="288" fill="url(#grid)" mask="url(#mesh)"/>
+  </g>
+  <text x="60" y="75" class="kicker">OSDSTAGE  /  DOCUMENTATION</text>
+  <text x="58" y="156" class="title">Deploy. Configure. Verify.</text>
+  <text x="60" y="215" class="subtitle">From staging in WinPE to the delivery report.</text>
+
+  <!-- A field guide with the same terminal prompt as the project mark. -->
+  <g transform="translate(965 64) rotate(-6 0 82)" stroke-linejoin="round">
+    <path d="M-145 16Q-71-2 0 34Q66-2 145 16V179Q73 167 0 198Q-78 167-145 179Z" fill="#092d29" opacity=".55"/>
+    <path d="M-145 6Q-71-12 0 24Q66-12 145 6V167Q73 155 0 186Q-78 155-145 167Z" fill="#28b584" stroke="#50d8a9" stroke-width="3"/>
+    <path d="M-135 0Q-70-16 0 18Q66-16 135 0V153Q68 139 0 170Q-66 139-135 153Z" fill="#acdcca" stroke="#d4f8e9" stroke-width="3"/>
+    <path d="M-131-10Q-62-26 0 10V161Q-60 128-131 143Z" fill="#f3fff9"/>
+    <path d="M131-10Q62-26 0 10V161Q60 128 131 143Z" fill="#ddf7eb"/>
+    <path d="M0 10V161" fill="none" stroke="#aedfc9" stroke-width="4"/>
+    <path d="M76-15V51l14-11 14 9v-65Z" fill="#0c8b67"/>
+    <g transform="translate(-109 15) skewY(7)">
+      <rect width="82" height="52" rx="8" fill="#11563f"/>
+      <path d="m20 14 15 11-15 11m24 0h17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      <path d="M1 74h82M1 93h52" stroke="#72b59d" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(25 36) skewY(-8)" fill="none" stroke-linecap="round" stroke-width="6">
+      <path d="M0 0h28M0 27h80M0 49h80M0 71h56" stroke="#63a892"/>
+      <path d="M0 0h28" stroke="#116b52"/>
+    </g>
   </g>
 </svg>
