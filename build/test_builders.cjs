@@ -143,7 +143,8 @@ test('Windows setting tiles require an explicit choice and export one named DWOR
   ['windows-sso','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AAD','AutoAcceptSsoPermission',/SSO/i],
   ['first-sign-in',systemPolicy,'EnableFirstLogonAnimation',/first sign-in/i],
   ['verbose-status',systemPolicy,'VerboseStatus',/status/i],
-  ['long-paths','HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem','LongPathsEnabled',/long paths/i]
+  ['long-paths','HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem','LongPathsEnabled',/long paths/i],
+  ['windows-widgets','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh','AllowNewsAndInterests',/widgets/i]
  ]){
   const preset=C.registryPresets.find(p=>p.id===id);
   assert.ok(preset,id);

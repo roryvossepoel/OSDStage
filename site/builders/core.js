@@ -125,6 +125,13 @@ const BuilderCore = (() => {
    question:'Enable Win32 long paths?',choices:['Keep the standard path limit','Allow long paths in supported apps'],
    comments:['Win32 long paths - Keep the standard path limit for apps.','Win32 long paths - Allow longer paths in supported apps.'],
    row:{path:'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem',name:'LongPathsEnabled',value:'1'}
+  },
+  {
+   id:'windows-widgets',title:'Windows Widgets',
+   description:'Allow or block widgets across Windows 11, including the taskbar.',
+   question:'Allow Windows Widgets?',choices:['Block widgets for all users','Let users choose whether to show widgets'],
+   comments:['Windows Widgets - Block widgets for all users.','Windows Widgets - Allow users to show widgets.'],
+   row:{path:'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh',name:'AllowNewsAndInterests',value:'0'}
   }
  ].map(p=>Object.freeze({...p,choices:Object.freeze(p.choices),comments:Object.freeze(p.comments),
   row:Object.freeze({type:'DWord',view:'Registry64',...p.row})})));
@@ -355,11 +362,13 @@ const BuilderCore = (() => {
   return commandComment(c)+c.name+params.map(([k,v])=>typeof v==='boolean'?(switches.has(k)?(v?` -${k}`:''):` -${k}:$${v?'true':'false'}`):` -${k} ${value(v)}`).join('')+(c.dest&&windowsPath?` -WindowsPath ${ps(windowsPath)}`:'');
  }
  function generate(s,apps,phase){const errors=validate(s,apps);if(errors.length)throw Error(errors.map(x=>x.message).join('\n'));return renderScript(s,apps,phase);}
- function importModule(s) {
+ function importModule(s,phase) {
   if (s.moduleSource === 'local') return [`Import-Module ${value(inputRef(s.modulePath))} -Force -ErrorAction Stop`];
   const [version, ...label] = s.moduleVersion.split('-');
   const required = version === 'current' ? '' : ` -RequiredVersion ${ps(s.moduleVersion)}`;
-  const install = `Install-Module OSDStage -Repository PSGallery${required} -Scope CurrentUser -Force`;
+  // WinPE can reject the unsigned manifest. Keep publisher checks for full Windows preparation.
+  const winpeOption = phase === 'stage' ? ' -SkipPublisherCheck' : '';
+  const install = `Install-Module OSDStage -Repository PSGallery${required} -Scope CurrentUser -Force${winpeOption}`;
   if (!label.length) return [
    install + ' -ErrorAction Stop',
    `Import-Module OSDStage${required} -Force -ErrorAction Stop`
@@ -470,7 +479,7 @@ const BuilderCore = (() => {
  function renderDeployment(s, blocks, compact, requirements=[]) {
   const config = deploymentConfiguration(s, compact);
   return [
-   ...deploymentSetup(s), ...importModule(s), ...moduleCompatibilityChecks(requirements), '',
+   ...deploymentSetup(s), ...importModule(s,'stage'), ...moduleCompatibilityChecks(requirements), '',
    line({name:'Set-OSDStageConfiguration',params:config}), '',
    blocks.join('\r\n\r\n'), '',
    line({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true}, s.windowsPath)
@@ -484,7 +493,7 @@ const BuilderCore = (() => {
  const a=s.baseOnly?["# === BEGIN SESSION PREPARATION ===", "# Remove this section if your session is already prepared.", "Write-Host \"Setting the session execution policy to RemoteSigned.\"", "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force", "", "Write-Host \"Enabling TLS 1.2.\"", "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12", "", "Write-Host \"Installing NuGet provider.\"", "Install-PackageProvider -Name NuGet -Scope CurrentUser -Force -ErrorAction Stop |", "    ForEach-Object { Write-Host \"NuGet version: $($_.Version)\" }", "", "Write-Host \"Trusting PSGallery for the current user.\"", "Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction Stop", "# === END SESSION PREPARATION ===", "", "# Install and import OSDStage."]:['#requires -Version 5.1','#requires -RunAsAdministrator',`# ${prep?'Prepare the USB cache on a full Windows PC.':'Run in WinPE after OSDCloud, before the first Windows boot.'}`,"$ErrorActionPreference = 'Stop'",''];
  if(!s.baseOnly&&s.moduleSource!=='local')a.push("Install-PackageProvider -Name NuGet -Scope CurrentUser -Force -ErrorAction Stop | ForEach-Object { Write-Host \"NuGet provider installed. Version: $($_.Version).\" }");
  if(s.moduleSource!=='local')a.push("Write-Host \"Installing OSDStage from PSGallery.\"");
- const moduleLines = importModule(s);
+ const moduleLines = importModule(s,phase);
  if (moduleLines.length === 2) moduleLines.splice(1, 0, '', 'Write-Host "Importing OSDStage."');
  a.push(...moduleLines);
  a.push(...moduleCompatibilityChecks(requirements));

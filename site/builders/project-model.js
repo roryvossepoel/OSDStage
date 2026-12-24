@@ -135,6 +135,7 @@ const Deployment = (() => {
       const row=item.registry?.[0];
       if(C.registryPresetFor(row)!==preset)return 'Review configuration';
       if(key==='windows-sso')return row.value==='1'?'Auto-accept on':'Auto-accept off';
+      if(key==='windows-widgets')return row.value==='1'?'Allowed':'Blocked';
       return row.value==='1'?'Enabled':'Disabled';
     }
     if(key==='registry')return item.registry.length===1?'1 staging command':item.registry.length+' staging commands';

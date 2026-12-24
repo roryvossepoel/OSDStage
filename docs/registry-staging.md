@@ -20,6 +20,7 @@ Each card below adds one `Add-OSDStageRegistryValue` command with a 64-bit HKLM 
 | First sign-in animation | `EnableFirstLogonAnimation` | Skip | Play |
 | Detailed status messages | `VerboseStatus` | Standard messages | Show more detail during startup, shutdown, sign-in and sign-out |
 | Win32 long paths | `LongPathsEnabled` | Standard limit | Allow longer paths for compatible apps |
+| Windows Widgets | `AllowNewsAndInterests` | Block widgets for all users | Allow users to show widgets |
 
 The generated commands use the following paths under `HKLM:\`.
 
@@ -29,6 +30,9 @@ The generated commands use the following paths under `HKLM:\`.
 | `AutoAcceptSsoPermission` | `SOFTWARE\Policies\Microsoft\Windows\AAD` |
 | `EnableFirstLogonAnimation` and `VerboseStatus` | `SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System` |
 | `LongPathsEnabled` | `SYSTEM\CurrentControlSet\Control\FileSystem` |
+| `AllowNewsAndInterests` | `SOFTWARE\Policies\Microsoft\Dsh` |
+
+The [Windows Widgets policy](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-newsandinterests#allownewsandinterests) applies to the whole Windows 11 widgets experience, including the taskbar. Choosing Yes lets users decide whether to show widgets.
 
 For example, the following selection disables Fast Startup.
 

@@ -129,7 +129,7 @@ In WinPE after applying Windows and before its first boot, load OSDStage,
 verify the repository selection and then stage the package.
 
 ```powershell
-Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
+Install-Module OSDStage -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
 Import-Module OSDStage -Force -ErrorAction Stop
 
 $RepositoryIds = @('YourPackage')

@@ -48,8 +48,9 @@
         <section class="instruction" id="install">
           <div class="quickstart-section-label"><h2>Install OSDStage</h2><span>Step 1 of 3</span></div>
           <p>If your deployment script already loads OSDStage in the same PowerShell session, <a href="#stage">go to step 2</a>. Otherwise, add the following commands to install and import the latest stable version from the PowerShell Gallery.</p>
-          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
+          <div class="code-block"><div class="code-heading"><span>PowerShell</span><button type="button" class="copy-code">Copy</button></div><pre><code>Install-Module OSDStage -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
 Import-Module OSDStage -Force -ErrorAction Stop</code></pre></div>
+          <p>In WinPE, PowerShellGet can reject the module manifest. <code>-SkipPublisherCheck</code> skips the publisher check for this installation. Omit it when installing on full Windows.</p>
           <p>OSDStage automatically detects the target Windows installation.</p>
         </section>
         <section class="instruction" id="stage">

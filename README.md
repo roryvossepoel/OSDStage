@@ -24,7 +24,7 @@ Use [OSDStage 1.1.0 or later](docs/release-status.md) for wallpaper and lock scr
 
 ## Install from PowerShell Gallery
 
-Run in PowerShell on your Windows preparation machine, or in online WinPE with PowerShellGet available.
+Run these commands on your Windows preparation machine. For WinPE, use the [quick start](#quick-start) below.
 
 ```powershell
 Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
@@ -35,10 +35,10 @@ For WinPE without Gallery access, [save the module to your USB flash drive](Exam
 
 ## Quick start
 
-**Run in online WinPE on the target PC after applying Windows and before its first boot.** This example assumes a single offline Windows 11 x64 installation, Windows PowerShell 5.1 and PowerShellGet. Skip the first two commands if OSDStage is already loaded.
+**Run in online WinPE on the target PC after applying Windows and before its first boot.** This example assumes a single offline Windows 11 x64 installation, Windows PowerShell 5.1 and PowerShellGet. Skip the first two commands if OSDStage is already loaded. The WinPE example uses `-SkipPublisherCheck` because PowerShellGet can reject the module manifest in WinPE.
 
 ```powershell
-Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
+Install-Module OSDStage -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
 Import-Module OSDStage -Force -ErrorAction Stop
 
 Add-OSDStageMicrosoft365Apps -Channel MonthlyEnterprise -Language en-us

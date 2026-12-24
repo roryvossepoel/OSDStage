@@ -23,6 +23,37 @@ test('readable script has one foundation, native Office parameters and one final
  assert.equal((result.code.match(/Test-OSDStageDeployment/g)||[]).length,1);
  assert(result.code.indexOf('Add-OSDStageWindowsUpdate')<result.code.indexOf('Test-OSDStageDeployment'));
 });
+test('only WinPE installations from PowerShell Gallery skip the publisher check',()=>{
+ for(const moduleVersion of ['current','1.1.0','1.1.0-rc1','local']){
+  const local=moduleVersion==='local';
+  const base=local?{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}:{moduleSource:'gallery',moduleVersion};
+  context.sourceProject={base,parts:{updates:{scanOnly:true}}};
+  const scripts=['Deployment.build','WorkspaceCode.build'].map(build=>{
+   const result=evaluate(build+'(sourceProject)');
+   assert.deepEqual(Array.from(result.issues),[]);
+   if(local)assert.doesNotMatch(result.code,/PSGallery/);
+   return result.code;
+  });
+  scripts.push(evaluate("BuilderScopes.baseCode(sourceProject.base,'stage')"));
+  const prepare=evaluate("BuilderScopes.baseCode(sourceProject.base,'prepare')");
+  assert.doesNotMatch(prepare,/-SkipPublisherCheck/);
+  if(!local)assert.match(prepare,/Install-Module OSDStage -Repository PSGallery/);
+  for(const code of scripts){
+   assert.match(code,/Import-Module /);
+   if(local){
+    assert.doesNotMatch(code,/Install-Module|-SkipPublisherCheck/);
+    assert.match(code,/Import-Module .*OSDStage\.psd1/);
+    continue;
+   }
+   const installs=code.split(/\r?\n/).filter(line=>line.trimStart().startsWith('Install-Module '));
+   assert.equal(installs.length,1);
+   const pin=moduleVersion==='current'?'':" -RequiredVersion '"+moduleVersion+"'";
+   const prerelease=moduleVersion.includes('-')?' -AllowPrerelease':'';
+   assert.equal(installs[0].trim(),'Install-Module OSDStage -Repository PSGallery'+pin+' -Scope CurrentUser -Force -SkipPublisherCheck'+prerelease+' -ErrorAction Stop');
+   assert.equal(code.match(/-SkipPublisherCheck/g).length,1);
+  }
+ }
+});
 test('workspace supplied Office XML uses the external file without generated configuration',()=>{
  const custom=evaluate("WorkspaceCode.build({base:{},parts:{apps:BuilderScopes.appState({selected:['Microsoft365Apps'],officeMode:'xml',officeXmlPath:'Files\\\\Office.xml'})}})");
  assert.deepEqual(Array.from(custom.issues),[]);
@@ -105,7 +136,8 @@ test('Windows settings appear as independent, editable selections with explicit 
    const item=items.find(i=>i.type===p.id);
    assert.equal(item.name,p.title);
    assert.equal(item.editable,true);
-   const labels=p.id==='windows-sso'?['Auto-accept off','Auto-accept on']:['Disabled','Enabled'];
+   const labels=p.id==='windows-sso'?['Auto-accept off','Auto-accept on']:
+    p.id==='windows-widgets'?['Blocked','Allowed']:['Disabled','Enabled'];
    assert.equal(item.detail,labels[value]);
   }
   evaluate("Deployment.removeComponent(settingCart.parts,{type:'first-sign-in'})");
@@ -113,6 +145,12 @@ test('Windows settings appear as independent, editable selections with explicit 
   assert.deepEqual(Array.from(got.issues),[]);
   assert.doesNotMatch(got.code,/EnableFirstLogonAnimation/);
   assert.match(got.code,/VerboseStatus/);
+  assert.match(got.code,/AllowNewsAndInterests/);
+  evaluate("Deployment.removeComponent(settingCart.parts,{type:'windows-widgets'})");
+  const withoutWidgets=evaluate('WorkspaceCode.build(settingCart)');
+  assert.deepEqual(Array.from(withoutWidgets.issues),[]);
+  assert.doesNotMatch(withoutWidgets.code,/AllowNewsAndInterests/);
+  assert.match(withoutWidgets.code,/VerboseStatus/);
  }
 });
 test('both deployment exporters keep each Windows setting comment above the selected value after reload',()=>{
