@@ -1055,6 +1055,7 @@ const server=http.createServer(async(req,res)=>{
         const blocks=docsPage.locator('.code-block pre code');
         const scripts=await blocks.allTextContents();
         assert.equal(scripts.length,5);
+        assert.match(scripts[0],/^Install-Module OSDStage -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop$/m);
         assert.equal(await docsPage.locator('.copy-code').count(),scripts.length);
         const labels=docsPage.locator('#prerequisites li');
         assert.deepEqual(await labels.allTextContents(),['Windows 11','Windows PE','Internet access']);
@@ -1392,6 +1393,7 @@ const server=http.createServer(async(req,res)=>{
     const moduleSourcePopup=page.locator('#help-moduleSource');
     await page.locator('#help-moduleSource[data-positioned="true"]:popover-open').waitFor();
     assert.match(await moduleSourcePopup.textContent(),/PowerShell Gallery downloads OSDStage during Windows deployment in WinPE/);
+    assert.match(await moduleSourcePopup.textContent(),/-SkipPublisherCheck/);
     assert.match(await moduleSourcePopup.textContent(),/Local module loads OSDStage from a module folder you provide/);
     await page.keyboard.press('Escape');
     assert(await moduleSourcePopup.isHidden());
@@ -2613,7 +2615,7 @@ const server=http.createServer(async(req,res)=>{
     assert.deepEqual((await commandsFor('updates'))[0].params,{IncludeDrivers:true,ExcludeDriverClass:['Firmware'],ScanOnly:true,TimeoutMinutes:30});
     // Validate the combined generated deployment, including required external files.
     const combinedSettings=await page.evaluate(()=>WorkspaceCode.build(project,[]));
-    assert.match(combinedSettings.code,/Install-Module OSDStage -Repository PSGallery/);
+    assert.match(combinedSettings.code,/Install-Module OSDStage -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop/);
     assert.doesNotMatch(combinedSettings.code,/-RequiredVersion|-AllowPrerelease/);
     assert.deepEqual(combinedSettings.issues,[]);
     assert(combinedSettings.files.some(f=>f.path==='Files\\config.ini'));

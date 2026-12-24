@@ -21,7 +21,7 @@ function versionField(){return fieldShell('Module version','version-choice',`<se
 function render(){
  FoundationHelp.close();
  $('base-form').innerHTML='<div class="base-source-grid"><div class="base-source-column">'+select('Module source','moduleSource',[['gallery','PowerShell Gallery'],['local','Local module']],
-   '<b>PowerShell Gallery</b> downloads OSDStage during Windows deployment in WinPE.<br><br>'+
+   '<b>PowerShell Gallery</b> downloads OSDStage during Windows deployment in WinPE. The script uses <code>-SkipPublisherCheck</code> to skip publisher verification when installing the module because WinPE can reject its manifest.<br><br>'+
    '<b>Local module</b> loads OSDStage from a module folder you provide. This is useful for offline deployments or testing preview versions.')+'</div><div class="base-source-column">'+(s.moduleSource==='gallery'?versionField():field('Module manifest','modulePath',
    'Enter the path to <code>OSDStage.psd1</code> and include the entire module folder. Relative paths are resolved from the folder containing your deployment script.<br><br>'+
    'Example: <code>'+manifestExample+'</code>',manifestExample))+

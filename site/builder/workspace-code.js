@@ -42,7 +42,7 @@ const WorkspaceCode=(()=>{
       if(result.files.some(f=>! /^[a-z]:\\/i.test(f.path)))code.push(indent+'$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
       const setup=C.deploymentSetup(base).filter(Boolean).map(s=>indent+s);
       section(code,'Prepare PowerShell',setup);
-      section(code,'Install and import OSDStage',C.importModule(base).map(s=>indent+s));
+      section(code,'Install and import OSDStage',C.importModule(base,'stage').map(s=>indent+s));
       section(code,'Verify module compatibility',C.moduleCompatibilityChecks(result.requiredParameters).map(s=>indent+s));
       section(code,'Configure OSDStage',[formatCommand({name:'Set-OSDStageConfiguration',params:C.deploymentConfiguration(base,compact)})]);
 

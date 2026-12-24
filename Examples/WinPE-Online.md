@@ -14,9 +14,11 @@ This example uses the current PowerShell Gallery release and three x64 built-ins
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-Install-Module OSDStage -Repository PSGallery -Force -ErrorAction Stop
+Install-Module OSDStage -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
 Import-Module OSDStage -Force -ErrorAction Stop
 ```
+
+PowerShellGet can reject the module manifest in WinPE. This example skips publisher verification for the module installation. Keep publisher checks enabled when preparing a cache on full Windows.
 
 ### Optional: configure a repository before staging
 
