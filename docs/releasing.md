@@ -7,7 +7,7 @@ OSDStage uses GitHub Actions for validation, website deployment, GitHub Releases
 ## Preparing 1.1.0
 
 - Run `./build/Get-ReleaseVersion.ps1 -ExpectedVersion 1.1.0`. Confirm that `ModuleVersion` is `1.1.0`, the manifest has no `Prerelease` label and the [changelog](../CHANGELOG.md#110) has the exact heading `## 1.1.0`. Compare the manifest release notes with that section.
-- Review both Windows CI jobs and the website build on the final preview commit. Confirm that the built module resolves to the same version as the source. Keep [hardware results](testing.md#december-preview-checks) and [image and taskbar validation](testing.md#image-and-taskbar-validation) tied to the builds tested.
+- Review both Windows CI jobs and the website build on the release candidate commit. Confirm that the built module resolves to the same version as the source. Keep [hardware results](testing.md#december-preview-checks) and [image and taskbar validation](testing.md#image-and-taskbar-validation) tied to the builds tested.
 - Check the Builder and Catalog routes, the version shown on Get started and in the navigation, and the links to [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage) and the changelog. GitHub release history shows published releases.
 - Check exported scripts against the [command reference](commands.md), including image commands, initial taskbar pins, Start modes, driver class exclusions, output directories, installer architectures and runtime variants. Use the complete CI module artifact for local checks before Gallery publication.
 - Stop after validation until production approval. A merge to `main` can publish the website. The release workflow can start Gallery publication.
@@ -24,7 +24,7 @@ Keep the README focused on the first successful deployment. Use version-independ
 
 ## Continuous integration
 
-CI runs on pushes to `main` and `preview/platform-navigation`, pull requests and manual dispatch. The [change classifier](../build/ci_changes.py) validates icons and can skip both PowerShell jobs for website-only changes. Full validation covers the following areas.
+CI runs on pushes to `main`, pull requests and manual dispatch. The [change classifier](../build/ci_changes.py) validates icons and can skip both PowerShell jobs for website-only changes. Full validation covers the following areas.
 
 - Module manifest, PSScriptAnalyzer and the complete Pester suite.
 - Documentation syntax, local links and command signatures in Markdown and website examples.
