@@ -17,8 +17,8 @@ Repository synchronization can be used on a **full-Windows preparation machine**
 ## Use a repository in the Builder
 
 1. Publish `catalog.json`, each referenced manifest and its `Package.zip` on a trusted host. Publish archives and manifests before updating the catalog.
-2. In **Content sources** of the [Builder](https://osdstage.com/workspace-preview/index.html#/start), select **Connect catalog**. Use an HTTPS URL for the catalog. Its host and the manifest hosts must permit cross-origin browser requests from the site. Keep credentials and temporary access tokens out of shared URLs and scripts.
-3. Review the findings and connect the valid packages. The [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) also lists ARM64 variants. For repository selections the current Builder targets x64, preferring `x64` over `any`. Use the module directly for an ARM64 repository target.
+2. In **Content sources** of the [Builder](https://osdstage.com/builder/), select **Connect catalog**. Use an HTTPS URL for the catalog. Its host and the manifest hosts must permit cross-origin browser requests from the site. Keep credentials and temporary access tokens out of shared URLs and scripts.
+3. Review the findings and connect the valid packages. The [Catalog](https://osdstage.com/builder/#/browse) also lists ARM64 variants. For repository selections the current Builder targets x64, preferring `x64` over `any`. Use the module directly for an ARM64 repository target.
 4. Review the exported script before running it in WinPE. The browser checks metadata only. The script runs [repository availability checks](repository-availability.md) before the first Add command. The module checks the selected archives during staging and Runner verifies them before installation.
 
 ## Repository layout

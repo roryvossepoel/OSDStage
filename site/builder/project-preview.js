@@ -64,7 +64,7 @@ function commit(key, state) {
 }
 
 function current() {
-  return D.route(location.hash.startsWith('#/') ? location.hash.slice(2) : 'landing',project);
+  return D.route(location.hash.startsWith('#/') ? location.hash.slice(2) : 'start',project);
 }
 
 function announceAddition(items) {

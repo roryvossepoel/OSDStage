@@ -78,7 +78,9 @@ class PagesTests(unittest.TestCase):
                     self.assertEqual(cards, [])
                     self.assertEqual(doc.canonical, [])
                     continue
-                if page.parent.name == 'builders' and page.name != 'index.html':
+                if route == 'workspace-preview/index.html':
+                    route = 'builder/index.html'
+                elif page.parent.name == 'builders' and page.name != 'index.html':
                     self.assertIn("location.replace('./#/", page.read_text())
                     route = 'builders/index.html'
                 url = 'https://osdstage.com/' + re.sub(r'index\.html$', '', route)
@@ -104,11 +106,11 @@ class PagesTests(unittest.TestCase):
                 self.assertCountEqual(cards, expected)
 
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),13)
+        self.assertEqual(len(self.docs),14)
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
-                self.assertEqual(d.current,0 if p==OUT/'index.html' or p.parent.name == 'examples' or (p.parent.name == 'builders' and p.name != 'index.html') else 1)
+                self.assertEqual(d.current,0 if p==OUT/'index.html' or p.parent.name in ('examples', 'workspace-preview') or (p.parent.name == 'builders' and p.name != 'index.html') else 1)
                 self.assertEqual(len(d.ids),len(set(d.ids)))
                 for link in d.links:
                     u=urlsplit(link)
@@ -116,9 +118,11 @@ class PagesTests(unittest.TestCase):
                         self.assertIn(u.scheme,['https','http']);continue
                     self.assertFalse(link.startswith('/'),f'Root-relative URL breaks project Pages: {link}')
                     target=(p.parent/unquote(u.path)).resolve() if u.path else p
+                    if target.is_dir() and u.path.endswith('/'):
+                        target = target / 'index.html'
                     self.assertTrue(target.is_relative_to(OUT),link)
                     self.assertTrue(target.is_file(),f'{p.name}: {link}')
-                    if target.parent.name == 'workspace-preview' and u.fragment.startswith('/') or target==p and p.parent.name == 'builders' and u.fragment.startswith('/'):
+                    if target.parent.name == 'builder' and u.fragment.startswith('/') or target==p and p.parent.name == 'builders' and u.fragment.startswith('/'):
                         self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review','/landing','/browse'})
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
@@ -150,8 +154,8 @@ class PagesTests(unittest.TestCase):
             if not d.nav_links: continue
             with self.subTest(page=p):
                 prefix = '' if p.parent == OUT else '../'
-                workspace = '' if p.parent.name == 'workspace-preview' else prefix+'workspace-preview/index.html'
-                self.assertEqual(d.nav_links,[prefix+'get-started.html',workspace+'#/start',prefix+'guides.html'])
+                workspace = '' if p.parent.name == 'builder' else prefix+'builder/'
+                self.assertEqual(d.nav_links,[prefix+'get-started.html',workspace or '#/start',prefix+'guides.html'])
                 self.assertIn(workspace+'#/browse',d.footer_links)
                 self.assertIn('data-documentation-link',p.read_text())
                 self.assertIn(prefix+'release-notes.html',d.links)
@@ -165,7 +169,7 @@ class PagesTests(unittest.TestCase):
         changelog=(ROOT/'CHANGELOG.md').read_text(encoding='utf-8-sig')
         stable=re.search(r'^## (\d+(?:\.\d+){2,3})\s*$',changelog,re.M)[1]
         self.assertEqual(versions,[stable])
-        for path in ('builders/base-ui.js','workspace-preview/base-preview.js'):
+        for path in ('builders/base-ui.js','builder/base-preview.js'):
             source=(OUT/path).read_text()
             self.assertNotIn('OSDSTAGE_RELEASE_VERSION',source)
             self.assertIn(f"'{stable}'",source)
@@ -183,14 +187,22 @@ class PagesTests(unittest.TestCase):
         for name in ['index.html','get-started.html','guides.html','faq.html','report.html','catalog/index.html']:
             links=self.docs[OUT/name].links
             prefix='../' if name.startswith('catalog/') else ''
-            self.assertIn(prefix+'workspace-preview/index.html#/start',links)
+            self.assertIn(prefix+'builder/',links)
         builder = (OUT/'builders/index.html').read_text()
         self.assertIn('<h1>Deployment Builder</h1>', builder)
         self.assertIn('aria-label="Deployment steps"', builder)
         self.assertIn('id="review-view"', builder)
 
-    def test_workspace_is_an_isolated_unindexed_page(self):
-        page=OUT/'workspace-preview/index.html'
+    def test_previous_workspace_url_forwards_to_the_builder(self):
+        old = OUT/'workspace-preview/index.html'
+        self.assertIn("location.replace('../builder/' + location.search + view)", old.read_text())
+        self.assertEqual(self.docs[old].links, ['https://osdstage.com/builder/', '../builder/', '../builder/#/browse'])
+        for page, doc in self.docs.items():
+            for href in doc.links:
+                self.assertNotIn('workspace-preview/', href, page)
+
+    def test_builder_entry_point(self):
+        page=OUT/'builder/index.html'
         self.assertIn('noindex,nofollow',page.read_text())
         self.assertIn('workspace-repo-dialog',self.docs[page].ids)
         self.assertIn('workspace-landing',self.docs[page].ids)
@@ -233,7 +245,7 @@ class PagesTests(unittest.TestCase):
         self.assertEqual(hero.count('#/browse'),1)
         visual=hero.split('<figure class="product-hero-preview"',1)[1].split('</figure>',1)[0]
         heading=visual.split('class="product-preview-heading">',1)[1].split('</div>',1)[0]
-        self.assertIn('href="workspace-preview/index.html#/browse"',heading)
+        self.assertIn('href="builder/#/browse"',heading)
         self.assertIn('Explore catalog',heading)
         self.assertEqual(visual.count('class="product-preview-option"')+visual.count('class="product-preview-option selected"'),6)
         self.assertEqual(visual.count('class="product-preview-option selected"'),3)

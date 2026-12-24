@@ -36,9 +36,9 @@ navPanel?.querySelectorAll('.site-nav > a').forEach(link => {
 // the no-JavaScript fallback. The destination URLs work at any page depth.
 const documentationLink = navPanel?.querySelector('[data-documentation-link]');
 const pathPrefix = document.body.matches('.catalog-page, .builder-page') ? '../' : '';
-// On both /workspace-preview/ and /workspace-preview/index.html a hash-only
-// link keeps the active project and its connected repository in this document.
-const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'workspace-preview/index.html';
+// Keep navigation inside an active Builder project in the same document.
+const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'builder/';
+const builderLink = workspaceLink || '#/start';
 // The static site build supplies the module version from Get started.
 const stableVersion = '';
 let closeDocumentation = () => {};
@@ -356,7 +356,7 @@ if (siteFooter) {
       <nav class="footer-column" aria-label="Resources">
         <span class="footer-heading">Resources</span>
         <a href="${pathPrefix}get-started.html">Get started</a>
-        <a href="${workspaceLink}#/start">Builder</a>
+        <a href="${builderLink}">Builder</a>
         <a href="${workspaceLink}#/browse">Catalog</a>
         <a href="${pathPrefix}guides.html">Documentation</a>
         <a href="${pathPrefix}report.html">Delivery report</a>

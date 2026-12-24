@@ -53,7 +53,7 @@ jobs:
         run: |
           node --check site/assets/site.js
           node --check site/catalog/app.js
-          for file in site/builders/*.js site/workspace-preview/*.js; do node --check "$file"; done
+          for file in site/builders/*.js site/builder/*.js; do node --check "$file"; done
       - name: Install preview browser test dependencies
         run: |
           npm install --no-save --ignore-scripts playwright@1.56.1
@@ -79,9 +79,10 @@ jobs:
           from html.parser import HTMLParser
           from urllib.parse import urljoin, urlsplit
           root = Path('dist/site')
-          paths = [root / 'index.html', root / 'workspace-preview/index.html',
+          paths = [root / 'index.html', root / 'builder/index.html',
+                   root / 'workspace-preview/index.html',
                    root / 'metadata/builtins.json']
-          for folder in ('assets', 'builders', 'workspace-preview'):
+          for folder in ('assets', 'builders', 'builder'):
               paths.extend(p for p in (root / folder).rglob('*')
                            if p.is_file() and p.suffix in ('.css', '.js'))
           checks = {p.relative_to(root).as_posix():
@@ -104,7 +105,7 @@ jobs:
                   if not asset.is_file() or not asset.resolve().is_relative_to(root.resolve()):
                       raise ValueError(f'Missing local page asset: {link}')
                   checks[relative + ('?' + url.query if url.query else '')] = hashlib.sha256(asset.read_bytes()).hexdigest()
-          for page in ('index.html', 'workspace-preview/index.html'):
+          for page in ('index.html', 'builder/index.html'):
               PageAssets(page).feed((root / page).read_text(encoding='utf-8'))
           print('checks=' + json.dumps(checks))
           PY

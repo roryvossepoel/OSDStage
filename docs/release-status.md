@@ -4,7 +4,7 @@
 
 This guide covers **OSDStage 1.1.0**. Read the [1.1.0 changelog](../CHANGELOG.md#110) for the full list of changes. Check [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage) for installable versions and [GitHub Releases](https://github.com/roryvossepoel/OSDStage/releases) for published tags and downloads.
 
-Choose the module source in **Foundation** in the [Builder](https://osdstage.com/workspace-preview/index.html#/start).
+Choose the module source in **Foundation** in the [Builder](https://osdstage.com/builder/).
 
 | Source | What the exported script uses |
 | --- | --- |
