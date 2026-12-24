@@ -21,11 +21,13 @@ def social_cards(text, route):
     """Share the page's own title and description, even without JavaScript."""
     if route == 'examples/DeliveryReport.html':
         return text
-    source = text
-    if route in ('builders/apps-builder.html', 'builders/component.html', 'builders/deployment.html'):
+    original_route = route
+    if route == 'workspace-preview/index.html':
+        route = 'builder/index.html'
+    elif route in ('builders/apps-builder.html', 'builders/component.html', 'builders/deployment.html'):
         # These redirects open a hash route in the original Builder.
         route = 'builders/index.html'
-        source = (ROOT / 'site' / route).read_text(encoding='utf-8')
+    source = text if route == original_route else (ROOT / 'site' / route).read_text(encoding='utf-8')
     head = source.partition('</head>')[0]
     description = re.search(r'<meta name="description" content="([^"]+)"', head, re.I)
     title = re.search(r'<title>(.*?)</title>', head, re.I | re.S)
@@ -61,7 +63,7 @@ def build():
     if re.search(r"^\s*Prerelease\s*=\s*'[^']+'", manifest, re.M):
         changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8-sig')
         version = re.search(r'^## (\d+(?:\.\d+){2,3})\s*$', changelog, re.M)[1]
-    for name in ('get-started.html', 'builders/base-ui.js', 'workspace-preview/base-preview.js'):
+    for name in ('get-started.html', 'builders/base-ui.js', 'builder/base-preview.js'):
         path = OUT / name
         source = path.read_text(encoding='utf-8')
         path.write_text(source.replace('OSDSTAGE_RELEASE_VERSION', version), encoding='utf-8')
@@ -94,7 +96,7 @@ def build():
     for page in OUT.rglob('*.html'):
         original = page.read_text(encoding='utf-8')
         versioned = shared_asset.sub(lambda match: f'{match[1]}?v={versions[match[2]]}"', original)
-        if page.parent.name in ('builders', 'workspace-preview'):
+        if page.parent.name in ('builders', 'builder'):
             def version_script(match):
                 digest = hashlib.sha256((page.parent / match[1]).read_bytes()).hexdigest()[:16]
                 return f'src="{match[1]}?v={digest}"'

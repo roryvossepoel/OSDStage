@@ -58,13 +58,13 @@ const server=http.createServer(async(req,res)=>{
       await field('#repository-continue').click();
       await field('[data-workspace-category="settings"]').click();
     };
-    await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/#/browse');
+    await page.goto('http://127.0.0.1:'+server.address().port+'/builder/#/browse');
     const packageIds={StartMenu:'DesktopSettings',Taskbar:'DesktopSettings',Files:'FileSystem',Folders:'FileSystem',ExtendPath:'EnvironmentVariables',DotNetStandaloneRuntime:'DotNetRuntime',DotNetDesktopRuntime:'DotNetRuntime'};
     for(const [id,expected] of Object.entries(packageIds)){
       const meta=field('[data-component-key="Built-in:'+id+'"] .workspace-component-meta');
       assert.equal(await meta.getByText('Package ID',{exact:true}).evaluate(el=>el.nextElementSibling.textContent),expected,id);
     }
-    await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/#/start');
+    await page.goto('http://127.0.0.1:'+server.address().port+'/builder/');
     await field('#base-version-choice').selectOption('specific');
     await field('#base-moduleVersion').fill('1.0.0');
     await field('#foundation-continue').click();

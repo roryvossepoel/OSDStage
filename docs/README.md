@@ -4,7 +4,7 @@
 
 OSDStage is a PowerShell module. In WinPE, run the staging commands **after the Windows image has been applied and before its first boot**. On first boot, Windows runs the staged scripts during SetupComplete. Review the delivery report before the first user signs in.
 
-The [Builder](https://osdstage.com/workspace-preview/index.html#/start) turns selections into a PowerShell script. You can also use the commands directly. See [release availability](release-status.md) for installation instructions, changes in **1.1.0** and the scope of validation.
+The [Builder](https://osdstage.com/builder/) turns selections into a PowerShell script. You can also use the commands directly. See [release availability](release-status.md) for installation instructions, changes in **1.1.0** and the scope of validation.
 
 ## Start here
 
