@@ -136,8 +136,7 @@ test('Windows settings appear as independent, editable selections with explicit 
    const item=items.find(i=>i.type===p.id);
    assert.equal(item.name,p.title);
    assert.equal(item.editable,true);
-   const labels=p.id==='windows-sso'?['Auto-accept off','Auto-accept on']:
-    p.id==='windows-widgets'?['Blocked','Allowed']:['Disabled','Enabled'];
+   const labels=p.id==='windows-sso'?['Auto-accept off','Auto-accept on']:['Disabled','Enabled'];
    assert.equal(item.detail,labels[value]);
   }
   evaluate("Deployment.removeComponent(settingCart.parts,{type:'first-sign-in'})");
@@ -145,12 +144,6 @@ test('Windows settings appear as independent, editable selections with explicit 
   assert.deepEqual(Array.from(got.issues),[]);
   assert.doesNotMatch(got.code,/EnableFirstLogonAnimation/);
   assert.match(got.code,/VerboseStatus/);
-  assert.match(got.code,/AllowNewsAndInterests/);
-  evaluate("Deployment.removeComponent(settingCart.parts,{type:'windows-widgets'})");
-  const withoutWidgets=evaluate('WorkspaceCode.build(settingCart)');
-  assert.deepEqual(Array.from(withoutWidgets.issues),[]);
-  assert.doesNotMatch(withoutWidgets.code,/AllowNewsAndInterests/);
-  assert.match(withoutWidgets.code,/VerboseStatus/);
  }
 });
 test('both deployment exporters keep each Windows setting comment above the selected value after reload',()=>{

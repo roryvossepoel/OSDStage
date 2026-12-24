@@ -125,13 +125,6 @@ const BuilderCore = (() => {
    question:'Enable Win32 long paths?',choices:['Keep the standard path limit','Allow long paths in supported apps'],
    comments:['Win32 long paths - Keep the standard path limit for apps.','Win32 long paths - Allow longer paths in supported apps.'],
    row:{path:'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem',name:'LongPathsEnabled',value:'1'}
-  },
-  {
-   id:'windows-widgets',title:'Windows Widgets',
-   description:'Allow or block widgets across Windows 11, including the taskbar.',
-   question:'Allow Windows Widgets?',choices:['Block widgets for all users','Let users choose whether to show widgets'],
-   comments:['Windows Widgets - Block widgets for all users.','Windows Widgets - Allow users to show widgets.'],
-   row:{path:'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh',name:'AllowNewsAndInterests',value:'0'}
   }
  ].map(p=>Object.freeze({...p,choices:Object.freeze(p.choices),comments:Object.freeze(p.comments),
   row:Object.freeze({type:'DWord',view:'Registry64',...p.row})})));
