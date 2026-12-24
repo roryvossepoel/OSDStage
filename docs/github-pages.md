@@ -15,20 +15,17 @@ The site lives in `site/` and builds to `dist/site/`. The PowerShell module stag
 
 The Builder opens at `/builder/` and the Catalog at `/builder/#/browse`. Both use `site/builder/`. The former `/workspace-preview/` location forwards existing links and preserves query parameters and linked views. The older `site/catalog/` and `site/builders/` routes have separate entry points. Check the current workspace when reviewing changes to the main navigation.
 
-The website and module ship separately. The documentation menu takes its module version from the OSDStage version shown on Get started. Keep that text aligned with the module manifest. Link to the [Gallery package](https://www.powershellgallery.com/packages/OSDStage) for published versions. In a preview build, `OSDSTAGE_DOCS_REF` can pin GitHub guide and example links to the full 40-character source revision. Check [release availability](release-status.md) for the version required by each example.
+The website and module ship separately. The documentation menu takes its module version from the OSDStage version shown on Get started. Keep that text aligned with the module manifest. Link to the [Gallery package](https://www.powershellgallery.com/packages/OSDStage) for published versions. Both sites link to guides and examples on OSDStage `main` by default. Check [release availability](release-status.md) for the version required by each example.
 
 ## Review and publish
 
-1. Open the website pull request and wait for **GitHub Pages / Build and check website** and the normal module CI checks.
-2. Download the **OSDStage-Website** artifact to review the generated files with a local HTTP server.
-3. In repository **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source.
-4. Merge the reviewed pull request. The main-branch website workflow builds and publishes through the `github-pages` environment.
-5. Open the URL reported by **Publish website**. Repository/environment protection rules still apply.
+1. Develop website changes in [OSDStage-Preview](https://github.com/roryvossepoel/OSDStage-Preview). Its own `site/` directory, build script and website tests drive the preview. Pull requests run checks. After a successful build on its `main` branch, GitHub Pages publishes [preview.osdstage.com](https://preview.osdstage.com/).
+2. Review the live preview and record the approved preview commit. The preview repository pins the module inputs used for its build. Update that reference when testing a new set of module inputs. Production pushes leave preview work in place.
+3. After approval, open a pull request against this repository's `main` from a short-lived branch. Apply only the reviewed changes to `site/` and any related website build or test files. Include the preview commit in the description and check for intervening production changes. Keep each repository's workflow and domain settings separate.
+4. Check **GitHub Pages / Build and check website** and CI. The **OSDStage-Website** artifact is available for local review. Pull requests only run checks.
+5. Merge the reviewed changes to publish [osdstage.com](https://osdstage.com/) and verify the live result.
 
-Pull requests build an artifact; they do not publish. A manual **GitHub Pages**
-workflow run on `main` can rebuild the site after enabling Pages. Changes to
-website sources, the builder or bundled metadata also trigger publication.
-This workflow does not publish the PowerShell module to the Gallery.
+Each repository uses **GitHub Actions** as its Pages source. The production Pages workflow also supports manual rebuilds on `main` and publishes eligible changes to bundled metadata. Website publication is independent of PowerShell Gallery releases.
 
 ## Build and check locally
 

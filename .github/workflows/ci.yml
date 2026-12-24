@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - preview/platform-navigation
   pull_request:
   workflow_dispatch:
 
