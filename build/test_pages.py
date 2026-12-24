@@ -1,10 +1,11 @@
-import re
+from html import unescape
 from html.parser import HTMLParser
 import hashlib
 import json
 import re
 import os
 from pathlib import Path
+import struct
 import unittest
 from urllib.parse import urlsplit, unquote
 from build_pages import ROOT, OUT, build, preview_title
@@ -16,9 +17,18 @@ class Document(HTMLParser):
         self.nav_links=[]
         self.in_footer=False
         self.footer_links=[]
+        self.in_head=False
+        self.metadata=[]
+        self.canonical=[]
         self.feed(text)
     def handle_starttag(self, tag, attrs):
         a=dict(attrs)
+        if tag=='head': self.in_head=True
+        if self.in_head and tag=='link' and a.get('rel')=='canonical':
+            self.canonical.append(a.get('href'))
+        if self.in_head and tag=='meta':
+            for kind in ('name','property'):
+                if kind in a: self.metadata.append((kind,a[kind],a.get('content')))
         if 'id' in a: self.ids.append(a['id'])
         if tag=='html': self.lang=a.get('lang')
         if tag=='h1': self.h1+=1
@@ -32,6 +42,7 @@ class Document(HTMLParser):
         for key in ('href','src'):
             if key in a: self.links.append(a[key])
     def handle_endtag(self, tag):
+        if tag=='head': self.in_head=False
         if tag=='nav': self.main_nav=False
         if tag=='footer': self.in_footer=False
 
@@ -49,6 +60,49 @@ class PagesTests(unittest.TestCase):
             original = re.search(r'<title>(.*?)</title>', source, re.I | re.S).group(1)
             generated = re.search(r'<title>(.*?)</title>', page.read_text(encoding='utf-8'), re.I | re.S).group(1)
             self.assertEqual(generated, prefix + original, page.name)
+
+    def test_share_image_is_a_bundled_rgb_png(self):
+        image = 'assets/osdstage-share.png'
+        data = (OUT / image).read_bytes()
+        self.assertEqual(data, (ROOT / 'site' / image).read_bytes())
+        self.assertEqual(data[:16], b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR')
+        self.assertEqual(struct.unpack('>IIBB', data[16:26]), (1200, 630, 8, 2))
+
+    def test_social_cards_use_public_urls_and_original_page_copy(self):
+        for page, doc in self.docs.items():
+            route = page.relative_to(OUT).as_posix()
+            with self.subTest(page=route):
+                cards = [(kind, key, value) for kind, key, value in doc.metadata
+                         if key.startswith(('og:', 'twitter:'))]
+                if route == 'examples/DeliveryReport.html':
+                    self.assertEqual(cards, [])
+                    self.assertEqual(doc.canonical, [])
+                    continue
+                if page.parent.name == 'builders' and page.name != 'index.html':
+                    self.assertIn("location.replace('./#/", page.read_text())
+                    route = 'builders/index.html'
+                url = 'https://osdstage.com/' + re.sub(r'index\.html$', '', route)
+                self.assertEqual(doc.canonical, [url])
+                source = (ROOT / 'site' / route).read_text(encoding='utf-8')
+                title = unescape(re.search(r'<title>(.*?)</title>', source, re.I | re.S)[1])
+                description, = [v for kind, key, v in self.docs[OUT / route].metadata
+                                if (kind, key) == ('name', 'description')]
+                self.assertTrue(description)
+                self.assertNotRegex(title + ' ' + description, r'Preview \||\b\d+\.\d+\.\d+\b')
+                expected = [
+                    ('property', 'og:type', 'website'), ('property', 'og:site_name', 'OSDStage'),
+                    ('property', 'og:url', url), ('property', 'og:image:type', 'image/png'),
+                    ('property', 'og:image:width', '1200'), ('property', 'og:image:height', '630'),
+                    ('name', 'twitter:card', 'summary_large_image'),
+                ]
+                for kind, prefix in [('property', 'og:'), ('name', 'twitter:')]:
+                    expected.extend([
+                        (kind, prefix + 'title', title), (kind, prefix + 'description', description),
+                        (kind, prefix + 'image', 'https://osdstage.com/assets/osdstage-share.png'),
+                        (kind, prefix + 'image:alt', 'OSDStage — Software and settings, ready before OOBE.'),
+                    ])
+                self.assertCountEqual(cards, expected)
+
     def test_navigation_and_local_links_under_project_subpath(self):
         self.assertEqual(len(self.docs),13)
         for p,d in self.docs.items():

@@ -1,5 +1,6 @@
 """Build the static Pages site with the same revision's public metadata and icons."""
 import hashlib
+from html import escape, unescape
 import json
 import os
 import re
@@ -8,10 +9,47 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist' / 'site'
+SITE_URL = 'https://osdstage.com/'
+SHARE_IMAGE = SITE_URL + 'assets/osdstage-share.png'
+SHARE_ALT = 'OSDStage — Software and settings, ready before OOBE.'
 
 def preview_title(text):
     """Label only the generated preview artifact, not source or production titles."""
     return re.sub(r'(<title>)(?!Preview \| )', r'\1Preview | ', text, count=1, flags=re.IGNORECASE)
+
+def social_cards(text, route):
+    """Share the page's own title and description, even without JavaScript."""
+    if route == 'examples/DeliveryReport.html':
+        return text
+    source = text
+    if route in ('builders/apps-builder.html', 'builders/component.html', 'builders/deployment.html'):
+        # These redirects open a hash route in the original Builder.
+        route = 'builders/index.html'
+        source = (ROOT / 'site' / route).read_text(encoding='utf-8')
+    head = source.partition('</head>')[0]
+    description = re.search(r'<meta name="description" content="([^"]+)"', head, re.I)
+    title = re.search(r'<title>(.*?)</title>', head, re.I | re.S)
+    if not title or not description:
+        raise ValueError(f'Incomplete page head for {route}')
+    # Keep one public URL for index pages, including all hash-based Builder views.
+    url = SITE_URL + route.removesuffix('index.html')
+    common = {
+        'title': unescape(title[1]),
+        'description': unescape(description[1]),
+        'image': SHARE_IMAGE,
+        'image:alt': SHARE_ALT,
+    }
+    graph = {
+        'type': 'website', 'site_name': 'OSDStage', 'url': url, **common,
+        'image:type': 'image/png', 'image:width': '1200', 'image:height': '630',
+    }
+    twitter = {'card': 'summary_large_image', **common}
+    tags = [
+        f'<link rel="canonical" href="{escape(url)}">',
+        *(f'<meta property="og:{key}" content="{escape(value)}">' for key, value in graph.items()),
+        *(f'<meta name="twitter:{key}" content="{escape(value)}">' for key, value in twitter.items()),
+    ]
+    return text.replace('</title>', '</title>\n' + '\n'.join(tags) + '\n', 1)
 
 def build():
     if OUT.exists():
@@ -61,6 +99,7 @@ def build():
                 digest = hashlib.sha256((page.parent / match[1]).read_bytes()).hexdigest()[:16]
                 return f'src="{match[1]}?v={digest}"'
             versioned = local_script.sub(version_script, versioned)
+        versioned = social_cards(versioned, page.relative_to(OUT).as_posix())
         if docs_ref != 'main':
             versioned = preview_title(versioned)
         if versioned != original:
