@@ -183,7 +183,7 @@ const Deployment = (() => {
   function imageCatalogWarning(base,rows) {
     if (!C.isLegacyGallery(base)) return '';
     if (!rows.some(row=>row.hasImage||['Wallpaper','LockScreen'].includes(row.type))) return '';
-    return 'OSDStage versions before 1.1.0 cannot stage fonts, certificates or drivers from a catalog containing wallpaper or lock screen packages. Use a separate catalog without these packages or choose Current in Foundation.';
+    return 'The selected module version cannot stage fonts, certificates or drivers from a catalog containing wallpaper or lock screen packages. Use a separate catalog without these packages or choose Current in Foundation.';
   }
   function build(project, catalogRows, {targetArchitecture}={}) {
     const base = S.baseState(project.base || {}), apps = project.parts.apps;

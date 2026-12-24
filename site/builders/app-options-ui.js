@@ -230,7 +230,7 @@ function renderAppSettings(){let h='';
  }
  if(!['MicrosoftTeams','AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace','7Zip','VisualStudioCode','VisualCRedist','MicrosoftCompanyPortal','CMTraceOpen','DotNetStandaloneRuntime','DotNetDesktopRuntime'].includes(app.Id))h+=appAdvanced(app, Boolean(h));
  if(C.isLegacyGallery(project.base)&&(C.isRuntimeApp(app.Id)||['GoogleChromeEnterprise','VisualCRedist','ZoomWorkplace'].includes(app.Id))){
-   h+='<p class="component-caption" data-app-module-note role="status" hidden>This option requires OSDStage 1.1.0 or later. Choose Current in Foundation or select a compatible version.</p>';
+   h+='<p class="component-caption" data-app-module-note role="status" hidden>The selected module version does not support this option. Choose Current in Foundation or select a compatible version.</p>';
  }
  root.innerHTML=h;
  updateModuleNote();

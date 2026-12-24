@@ -263,8 +263,8 @@ const server=http.createServer(async(req,res)=>{
     const releaseMonths=releaseList.locator('.docs-group');
     const allReleases=entry.getByRole('link',{name:'All releases on GitHub',exact:true});
     await releaseCards.first().waitFor();
-    const changelog=entry.getByRole('link',{name:'Changes in 1.1.0',exact:true});
-    assert.equal(await changelog.getAttribute('href'),docsBase+'CHANGELOG.md#110');
+    const changelog=entry.getByRole('link',{name:'Changelog',exact:true});
+    assert.equal(await changelog.getAttribute('href'),docsBase+'CHANGELOG.md');
     assert.equal(await releaseList.locator('#upcoming').count(),0);
     await releaseSearch.fill('1.1.0');
     assert.equal(await releaseCards.locator('summary:visible').count(),1);
@@ -365,7 +365,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await noScriptLink.getAttribute('href'),'https://github.com/roryvossepoel/OSDStage/releases');
     const staticChangelog=noScriptStatus.getByRole('link',{name:'View the full changelog on GitHub',exact:true});
     assert(await staticChangelog.isVisible());
-    assert.equal(await staticChangelog.getAttribute('href'),docsBase+'CHANGELOG.md#110');
+    assert.equal(await staticChangelog.getAttribute('href'),docsBase+'CHANGELOG.md');
     await noScriptReleases.close();
     await entry.goto(homeUrl);
     const hero=entry.locator('.product-hero');
@@ -1560,7 +1560,9 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#base-version-choice').selectOption('specific');
     const exact=page.locator('#base-moduleVersion');
     assert.equal(await exact.isVisible(),true);
-    assert.equal(await exact.inputValue(),'1.1.0');
+    const quickStart=await fs.readFile(path.join(root,'get-started.html'),'utf8');
+    const releaseVersion=quickStart.match(/<span>OSDStage (\d+(?:\.\d+){2,3})<\/span>/)[1];
+    assert.equal(await exact.inputValue(),releaseVersion);
     await exact.fill('not-a-version');
     assert.equal(await page.locator('#foundation-continue').isDisabled(),true);
     await exact.fill('1.0.0');

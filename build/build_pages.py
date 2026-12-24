@@ -17,15 +17,19 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / 'site', OUT)
-    # Keep the menu in sync with Get started. Link to the package page even
-    # while a release is being prepared and its version URL does not exist.
-    start = (OUT / 'get-started.html').read_text(encoding='utf-8')
-    versions = re.findall(r'<span>OSDStage (\d+(?:\.\d+){2,3})</span>', start)
-    if len(versions) != 1:
-        raise ValueError('Expected one OSDStage module version in Get started')
+    # A prerelease must never become the suggested stable Gallery version.
+    manifest = (ROOT / 'OSDStage.psd1').read_text(encoding='utf-8-sig')
+    version = re.search(r"^\s*ModuleVersion\s*=\s*'(\d+(?:\.\d+){2,3})'\s*$", manifest, re.M)[1]
+    if re.search(r"^\s*Prerelease\s*=\s*'[^']+'", manifest, re.M):
+        changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8-sig')
+        version = re.search(r'^## (\d+(?:\.\d+){2,3})\s*$', changelog, re.M)[1]
+    for name in ('get-started.html', 'builders/base-ui.js', 'workspace-preview/base-preview.js'):
+        path = OUT / name
+        source = path.read_text(encoding='utf-8')
+        path.write_text(source.replace('OSDSTAGE_RELEASE_VERSION', version), encoding='utf-8')
     script = OUT / 'assets' / 'site.js'
     source = script.read_text(encoding='utf-8')
-    script.write_text(source.replace("const stableVersion = '';", f"const stableVersion = '{versions[0]}';"), encoding='utf-8')
+    script.write_text(source.replace("const stableVersion = '';", f"const stableVersion = '{version}';"), encoding='utf-8')
     # The preview build can pin GitHub documentation links to the checked-out
     # source commit. Production keeps canonical main links. Never rewrite
     # package/vendor links or release URLs.
@@ -47,9 +51,16 @@ def build():
     versions = {name: hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                 for name in ('site.css', 'site.js', 'home.css', 'report.css')}
     shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/(site\.(?:css|js)|(?:home|report)\.css))(?:\?v=[^"#]*)?"')
+    # Invalidate cached Builder scripts whenever their compiled content changes.
+    local_script = re.compile(r'src="((?:\.\./builders/)?[\w.-]+\.js)(?:\?v=[^"#]*)?"')
     for page in OUT.rglob('*.html'):
         original = page.read_text(encoding='utf-8')
         versioned = shared_asset.sub(lambda match: f'{match[1]}?v={versions[match[2]]}"', original)
+        if page.parent.name in ('builders', 'workspace-preview'):
+            def version_script(match):
+                digest = hashlib.sha256((page.parent / match[1]).read_bytes()).hexdigest()[:16]
+                return f'src="{match[1]}?v={digest}"'
+            versioned = local_script.sub(version_script, versioned)
         if docs_ref != 'main':
             versioned = preview_title(versioned)
         if versioned != original:

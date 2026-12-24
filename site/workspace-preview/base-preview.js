@@ -17,7 +17,7 @@ function fieldShell(label,key,control,hint=''){return `<div class="base-field"><
 function field(label,key,hint='',placeholder=''){return fieldShell(label,key,`<input id="base-${key}" type="text" data-key="${key}" value="${esc(s[key])}" placeholder="${esc(placeholder)}">`,hint);}
 function select(label,key,options,hint=''){return fieldShell(label,key,`<select id="base-${key}" data-key="${key}">${options.map(([v,l])=>`<option value="${v}" ${String(s[key])===v?'selected':''}>${l}</option>`).join('')}</select>`,hint);}
 function versionField(){return fieldShell('Module version','version-choice',`<select id="base-version-choice"><option value="current" ${s.moduleVersion==='current'?'selected':''}>Current</option><option value="specific" ${s.moduleVersion!=='current'?'selected':''}>Specific version</option></select>`,'<b>Current</b> installs the latest stable version of OSDStage from PowerShell Gallery when the script runs.<br><br>'+
-   '<b>Specific version</b> installs the exact version you specify, even when a newer version is available.')+(s.moduleVersion==='current'?'':field('Exact module version','moduleVersion','Use a published version.','1.1.0'));}
+   '<b>Specific version</b> installs the exact version you specify, even when a newer version is available.')+(s.moduleVersion==='current'?'':field('Exact module version','moduleVersion','Use a published version.','OSDSTAGE_RELEASE_VERSION'));}
 function render(){
  FoundationHelp.close();
  $('base-form').innerHTML='<div class="base-source-grid"><div class="base-source-column">'+select('Module source','moduleSource',[['gallery','PowerShell Gallery'],['local','Local module']],
@@ -52,7 +52,7 @@ function render(){
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;if(!advancedOpen)FoundationHelp.close();});
  $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{markChanged();s[el.dataset.key]=el.type==='checkbox'?el.checked:el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else output();};});
  FoundationHelp.mount($('base-form'));
- $('base-version-choice')?.addEventListener('change',e=>{markChanged();s.moduleVersion=e.target.value==='current'?'current':'1.1.0';render();$(s.moduleVersion==='current'?'base-version-choice':'base-moduleVersion')?.focus();});
+ $('base-version-choice')?.addEventListener('change',e=>{markChanged();s.moduleVersion=e.target.value==='current'?'current':'OSDSTAGE_RELEASE_VERSION';render();$(s.moduleVersion==='current'?'base-version-choice':'base-moduleVersion')?.focus();});
  output();
 }
 

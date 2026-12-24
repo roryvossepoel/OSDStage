@@ -179,7 +179,7 @@ test('new module parameters cannot be exported with a pinned incompatible Galler
  for(const build of ['Deployment.build','WorkspaceCode.build']){
   const incompatible=evaluate(build+'(featureProject)');
   assert.equal(incompatible.code,'');
-  assert.match(incompatible.issues.join(' '),/require OSDStage 1\.1\.0.*Current/);
+  assert.match(incompatible.issues.join(' '),/selected module version does not support these options.*Current/);
  }
  // Existing defaults and inclusion filters continue to work with 1.0.0.
  context.legacyProject={base:context.featureProject.base,parts:{startmenu:{startMode:'pins',startPins:[]},updates:{drivers:true,driverClassMode:'include',driverClasses:'Sound'}}};
@@ -198,6 +198,7 @@ test('both deployment exporters guard the imported module before staging feature
     if(base.moduleVersion==='current')assert.doesNotMatch(got.code,/-RequiredVersion/);
     else assert.equal(got.code.split("-RequiredVersion '1.1.0'").length,3);
    }
+   assert.doesNotMatch(got.code,/throw '[^']*OSDStage \d+\.\d+\.\d+/);
    const first=got.code.indexOf("ContainsKey('ApplyOnce')");
    const second=got.code.indexOf("ContainsKey('ExcludeDriverClass')");
    assert(first>got.code.indexOf('Import-Module'));
@@ -215,7 +216,7 @@ test('both deployment exporters guard the imported module before staging feature
 });
 test('explicit external Start mode requires a compatible module even when applying once',()=>{
  context.externalStart={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:{startmenu:{startMode:'json',startJson:'Files\\Start.json',startApplyMode:'once'}}};
- assert.match(evaluate('WorkspaceCode.build(externalStart)').issues.join(' '),/require OSDStage 1\.1\.0/);
+ assert.match(evaluate('WorkspaceCode.build(externalStart)').issues.join(' '),/selected module version does not support these options/);
  context.externalStart.parts.startmenu.startApplyMode='auto';
  assert.deepEqual(Array.from(evaluate('WorkspaceCode.build(externalStart)').issues),[]);
 });
@@ -276,14 +277,14 @@ test('one incompatible mode by itself blocks export, including inferred inline S
   for(const build of ['Deployment.build','WorkspaceCode.build']){
    const got=evaluate(build+'(oldVersion)');
    assert.equal(got.code,'');
-   assert.match(got.issues.join(' '),/require OSDStage 1\.1\.0/);
+   assert.match(got.issues.join(' '),/selected module version does not support these options/);
   }
  }
 });
 test('the full legacy script generator also checks feature compatibility before staging',()=>{
  const settings={...context.featureProject.parts.startmenu,...context.featureProject.parts.updates,startEnabled:true,updates:true,moduleVersion:'1.0.0'};
  context.legacySettings=settings;
- assert.throws(()=>evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")'),/require OSDStage 1\.1\.0/);
+ assert.throws(()=>evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")'),/selected module version does not support these options/);
  context.legacySettings.moduleSource='local';
  context.legacySettings.modulePath='Files\\OSDStage\\OSDStage.psd1';
  const script=evaluate('BuilderCore.generate({...BuilderCore.defaults(),...legacySettings},APPS,"stage")');
@@ -381,7 +382,7 @@ test('app compatibility checks match the Builder module notes for newly supporte
   const apps=evaluate("BuilderScopes.appState({selected:[versionedApp.id],appOptions:{[versionedApp.id]:versionedApp.options}})");
   for(const build of ['Deployment.build','WorkspaceCode.build']){
    context.appProject={base:{moduleSource:'gallery',moduleVersion:'1.0.0'},parts:{apps}};
-   assert.match(evaluate(build+'(appProject)').issues.join(' '),/require OSDStage 1\.1\.0/);
+   assert.match(evaluate(build+'(appProject)').issues.join(' '),/selected module version does not support these options/);
    for(const base of [{},{moduleSource:'gallery',moduleVersion:'1.1.0'},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1'}]){
     context.appProject.base=base;
     const result=evaluate(build+'(appProject)');
@@ -412,7 +413,7 @@ test('Gallery 1.0.0 cannot look up fonts, certificates or drivers in a catalog c
      const rows=[row,image];
      const result=withImages(build,parts,rows,gallery);
      assert.equal(result.code,'');
-     assert.match(result.issues.join(' '),/before 1\.1\.0.*separate catalog.*Current/);
+     assert.match(result.issues.join(' '),/selected module version cannot stage.*separate catalog.*Current/);
      for(const version of ['current','1.1.0'])assert(withImages(build,parts,rows,{...gallery,moduleVersion:version}).code);
      assert(withImages(build,parts,rows,brandBase).code);
      assert(withImages(build,{startmenu:{startMode:'pins',startPins:[{kind:'desktopAppId',value:'MSEdge'}]}},rows,gallery).code);

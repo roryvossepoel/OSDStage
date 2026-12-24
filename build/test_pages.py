@@ -108,13 +108,19 @@ class PagesTests(unittest.TestCase):
         release=start.split('class="quickstart-release">',1)[1].split('</div>',1)[0]
         self.assertIn('href="https://www.powershellgallery.com/packages/OSDStage"',release)
         versions=re.findall(r'<span>OSDStage (\d+(?:\.\d+){2,3})</span>',release)
-        self.assertEqual(versions,['1.1.0'])
+        changelog=(ROOT/'CHANGELOG.md').read_text(encoding='utf-8-sig')
+        stable=re.search(r'^## (\d+(?:\.\d+){2,3})\s*$',changelog,re.M)[1]
+        self.assertEqual(versions,[stable])
+        for path in ('builders/base-ui.js','workspace-preview/base-preview.js'):
+            source=(OUT/path).read_text()
+            self.assertNotIn('OSDSTAGE_RELEASE_VERSION',source)
+            self.assertIn(f"'{stable}'",source)
         script=(OUT/'assets/site.js').read_text()
         self.assertIn(f"const stableVersion = '{versions[0]}';",script)
         report=json.loads((OUT/'examples/DeliveryReport.json').read_text())
-        self.assertEqual(report['Module']['Version'],versions[0])
+        example_version=report['Module']['Version']
         html=(OUT/'examples/DeliveryReport.html').read_text()
-        self.assertIn(f"Fictional example &middot; {versions[0]}</span>",html)
+        self.assertIn(f"Fictional example &middot; {example_version}</span>",html)
 
     def test_builder_is_linked_from_homepage(self):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
@@ -323,8 +329,9 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('upcoming',releases.lower())
         self.assertNotIn('In development',releases)
         self.assertNotIn('class="release-card"',releases)
-        self.assertIn('OSDStage 1.1.0',releases)
-        self.assertIn(f'/blob/{ref}/CHANGELOG.md#110"',releases)
+        for page in ('guides.html','faq.html','release-notes.html','index.html'):
+            self.assertNotRegex((OUT/page).read_text(),r'(?i)\b(?:OSDStage|since version)\s+v?\d+\.\d+\.\d+')
+        self.assertIn(f'/blob/{ref}/CHANGELOG.md"',releases)
         self.assertNotIn('110-unreleased',releases)
         self.assertNotIn('#upcoming',(OUT/'guides.html').read_text())
         self.assertIn("docs+'commands.md'",(OUT/'assets/site.js').read_text())
