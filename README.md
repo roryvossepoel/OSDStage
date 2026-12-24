@@ -14,9 +14,9 @@
 
 ## Choose how to start
 
-- **[Deployment Builder](https://osdstage.com/workspace-preview/index.html#/start)** — select components, review the PowerShell script and download it. The Builder runs in the browser. Run the generated script in WinPE.
+- **[Deployment Builder](https://osdstage.com/builder/)** — select components, review the PowerShell script and download it. The Builder runs in the browser. Run the generated script in WinPE.
 - **[PowerShell quick start](#quick-start)** — stage three built-in apps directly. You can also use the [command reference](docs/commands.md) to write your own script.
-- **[Content Catalog](https://osdstage.com/workspace-preview/index.html#/browse)** — check built-in apps and settings or inspect your repository before choosing components in the Builder.
+- **[Content Catalog](https://osdstage.com/builder/#/browse)** — check built-in apps and settings or inspect your repository before choosing components in the Builder.
 
 Use [OSDStage 1.1.0 or later](docs/release-status.md) for wallpaper and lock screen packages, recurring Start pins and Windows Update driver class exclusions.
 

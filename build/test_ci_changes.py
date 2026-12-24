@@ -62,7 +62,7 @@ class ChangesTests(unittest.TestCase):
     def test_module_selection_for_website_regression_tests(self):
         cases = [
             ([('M', 'site/builders/project.css'), ('M', 'build/test_workspace_browser.cjs')], False),
-            ([('M', 'site/workspace-preview/workspace.js'), ('M', 'build/test_workspace_browser.cjs')], False),
+            ([('M', 'site/builder/workspace.js'), ('M', 'build/test_workspace_browser.cjs')], False),
             ([('M', 'build/test_workspace_browser.cjs')], False),
             ([('M', 'metadata/icons/windowsupdate.svg'), ('M', 'site/index.html')], False),
             ([('M', 'site/builders/project.css'), ('M', 'metadata/builtins.json')], True),

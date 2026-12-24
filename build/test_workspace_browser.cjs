@@ -60,7 +60,7 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await badge.textContent(),'Module v'+version);
       assert.equal(await badge.locator('.link-indicator-external').count(),1);
       assert.equal(await badge.getAttribute('href'),'https://www.powershellgallery.com/packages/OSDStage');
-      assert.match(await catalogLink.evaluate(a=>a.pathname+a.hash),/^\/workspace-preview\/(?:index\.html)?#\/browse$/,p.url());
+      assert.equal(await catalogLink.evaluate(a=>a.pathname+a.hash),'/builder/#/browse',p.url());
     };
     await checkSiteLinks(entry);
     const navigation=entry.locator('.site-nav');
@@ -393,7 +393,7 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(style.weight,'800');
     }
     assert.equal(await hero.locator('.button.primary').count(),1,'One primary homepage starting point');
-    assert.equal(await hero.getByRole('link',{name:'Open Builder'}).getAttribute('href'),'workspace-preview/index.html#/start');
+    assert.equal(await hero.getByRole('link',{name:'Open Builder'}).getAttribute('href'),'builder/');
     assert.equal(await hero.getByRole('link',{name:'Get started'}).getAttribute('href'),'get-started.html');
     const heroActions=hero.locator('.actions .button');
     assert.deepEqual((await heroActions.locator('.product-action-title').allTextContents()).map(s=>s.trim()),['Open Builder','Get started']);
@@ -406,7 +406,7 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await hero.locator('.home-lead').textContent(),/PowerShell module/i);
     assert.match(await hero.locator('.home-lead').textContent(),/WinPE/i);
     const heroCatalog=hero.locator('.product-preview-heading').getByRole('link',{name:'Explore catalog',exact:true});
-    assert.equal(await heroCatalog.getAttribute('href'),'workspace-preview/index.html#/browse');
+    assert.equal(await heroCatalog.getAttribute('href'),'builder/#/browse');
     assert.equal(await hero.locator('a[href$="#/browse"]').count(),1,'One Catalog link in the Builder example');
     const workflow=entry.locator('.workflow-panel');
     assert.deepEqual(await workflow.locator('h3').allTextContents(),['Deploy Windows','Stage components','Execute staged commands','Continue setup']);
@@ -716,8 +716,36 @@ const server=http.createServer(async(req,res)=>{
     await entry.goto(homeUrl);
     await entry.locator('.product-hero').getByRole('link',{name:'Open Builder'}).click();
     await entry.locator('#foundation-view').waitFor({state:'visible'});
+    const builderUrl=new URL('builder/',homeUrl).href;
+    assert.equal(entry.url(),builderUrl);
+    assert.equal(await entry.locator('#workspace-landing').isVisible(),false);
+    assert.equal(await entry.locator('#start-step').getAttribute('aria-current'),'step');
+    // Back to the clean Builder URL should keep unsaved Foundation choices.
+    await entry.locator('#base-final').selectOption('Reboot');
+    await exploreCatalog(entry).click();
+    await entry.locator('#browse-create').waitFor();
+    assert.equal(entry.url(),builderUrl+'#/browse');
+    await entry.goBack();
+    await entry.locator('#foundation-view').waitFor();
+    assert.equal(entry.url(),builderUrl);
+    assert.equal(await entry.locator('#base-final').inputValue(),'Reboot');
+    await entry.goForward();
+    await entry.locator('#browse-create').waitFor();
+    assert.equal(entry.url(),builderUrl+'#/browse');
+    // Both old entry points must preserve queries and deep links, normalizing Start.
+    for(const [path,target,visible] of [
+      ['workspace-preview/','','#foundation-view'],
+      ['workspace-preview/index.html#/start','','#foundation-view'],
+      ['workspace-preview/?from=old#/browse','?from=old#/browse','#browse-create'],
+      ['workspace-preview/index.html#/landing','#/landing','#workspace-landing'],
+    ]){
+      await entry.goto(new URL(path,homeUrl).href,{waitUntil:'commit'});
+      await entry.waitForURL(builderUrl+target);
+      await entry.locator(visible).waitFor({state:'visible'});
+      assert.equal(entry.url(),builderUrl+target,path);
+    }
     await entry.close();
-    await page.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/');
+    await page.goto(builderUrl+'#/landing');
     await page.locator('#workspace-landing').waitFor({state:'visible'});
     assert.equal(await page.locator('#workspace-url').isVisible(),false);
     // The landing page uses the actual Guides page shell, not approximated font sizes.
@@ -745,7 +773,7 @@ const server=http.createServer(async(req,res)=>{
     }
     // Builder and Guides share the light surface while keeping their own dark backgrounds.
     const themePage=await browser.newPage({viewport:{width:1366,height:900}});
-    await themePage.goto('http://127.0.0.1:'+server.address().port+'/workspace-preview/#/start');
+    await themePage.goto('http://127.0.0.1:'+server.address().port+'/builder/');
     await themePage.locator('#foundation-view').waitFor({state:'visible'});
     const background=p=>p.evaluate(()=>{
       const body=getComputedStyle(document.body),main=getComputedStyle(document.querySelector('main'));
@@ -833,7 +861,7 @@ const server=http.createServer(async(req,res)=>{
       assert(footerLayout.links===11&&footerLayout.columnsAligned&&footerLayout.columnsDistinct&&footerLayout.fit&&footerLayout.externalIndicators===4,'Footer preserves every link in balanced columns: '+JSON.stringify(footerLayout));
       if(width>850) assert(footerLayout.aligned,'Footer wordmark and both column headings share a centerline');
       if(width<=850) assert(footerLayout.brandStacked,'Mobile and tablet footer show the brand above both navigation groups');
-      for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','workspace-preview/']){
+      for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','builder/#/landing']){
         await compare.goto(baseAddress+path);
         if(width===1366)await checkSiteLinks(compare);
         const pageSurface=await background(compare);
@@ -1217,7 +1245,7 @@ const server=http.createServer(async(req,res)=>{
         }
       }
     }
-    await docsPage.goto(baseAddress+'workspace-preview/#/start');
+    await docsPage.goto(baseAddress+'builder/');
     await docsPage.locator('#workspace-steps').waitFor();
     for(const width of [320,390,500,680]){
       await docsPage.setViewportSize({width,height:844});

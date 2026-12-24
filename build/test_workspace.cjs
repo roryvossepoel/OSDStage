@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const R=require('../site/workspace-preview/repository-engine.js');
+const R=require('../site/builder/repository-engine.js');
 const base='https://example.test/repo/catalog.json', hash='a'.repeat(64);
 const catalog={SchemaVersion:2,Packages:[{Id:'Editor',Aliases:['OldEditor'],Architectures:[{Architecture:'arm64',Manifest:'arm/manifest.json'},{Architecture:'any',Manifest:'neutral/manifest.json'},{Architecture:'x64',Manifest:'x64/manifest.json'}]}]};
 function manifest(a){return {SchemaVersion:2,Id:'Editor',Architecture:a,Version:'1.0',PackageType:'App',SuccessCodes:[0,3010],Payload:{FileName:'Package.zip',Sha256:hash}};}

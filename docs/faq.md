@@ -17,7 +17,7 @@ Get-Module OSDStage | Select-Object Version,
     @{Name='Prerelease'; Expression={$_.PrivateData.PSData.Prerelease}}, Path
 ```
 
-In the [Builder](https://osdstage.com/workspace-preview/index.html#/start), **Foundation → PowerShell Gallery → Current** installs the latest stable package at run time. Choose **Specific version** to pin a published release. With **Local module**, keep the entire module directory at the path specified in the script.
+In the [Builder](https://osdstage.com/builder/), **Foundation → PowerShell Gallery → Current** installs the latest stable package at run time. Choose **Specific version** to pin a published release. With **Local module**, keep the entire module directory at the path specified in the script.
 
 ## What can OSDStage stage?
 

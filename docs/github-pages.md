@@ -9,11 +9,11 @@ The site lives in `site/` and builds to `dist/site/`. The PowerShell module stag
 | Destination | Purpose |
 | --- | --- |
 | Get started | Use a stable Gallery example in WinPE, check staging and locate the final report. |
-| [Builder](https://osdstage.com/workspace-preview/index.html#/start) | Choose Foundation, Content sources and Components, then review and download the PowerShell script. |
+| [Builder](https://osdstage.com/builder/) | Choose Foundation, Content sources and Components, then review and download the PowerShell script. |
 | Documentation | Find guides, the [command reference](commands.md), delivery report, troubleshooting, FAQ and release notes. |
-| [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) | Browse built-ins, connect an optional repository and open the Builder. The catalog is under Documentation. |
+| [Catalog](https://osdstage.com/builder/#/browse) | Browse built-ins, connect an optional repository and open the Builder. The catalog is under Documentation. |
 
-The Builder and Catalog share `site/workspace-preview/`. The older `site/catalog/` and `site/builders/` routes have separate entry points. Check the current workspace when reviewing changes to the main navigation.
+The Builder opens at `/builder/` and the Catalog at `/builder/#/browse`. Both use `site/builder/`. The former `/workspace-preview/` location forwards existing links and preserves query parameters and linked views. The older `site/catalog/` and `site/builders/` routes have separate entry points. Check the current workspace when reviewing changes to the main navigation.
 
 The website and module ship separately. The documentation menu takes its module version from the OSDStage version shown on Get started. Keep that text aligned with the module manifest. Link to the [Gallery package](https://www.powershellgallery.com/packages/OSDStage) for published versions. In a preview build, `OSDSTAGE_DOCS_REF` can pin GitHub guide and example links to the full 40-character source revision. Check [release availability](release-status.md) for the version required by each example.
 

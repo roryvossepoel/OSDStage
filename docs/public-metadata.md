@@ -4,7 +4,7 @@
 
 OSDStage publishes a stable, machine-readable **built-in catalog** at [`metadata/builtins.json`](../metadata/builtins.json). It is designed for external viewers, documentation pages and dashboards, without parsing the PowerShell module.
 
-The [Catalog](https://osdstage.com/workspace-preview/index.html#/browse) bundles the metadata and icons from its own source revision. The raw endpoint below tracks `main`, which can differ from a deployed site build or a particular Gallery package. Check [release availability](release-status.md) before using a new option.
+The [Catalog](https://osdstage.com/builder/#/browse) bundles the metadata and icons from its own source revision. The raw endpoint below tracks `main`, which can differ from a deployed site build or a particular Gallery package. Check [release availability](release-status.md) before using a new option.
 
 **Public raw endpoint**
 
