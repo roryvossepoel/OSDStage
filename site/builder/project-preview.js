@@ -270,7 +270,7 @@ function show(scroll = true, initial = false) {
   else documentationNav?.removeAttribute('aria-current');
   byId('workspace-explore').hidden=!deploying;
   document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+(browsing?'Content Catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
-  byId('browse-create').textContent=lastBuilderPage?'Return to Builder →':'Open Builder →';
+  byId('browse-create-label').textContent=lastBuilderPage?'Return to Builder':'Open Builder';
   byId('browse-create').href=builderHref;
   document.body.classList.toggle('workspace-browse-page', browsing);
   document.body.classList.toggle('workspace-landing-page', landing);

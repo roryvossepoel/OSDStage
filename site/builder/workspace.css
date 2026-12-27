@@ -108,6 +108,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-ok{color:light-dark(#11683f,#80d8a5)}.workspace-error{color:light-dark(#ad3030,#ff9d9d)}.workspace-unknown{color:light-dark(#98621a,#f3cf80)}
 .workspace-note{font-size:var(--type-label);color:var(--soft);line-height:1.6;margin:12px 0}
 .workspace-repo-dialog{width:min(720px,calc(100vw - 32px))}
+#workspace-repo-dialog::backdrop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .workspace-connect-form{margin:16px 0 10px}
 .workspace-connect-form label{font-size:1rem;font-weight:650;display:block;margin-bottom:6px}
 .workspace-connect-form .workspace-connect-row{display:flex;align-items:stretch;gap:8px;min-width:0}
@@ -271,7 +272,7 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 }
 .workspace-browse-page .workspace-intro-row .page-intro{min-width:0}
 .workspace-browse-page #workspace-intro{max-width:none}
-#browse-create{flex:none;padding-inline:18px;border-radius:10px;font-size:var(--type-compact)}
+#browse-create{flex:none;gap:.375rem;padding-inline:18px;border-radius:10px;font-size:var(--type-compact);line-height:1}
 .workspace-browse-page #workspace-columns{padding-block:30px 48px}
 #workspace-catalog{
   display:grid;grid-template-columns:clamp(17rem,25%,22rem) minmax(0,1fr);

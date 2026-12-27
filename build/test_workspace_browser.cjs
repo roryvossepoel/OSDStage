@@ -533,7 +533,13 @@ const server=http.createServer(async(req,res)=>{
     await heroCatalog.click();
     await entry.locator('#workspace-items .workspace-card').first().waitFor();
     assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
-    assert.equal(await entry.locator('#browse-create').textContent(),'Open Builder →');
+    assert.equal(await entry.locator('#browse-create').textContent(),'Open Builder');
+    const browseButton=entry.locator('#browse-create');
+    const browseBounds=await browseButton.boundingBox();
+    for(const part of ['#browse-create-label','svg[aria-hidden="true"]']){
+      const bounds=await browseButton.locator(part).boundingBox();
+      assert(Math.abs(bounds.y+bounds.height/2-browseBounds.y-browseBounds.height/2)<1,part+' should be centered in Open Builder');
+    }
     assert.equal(await entry.locator('#browse-create').getAttribute('href'),'#/start');
     await checkSiteLinks(entry);
     const builderNav=navigation.locator('[data-workspace-nav="builder"]');
@@ -2990,6 +2996,8 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(await connect.textContent(),'Connect catalog');
       await connect.click();
       await page.locator('#workspace-repo-dialog[open]').waitFor();
+      assert.match(await connectDialog.evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter),/^blur\([1-9]\d*px\)$/);
+      assert.equal(await connectDialog.evaluate(el=>getComputedStyle(el).filter),'none');
       assert.equal(await connectDialog.locator('.dialog-body > p').first().textContent(),'Enter the HTTPS URL of your catalog.json file. The Builder validates the catalog and package manifests before connecting.');
       assert.equal(await page.locator('#workspace-integrity-copy').textContent(),integrityInstructions);
       assert.equal(await page.locator('#workspace-url').inputValue(),'');
