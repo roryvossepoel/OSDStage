@@ -14,6 +14,25 @@ Describe 'Release identity' {
         $result.Tag | Should -Be "v$expected"
         $result.IsPrerelease | Should -Be ([bool]$label)
     }
+    It 'includes Gallery discovery metadata and a link to the current release notes' {
+        $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $script:root 'OSDStage.psd1')
+        $data = $manifest.PrivateData.PSData
+        foreach ($term in 'WinPE','SetupComplete','OOBE','OSDCloud','reports') {
+            $manifest.Description | Should -Match $term
+        }
+        foreach ($tag in 'Windows11','Deployment','Automation','Configuration','Reporting') {
+            $data.Tags | Should -Contain $tag
+        }
+        $data.IconUri | Should -BeExactly 'https://raw.githubusercontent.com/roryvossepoel/OSDStage/main/site/apple-touch-icon.png'
+        Test-Path -LiteralPath (Join-Path $script:root 'site/apple-touch-icon.png') -PathType Leaf | Should -BeTrue
+        $data.ProjectUri | Should -BeExactly 'https://github.com/roryvossepoel/OSDStage'
+        $data.LicenseUri | Should -BeExactly "$($data.ProjectUri)/blob/main/LICENSE"
+        if (-not $data.Prerelease) {
+            $anchor = $manifest.ModuleVersion.Replace('.', '')
+            $data.ReleaseNotes | Should -Match ([regex]::Escape("OSDStage $($manifest.ModuleVersion)"))
+            $data.ReleaseNotes | Should -Match ([regex]::Escape("$($data.ProjectUri)/blob/main/CHANGELOG.md#$anchor"))
+        }
+    }
     It 'resolves stable release manifests consistently' {
         $path = Join-Path $TestDrive 'stable.psd1'
         Set-Content $path "@{ModuleVersion='1.0.0';PrivateData=@{PSData=@{}}}"
@@ -49,6 +68,7 @@ Describe 'Release identity' {
     It 'prepares the GitHub release for <Version> with the right notes and channel' -ForEach @(
         @{ Version = '1.0.0-rc1'; IsCandidate = $true }
         @{ Version = '1.1.0'; IsCandidate = $false }
+        @{ Version = '1.1.1'; IsCandidate = $false }
     ) {
         $workflow = Get-Content (Join-Path $script:root '.github/workflows/release.yml') -Raw
         $step = $workflow.Substring($workflow.IndexOf('      - name: Create GitHub release'))
@@ -78,9 +98,16 @@ Describe 'Release identity' {
                 $script:ghArgs | Should -Not -Contain '--latest=false'
                 $script:ghArgs | Should -Contain '--target'
                 $script:ghArgs | Should -Contain 'fixture'
-                $notes | Should -Match '^# OSDStage v1\.1\.0\r?\n'
-                $notes | Should -Match 'Windows 11 24H2'
-                $notes | Should -Match 'manual recovery'
+                $notes | Should -Match ('^# OSDStage v' + [regex]::Escape($Version) + '\r?\n')
+                if ($Version -eq '1.1.1') {
+                    $notes | Should -Match 'Package/Install\.ps1'
+                    $notes | Should -Match 'PowerShell Gallery'
+                    $notes | Should -Not -Match 'Windows 11 24H2'
+                }
+                else {
+                    $notes | Should -Match 'Windows 11 24H2'
+                    $notes | Should -Match 'manual recovery'
+                }
                 $notes | Should -Not -Match '(?m)^## '
             }
         }

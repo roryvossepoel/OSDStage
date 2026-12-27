@@ -4,9 +4,9 @@
 
 OSDStage uses GitHub Actions for validation, website deployment, GitHub Releases and PowerShell Gallery publishing. See [release availability](release-status.md) for installation options.
 
-## Preparing 1.1.0
+## Preparing 1.1.1
 
-- Run `./build/Get-ReleaseVersion.ps1 -ExpectedVersion 1.1.0`. Confirm that `ModuleVersion` is `1.1.0`, the manifest has no `Prerelease` label and the [changelog](../CHANGELOG.md#110) has the exact heading `## 1.1.0`. Compare the manifest release notes with that section.
+- Run `./build/Get-ReleaseVersion.ps1 -ExpectedVersion 1.1.1`. Confirm that `ModuleVersion` is `1.1.1`, the manifest has no `Prerelease` label and the [changelog](../CHANGELOG.md#111) has the exact heading `## 1.1.1`. Compare the manifest release notes with that section.
 - Review both Windows CI jobs and the website build on the release candidate commit. Confirm that the built module resolves to the same version as the source. Keep [hardware results](testing.md#december-preview-checks) and [image and taskbar validation](testing.md#image-and-taskbar-validation) tied to the builds tested.
 - Check the Builder and Catalog routes, the version shown on Get started and in the navigation, and the links to [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage) and the changelog. GitHub release history shows published releases.
 - Check exported scripts against the [command reference](commands.md), including image commands, initial taskbar pins, Start modes, driver class exclusions, output directories, installer architectures and runtime variants. Use the complete CI module artifact for local checks before Gallery publication.
@@ -51,11 +51,11 @@ The version in `OSDStage.psd1` and the corresponding top-level section in `CHANG
 1. Update `ModuleVersion`, optional `PrivateData.PSData.Prerelease`, `ReleaseNotes` and `CHANGELOG.md` together.
 2. Run and review CI on the pull request.
 3. When approved for production, merge into `main` and verify CI. Changes matching the [Pages workflow](../.github/workflows/pages.yml) publish the website automatically. Module publication requires a separate action.
-4. When publication is intended, manually dispatch **Create GitHub Release** from `main`, with `expected_version` matching the complete reviewed version, `1.1.0` for this release.
+4. When publication is intended, manually dispatch **Create GitHub Release** from `main`, with `expected_version` matching the complete reviewed version, `1.1.1` for this release.
 5. The release workflow validates the current main commit, re-runs the test suite, and creates the immutable `v<version>` tag with version-specific release notes.
 6. After successful release creation, the workflow automatically dispatches **Publish PowerShell Gallery**.
 7. The publish workflow builds from the immutable tag, runs tests, publishes, downloads the Gallery package, and compares SHA256 hashes against all packaged release files.
-8. Once the release and tag exist, separately dispatch [Publish GitHub Release Module ZIP](../.github/workflows/release-assets.yml) from `main` with `release_version` set to `1.1.0`. It builds from `v1.1.0` and attaches or verifies `OSDStage-1.1.0.zip`. Creating a release does not trigger this workflow.
+8. Once the release and tag exist, separately dispatch [Publish GitHub Release Module ZIP](../.github/workflows/release-assets.yml) from `main` with `release_version` set to `1.1.1`. It builds from `v1.1.1` and attaches or verifies `OSDStage-1.1.1.zip`. Creating a release does not trigger this workflow.
 9. Confirm the GitHub release and ZIP, the verified Gallery package, the website version and the [published release checks](maintenance.md#check-a-published-release).
 
 The release and Gallery workflows both expose manual dispatch. Starting the release workflow can automatically dispatch Gallery publication after it creates a new release; it is not just a build-only check. A manually dispatched publish requires an already existing matching release tag. A Gallery version is immutable: never attempt to overwrite a published version. Pre-existing versions are treated as explicit conflicts, while a post-push 409 is reconciled only when the published files match the release.

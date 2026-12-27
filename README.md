@@ -10,7 +10,7 @@
 
 **OSDStage is a PowerShell module for staging apps, settings and updates after Windows has been applied.** Use OSDCloud or another imaging tool to apply Windows first. Then run OSDStage in WinPE on the target PC, before the first Windows boot. During SetupComplete, the staged scripts run as SYSTEM before the out-of-box experience (OOBE).
 
-**[PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage)** · **[What’s new in 1.1.0](CHANGELOG.md#110)**
+**[PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage)** · **[What’s new in 1.1.1](CHANGELOG.md#111)**
 
 ## Choose how to start
 

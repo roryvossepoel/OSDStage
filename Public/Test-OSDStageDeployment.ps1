@@ -303,6 +303,29 @@ function Test-OSDStageDeployment {
             }
             $payloadReady = ($payloadReady -and $integrityValid)
             $detail = if ($payloadReady) { 'Repository archive is present and SHA-256 validated.' } else { 'Repository archive is missing, malformed, or failed SHA-256 validation.' }
+            # Inspect the staged ZIP only after hash validation, regardless of its cache origin.
+            if ($payloadReady -and $app.PackageType -in @('App','Script')) {
+                try {
+                    Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop
+                    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+                    $archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
+                    try {
+                        $payloadReady = $false
+                        foreach ($entry in $archive.Entries) {
+                            if ([string]::Equals($entry.FullName.Replace('\','/'), 'Package/Install.ps1', [StringComparison]::OrdinalIgnoreCase)) {
+                                $payloadReady = $true
+                                break
+                            }
+                        }
+                    }
+                    finally { $archive.Dispose() }
+                    if (-not $payloadReady) { $detail = 'Repository archive is missing Package\Install.ps1.' }
+                }
+                catch {
+                    $payloadReady = $false
+                    $detail = 'Could not read the repository ZIP to verify Package\Install.ps1.'
+                }
+            }
         }
         elseif (Test-OSDStageOnlineAppIntent -App $app) {
             $definitionValid = $true

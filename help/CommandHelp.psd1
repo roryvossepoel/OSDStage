@@ -536,7 +536,7 @@
         }
         'Test-OSDStageDeployment' = @{
             Synopsis = 'Preflight staged OSDStage deployment intent before reboot.'
-            Description = 'Validates DeviceManifest.json, queue identity, SetupComplete integration, staged runtime version, repository hashes, built-in definitions and optional complete offline payload readiness. It does not install apps or contact vendors.'
+            Description = 'Validates DeviceManifest.json, queue identity, SetupComplete integration, staged runtime version, repository hashes, built-in definitions and optional complete offline payload readiness. For repository App and Script packages, verifies that the staged ZIP contains Package/Install.ps1 after the hash check. It does not install apps or contact vendors.'
             Environment = 'WinPE after all Add commands and before reboot; can also inspect a mounted offline Windows tree.'
             Output = 'One OSDStage.DeploymentValidation object with required checks and per-app readiness.'
             Parameters = @{

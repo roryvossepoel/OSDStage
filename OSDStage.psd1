@@ -1,10 +1,10 @@
 @{
     RootModule        = 'OSDStage.psm1'
-    ModuleVersion     = '1.1.0'
+    ModuleVersion     = '1.1.1'
     GUID              = 'e06a7e0b-f50e-4cd9-821c-97723b3f1730'
     Author            = 'Rory Vossepoel'
     Copyright         = '(c) 2026 Rory Vossepoel. Licensed under the MIT License.'
-    Description       = 'Stage applications, Windows updates and device configuration in WinPE for execution during SetupComplete before OOBE. Supports OSDCloud integration, repository packages, optional USB caching and deployment reports.'
+    Description       = 'Stage apps, Windows updates and device configuration in WinPE for execution during SetupComplete before OOBE. Supports OSDCloud integration, repository packages, optional USB caching and deployment reports.'
     PowerShellVersion = '5.1'
     FormatsToProcess  = @('OSDStage.format.ps1xml')
     FunctionsToExport = @(
@@ -83,13 +83,11 @@
             LicenseUri = 'https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE'
             IconUri = 'https://raw.githubusercontent.com/roryvossepoel/OSDStage/main/site/apple-touch-icon.png'
             ReleaseNotes = @'
-OSDStage 1.1.0
-- Windows Update on Windows 11 24H2 and later, with optional driver class exclusions.
-- Separate wallpaper and lock screen staging.
-- Configurable Start pin recurrence and initial taskbar pins.
-- Additional app architectures, progress reports, protected log and result locations, and manual recovery before first sign-in.
+OSDStage 1.1.1
+- Test-OSDStageDeployment checks downloaded and cached App and Script packages for Package/Install.ps1 before reboot.
+- PowerShell Gallery metadata now includes the OSDStage icon, an updated description and additional search tags.
 
-Full changelog: https://github.com/roryvossepoel/OSDStage/blob/main/CHANGELOG.md#110
+See https://github.com/roryvossepoel/OSDStage/blob/main/CHANGELOG.md#111
 '@
             RequireLicenseAcceptance = $false
         }

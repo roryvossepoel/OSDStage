@@ -72,5 +72,11 @@ $package = & (Join-Path $PSScriptRoot 'Build-Module.ps1')
 $package | Out-Host
 $null = & (Join-Path $PSScriptRoot 'Get-ReleaseVersion.ps1') -ManifestPath $package.Manifest -ExpectedVersion $release.Version
 $manifest = Test-ModuleManifest -Path $package.Manifest -ErrorAction Stop
+foreach ($relative in 'OSDStage.psd1','metadata/builtins.json') {
+    $sourceHash = (Get-FileHash -LiteralPath (Join-Path $root $relative) -Algorithm SHA256).Hash
+    $packageHash = (Get-FileHash -LiteralPath (Join-Path $package.Path $relative) -Algorithm SHA256).Hash
+    if ($sourceHash -ne $packageHash) { throw "Packaged metadata differs from source: $relative" }
+    Write-Host "Verified packaged metadata $relative ($packageHash)"
+}
 $metadata = Get-Content -LiteralPath (Join-Path $package.Path 'metadata/builtins.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 Write-Host "Verified package $($release.Version) with $($manifest.ExportedFunctions.Count) exported functions and $($metadata.Packages.Count) built-in packages."

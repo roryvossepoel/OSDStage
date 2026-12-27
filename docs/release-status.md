@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Getting started](getting-started.md) · [Changelog](../CHANGELOG.md)
 
-This guide covers **OSDStage 1.1.0**. Read the [1.1.0 changelog](../CHANGELOG.md#110) for the full list of changes. Check [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage) for installable versions and [GitHub Releases](https://github.com/roryvossepoel/OSDStage/releases) for published tags and downloads.
+This guide covers **OSDStage 1.1.1**. Read the [1.1.1 changelog](../CHANGELOG.md#111) for the full list of changes. Check [PowerShell Gallery](https://www.powershellgallery.com/packages/OSDStage) for installable versions and [GitHub Releases](https://github.com/roryvossepoel/OSDStage/releases) for published tags and downloads.
 
 Choose the module source in **Foundation** in the [Builder](https://osdstage.com/builder/).
 
@@ -11,6 +11,12 @@ Choose the module source in **Foundation** in the [Builder](https://osdstage.com
 | PowerShell Gallery → Current | The latest stable Gallery package when the script runs. |
 | PowerShell Gallery → Specific version | An exact published version, such as `1.1.0`. Check availability before staging. |
 | Local module | The manifest at the supplied path. For `Files\OSDStage\OSDStage.psd1`, keep the entire `OSDStage` module folder under `Files` beside the script. |
+
+## What's new in 1.1.1
+
+Run `Test-OSDStageDeployment -ThrowOnFailure` after staging. OSDStage now reports a missing `Package/Install.ps1` in repository App and Script archives before the first reboot. The [repository checks](repository-availability.md) cover newly downloaded and cached packages.
+
+The PowerShell Gallery listing gains an icon, an updated description and additional tags.
 
 ## What's new in 1.1.0
 
@@ -44,16 +50,16 @@ PowerShell commands for staging and configuration, and delivery reports for resu
 
 ## Install or upgrade
 
-On full Windows or online WinPE with PowerShellGet, use a fresh session. The following commands require version `1.1.0` to be available on the Gallery.
+On full Windows or online WinPE with PowerShellGet, use a fresh session. The following commands require version `1.1.1` to be available on the Gallery.
 
 ```powershell
-Install-Module OSDStage -Repository PSGallery -RequiredVersion '1.1.0' -Force -ErrorAction Stop
-Import-Module OSDStage -RequiredVersion '1.1.0' -Force -ErrorAction Stop
+Install-Module OSDStage -Repository PSGallery -RequiredVersion '1.1.1' -Force -ErrorAction Stop
+Import-Module OSDStage -RequiredVersion '1.1.1' -Force -ErrorAction Stop
 Get-Module OSDStage | Select-Object Name, Version, Path,
     @{Name='Prerelease';Expression={$_.PrivateData.PSData.Prerelease}}
 ```
 
-Verify version `1.1.0`, an empty prerelease label and the expected module path. The earlier `1.1.0-rc1` build has the same numeric version. Replace the whole module folder on offline media and reopen PowerShell before staging. Existing schema 2 catalogs and cache paths remain usable. Use a compatible module on both the preparation PC and the WinPE target for new image package types.
+Verify version `1.1.1`, an empty prerelease label and the expected module path. Replace the whole module folder on offline media and reopen PowerShell before staging. Existing schema 2 catalogs and cache paths remain usable. Use a compatible module on both the preparation PC and the WinPE target for new image package types.
 
 ## Acceptance and limits
 

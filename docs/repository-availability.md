@@ -29,6 +29,8 @@ Test-OSDStageDeployment -WindowsPath 'C:\' -ThrowOnFailure
 
 The first check prevents a missing final repository item from being discovered only after earlier built-ins have been staged. The final deployment check still validates the actual staged queue. Independent Add calls cannot know what a later script line will request; the preflight must receive the complete selection and run before those calls. This does not make arbitrary staging scripts transactional.
 
+After staging, `Test-OSDStageDeployment` verifies the archive hash and checks the ZIP directory for `Package/Install.ps1` in each repository App or Script. It uses the staged copy without downloading it again or running its contents. If the script is missing, `Valid` is false and the error identifies the package and expected path. A package containing only `Package/Install.cmd` fails this check even if its hash matches. Fix the source, rebuild the package and stage it again before rebooting.
+
 For cached-only staging, use `-SkipCacheRefresh` on both the availability check and repository Add calls. If no USB cache is found, an explicit `-WindowsPath` lets the check inspect the existing target-local `Windows\Temp\OSDStage\RepositoryCache`. It does not create that directory.
 
 Without `-ThrowOnFailure`, inspect `Valid` and `Packages`. Each package contains its requested `Name`, resolved `Id`, `Available`, `Source`, `CatalogStatus`, `CatalogDetail` and `CacheDetail`. `PackageNotFound` distinguishes a missing ID from `CatalogUnavailable`; invalid manifests or incompatible variants report `CatalogPackageUnavailable` with the underlying reason.
