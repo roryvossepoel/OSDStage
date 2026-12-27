@@ -1,10 +1,10 @@
 @{
     RootModule        = 'OSDStage.psm1'
-    ModuleVersion     = '1.1.0'
+    ModuleVersion     = '1.1.1'
     GUID              = 'e06a7e0b-f50e-4cd9-821c-97723b3f1730'
     Author            = 'Rory Vossepoel'
     Copyright         = '(c) 2026 Rory Vossepoel. Licensed under the MIT License.'
-    Description       = 'Stage software and device configuration before OOBE, with built-in integrations, repository packages and optional OSDCloud USB caching.'
+    Description       = 'Stage apps, Windows updates and device configuration in WinPE for execution during SetupComplete before OOBE. Supports OSDCloud integration, repository packages, optional USB caching and deployment reports.'
     PowerShellVersion = '5.1'
     FormatsToProcess  = @('OSDStage.format.ps1xml')
     FunctionsToExport = @(
@@ -78,10 +78,17 @@
     AliasesToExport   = @()
     PrivateData = @{
         PSData = @{
-            Tags = @('PowerShell','OSDCloud','OSDCloudV2','WinPE','WindowsDeployment','AppDeployment','ScriptDeployment','OOBE','Autopilot','SetupComplete','OfflineCache','AppCache','AppPackaging','Repository')
+            Tags = @('PowerShell','OSDCloud','OSDCloudV2','WinPE','WindowsDeployment','AppDeployment','ScriptDeployment','OOBE','Autopilot','SetupComplete','OfflineCache','AppCache','AppPackaging','Repository','Windows11','Deployment','Automation','Configuration','Reporting')
             ProjectUri = 'https://github.com/roryvossepoel/OSDStage'
             LicenseUri = 'https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE'
-            ReleaseNotes = 'OSDStage 1.1.0 supports Windows Update on Windows 11 24H2 and later, with optional driver class exclusions. Stage wallpaper and lock screen images separately, choose how often Start pins apply and set initial taskbar pins. Includes additional app architectures, progress reports, protected log and result locations, and manual recovery before first sign-in.'
+            IconUri = 'https://raw.githubusercontent.com/roryvossepoel/OSDStage/main/site/apple-touch-icon.png'
+            ReleaseNotes = @'
+OSDStage 1.1.1
+- Test-OSDStageDeployment checks downloaded and cached App and Script packages for Package/Install.ps1 before reboot.
+- PowerShell Gallery metadata now includes the OSDStage icon, an updated description and additional search tags.
+
+See https://github.com/roryvossepoel/OSDStage/blob/main/CHANGELOG.md#111
+'@
             RequireLicenseAcceptance = $false
         }
     }

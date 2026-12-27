@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- In WinPE, `Test-OSDStageDeployment` now checks for `Package/Install.ps1` in staged App and Script ZIPs after SHA-256 verification. This covers both downloads and cached copies. A missing script fails validation with the package ID and expected path before reboot. The check reads the ZIP directory without extracting or running the package ([#253](https://github.com/roryvossepoel/OSDStage/issues/253)).
+- PowerShell Gallery metadata includes the OSDStage icon, a clearer description of the deployment stages and reporting, and additional search tags.
+
 ## 1.1.0
 
 OSDStage 1.1.0 adds Windows Update support for Windows 11 24H2, separate wallpaper and lock screen packages, and manual recovery before first sign-in.
