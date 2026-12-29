@@ -1,0 +1,33 @@
+{
+  "format": "OSDStageProject",
+  "schemaVersion": 2,
+  "name": "Imported paths - Demo only",
+  "foundation": {
+    "moduleSource": "gallery",
+    "moduleVersion": "current",
+    "modulePath": "",
+    "cache": "OSDCloud",
+    "windowsPath": "D:\\",
+    "final": "None",
+    "cleanup": "OnSuccess",
+    "preventSleep": true,
+    "logDirectory": "",
+    "resultDirectory": "",
+    "logPath": "C:\\Logs\\Custom.log",
+    "resultPath": "C:\\Reports\\Report.json"
+  },
+  "catalogRequired": false,
+  "components": [
+    {
+      "id": "updates",
+      "settings": {
+        "updates": true,
+        "drivers": false,
+        "driverClasses": "",
+        "driverClassMode": "",
+        "scanOnly": true,
+        "updateTimeout": 30
+      }
+    }
+  ]
+}

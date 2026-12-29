@@ -1,0 +1,32 @@
+{
+  "SchemaVersion": 2,
+  "Packages": [
+    {
+      "Id": "SampleApp",
+      "Architectures": [
+        {
+          "Architecture": "x64",
+          "Manifest": "SampleApp.json"
+        }
+      ]
+    },
+    {
+      "Id": "SampleFont",
+      "Architectures": [
+        {
+          "Architecture": "any",
+          "Manifest": "SampleFont.json"
+        }
+      ]
+    },
+    {
+      "Id": "SampleTools",
+      "Architectures": [
+        {
+          "Architecture": "any",
+          "Manifest": "SampleTools.json"
+        }
+      ]
+    }
+  ]
+}

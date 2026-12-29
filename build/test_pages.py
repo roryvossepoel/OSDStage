@@ -217,8 +217,21 @@ class PagesTests(unittest.TestCase):
         self.assertIn('data-workspace-nav="builder"',page.read_text())
         self.assertIn('workspace-explore',self.docs[page].ids)
         assets={url.path:url.query for url in map(urlsplit,self.docs[page].links)}
-        for asset in ('workspace.js','workspace.css','project-preview.js'):
-            self.assertRegex(assets.get(asset,''),r'^v=[^&]+',f'Workspace must load a versioned {asset}')
+        for asset in ('workspace.js','workspace.css','project-preview.js','project-file.js','project-io.js'):
+            digest=hashlib.sha256((page.parent/asset).read_bytes()).hexdigest()[:16]
+            self.assertEqual(assets.get(asset), 'v='+digest, asset)
+        for control in ('open-project','save-project','project-dialog'):
+            self.assertIn(control,self.docs[page].ids)
+
+    def test_projects_are_documented_and_only_the_deployment_builder_is_linked(self):
+        for name in ('get-started.html','faq.html'):
+            self.assertIn('.osdstage.json',(OUT/name).read_text())
+        self.assertIn('faq.html#faq-projects',self.docs[OUT/'get-started.html'].links)
+        for standalone in ('catalog-builder','package-builder'):
+            self.assertFalse((OUT/standalone).exists())
+            for page,doc in self.docs.items():
+                self.assertFalse(any(standalone+'/' in link for link in doc.links),page)
+            self.assertNotIn(standalone+'/',(OUT/'assets/site.js').read_text())
 
     def test_homepage_features_office_and_windows_update(self):
         html=(OUT/'index.html').read_text()

@@ -67,7 +67,7 @@ test('reports and summaries exclude private identifiers, URLs, hashes and untrus
   type:privateText,metadata:privateText,findings:[{code:privateText,severity:privateText,message:privateText}]};
  const report=R.validationReport([first,bad]);
  assert.deepEqual(report.variants,[
-  {entry:1,variant:1,architecture:'arm64',type:'App',metadata:'passed',findings:[]},
+  {entry:1,variant:1,architecture:'arm64',type:'App',metadata:'failed',findings:[{code:'VERSION',severity:'error'}]},
   {entry:2,variant:1,architecture:'unknown',type:'Unknown',metadata:'unchecked',findings:[{code:'UNKNOWN',severity:'unchecked'}]}
  ]);
  for(const output of [JSON.stringify(report),R.reportSummary(report)]){
@@ -118,5 +118,28 @@ test('a bad or unreadable sibling manifest blocks just its package ID before x64
   assert.equal(valid.status,'ready');
   assert.equal(valid.id,'Other');
   assert.equal(rows.find(r=>r.architecture==='x64').metadata,'passed');
+ }
+});
+
+test('the project hash belongs to the selected variant and is withheld if any sibling fails',()=>{
+ const data=R.index(catalog,base).map(r=>R.manifest(r,{...manifest(r.architecture),
+   Payload:{FileName:'Package.zip',Sha256:(r.architecture==='x64'?'A':'b').repeat(64)}}));
+ assert.equal(R.builderRows(data)[0].sha256,'a'.repeat(64));
+ assert.equal(R.builderRows(data.filter(r=>r.architecture!=='x64'))[0].sha256,'b'.repeat(64));
+ data[0].metadata='failed';
+ assert.equal(R.builderRows(data)[0].sha256,'');
+});
+
+test('validate manifest versions before selection and preserve version labels exactly',()=>{
+ const row=R.index(catalog,base)[2];
+ for(const Version of ['1.0 (x64)','1.1.0-rc1+build.27','Preview 2','v'.repeat(180)]){
+  const entry=R.manifest(row,{...manifest('x64'),Version});
+  assert.equal(entry.metadata,'passed');
+  assert.equal(R.builderRows([entry])[0].version,Version);
+ }
+ for(const Version of ['','1.0 ','\n1.0','1.0\n','v'.repeat(181),'https://private.test/?sig=secret',null,42]){
+  const entry=R.manifest(row,{...manifest('x64'),Version});
+  assert(entry.findings.some(f=>f.code==='VERSION'));
+  assert.equal(R.builderRows([entry])[0].status,'error');
  }
 });

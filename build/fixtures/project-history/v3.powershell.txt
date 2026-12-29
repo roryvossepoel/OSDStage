@@ -1,0 +1,33 @@
+# OSDStage deployment
+# Run in WinPE after Windows has been applied and before the first reboot.
+& {
+    $ErrorActionPreference = 'Stop'
+
+    # Prepare PowerShell
+    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $null = Install-PackageProvider -Name NuGet -Scope CurrentUser -Force
+    Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+
+    # Install and import OSDStage
+    Install-Module OSDStage -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
+    Import-Module OSDStage -Force -ErrorAction Stop
+
+    # Configure OSDStage
+    Set-OSDStageConfiguration -EnableRepository:$true -CatalogUri 'https://catalog.test/catalog.json'
+
+    # Validate repository packages
+    Test-OSDStageRepositoryAvailability -Name @('SampleApp', 'SampleTools', 'SampleFont') -ThrowOnFailure
+
+    # Repository applications
+    Add-OSDStage -Name @('SampleApp', 'SampleTools')
+
+    # Fonts
+    Add-OSDStageFont -Id 'SampleFont'
+
+    # Windows Update
+    Add-OSDStageWindowsUpdate -ScanOnly
+
+    # Validate the staged deployment
+    Test-OSDStageDeployment -ThrowOnFailure
+}

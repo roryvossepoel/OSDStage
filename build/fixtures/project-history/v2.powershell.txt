@@ -1,0 +1,55 @@
+# OSDStage deployment
+# Run in WinPE after Windows has been applied and before the first reboot.
+& {
+    $ErrorActionPreference = 'Stop'
+
+    # Prepare PowerShell
+    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $null = Install-PackageProvider -Name NuGet -Scope CurrentUser -Force
+    Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+
+    # Install and import OSDStage
+    Install-Module OSDStage -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
+    Import-Module OSDStage -Force -ErrorAction Stop
+
+    # Verify module compatibility
+    if ((Get-Module -Name OSDStage).Version -lt [version]'1.1.0') { throw 'The loaded OSDStage module does not support these options. Import a compatible version before staging.' }
+    if (-not (Get-Command -Name 'OSDStage\Add-OSDStageWindowsUpdate' -ErrorAction Stop).Parameters.ContainsKey('ExcludeDriverClass')) { throw 'Add-OSDStageWindowsUpdate -ExcludeDriverClass is unavailable in the loaded module. Import a compatible version of OSDStage before staging.' }
+
+    # Configure OSDStage
+    Set-OSDStageConfiguration `
+        -CacheVolumeLabel 'DeploymentUSB' `
+        -EnableRepository:$false `
+        -CleanupMode 'Never' `
+        -PreventSleep:$false `
+        -FinalAction 'Reboot' `
+        -LogDirectory 'C:\Deployment\Logs'
+
+    # Built-in applications
+    Add-OSDStageMicrosoftTeams -InstallMeetingAddin:$true -WindowsPath 'D:\'
+
+    Add-OSDStageGoogleChromeEnterprise -WindowsPath 'D:\'
+
+    # Services
+    Add-OSDStageService -Name 'W32Time' -StartupType 'AutomaticDelayedStart' -WindowsPath 'D:\'
+
+    # Registry
+    Add-OSDStageRegistryValue `
+        -Path 'HKLM:\SOFTWARE\Example' `
+        -Name 'Region' `
+        -Type 'String' `
+        -Value 'NL' `
+        -Registry64 `
+        -WindowsPath 'D:\'
+
+    # Windows Update
+    Add-OSDStageWindowsUpdate `
+        -IncludeDrivers `
+        -ExcludeDriverClass @('Firmware') `
+        -TimeoutMinutes 45 `
+        -WindowsPath 'D:\'
+
+    # Validate the staged deployment
+    Test-OSDStageDeployment -ThrowOnFailure -WindowsPath 'D:\'
+}

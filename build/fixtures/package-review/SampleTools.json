@@ -1,0 +1,14 @@
+{
+  "SchemaVersion": 2,
+  "Id": "SampleTools",
+  "PackageType": "App",
+  "Architecture": "any",
+  "Version": "1.0",
+  "SuccessCodes": [
+    0
+  ],
+  "Payload": {
+    "FileName": "Package.zip",
+    "Sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  }
+}

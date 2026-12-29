@@ -163,7 +163,7 @@ const BuilderCore = (() => {
  const knownDriverClasses=Object.freeze(['Extension','Firmware','Networking','OtherHardware','Printers','Sound','Storage','System','Video']);
  const malformedUnicode=/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
  function validateTaskbarMode(s){
-  if(own(s,'taskbarPinMode')&&s.taskbarPinMode!=='Initial')throw Error('Only initial taskbar pins are supported. Remove and re-add the Taskbar component.');
+  if(own(s,'taskbarPinMode')&&s.taskbarPinMode!=='Initial')throw Error('Only initial taskbar pins are supported.');
  }
  function validatePins(rows){
   if(!Array.isArray(rows))throw Error('Pins must be an array.');
@@ -250,7 +250,7 @@ const BuilderCore = (() => {
  }
  const associationRows=s=>s.associationInlineXml?parseAssociationXml(s.associationInlineXml):s.associations;
  function configCount(s){return orderedFileOperations(s).length+s.associations.length+Number(!!s.associationXml)+Number(!!s.associationInlineXml)+Number(s.startEnabled)+Number(s.taskbarEnabled)+Number(s.inboxEnabled)+Number(!!s.appendPath)+Number(s.wifi)+s.registry.length+s.certificates.length+s.variables.length+s.services.length+['featuresEnable','featuresDisable','capabilitiesAdd','capabilitiesRemove'].reduce((n,k)=>n+list(s[k]).length,0)}
- function validate(s,apps){s=normalizeRuntimeSelection(s);let e=[];const add=(step,msg)=>e.push({step,message:msg});for(const [k,values]of Object.entries(enums))if(!values.includes(s[k]))add(k==='final'||k==='cleanup'?4:0,'Invalid setting: '+k);if(!s.cache.trim()||/[\x00-\x1f]/.test(s.cache))add(0,'Enter a USB cache volume label.');if(s.moduleSource==='gallery'&&s.moduleVersion!=='current'&&!/^\d+\.\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$/.test(s.moduleVersion))add(0,'Enter an exact version from PowerShell Gallery.');if(s.moduleSource==='local'&&(!inputPath(s.modulePath)||!s.modulePath.toLowerCase().endsWith('.psd1')))add(0,'Enter the full local path to OSDStage.psd1.');if(s.windowsPath&&!/^[A-Za-z]:\\(?:Windows\\?)?$/i.test(s.windowsPath))add(0,'Windows path must be a drive root or its Windows folder.');if(s.source!=='builtin'){try{url(s.catalog)}catch{add(0,'Enter the catalog URL used by OSDStage at deployment time.')}for(const id of s.repoSelected){const p=s.repoItems.find(x=>x.id===id);if(!p||!['ready','index'].includes(p.status)||p.blocked||['wallpaper','lockscreen'].includes(String(p.type).toLowerCase()))add(1,'Repository package unavailable or reserved: '+id)}if(!s.repoItems.length)add(0,'Load a catalog URL or import a catalog JSON file.');if(!s.repoSelected.length)add(1,'Select at least one repository package, or choose Built-in collection.');}
+ function validate(s,apps){s=normalizeRuntimeSelection(s);let e=[];const add=(step,msg)=>e.push({step,message:msg});for(const [k,values]of Object.entries(enums))if(!values.includes(s[k]))add(k==='final'||k==='cleanup'?4:0,'Invalid setting: '+k);if(!s.cache.trim()||/[\x00-\x1f]/.test(s.cache))add(0,'Enter a USB cache volume label.');if(s.moduleSource==='gallery'&&s.moduleVersion!=='current'&&!/^\d+\.\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$/.test(s.moduleVersion))add(0,'Enter an exact version from PowerShell Gallery.');if(s.moduleSource==='local'&&(!inputPath(s.modulePath)||!s.modulePath.toLowerCase().endsWith('.psd1')))add(0,'Enter the full local path to OSDStage.psd1.');if(s.windowsPath&&!/^[A-Za-z]:\\$/.test(s.windowsPath))e.push({step:0,field:'windowsPath',message:'Windows path must be a drive root in WinPE, such as D:\\.'});if(s.source!=='builtin'){try{url(s.catalog)}catch{add(0,'Enter the catalog URL used by OSDStage at deployment time.')}for(const id of s.repoSelected){const p=s.repoItems.find(x=>x.id===id);if(!p||!['ready','index'].includes(p.status)||p.blocked||['wallpaper','lockscreen'].includes(String(p.type).toLowerCase()))add(1,'Repository package unavailable or reserved: '+id)}if(!s.repoItems.length)add(0,'Load a catalog URL or import a catalog JSON file.');if(!s.repoSelected.length)add(1,'Select at least one repository package, or choose Built-in collection.');}
  const chosen=selected(s,apps);if(chosen.some(a=>!a.Architectures.includes('x64')))add(1,'One selected app does not support x64.');if(s.selected.includes('DotNetRuntime'))add(1,'Select .NET Runtime or .NET Desktop Runtime.');if(s.selected.some(id=>id!=='DotNetRuntime'&&!apps.some(a=>a.Id===id)))add(1,'Unknown built-in app in selection.');if(chosen.some(a=>a.Id==='MozillaFirefoxEnterprise')&&!/^[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?$/.test(s.firefoxLanguage))add(1,'Enter a Firefox locale such as en-US.');if(s.drivers&&!s.updates)add(2,'Drivers require Windows Update.');if(!Number.isInteger(s.updateTimeout)||s.updateTimeout<5||s.updateTimeout>180)add(2,'Update timeout must be between 5 and 180 minutes.');
  if(s.wifi){if(s.wifiMode==='xml'){if(!inputPath(s.wifiPath)||!s.wifiPath.toLowerCase().endsWith('.xml'))add(3,'Enter a Wi-Fi XML path, for example Files\\WiFi.xml.')}else if(!s.wifiSSID||new TextEncoder().encode(s.wifiSSID).length>32||/[\x00-\x1f]/.test(s.wifiSSID))add(3,'Wi-Fi SSID must contain 1–32 UTF-8 bytes.');if(hasInlineWifiPassword(s)&&!validWifiPassword(s.wifiPassword))add(3,'Enter a Wi-Fi password with 8–63 printable ASCII characters.');}
  const registrySeen=new Set();
@@ -498,7 +498,7 @@ const BuilderCore = (() => {
  if(q.length)a.push(...q.map(c=>line(c,s.windowsPath)));else if(prep)a.push('','# === ADD YOUR CACHE PREPARATION COMPONENTS HERE ===');
  if(!prep)a.push('','# === END CONFIGURATION COMPONENTS ===','',line({name:'Test-OSDStageDeployment',params:{RequireOfflineReady:s.mode==='offline',ThrowOnFailure:true},dest:true},s.windowsPath));
  return a.join('\r\n')+'\r\n';}
- function importSettings(raw,apps){if(!raw||![1,2].includes(raw.schemaVersion))throw Error('Unsupported builder configuration.');const d=defaults();const unknown=Object.keys(raw).filter(k=>!own(d,k));if(unknown.length)throw Error('Unsupported settings retained in your source file: '+unknown.join(', '));for(const k of Object.keys(d)){if(!own(raw,k))continue;let v=raw[k];if(Array.isArray(d[k])){if(!Array.isArray(v)||(!['repoItems','repoSelected'].includes(k)&&v.length>250))throw Error('Invalid list: '+k);d[k]=v;}else if(typeof v!==typeof d[k])throw Error('Invalid setting: '+k);else d[k]=v}for(const k of ['selected','repoSelected','officeLanguages','officeExtraLanguages','officeExclude'])if(d[k].some(x=>typeof x!=='string'||x.length>500))throw Error('Invalid values: '+k);const shapes={registry:{path:'string',name:'string',type:'string',value:'string',view:'string'},certificates:{path:'string',store:'string'},variables:{name:'string',value:'string',expand:'boolean'},services:{name:'string',startup:'string'},repoItems:{id:'string',name:'string',architecture:'string',status:'string',blocked:'boolean'}};for(const [k,shape]of Object.entries(shapes))for(const v of d[k]){if(!v||typeof v!=='object'||Array.isArray(v)||Object.entries(shape).some(([f,t])=>typeof v[f]!==t))throw Error('Malformed '+k+' entry.');}for(const [k,values]of Object.entries(enums))if(!values.includes(d[k]))throw Error('Unsupported '+k);for(const row of d.registry)resolveRegistryTarget(row.path,row.view);validateImportExtra(d,raw);if(!d.appOptions||Array.isArray(d.appOptions)||typeof d.appOptions!=='object')throw Error('Invalid application options.');for(const id of Object.keys(d.appOptions))if(!own(APP_OPTIONS,id))throw Error('Unknown application options: '+id);for(const [id,defs]of Object.entries(APP_OPTIONS)){const source={...(d.appOptions[id]||{})};if(id==='Microsoft365Apps')delete source.odtUri; // Removed Builder option; the module supplies the ODT source.
+ function importSettings(raw,apps,{boundedProject=false}={}){if(!raw||![1,2].includes(raw.schemaVersion))throw Error('Unsupported builder configuration.');const d=defaults();const unknown=Object.keys(raw).filter(k=>!own(d,k));if(unknown.length)throw Error('Unsupported settings retained in your source file: '+unknown.join(', '));for(const k of Object.keys(d)){if(!own(raw,k))continue;let v=raw[k];if(Array.isArray(d[k])){if(!Array.isArray(v)||(!boundedProject&&!['repoItems','repoSelected'].includes(k)&&v.length>250))throw Error('Invalid list: '+k);d[k]=v;}else if(typeof v!==typeof d[k])throw Error('Invalid setting: '+k);else d[k]=v}for(const k of ['selected','repoSelected','officeLanguages','officeExtraLanguages','officeExclude'])if(d[k].some(x=>typeof x!=='string'||x.length>500))throw Error('Invalid values: '+k);const shapes={registry:{path:'string',name:'string',type:'string',value:'string',view:'string'},certificates:{path:'string',store:'string'},variables:{name:'string',value:'string',expand:'boolean'},services:{name:'string',startup:'string'},repoItems:{id:'string',name:'string',architecture:'string',status:'string',blocked:'boolean'}};for(const [k,shape]of Object.entries(shapes))for(const v of d[k]){if(!v||typeof v!=='object'||Array.isArray(v)||Object.entries(shape).some(([f,t])=>typeof v[f]!==t))throw Error('Malformed '+k+' entry.');}for(const [k,values]of Object.entries(enums))if(!values.includes(d[k]))throw Error('Unsupported '+k);for(const row of d.registry)resolveRegistryTarget(row.path,row.view);validateImportExtra(d,raw);if(!d.appOptions||Array.isArray(d.appOptions)||typeof d.appOptions!=='object')throw Error('Invalid application options.');for(const id of Object.keys(d.appOptions))if(!own(APP_OPTIONS,id))throw Error('Unknown application options: '+id);for(const [id,defs]of Object.entries(APP_OPTIONS)){const source={...(d.appOptions[id]||{})};if(id==='Microsoft365Apps')delete source.odtUri; // Removed Builder option; the module supplies the ODT source.
   if(id==='MicrosoftTeams')delete source.bootstrapper; // The module supplies the Teams bootstrapper source.
   delete source.timeout; // Retired Builder option: respect each module's installer timeout.
   if(['AdobeAcrobatUnified','GoogleChromeEnterprise','MozillaFirefoxEnterprise','CiscoWebex','ZoomWorkplace'].includes(id))delete source.packageUri; // The module supplies these vendor package sources.
@@ -528,17 +528,21 @@ const BuilderCore = (() => {
  function inputRef(p){return /^[a-z]:\\/i.test(p)?p:{raw:`(Join-Path ${filesRoot} ${ps(p)})`}}
  function requiredFiles(s,apps){let a=[];const add=(path,purpose)=>a.push({path,purpose});if(s.moduleSource==='local')add(s.modulePath,'Local module');if(selected(s,apps).some(x=>x.Id==='Microsoft365Apps')&&s.officeMode==='xml')add(s.officeXmlPath,'Office configuration');if(s.wifi&&s.wifiMode==='xml')add(s.wifiPath,'Wi-Fi profile');s.certificates.forEach(x=>add(x.path,'Public certificate'));orderedFileOperations(s).filter(x=>x.action==='Copy').forEach(x=>add(x.source,'File to copy'));if(s.associationXml)add(s.associationXml,'Default associations XML');if(s.startEnabled&&s.startMode==='json')add(s.startJson,'Start pins JSON');return a;}
  function pinValue(rows){return {raw:'@('+rows.map(r=>'@{ '+r.kind+' = '+ps(r.value)+' }').join(', ')+')'}}
- function validateExtra(s,apps){const e=[],add=(step,message)=>e.push({step,message}),chosen=selected(s,apps),office=chosen.some(app=>app.Id==='Microsoft365Apps');
+ function validateExtra(s,apps){const e=[],add=(step,message,compatibility)=>e.push(compatibility?{step,message,compatibility}:{step,message}),chosen=selected(s,apps),office=chosen.some(app=>app.Id==='Microsoft365Apps');
   for(const dotnet of chosen.filter(app=>isRuntimeApp(app.Id))){
    const channels=supportedDotNetChannels(dotnet),value=s.appOptions[dotnet.Id]?.channel;
    const requested=typeof value==='string'?value.split('+'):[];
-   if(!requested.length||requested.length!==new Set(requested).size||!requested.every(channel=>channels.includes(channel)))add(1,channels.length
+   const unique=requested.length>0&&requested.length===new Set(requested).size;
+   // Known channels may expire between saving and opening a project. A
+   // retired channel can be edited but still blocks script generation.
+   const known=unique&&requested.every(channel=>dotnet.Channels.includes(channel)||['8.0','9.0','10.0','11.0'].includes(channel));
+   if(!unique||!requested.every(channel=>channels.includes(channel)))add(1,channels.length
     ? dotnet.DisplayName+': .NET '+value+' is unavailable. Choose a supported channel ('+channels.join(', ')+').'
-    : 'No .NET channel in this version of OSDStage is still supported.');
+    : 'No .NET channel in this version of OSDStage is still supported.',known?'runtime':null);
   }
   if(office&&s.officeMode!=='xml'){
    const legacy=officeLegacyOptions(s);
-   if(legacy.length)add(1,officeLegacyMessage(legacy));
+   if(legacy.length)add(1,officeLegacyMessage(legacy),'office');
    if(s.officeShared&&s.officeDevice)add(1,'Office: shared computer and device-based licensing cannot be combined.');
    if(!s.officeLanguages.length||s.officeLanguages.some(id=>!officeLanguageIds.has(id)))add(1,'Choose at least one valid Office language.');
    if(s.officeExclude.some(id=>!OFFICE_EXCLUDED_APPS.includes(id)))add(1,'Choose supported Office apps.');
@@ -583,15 +587,18 @@ const BuilderCore = (() => {
   for(const {key,path,label,file} of outputFolders){
    const raw=s[key]??'';
    if(typeof raw!=='string'){add(4,label+': enter a folder path.');continue;}
-   if(!raw.trim()){
-    if(s[path]&&!targetPath(s[path]))add(4,label+': replace the invalid saved path.');
-    continue;
-   }
-   const folder=folderPath(raw);
-   if(!folder||/^[a-z]:$/i.test(folder)||!targetPath(folder.replace(/\\$/,'')+'\\'+file)){
-    add(4,label+': enter an absolute folder on the deployed PC, such as %ProgramData%\\Deployment.');
+   const directory=!!raw.trim(),folder=directory?folderPath(raw):'';
+   const output=directory?folder.replace(/\\$/,'')+'\\'+file:s[path];
+   const issue=message=>e.push({step:4,field:directory?key:path,message});
+   if(!directory){
+    if(output&&(!targetPath(output)||output.endsWith('\\')))issue((key==='logDirectory'?'Log file':'Result file')+': enter an absolute path including a file name.');
+   }else if(!folder||/^[a-z]:$/i.test(folder)||!targetPath(output)){
+    issue(label+': enter an absolute folder on the deployed PC, such as %ProgramData%\\Deployment.');
    }else if(/\.(?:log|json|html?)$/i.test(folder)){
-    add(4,label+': enter a folder without a file name. OSDStage uses '+file+'.');
+    issue(label+': enter a folder without a file name. OSDStage uses '+file+'.');
+   }
+   if(s.cleanup==='OnSuccess'&&/^(?:(?:[a-z]:|%SystemDrive%)\\Windows|%SystemRoot%|%windir%)\\Temp\\OSDStage(?:\\|$)/i.test(output)){
+    issue(label+': choose a persistent location outside the OSDStage cleanup folder.');
    }
   }
   if(list(s.appendPath).some(x=>!validEnvironmentPath(x)))add(3,'PATH entries must be absolute drive/UNC paths or percent-variable references, without quotes or semicolons.');

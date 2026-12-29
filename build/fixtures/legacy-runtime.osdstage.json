@@ -1,0 +1,91 @@
+{
+  "format": "OSDStageProject",
+  "schemaVersion": 2,
+  "name": "Windows 11 - Autopilot",
+  "foundation": {
+    "moduleSource": "gallery",
+    "moduleVersion": "current",
+    "modulePath": "",
+    "cache": "OSDCloud",
+    "windowsPath": "",
+    "final": "None",
+    "cleanup": "OnSuccess",
+    "preventSleep": true,
+    "logDirectory": "",
+    "resultDirectory": "",
+    "logPath": "",
+    "resultPath": ""
+  },
+  "catalogRequired": false,
+  "components": [
+    {
+      "id": "apps",
+      "settings": {
+        "selected": [
+          "7Zip",
+          "Microsoft365Apps",
+          "DotNetStandaloneRuntime"
+        ],
+        "repoSelected": [],
+        "appOptions": {
+          "7Zip": {
+            "architecture": "x64"
+          },
+          "Microsoft365Apps": {},
+          "DotNetStandaloneRuntime": {
+            "architecture": "x64",
+            "channel": "8.0"
+          }
+        },
+        "officeMode": "manual",
+        "officeFallback": "en-us",
+        "officeXmlPath": "",
+        "officeVersion": "",
+        "officeRemoveMsi": false,
+        "officeAcceptEula": true,
+        "officeFileFormat": "default",
+        "officeExtraLanguages": [],
+        "officeDevice": false,
+        "officeUpdates": true,
+        "officeArchitecture": "x64",
+        "officeAddonLanguage": "",
+        "officeChannel": "MonthlyEnterprise",
+        "officeProduct": "O365ProPlusRetail",
+        "officeLanguages": [
+          "nl-nl",
+          "en-us"
+        ],
+        "officeShared": false,
+        "officeVisio": false,
+        "officeProject": false,
+        "officeExclude": []
+      }
+    },
+    {
+      "id": "windows-sso",
+      "settings": {
+        "registry": [
+          {
+            "type": "DWord",
+            "view": "Registry64",
+            "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AAD",
+            "name": "AutoAcceptSsoPermission",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "updates",
+      "settings": {
+        "updates": true,
+        "drivers": true,
+        "driverClasses": "",
+        "driverClassMode": "",
+        "scanOnly": false,
+        "updateTimeout": 30
+      }
+    }
+  ],
+  "exportedAt": "2026-10-10T12:00:00.000Z"
+}

@@ -1,0 +1,31 @@
+{
+  "format": "OSDStageProject",
+  "schemaVersion": 1,
+  "name": "Windows 11 - Shared PC",
+  "foundation": {
+    "moduleVersion": "1.1.0",
+    "finalAction": "Shutdown"
+  },
+  "components": [
+    {
+      "id": "7Zip",
+      "settings": {
+        "architecture": "x64"
+      }
+    },
+    {
+      "id": "WindowsSSO",
+      "settings": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "WindowsUpdate",
+      "settings": {
+        "includeDrivers": true,
+        "scanOnly": false,
+        "timeoutMinutes": 30
+      }
+    }
+  ]
+}

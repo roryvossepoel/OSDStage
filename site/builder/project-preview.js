@@ -44,6 +44,20 @@ function commit(key, state) {
     for (const item of sourceRemovals(state)) {
       if (BuilderComponents.isRepository(item.type)) D.removeComponent(project.parts, item);
     }
+    if(project.reconnectCatalog && state.source !== 'builtin'){
+      // Bind the retained IDs only after the catalog dialog has checked all
+      // packages and obtained approval for each change.
+      const verified=Workspace.approvedCatalog(state.catalog);
+      if(!verified)return;
+      const apps=project.parts.apps;
+      if(apps){
+        const ids=new Map(verified.map(r=>[r.id.toLowerCase(),r.id]));
+        apps.repoSelected=apps.repoSelected.map(id=>ids.get(id.toLowerCase()));
+        apps.catalog=state.catalog;
+      }
+      project.reconnectCatalog=false;
+      delete project.packages;
+    }
     project.base = clone(state);
     Workspace.setSource(state.source === 'builtin' ? '' : state.catalog);
     appPicker?.close();
@@ -71,9 +85,43 @@ function announceAddition(items) {
   say((items.length === 1 ? items[0].name : items.length + ' items') + ' added to your deployment.');
 }
 
+function renderAttention(items) {
+  const panel=byId('project-attention'),list=panel.querySelector('ul');
+  panel.hidden=!items.some(item=>item.problem);
+  list.replaceChildren();
+  items.forEach((item,index)=>{
+    if(!item.problem)return;
+    const row=document.createElement('li'),text=document.createElement('div'),title=document.createElement('strong');
+    title.textContent=item.name+(item.version?' '+item.version:'');
+    text.append(title,document.createTextNode(item.problem));
+    row.append(text);
+    function action(label,onClick){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='project-action';
+      button.textContent=label;
+      button.setAttribute('aria-label',label+' · '+title.textContent);
+      button.onclick=()=>onClick(button);
+      row.append(button);
+    }
+    if(item.fix==='edit')action('Edit',button=>appPicker.open(item.type,item.id,button));
+    if(item.fix==='foundation')action('Review Foundation',()=>{
+      if(page==='start')byId('foundation-title').focus();
+      else location.hash=link('start');
+    });
+    if(item.fix==='pins')action('Use initial pins',()=>{
+      commit('taskbar',{...project.parts.taskbar,taskbarPinMode:'Initial'});
+    });
+    action('Remove',()=>requestSelectionRemoval(item,index));
+    list.append(row);
+  });
+}
+
 function sidebar() {
   Workspace.render();
-  const items = Workspace.presentSelections(D.selections(project)), list = byId('selection-list');
+  const items = Workspace.presentSelections(DeploymentProject.review(project)), list = byId('selection-list');
+  byId('project-reconnect').hidden=!project.reconnectCatalog;
+  byId('project-builtin-only').hidden=!project.reconnectCatalog||DeploymentProject.hasPackages(project.parts);
   const reviewing = page === 'review', choosing = page === 'home';
   byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : foundationDraft ? 'Changes pending' : 'Default settings';
   byId('cart-repository').textContent = Workspace.connectionLabel();
@@ -85,13 +133,15 @@ function sidebar() {
   const signature = JSON.stringify(items);
   if (lastSelections === signature) return;
   lastSelections = signature;
+  renderAttention(items);
   byId('selection-count').textContent = count;
   list.hidden = !items.length;
   byId('selection-empty').hidden = !!items.length;
   const scrollTop = list.scrollTop;
   list.innerHTML = items.map((item, index) => {
-    const label = '<div class="selection-label"><strong>' + h(item.name) + '</strong><small>' + h(item.detail) + '</small></div>';
-    const edit = item.editable
+    const detail=item.problem?(item.version?item.version+' · ':'')+'Needs attention':item.detail;
+    const label = '<div class="selection-label"><strong>' + h(item.name) + '</strong><small>' + h(detail) + '</small></div>';
+    const edit = item.editable && item.fix!=='pins'
       ? '<button type="button" class="selection-icon-button selection-edit-action" data-edit="' + index + '" aria-haspopup="dialog" aria-label="Edit ' + h(item.name) + '" title="Edit ' + h(item.name) + '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/></svg></button>'
       : '';
     const remove='<button type="button" class="selection-icon-button part-remove" data-remove-item="' + index + '" aria-haspopup="dialog" aria-label="Remove ' + h(item.name) + '" title="Remove ' + h(item.name) + '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>';
@@ -171,6 +221,7 @@ function updateCards() {
 }
 
 function reviewIssue(issue) {
+  if(issue==='Reconnect your catalog to validate the imported selections.')return '<li>'+h(issue)+' <a href="'+link('repository')+'">Open Content sources</a></li>';
   const type = D.types.find(key => issue.startsWith(D.title(key) + ' · '));
   if (type) return '<li>' + h(issue) + ' <a href="' + link(type) + '">Edit ' + h(D.title(type)) + '</a></li>';
   const settings = !issue.startsWith('Apps ·') && !issue.startsWith('Add a component');
@@ -181,6 +232,7 @@ function reviewIssue(issue) {
 function renderReview() {
   const out = WorkspaceCode.build(project, appPicker?.catalogRows), feedback = byId('review-help');
   out.issues.push(...Workspace.reviewIssues(project));
+  if(project.reconnectCatalog)out.issues=['Reconnect your catalog to validate the imported selections.'];
   const empty = D.selections(project).length === 0;
   const unavailable = empty || out.issues.length > 0;
   byId('review-intro').hidden = empty;
