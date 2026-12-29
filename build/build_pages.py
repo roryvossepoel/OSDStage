@@ -91,16 +91,16 @@ def build():
     versions = {name: hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                 for name in ('site.css', 'site.js', 'home.css', 'report.css')}
     shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/(site\.(?:css|js)|(?:home|report)\.css))(?:\?v=[^"#]*)?"')
-    # Invalidate cached Builder scripts whenever their compiled content changes.
-    local_script = re.compile(r'src="((?:\.\./builders/)?[\w.-]+\.js)(?:\?v=[^"#]*)?"')
+    # Refresh the Builder's scripts and styles together when their contents change.
+    local_asset = re.compile(r'((?:src|href)=")((?:\.\./builders?/)?[\w.-]+\.(?:js|css))(?:\?v=[^"#]*)?"')
     for page in OUT.rglob('*.html'):
         original = page.read_text(encoding='utf-8')
         versioned = shared_asset.sub(lambda match: f'{match[1]}?v={versions[match[2]]}"', original)
         if page.parent.name in ('builders', 'builder'):
-            def version_script(match):
-                digest = hashlib.sha256((page.parent / match[1]).read_bytes()).hexdigest()[:16]
-                return f'src="{match[1]}?v={digest}"'
-            versioned = local_script.sub(version_script, versioned)
+            def version_asset(match):
+                digest = hashlib.sha256((page.parent / match[2]).read_bytes()).hexdigest()[:16]
+                return f'{match[1]}{match[2]}?v={digest}"'
+            versioned = local_asset.sub(version_asset, versioned)
         versioned = social_cards(versioned, page.relative_to(OUT).as_posix())
         if docs_ref != 'main':
             versioned = preview_title(versioned)

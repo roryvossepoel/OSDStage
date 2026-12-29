@@ -3,6 +3,11 @@ function mountApps() {
  const base = S.baseState(project.base || {});
  const catalog = base.source !== 'builtin' ? base.catalog.trim() : '';
  let s = D.appsForBase(project.parts.apps || {}, base);
+ // Imported packages are pending validation. They must remain removable while offline.
+ if(project.reconnectCatalog && project.parts.apps){
+   s.repoSelected=[...project.parts.apps.repoSelected];
+   s.repoItems=[];
+ }
  let catalogRows = s.repoItems.slice(), activeRequest, closed = false, importVersion = 0;
  let status = '';
 const categories={Microsoft365Apps:'Productivity',MicrosoftTeams:'Productivity',AdobeAcrobatUnified:'Productivity',GoogleChromeEnterprise:'Browsers',MozillaFirefoxEnterprise:'Browsers',CiscoWebex:'Productivity',ZoomWorkplace:'Productivity',MicrosoftCompanyPortal:'Utilities',VisualStudioCode:'Utilities',CMTraceOpen:'Utilities','7Zip':'Utilities',VisualCRedist:'Runtimes',DotNetStandaloneRuntime:'Runtimes',DotNetDesktopRuntime:'Runtimes'};

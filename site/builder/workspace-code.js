@@ -32,6 +32,7 @@ const WorkspaceCode=(()=>{
     output.push(indent+'# '+title,...lines);
   }
   function build(project,catalogRows=[]){
+    if(project.reconnectCatalog)return {issues:['Reconnect your catalog to validate the imported selections.'],code:'',files:[]};
     const result=D.build(project,catalogRows,{targetArchitecture:'x64'});
     if(result.issues.length)return result;
     return C.withDeploymentFiles(()=>{

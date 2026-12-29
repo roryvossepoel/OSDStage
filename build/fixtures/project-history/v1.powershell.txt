@@ -1,0 +1,35 @@
+# OSDStage deployment
+# Run in WinPE after Windows has been applied and before the first reboot.
+& {
+    $ErrorActionPreference = 'Stop'
+
+    # Prepare PowerShell
+    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $null = Install-PackageProvider -Name NuGet -Scope CurrentUser -Force
+    Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+
+    # Install and import OSDStage
+    Install-Module OSDStage -Repository PSGallery -RequiredVersion '1.1.0' -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
+    Import-Module OSDStage -RequiredVersion '1.1.0' -Force -ErrorAction Stop
+
+    # Configure OSDStage
+    Set-OSDStageConfiguration -EnableRepository:$false -FinalAction 'Shutdown'
+
+    # Built-in applications
+    Add-OSDStage7Zip
+
+    # Windows SSO - Turn off automatic consent for Entra accounts.
+    Add-OSDStageRegistryValue `
+        -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AAD' `
+        -Name 'AutoAcceptSsoPermission' `
+        -Type 'DWord' `
+        -Value ([uint32]0) `
+        -Registry64
+
+    # Windows Update
+    Add-OSDStageWindowsUpdate -IncludeDrivers
+
+    # Validate the staged deployment
+    Test-OSDStageDeployment -ThrowOnFailure
+}

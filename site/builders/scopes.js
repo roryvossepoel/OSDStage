@@ -6,17 +6,26 @@ const BuilderScopes=(()=>{
  function pick(input,keys){const s=C.defaults();for(const k of keys)if(Object.hasOwn(input,k))s[k]=input[k];return s;}
  function baseState(input){
   const s={...pick({moduleVersion:'current',...input},baseKeys),baseOnly:true};
-  // Older sessions stored full paths. Preserve nonstandard file names until
-  // the user explicitly changes that folder.
+  // The folder already takes precedence in generated scripts. Never retain
+  // a dormant file name that could take effect again after clearing a folder.
   for(const {key,path,folder,file} of C.outputFolders){
    const saved=s[path];
-   if(!saved||typeof saved!=='string'||s[key]||!saved.endsWith('\\'+file))continue;
+   if(!saved||typeof saved!=='string')continue;
+   if(typeof s[key]==='string'&&s[key].trim()){s[path]='';continue;}
+   if(!saved.toLowerCase().endsWith('\\'+file.toLowerCase()))continue;
    const parent=saved.slice(0,-file.length-1);
-   s[key]=parent===folder?'':/^[a-z]:$/i.test(parent)?parent+'\\':parent;
+   if(!parent||parent!==parent.trim()||parent.endsWith('\\'))continue;
+   s[key]=parent.toLowerCase()===folder.toLowerCase()?'':/^[a-z]:$/i.test(parent)?parent+'\\':parent;
    s[path]='';
   }
   return s;
  }
+ const pathFields=[
+  {key:'windowsPath',label:'Windows path',hint:'Enter the target drive root in WinPE, for example D:\\. Reset to detect Windows automatically.'},
+  ...C.outputFolders.map(({key,path,file})=>({key:path,folderKey:key,label:path==='logPath'?'Log file':'Result file',
+   hint:'Enter a full file path on the deployed PC. Reset to use '+file+' and the standard folder settings.'}))
+ ];
+ function importedPaths(s){return pathFields.filter(({key})=>s[key]);}
  function appState(input){
   const s=pick(input,appKeys),defaults=C.defaults().appOptions,options={...s.appOptions};
   for(const id of Object.keys(defaults)){
@@ -40,7 +49,7 @@ const BuilderScopes=(()=>{
   if(target)for(const app of C.selected(s,apps)){
    const value=app.Id==='Microsoft365Apps'?(s.officeMode==='xml'?'':s.officeArchitecture):s.appOptions[app.Id]?.architecture;
    if(value&&!architectureCompatible(value,target)&&!errors.some(e=>e.message===app.DisplayName+': invalid Architecture.')){
-    errors.push({step:1,message:app.DisplayName+': '+String(value).split('+').filter(arch=>!architectureCompatible(arch,target)).map(arch=>arch==='arm64'?'ARM64':arch).join(', ')+' is not compatible with this '+target+' deployment. Choose a compatible architecture.'});
+    errors.push({step:1,compatibility:'architecture',message:app.DisplayName+': '+String(value).split('+').filter(arch=>!architectureCompatible(arch,target)).map(arch=>arch==='arm64'?'ARM64':arch).join(', ')+' is not compatible with this '+target+' deployment. Choose a compatible architecture.'});
    }
   }
   return errors;
@@ -55,5 +64,5 @@ const BuilderScopes=(()=>{
  }
  function appFiles(input,apps){return C.requiredFiles(appState(input),apps);}
  function appPackage(input,apps){return {'Apps-Stage.ps1':appCode(input,apps,'stage'),'Apps-Prepare.ps1':appCode(input,apps,'prepare'),'README.txt':'These are components, not standalone scripts.\r\nPaste Apps-Stage.ps1 into your base staging script before Test-OSDStageDeployment.\r\nFor cache preparation, paste Apps-Prepare.ps1 after importing and configuring OSDStage in your own preparation script. Run preparation on full Windows.\r\nConfigure the same repository catalog and cache label in your base.\r\nFiles you supply yourself (not included):\r\n'+appFiles(input,apps).map(f=>f.path+' — '+f.purpose).join('\r\n')};}
- return {baseState,appState,validateBase,validateApps,architectureCompatible,baseCode,appCode,appFiles,appPackage};
+ return {baseState,appState,importedPaths,validateBase,validateApps,architectureCompatible,baseCode,appCode,appFiles,appPackage};
 })();if(typeof module!=='undefined'&&module.exports)module.exports=BuilderScopes;

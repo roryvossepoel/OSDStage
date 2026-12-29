@@ -1,0 +1,56 @@
+{
+  "format": "OSDStageProject",
+  "schemaVersion": 3,
+  "name": "Package review - Demo only",
+  "foundation": {
+    "moduleSource": "gallery",
+    "moduleVersion": "current",
+    "modulePath": "",
+    "cache": "OSDCloud",
+    "windowsPath": "",
+    "final": "None",
+    "cleanup": "OnSuccess",
+    "preventSleep": true,
+    "logDirectory": "",
+    "resultDirectory": "",
+    "logPath": "",
+    "resultPath": ""
+  },
+  "catalogRequired": true,
+  "components": [
+    {
+      "id": "apps",
+      "settings": {
+        "selected": [],
+        "repoSelected": [
+          "SampleApp",
+          "SampleTools"
+        ],
+        "appOptions": {}
+      }
+    },
+    {
+      "id": "fonts",
+      "settings": {
+        "repositoryIds": "SampleFont"
+      }
+    }
+  ],
+  "packages": [
+    {
+      "id": "SampleApp",
+      "version": "1.0",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "SampleTools",
+      "version": "1.0",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+      "id": "SampleFont",
+      "version": "1.0",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

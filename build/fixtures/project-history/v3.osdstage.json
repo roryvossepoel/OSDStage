@@ -1,0 +1,67 @@
+{
+  "format": "OSDStageProject",
+  "schemaVersion": 3,
+  "name": "Windows 11 - Repository",
+  "foundation": {
+    "moduleSource": "gallery",
+    "moduleVersion": "current",
+    "modulePath": "",
+    "cache": "OSDCloud",
+    "windowsPath": "",
+    "final": "None",
+    "cleanup": "OnSuccess",
+    "preventSleep": true,
+    "logDirectory": "",
+    "resultDirectory": "",
+    "logPath": "",
+    "resultPath": ""
+  },
+  "catalogRequired": true,
+  "components": [
+    {
+      "id": "apps",
+      "settings": {
+        "selected": [],
+        "repoSelected": [
+          "SampleApp",
+          "SampleTools"
+        ],
+        "appOptions": {}
+      }
+    },
+    {
+      "id": "fonts",
+      "settings": {
+        "repositoryIds": "SampleFont"
+      }
+    },
+    {
+      "id": "updates",
+      "settings": {
+        "updates": true,
+        "drivers": false,
+        "driverClasses": "",
+        "driverClassMode": "",
+        "scanOnly": true,
+        "updateTimeout": 30
+      }
+    }
+  ],
+  "packages": [
+    {
+      "id": "SampleApp",
+      "version": "1.0",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "SampleTools",
+      "version": "1.0",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+      "id": "SampleFont",
+      "version": "1.0",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

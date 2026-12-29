@@ -5,6 +5,10 @@ const WorkspaceRepository = (() => {
   const TYPES = ['App','Script','Font','Certificate','Driver','Wallpaper','LockScreen'];
   const MAX_JSON = 5 * 1024 * 1024;
   const validId = x => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x) && !x.includes('..') && x.length <= 180;
+  // The same version label is compared and saved verbatim in deployment projects.
+  // Never truncate an accepted version or treat a URL as a version.
+  const validVersion = x => typeof x === 'string' && x.length <= 180 && x.trim() === x &&
+    /^[\p{L}\p{N}][\p{L}\p{N}\p{M} ._+()\-]*$/u.test(x);
   const str = x => typeof x === 'string' ? x : '';
   const safeName = x => str(x).slice(0,200);
   const object = x => x && typeof x === 'object' && !Array.isArray(x);
@@ -94,7 +98,8 @@ const WorkspaceRepository = (() => {
     if(!object(m)||String(m.SchemaVersion)!=='2')errors.push(finding('SCHEMA','Manifest must use schema 2.'));
     if(!validId(m?.Id)||m.Id.toLowerCase()!==row.id.toLowerCase())errors.push(finding('MANIFEST_ID','Manifest ID does not match the catalog.'));
     if(str(m?.Architecture).toLowerCase()!==row.architecture)errors.push(finding('MANIFEST_ARCH','Manifest architecture does not match the catalog.'));
-    if(!str(m?.Version).trim())errors.push(finding('VERSION','Manifest version is missing.'));
+    if(!validVersion(m?.Version))errors.push(finding('VERSION',
+      'Use a version of up to 180 characters starting with a letter or digit. Spaces, dots, underscores, plus signs, hyphens and parentheses are allowed.'));
     const type=TYPES.find(t=>t.toLowerCase()===(str(m?.PackageType).trim()||'App').toLowerCase());
     if(!type||(m?.PackageType!=null&&typeof m.PackageType!=='string'))errors.push(finding('PACKAGE_TYPE','Unsupported package type.'));
     if(type==='Certificate'&&!['root','ca'].includes(str(m.CertificateStore).toLowerCase()))errors.push(finding('CERT_STORE','CertificateStore must be Root or CA.'));
@@ -140,6 +145,7 @@ const WorkspaceRepository = (() => {
       if(!r&&!problems.length)problems.push('No x64 or any variant');
       const image=g.find(x=>['Wallpaper','LockScreen'].includes(x.type));
       return {id:g[0].id,name:(r||g[0]).name,aliases:g[0].aliases,architecture:r?.architecture||'',version:r?.version||'',type:r?.type||g[0].type,
+        sha256:status==='ready'?r.sha256:'',
         hasImage:!!image,status,error:problems.join('. '),blocked:status!=='ready',verified:status==='ready'};
     });
   }
@@ -179,6 +185,6 @@ const WorkspaceRepository = (() => {
       c.passed+' passed · '+c.failed+' failed · '+c.unchecked+' unverified',
       'ZIP files and SHA-256 hashes were not checked.'].join('\n');
   }
-  return {url,index,manifest,scan,builderRows,exportRows,validationReport,reportSummary,hasError};
+  return {url,index,manifest,scan,validVersion,builderRows,exportRows,validationReport,reportSummary,hasError};
 })();
 if(typeof module!=='undefined')module.exports=WorkspaceRepository;

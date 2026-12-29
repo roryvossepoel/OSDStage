@@ -20,6 +20,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2.8 7v10l9.2 5 9.2-5V7L12 2Zm0 10L2.8 7M12 12l9.2-5M12 12v10M7.4 4.5l9.2 5"/></svg>
           <span>Apps, content and cache</span>
         </a>
+        <a href="#faq-projects">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9l-7-7ZM14 2v7h7M7 13h10M7 17h7"/></svg>
+          <span>Builder projects</span>
+        </a>
         <a href="#faq-privacy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 8.8 8 11 4.6-2.2 8-6 8-11V5l-8-3Z"/><path d="m8.5 11.5 2.5 2.6 4.8-5.2"/></svg>
           <span>Privacy, network and integrity</span>
@@ -54,6 +58,38 @@
 <details><summary>How does OSDStage keep built-in app installers up to date?</summary><p>During each online deployment, OSDStage checks the official vendor sources for the latest installers that match your selections. You can reuse the same deployment script when new versions are released.</p><p>For example, OSDStage checks the latest stable release of 7-Zip and compares its version and SHA-256 hash with the installer in the USB cache. If both match, the cached installer is reused. Otherwise, OSDStage downloads and verifies the new installer.</p></details>
 <details><summary>Can I deploy x64 or x86 apps on Windows 11 ARM64?</summary><p>Yes, depending on the application. The Builder shows the available installer architectures for each app. For example, 7-Zip supports ARM64, x64 and x86, while Visual Studio Code supports ARM64 and x64.</p><p>For offline deployments, make sure the USB cache contains the selected architecture.</p></details>
 <details><summary>How does the OSDStage USB cache work?</summary><p>The optional USB cache lets you reuse verified downloads across multiple devices, reducing download time and bandwidth usage.</p><p>By default, OSDStage automatically detects a USB drive labeled <code>OSDCloud</code> and reuses matching content from its <code>\OSDStage</code> folder, regardless of the drive letter. Keep the drive connected until OOBE.</p><p>For offline deployments, <a href="guides.html#cache">prepare and verify the USB cache</a> in advance. Windows Update still requires network access.</p></details></section>
+<section class="docs-group" aria-labelledby="faq-projects"><div class="docs-group-heading">
+      <h2 id="faq-projects">Builder projects</h2>
+      <button class="docs-group-toggle" type="button" aria-describedby="faq-projects" hidden>Expand all</button>
+    </div>
+<details id="save-project" data-tag="export import">
+  <summary>How do I save a deployment and edit it later?</summary>
+  <p>In the <a href="builder/#/start">Builder</a>, select <strong>Save project</strong>, enter a name and download the <code>.osdstage.json</code> file. Save before closing or reloading the tab. Project files can be up to 5 MiB. If a project is too large, reduce the file contents embedded in your deployment before saving again.</p>
+  <p>Select <strong>Open project</strong> and choose the file. Review the settings before confirming. Opening a project replaces your current deployment, including unsaved changes.</p>
+  <p>Download the PowerShell script separately under <strong>Review &amp; Download</strong>. Keep any external files it needs with your deployment. The Builder can only reopen project files.</p>
+</details>
+<details id="share-project">
+  <summary>What should I check before sharing a project?</summary>
+  <p>The Builder reads and writes the project in your browser without uploading it. The file contains your deployment settings and component selections. Check registry values, file contents, paths and other text for sensitive information before sharing.</p>
+  <p>The Builder omits the catalog URL and Wi-Fi password. Enter them again if needed. If you allowed registry fallback for the wallpaper or lock screen, review that choice again after opening the project.</p>
+</details>
+<details id="project-catalog">
+  <summary>Why do I need to reconnect my catalog?</summary>
+  <p>Projects store package IDs separately from the catalog. In <strong>Content sources</strong>, select <strong>Connect catalog</strong> and enter your catalog URL. Your browser requests the catalog and package manifests directly from their hosts.</p>
+  <p>When saved versions and SHA-256 hashes are available, the Builder compares them with the current manifests. Review and approve each change before connecting. If a hash changed while the version stayed the same, verify the package with its publisher first.</p>
+  <p>Version labels such as <code>1.0 (x64)</code> keep their original spelling. Use up to 180 characters, starting with a letter or digit. Letters, digits, spaces, dots, underscores, plus signs, hyphens and parentheses are supported.</p>
+  <p>The project does not pin package versions. In WinPE, OSDStage checks the downloaded packages against their manifests.</p>
+</details>
+<details id="project-compatibility">
+  <summary>Can I open a project from an earlier Builder?</summary>
+  <p>The Builder converts supported older formats when you open them. Save a new copy to keep the original file. If the file needs a newer Builder or contains unrecognized settings, your current deployment stays unchanged.</p>
+  <p>For items marked <strong>Needs attention</strong>, choose a supported option or remove the item before generating PowerShell. For example, an older project may use a .NET runtime that is no longer supported.</p>
+</details>
+<details id="project-paths">
+  <summary>How do I change an imported Windows path or file name?</summary>
+  <p>In <strong>Foundation</strong>, open <strong>Advanced settings</strong>. Under <strong>Imported settings</strong>, select <strong>Edit</strong> to change a path or <strong>Reset</strong> to restore its default. For Windows, use the target drive root in WinPE, such as <code>D:\</code>. Reset restores automatic detection.</p>
+  <p>Entering a log or results folder replaces the imported file path and restores the standard file name, <code>Runtime.log</code> or <code>Latest.json</code>. Paths that already use these names appear in the regular folder fields.</p>
+</details></section>
 <section class="docs-group" aria-labelledby="faq-privacy"><div class="docs-group-heading">
       <h2 id="faq-privacy">Privacy, network and integrity</h2>
       <button class="docs-group-toggle" type="button" aria-describedby="faq-privacy" hidden>Expand all</button>

@@ -1,0 +1,79 @@
+{
+  "format": "OSDStageProject",
+  "schemaVersion": 2,
+  "name": "Windows 11 - Office",
+  "foundation": {
+    "moduleSource": "gallery",
+    "moduleVersion": "current",
+    "modulePath": "",
+    "cache": "DeploymentUSB",
+    "windowsPath": "D:\\",
+    "final": "Reboot",
+    "cleanup": "Never",
+    "preventSleep": false,
+    "logDirectory": "C:\\Deployment\\Logs",
+    "resultDirectory": "",
+    "logPath": "",
+    "resultPath": ""
+  },
+  "catalogRequired": false,
+  "components": [
+    {
+      "id": "apps",
+      "settings": {
+        "selected": [
+          "GoogleChromeEnterprise",
+          "MicrosoftTeams"
+        ],
+        "repoSelected": [],
+        "appOptions": {
+          "GoogleChromeEnterprise": {
+            "architecture": "x64"
+          },
+          "MicrosoftTeams": {
+            "architecture": "x64",
+            "addin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "services",
+      "settings": {
+        "services": [
+          {
+            "name": "W32Time",
+            "startup": "AutomaticDelayedStart",
+            "state": "",
+            "timeout": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "registry",
+      "settings": {
+        "registry": [
+          {
+            "path": "HKLM:\\SOFTWARE\\Example",
+            "name": "Region",
+            "type": "String",
+            "value": "NL",
+            "view": "Registry64"
+          }
+        ]
+      }
+    },
+    {
+      "id": "updates",
+      "settings": {
+        "updates": true,
+        "drivers": true,
+        "driverClasses": "Firmware",
+        "driverClassMode": "exclude",
+        "scanOnly": false,
+        "updateTimeout": 45
+      }
+    }
+  ]
+}

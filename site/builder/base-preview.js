@@ -3,7 +3,8 @@ function mountBase(connectRepository){
 'use strict';
 const C=BuilderCore,S=BuilderScopes,$=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const base=S.baseState(project.base||{});
-let s={...base,...foundationDraft,source:base.source,catalog:base.catalog,enableBuiltIns:true},advancedOpen=false;
+let s=S.baseState({...base,...foundationDraft,source:base.source,catalog:base.catalog,enableBuiltIns:true});
+let advancedOpen=!!S.importedPaths(s).length||C.outputFolders.some(({key})=>s[key]),editing='';
 function markChanged(){
  foundationConfirmed=false;
  foundationDraft=s;
@@ -18,6 +19,60 @@ function field(label,key,hint='',placeholder=''){return fieldShell(label,key,`<i
 function select(label,key,options,hint=''){return fieldShell(label,key,`<select id="base-${key}" data-key="${key}">${options.map(([v,l])=>`<option value="${v}" ${String(s[key])===v?'selected':''}>${l}</option>`).join('')}</select>`,hint);}
 function versionField(){return fieldShell('Module version','version-choice',`<select id="base-version-choice"><option value="current" ${s.moduleVersion==='current'?'selected':''}>Current</option><option value="specific" ${s.moduleVersion!=='current'?'selected':''}>Specific version</option></select>`,'<b>Current</b> installs the latest stable version of OSDStage from PowerShell Gallery when the script runs.<br><br>'+
    '<b>Specific version</b> installs the exact version you specify, even when a newer version is available.')+(s.moduleVersion==='current'?'':field('Exact module version','moduleVersion','Use a published version.','OSDSTAGE_RELEASE_VERSION'));}
+function updateEditor(key=''){
+ // Standard file names move into the ordinary folder fields, even if the
+ // user starts editing a different row without clicking Done first.
+ s=S.baseState(s);
+ if(foundationDraft)foundationDraft=s;
+ for(const {key:folder} of C.outputFolders)$('base-'+folder).value=s[folder];
+ editing=key;
+ renderImportedPaths();
+ output();
+}
+function renderImportedPaths(){
+ const panel=$('imported-settings'),paths=S.importedPaths(s);
+ panel.hidden=!paths.length;
+ $('advanced-intro').hidden=!!paths.length;
+ for(const {key,path,folder} of C.outputFolders){
+   $('base-'+key).placeholder=s[path]?'Using the imported file above':folder;
+ }
+ if(!paths.length){panel.replaceChildren();return;}
+ panel.innerHTML='<h3>Imported settings</h3>'+
+   (paths.some(item=>item.folderKey)?'<p>Entering a folder below replaces the corresponding file path and restores the default file name.</p>':'')+
+   paths.map(({key,label,hint})=>{
+     const edit=editing===key,action=edit?'Done':'Edit';
+     return `<div class="imported-row">
+       <strong id="label-${key}">${label}</strong>
+       ${edit?`<input id="base-${key}" type="text" spellcheck="false" aria-labelledby="label-${key}" aria-describedby="hint-${key} issue-${key}" value="${esc(s[key])}">`:`<code>${esc(s[key])}</code>`}
+       <div class="imported-actions">
+         <button type="button" class="project-action" data-edit-path="${key}" aria-label="${action} · ${label}">${action}</button>
+         <button type="button" class="project-action" data-reset-path="${key}" aria-label="Reset ${label}">Reset</button>
+       </div>
+       ${edit?`<small id="hint-${key}">${esc(hint)}</small>`:''}
+       <small id="issue-${key}" data-path-issue="${key}" class="imported-issue" hidden></small>
+     </div>`;
+   }).join('');
+ for(const {key,folderKey} of paths){
+   const edit=panel.querySelector('[data-edit-path="'+key+'"]'),input=$('base-'+key);
+   function finish(reset){
+     if(reset){s[key]='';markChanged();}
+     updateEditor();
+     const fallback=folderKey?$('base-'+folderKey):$('base-advanced').querySelector('summary');
+     (panel.querySelector('[data-edit-path="'+key+'"]')||fallback).focus();
+   }
+   edit.onclick=()=>{
+     if(input){finish(false);return;}
+     updateEditor(key);
+     $('base-'+key).focus();
+     $('base-'+key).select();
+   };
+   panel.querySelector('[data-reset-path="'+key+'"]').onclick=()=>finish(true);
+   if(input){
+     input.oninput=()=>{s[key]=input.value;markChanged();output();};
+     input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();finish(false);}};
+   }
+ }
+}
 function render(){
  FoundationHelp.close();
  $('base-form').innerHTML='<div class="base-source-grid"><div class="base-source-column">'+select('Module source','moduleSource',[['gallery','PowerShell Gallery'],['local','Local module']],
@@ -30,7 +85,7 @@ function render(){
    '<b>Reboot</b> restarts the device after a successful deployment.<br><br>'+
    '<b>Shutdown</b> turns off the device after a successful deployment.<br><br>'+
    'If deployment fails, OSDStage skips the selected action.')+
- `<details id="base-advanced" class="base-advanced" ${advancedOpen?'open':''}><summary>Advanced settings</summary><div class="advanced-fields"><p class="advanced-intro" id="advanced-intro">The default settings are recommended for most deployments.</p>`+
+ `<details id="base-advanced" class="base-advanced" ${advancedOpen?'open':''}><summary>Advanced settings</summary><div class="advanced-fields"><p class="advanced-intro" id="advanced-intro">The default settings are recommended for most deployments.</p><section id="imported-settings" hidden></section>`+
 
  field('USB cache volume label','cache','OSDStage automatically detects the USB cache by its volume label. Keep <code>OSDCloud</code> unless your USB drive uses a different label.<br>'+helpLink('../guides.html#cache','How caching works'))+
  select('Staged files after success','cleanup',[['OnSuccess','Clean up'],['Never','Keep for inspection']],
@@ -50,7 +105,21 @@ function render(){
  `<div class="base-awake"><label class="inlinecheck" for="base-preventSleep"><input id="base-preventSleep" type="checkbox" data-key="preventSleep" ${s.preventSleep?'checked':''}>Keep the device awake</label>${helpControl('Keep the device awake','preventSleep','Prevents Windows from automatically going to sleep while SetupComplete installs apps, runs scripts and applies settings.<br><br>The screen can still turn off. Your power plan remains unchanged.<br><br>Keep the device connected to AC power during deployment.<br>'+helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#automatic-sleep-prevention','View sleep prevention'))}</div>`+
  '</div></details>';
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;if(!advancedOpen)FoundationHelp.close();});
- $('base-form').querySelectorAll('[data-key]').forEach(el=>{el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{markChanged();s[el.dataset.key]=el.type==='checkbox'?el.checked:el.value;if(['source','moduleSource'].includes(el.dataset.key))render();else output();};});
+ $('base-form').querySelectorAll('[data-key]').forEach(el=>{
+   const key=el.dataset.key;
+   el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{
+     markChanged();
+     s[key]=el.type==='checkbox'?el.checked:el.value;
+     const folder=C.outputFolders.find(item=>item.key===key);
+     if(folder&&s[key].trim()&&(s[folder.path]||editing===folder.path)){
+       s[folder.path]='';
+       if(editing===folder.path)editing='';
+       renderImportedPaths();
+     }
+     if(['source','moduleSource'].includes(key))render();else output();
+   };
+ });
+ renderImportedPaths();
  FoundationHelp.mount($('base-form'));
  $('base-version-choice')?.addEventListener('change',e=>{markChanged();s.moduleVersion=e.target.value==='current'?'current':'OSDSTAGE_RELEASE_VERSION';render();$(s.moduleVersion==='current'?'base-version-choice':'base-moduleVersion')?.focus();});
  output();
@@ -58,6 +127,13 @@ function render(){
 
 function output(){
  const errors=S.validateBase(s);
+ for(const el of $('imported-settings').querySelectorAll('.imported-issue')){
+   const key=el.dataset.pathIssue,folder=C.outputFolders.find(item=>item.path===key);
+   const issue=errors.find(e=>e.field===key||(folder&&e.field===folder.key));
+   el.textContent=issue?.message||'';
+   el.hidden=!issue;
+   $('base-'+key)?.setAttribute('aria-invalid',String(!!issue));
+ }
  $('base-errors').innerHTML=errors.map(e=>'<p class="validation">'+esc(e.message)+'</p>').join('');
  const next=$('foundation-continue');
  next.disabled=!!errors.length;
@@ -65,7 +141,7 @@ function output(){
    if(S.validateBase(s).length)return;
    foundationConfirmed=true;
    foundationDraft=null;
-   commit('base',s);
+   commit('base',S.baseState(s));
    location.hash=link('repository');
  };
 }

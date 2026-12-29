@@ -5,7 +5,7 @@
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
 <link rel="stylesheet" href="../builders/project.css?v=output-folders-1">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=49">
+<link rel="stylesheet" href="workspace.css?v=50">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="#/start" aria-current="page" data-workspace-nav="builder">Builder</a><a href="../guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="workspace-intro-row">
@@ -15,6 +15,11 @@
     <p class="eyebrow" id="workspace-kicker" hidden>Component reference</p>
     <h1 id="workspace-page-title" tabindex="-1">Catalog &amp; Builder</h1>
     <p class="lead" id="workspace-intro">Explore available components or build your own deployment.</p>
+  </div>
+  <div class="project-file-tools" role="group" aria-label="Deployment project">
+    <button id="open-project" type="button" class="project-action" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v2M3 19l3-9h16l-3 10H4Z"/></svg>Open project</button>
+    <button id="save-project" type="button" class="project-action" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Save project</button>
+    <input type="file" id="project-file" accept=".json,application/json" aria-label="Choose deployment project" hidden>
   </div>
   <a id="browse-create" class="project-action primary" href="#/start" hidden><span id="browse-create-label">Open Builder</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></a>
   </div>
@@ -55,6 +60,12 @@
       <a id="workspace-explore" href="#/browse" hidden>Explore catalog<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></a>
     </div>
   </div>
+  <div id="project-import-status" role="status" hidden></div>
+  <div id="project-reconnect" hidden>Reconnect your catalog in <a href="#/repository">Content sources</a> to check the imported package IDs. <button type="button" id="project-builtin-only" hidden>Continue with built-in content only</button></div>
+  <section id="project-attention" aria-labelledby="project-attention-title" hidden>
+    <strong id="project-attention-title">Resolve before generating PowerShell</strong>
+    <ul></ul>
+  </section>
   <div class="project-columns workspace-single" id="workspace-columns" hidden>
     <section id="foundation-view" class="project-content" aria-labelledby="foundation-title" tabindex="-1">
       <header class="foundation-heading">
@@ -362,6 +373,11 @@
     </form>
     <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p>
     <ol id="workspace-checks" class="workspace-checks" aria-label="Catalog validation progress"></ol>
+    <section id="workspace-package-review" aria-labelledby="package-review-heading" hidden>
+      <h3 id="package-review-heading" tabindex="-1">Saved packages</h3>
+      <p id="package-review-summary"></p>
+      <ul id="package-review-list"></ul>
+    </section>
     <details id="workspace-findings" hidden><summary id="workspace-findings-title">Validation details</summary><div id="workspace-findings-list" class="workspace-findings-list"></div></details>
     <div class="workspace-report-actions" id="workspace-report-actions" role="group" aria-label="Catalog validation results" hidden>
       <button type="button" class="project-action" id="workspace-download-report">Download report (JSON)</button>
@@ -388,6 +404,23 @@
   <div class="dialog-head"><h2 id="workspace-disconnect-title">Disconnect catalog?</h2><button type="button" class="dialog-close" id="workspace-disconnect-close" aria-label="Close disconnect confirmation">×</button></div>
   <div class="dialog-body"><p id="workspace-disconnect-copy"></p><p>Built-in components and Foundation settings will remain unchanged.</p></div>
   <div class="dialog-actions"><button type="button" class="project-action" id="workspace-disconnect-cancel" autofocus>Cancel</button><button type="button" class="project-action primary" id="workspace-disconnect-accept">Disconnect catalog</button></div>
+</dialog>
+<dialog id="project-dialog" class="builder-dialog" aria-labelledby="project-dialog-heading">
+  <div class="dialog-head">
+    <h2 id="project-dialog-heading">Deployment project</h2>
+    <button type="button" id="project-close" class="dialog-close" aria-label="Close project dialog">×</button>
+  </div>
+  <div class="dialog-body">
+    <div id="project-description"></div>
+    <label id="project-name-field" class="field" for="project-name" hidden>Project name
+      <input id="project-name" type="text" maxlength="80" autocomplete="off" spellcheck="false">
+    </label>
+    <div id="project-file-error" role="alert" hidden></div>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" id="project-cancel" class="project-action">Cancel</button>
+    <button type="button" id="project-confirm" class="project-action primary">Open project</button>
+  </div>
 </dialog>
 <dialog id="selection-remove-confirm" class="builder-dialog workspace-remove-dialog" aria-labelledby="selection-remove-title" aria-describedby="selection-remove-copy">
   <div class="dialog-head"><h2 id="selection-remove-title">Remove component?</h2><button type="button" class="dialog-close" id="selection-remove-close" aria-label="Close removal confirmation">×</button></div>
@@ -428,5 +461,7 @@
 <script defer src="../builders/app-options-ui.js"></script>
 <script defer src="deployment-preview.js?v=architecture-1"></script>
 <script defer src="workspace-code.js"></script>
+<script defer src="project-file.js"></script>
 <script defer src="project-preview.js?v=preview-catalog-10"></script>
+<script defer src="project-io.js"></script>
 </body></html>

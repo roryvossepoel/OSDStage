@@ -149,6 +149,9 @@ const Workspace = (() => {
   }
   function resetCandidate(){
     candidate=null;
+    $('workspace-package-review').hidden=true;
+    $('package-review-list').replaceChildren();
+    $('package-review-summary').textContent='';
     setReport('workspace-',null);
     scanState={catalog:'pending',manifests:'pending',connection:'pending'};
     $('workspace-use').disabled=true;
@@ -175,13 +178,84 @@ const Workspace = (() => {
     $('catalog-validation-result').textContent=catalogSummary(stats);
     $('catalog-validation-notice').textContent=catalogNotice().trim();
   }
+  const catalogRows=()=>R.builderRows(rows);
+  const approved=()=>candidate?.ready&&candidate.approvals.every(input=>input.checked);
+  function approvedCatalog(url){
+    return !source&&approved()&&url===candidate.url?candidate.packages:null;
+  }
+  function versionLabel(before,after){
+    // Versions can be arbitrary labels. Only infer direction for numeric builds.
+    if(![before,after].every(v=>/^\d+(?:\.\d+)*$/.test(v)))return 'Version changed';
+    const saved=before.split('.'),current=after.split('.');
+    for(let i=0;i<Math.max(saved.length,current.length);i++){
+      const a=BigInt(saved[i]||0),b=BigInt(current[i]||0);
+      if(a!==b)return a<b?'New version':'Older version';
+    }
+    return 'Version changed';
+  }
+  function displayComparison(items){
+    if(!items.length)return;
+    const list=$('package-review-list'),blocked=items.some(item=>item.blocked);
+    const changes=items.filter(item=>item.needsApproval).length;
+    const labels={missing:'Not found',invalid:'Unavailable',hash:'Package changed',
+      unchanged:'Unchanged',unknown:'No comparison'};
+    const add=(parent,tag,text)=>{
+      const element=document.createElement(tag);
+      element.textContent=text;
+      parent.append(element);
+      return element;
+    };
+    $('workspace-package-review').hidden=false;
+    $('package-review-summary').textContent=blocked?
+      'Cancel and remove the unavailable selections or try a different catalog. No changes have been applied.':
+      changes?'Review each change before connecting. SHA-256 values come from the manifests.':
+      items.some(item=>item.status==='unknown')?'This project has no saved versions or hashes. Save it again after connecting to enable comparison.':
+      'All selected versions and SHA-256 hashes match the saved project.';
+    // Keep unavailable and changed packages above unchanged rows in long lists.
+    const priority=item=>item.blocked?0:item.needsApproval?1:2;
+    for(const item of items.slice().sort((a,b)=>priority(a)-priority(b))){
+      const {id,status,previous,current}=item;
+      const row=document.createElement('li');
+      row.dataset.comparison=status;
+      const heading=add(row,'div','');
+      add(heading,'strong',id);
+      add(heading,'span',status==='version'?versionLabel(previous.version,current.version):labels[status]);
+      if(item.blocked){
+        add(row,'p',(previous?'Saved version '+previous.version+'. ':'')+
+          (status==='missing'?'This ID is missing from the catalog.':'Check the package type, x64 compatibility, version and manifest.'));
+      }else if(item.needsApproval){
+        const sameHash=previous.sha256===current.sha256;
+        add(row,'p',status==='hash'?'Version '+current.version+' is unchanged, but the SHA-256 is different. Verify the source before accepting.':
+          'Saved '+previous.version+' → Current '+current.version+' · SHA-256 '+(sameHash?'unchanged':'changed'));
+        const details=add(row,'details','');
+        add(details,'summary','Compare SHA-256');
+        for(const [name,value] of [['Saved',previous.sha256],['Current',current.sha256]]){
+          add(details,'strong',name);
+          add(details,'code',value);
+        }
+        if(!blocked){
+          const label=add(row,'label','');
+          const input=document.createElement('input');
+          input.type='checkbox';
+          input.onchange=()=>{$('workspace-use').disabled=!approved();};
+          candidate.approvals.push(input);
+          label.append(input,document.createTextNode(status==='hash'?'Accept the changed package for '+id:'Use '+id+' '+current.version));
+        }
+      }else add(row,'p','Version '+current.version);
+      list.append(row);
+    }
+  }
   function applyCandidate(){
-    if(!candidate?.ready||source)return;
+    if(!approved()||source)return;
     const snapshot=candidate;
     // Install the validated snapshot before the app picker is remounted.
     commit('base',configured(snapshot.url));
     if(source!==snapshot.url)return;
     candidate.applied=true;
+    if(snapshot.approvals.length){
+      for(const input of snapshot.approvals)input.disabled=true;
+      $('package-review-summary').textContent='Changes accepted. Save the project again to keep the current versions and hashes.';
+    }
     scanState.connection={state:'ok',detail:'Connected · '+host(source)};
     drawChecks();
     const stats=summary(rows);
@@ -196,11 +270,31 @@ const Workspace = (() => {
     render();sidebar();if(page==='review')renderReview();
   }
   function showCandidate(value,data){
-    const stats=summary(data);
-    candidate={url:value,rows:data,report:R.validationReport(data),ready:data.length===0||R.builderRows(data).some(r=>r.status==='ready'||r.status==='incompatible'),applied:false};
+    const stats=summary(data),packages=R.builderRows(data);
+    candidate={url:value,rows:data,packages,approvals:[],report:R.validationReport(data),ready:data.length===0||packages.some(r=>r.status==='ready'||r.status==='incompatible'),applied:false};
     setReport('workspace-',candidate.report);
     scanState={catalog:{state:'ok',detail:'Schema 2 catalog loaded · '+stats.count+(stats.count===1?' package ID':' package IDs')},manifests:stateFor(stats),connection:'pending'};
     drawChecks();setFindings('workspace-',data);
+    if(project.reconnectCatalog){
+      const comparison=DeploymentProject.comparePackages(project,packages);
+      displayComparison(comparison);
+      const unavailable=comparison.filter(item=>item.blocked).map(item=>item.id);
+      if(unavailable.length){
+        candidate.ready=false;
+        scanState.connection={state:'error',detail:'Imported packages unavailable'};
+        drawChecks();
+        status('Catalog not connected. Unavailable packages include '+unavailable.slice(0,5).join(', ')+'. Review the list below.');
+        return;
+      }
+      if(candidate.approvals.length){
+        const n=candidate.approvals.length;
+        scanState.connection={state:'unknown',detail:n+(n===1?' change requires approval':' changes require approval')};
+        drawChecks();
+        status('Review the package changes below.'+(stats.valid===stats.variants?'':' Only verified packages can be used.'));
+        $('workspace-use').textContent='Connect';
+        return;
+      }
+    }
     if(!candidate.ready){status('No package has a complete set of verified manifests. The catalog was not connected.');return;}
     if(stats.valid===stats.variants){applyCandidate();return;}
     status(manifestSummary(stats)+'. Review the findings before connecting.');
@@ -237,11 +331,18 @@ const Workspace = (() => {
         else if(p.phase==='manifests')scanState.manifests=done===total?stateFor(summary(p.rows)):{state:'running',detail:done+' of '+total+' checked'};
         drawChecks();
       },reserved);
-      if(controller===request&&!request.signal.aborted)showCandidate(value,data);
+      if(controller===request&&!request.signal.aborted){
+        showCandidate(value,data);
+        if(!$('workspace-package-review').hidden){
+          const heading=$('package-review-heading');
+          heading.focus({preventScroll:true});
+          heading.scrollIntoView({block:'start',behavior:'instant'});
+        }
+      }
     }catch(e){
       if(controller===request&&!request.signal.aborted){scanState.catalog={state:'error',detail:e.message};drawChecks();status('Catalog not loaded. '+e.message+' The current selection is unchanged.');}
     }finally{
-      if(controller===request){controller=null;setBusy(false);if(candidate)$('workspace-use').disabled=!candidate.ready;}
+      if(controller===request){controller=null;setBusy(false);$('workspace-use').disabled=!approved();}
     }
   }
   function closeRepo(){
@@ -250,7 +351,7 @@ const Workspace = (() => {
     $('workspace-repo-dialog').close();
   }
   function useRepo(){
-    if(busy||!candidate?.ready)return;
+    if(busy||!approved())return;
     if(candidate.applied){closeRepo();return;}
     let value;
     try{value=R.url($('workspace-url').value.trim());}catch{return;}
@@ -449,6 +550,7 @@ const Workspace = (() => {
     $('workspace-more').textContent='Show '+Math.min(pageSize,Math.max(0,matches.length-limit))+' more';
   }
   function connectionLabel(){
+    if(project.reconnectCatalog)return 'Reconnect required';
     if(!source)return 'Built-in only';
     const available=R.builderRows(rows).filter(r=>r.status==='ready'&&!r.blocked).length;
     return available+' '+(available===1?'package':'packages')+' available';
@@ -466,7 +568,7 @@ const Workspace = (() => {
     else if(!repositoryDetail.contains(repositoryInstructions[0]))repositoryDetail.replaceChildren(...repositoryInstructions);
     $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
     $('catalog-primary-detail').textContent=connected?'In the next step, you can combine built-in components with packages from your catalog. Select “Your catalog” in the source filter to see only your packages.':'In the next step, you can select apps such as Microsoft 365 Apps and Company Portal, configure Windows SSO consent and include Windows Update.';
-    $('catalog-optional').hidden=connected;
+    $('catalog-optional').hidden=connected||!!project.reconnectCatalog;
     for(const id of ['foundation-connect','catalog-connect']){
       const button=$(id);
       button.textContent=connected?'Disconnect catalog':'Connect catalog';
@@ -567,7 +669,7 @@ const Workspace = (() => {
     fetch('../metadata/builtins.json',{credentials:'omit',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Metadata unavailable');return r.json();}).then(data=>{if(Array.isArray(data.Packages)){metadata=data.Packages;sidebar();}}).catch(()=>{});
     render();
   }
-  return {init,render,setSource,builderLoad,reviewIssues,connectionLabel,presentSelections,componentIcon};
+  return {init,render,setSource,builderLoad,catalogRows,approvedCatalog,reviewIssues,connectionLabel,presentSelections,componentIcon};
 })();
 const AppCatalog={
   load:(...args)=>Workspace.builderLoad(...args),
