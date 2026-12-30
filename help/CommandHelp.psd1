@@ -554,7 +554,7 @@
         }
         'Test-OSDStageRepositoryAvailability' = @{
             Synopsis = 'Check the entire repository selection before any staging commands.'
-            Description = 'Checks the catalog using the same identity and architecture rules as synchronization. When RepositoryArchitectureMismatchAction is Skip, App and Script packages that support only other architectures can be skipped. If an online check fails, all remaining packages require compatible SHA-256-validated cache entries. This check excludes built-ins. It does not download archives, update the cache, change Windows or guarantee that later downloads will succeed.'
+            Description = 'Checks the catalog using the same identity and architecture rules as synchronization. When RepositoryArchitectureMismatchAction is Skip, App and Script packages that support only other architectures can be skipped. With Skip, a reachable catalog is authoritative. When the catalog cannot be reached or offline mode is selected, all requested packages must pass cache integrity checks. Fail retains the complete-cache fallback. This check excludes built-ins. It does not download archives, update the cache, change Windows or guarantee that later downloads will succeed.'
             Environment = 'Full Windows preparation or WinPE before the first Add command. No target is needed when inspecting catalog or USB cache.'
             Output = 'One OSDStage.RepositoryAvailability object with Valid, CatalogStatus, UsesCacheFallback, SkippedCount and per-package diagnostics. A skipped package has Skipped=True, Available=False and Reason=UnsupportedArchitecture. Valid can be True even when every package is skipped.'
             Parameters = @{
@@ -571,9 +571,9 @@
         }
         'Add-OSDStage' = @{
             Synopsis = 'Synchronize and stage repository apps and scripts for SetupComplete.'
-            Description = 'Resolves exact IDs, validates SHA-256 and updates local payloads, the ordered device manifest and OSDStage SetupComplete blocks. With RepositoryArchitectureMismatchAction set to Skip, warns for each incompatible App or Script package, records it for the Delivery Report and stages the compatible packages. Cache fallback requires valid entries for all required packages. Without USB, uses the target-local repository cache. Built-ins require dedicated Add commands. Re-adding an ID moves it to the end without duplication.'
+            Description = 'Resolves exact IDs, validates SHA-256 and updates local payloads, the ordered device manifest and OSDStage SetupComplete blocks. With RepositoryArchitectureMismatchAction set to Skip, warns for each incompatible App or Script package, records it for the Delivery Report and stages the compatible packages. In Skip mode, a reachable catalog is authoritative. Download and hash errors stop staging. Offline operation requires a valid cache for every requested package. Without USB, uses the target-local repository cache. Built-ins require dedicated Add commands. Re-adding an ID moves it to the end without duplication.'
             Environment = 'Intended for WinPE after Windows image app and before first boot. Do not target the running preparation PC.'
-            Output = 'OSDStage.StagedApp objects for staged packages only. Staging does not confirm installation.'
+            Output = 'Returns OSDStage.StagedApp objects only for packages placed in the queue. Staging is not installation proof.'
             Parameters = @{
                 Name = 'Exact canonical repository Ids or declared retired aliases, with pipeline support. Built-in Ids and wildcard selections are not supported here.'
                 SkipCacheRefresh = 'Use existing repository cache only. Every requested archive must pass SHA-256, including those skipped for unsupported architecture. Does not change built-in acquisition.'
