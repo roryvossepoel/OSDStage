@@ -189,6 +189,8 @@ First boot / SetupComplete
 
 This makes repository apps deterministic at first boot: the package that was selected and cached in WinPE is the package that SetupComplete installs.
 
+For mixed WinPE deployments, see [optional architecture exclusions](repository-availability.md#optional-architecture-exclusions-in-winpe). The default is `Fail`. The opt-in `Skip` policy is limited to repository Apps and Scripts during availability checks and staging.
+
 ## Preparing content for another architecture
 
 From 0.43.0, choose the repository target explicitly when the preparation machine and target differ:

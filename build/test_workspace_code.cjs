@@ -536,3 +536,36 @@ test('Foundation rejects file names and invalid output folders before script gen
   }
  }
 });
+
+test('repository architecture Skip is explicit, guarded before preflight and limited to apps and scripts',()=>{
+ const skip={...brandBase,repositoryArchitectureMismatchAction:'Skip'};
+ const rows=[{id:'ExampleScript',type:'Script',architecture:'x64',status:'ready',verified:true}];
+ const parts={scripts:{repositoryIds:'ExampleScript'}};
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const strict=withImages(build,parts,rows);
+  assert.deepEqual(Array.from(strict.issues),[]);
+  assert.doesNotMatch(strict.code,/RepositoryArchitectureMismatchAction/);
+  const opted=withImages(build,parts,rows,skip);
+  assert.deepEqual(Array.from(opted.issues),[]);
+  const script=opted.code;
+  const guard=script.indexOf(".Parameters.ContainsKey('RepositoryArchitectureMismatchAction')");
+  const setting=script.indexOf("-RepositoryArchitectureMismatchAction 'Skip'");
+  assert(guard>script.indexOf('Import-Module ')&&guard<setting);
+  assert(setting<script.indexOf('Test-OSDStageRepositoryAvailability'));
+  assert.match(script,/ExampleScript/);
+  assert.equal((script.match(/-RepositoryArchitectureMismatchAction 'Skip'/g)||[]).length,1);
+  const gallery=withImages(build,parts,rows,{...skip,moduleSource:'gallery'});
+  assert.equal(gallery.code,'');
+  assert.match(gallery.issues.join(' '),/Local module/);
+  const broken=withImages(build,parts,[{...rows[0],status:'error'}],skip);
+  assert.equal(broken.code,'');
+  const typed=withImages(build,{wallpaper:{...imageParts.wallpaper,allowRegistryFallback:false}},brandRows,skip);
+  assert.deepEqual(Array.from(typed.issues),[]);
+  assert.doesNotMatch(typed.code,/RepositoryArchitectureMismatchAction/);
+ }
+ context.skipBase=skip;
+ const stage=evaluate("BuilderScopes.baseCode(skipBase,'stage')");
+ assert.match(stage,/-RepositoryArchitectureMismatchAction 'Skip'/);
+ assert.doesNotMatch(stage,/PSGallery|Install-Module|Install-PackageProvider/);
+ assert.doesNotMatch(evaluate("BuilderScopes.baseCode(skipBase,'prepare')"),/RepositoryArchitectureMismatchAction/);
+});

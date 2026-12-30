@@ -124,6 +124,9 @@ function Test-OSDStageDeployment {
             if ($Manifest.Runtime.PSObject.Properties['FinalAction']) { [string]$Manifest.Runtime.FinalAction }
             else { 'None' }
         } else { $null }
+        $skippedPackages = @(
+            if ($Manifest -and $Manifest.PSObject.Properties['SkippedRepositoryPackages']) { $Manifest.SkippedRepositoryPackages }
+        )
         $result = [pscustomobject]@{
             PSTypeName       = 'OSDStage.DeploymentValidation'
             WindowsPath      = $target
@@ -132,6 +135,8 @@ function Test-OSDStageDeployment {
             SetupCompletePath= $setupCompletePath
             DeploymentId     = if ($Manifest -and $Manifest.DeploymentId) { [string]$Manifest.DeploymentId } else { $null }
             PackageCount = @($Apps).Count
+            SkippedRepositoryPackageCount = $skippedPackages.Count
+            SkippedRepositoryPackages = $skippedPackages
             AppCount = $appCount
             ConfigurationCount = $configurationCount
             WindowsUpdateCount = $windowsUpdateCount
@@ -209,7 +214,17 @@ function Test-OSDStageDeployment {
     $ids = @($apps | ForEach-Object { [string]$_.Id })
     $validIds = @($ids | Where-Object { $_ -match '^[A-Za-z0-9][A-Za-z0-9._-]*$' -and $_ -notmatch '\.\.' })
     $uniqueIds = @($ids | Select-Object -Unique)
-    $queueValid = ($apps.Count -gt 0 -and $validIds.Count -eq $apps.Count -and $uniqueIds.Count -eq $apps.Count)
+    $skipOnly = $false
+    if ($manifest.PSObject.Properties['SkippedRepositoryPackages']) {
+        $validSkips = Test-OSDStageSkippedRepositoryPackages -Manifest $manifest
+        Add-DeploymentCheck -Name 'SkippedRepositoryPackages' -Passed $validSkips -Required $true -Message $(
+            if ($validSkips) { 'Skipped repository packages are separate from the queue.' }
+            else { 'Invalid or conflicting skipped repository packages in the device manifest.' }
+        )
+        $skipOnly = $validSkips -and $manifest.SkippedRepositoryPackages.Count -gt 0 -and
+            $manifest.Packages -is [array] -and $manifest.Packages.Count -eq 0
+    }
+    $queueValid = $skipOnly -or ($apps.Count -gt 0 -and $validIds.Count -eq $apps.Count -and $uniqueIds.Count -eq $apps.Count)
     Add-DeploymentCheck -Name 'AppQueue' -Passed $queueValid -Required $true -Message $(
         if ($queueValid) { "App queue contains $($apps.Count) unique valid entries." } else { 'App queue is empty, contains duplicate IDs, or contains an invalid ID.' }
     )
@@ -259,7 +274,7 @@ function Test-OSDStageDeployment {
     Add-DeploymentCheck -Name 'SetupComplete' -Passed $setupValid -Required $true -Message $setupMessage
 
     $appStates = [System.Collections.Generic.List[object]]::new()
-    $allPayloadsReady = $apps.Count -gt 0
+    $allPayloadsReady = $skipOnly -or $apps.Count -gt 0
     $networkRequired = $false
     foreach ($app in $apps) {
         $id = [string]$app.Id
@@ -306,19 +321,7 @@ function Test-OSDStageDeployment {
             # Inspect the staged ZIP only after hash validation, regardless of its cache origin.
             if ($payloadReady -and $app.PackageType -in @('App','Script')) {
                 try {
-                    Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop
-                    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
-                    $archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
-                    try {
-                        $payloadReady = $false
-                        foreach ($entry in $archive.Entries) {
-                            if ([string]::Equals($entry.FullName.Replace('\','/'), 'Package/Install.ps1', [StringComparison]::OrdinalIgnoreCase)) {
-                                $payloadReady = $true
-                                break
-                            }
-                        }
-                    }
-                    finally { $archive.Dispose() }
+                    $payloadReady = Test-OSDStageRepositoryEntryPoint -ArchivePath $archivePath
                     if (-not $payloadReady) { $detail = 'Repository archive is missing Package\Install.ps1.' }
                 }
                 catch {

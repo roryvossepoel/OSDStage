@@ -30,7 +30,10 @@ function Set-OSDStageConfiguration {
         [string]$LogDirectory,
 
         [ValidateNotNullOrEmpty()]
-        [string]$ResultDirectory
+        [string]$ResultDirectory,
+
+        [ValidateSet('Fail','Skip')]
+        [string]$RepositoryArchitectureMismatchAction
     )
 
     # Resolve directory intent before changing any session settings. Preserve
@@ -57,6 +60,10 @@ function Set-OSDStageConfiguration {
 
     if ($PSBoundParameters.ContainsKey('EnableRepository')) {
         $current.EnableRepository = $EnableRepository
+    }
+
+    if ($PSBoundParameters.ContainsKey('RepositoryArchitectureMismatchAction')) {
+        $current.RepositoryArchitectureMismatchAction = if ($RepositoryArchitectureMismatchAction -eq 'Skip') { 'Skip' } else { 'Fail' }
     }
 
     if (-not $current.EnableBuiltIns -and -not $current.EnableRepository) {
@@ -101,6 +108,7 @@ function Set-OSDStageConfiguration {
         CatalogUri       = $current.CatalogUri
         EnableBuiltIns   = [bool]$current.EnableBuiltIns
         EnableRepository = [bool]$current.EnableRepository
+        RepositoryArchitectureMismatchAction = $current.RepositoryArchitectureMismatchAction
         CleanupMode      = $current.CleanupMode
         FinalAction      = $current.FinalAction
         PreventSleep     = $current.PreventSleep

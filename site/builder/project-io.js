@@ -140,6 +140,7 @@
   byId('project-builtin-only').onclick=()=>{
     if(F.hasPackages(project.parts))return;
     project.reconnectCatalog=false;
+    project.base.repositoryArchitectureMismatchAction='Fail';
     sidebar();
     if(page==='review')renderReview();
     announce('Using built-in content only.');

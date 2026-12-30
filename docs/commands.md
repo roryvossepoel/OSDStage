@@ -35,7 +35,7 @@ Get-Help Add-OSDStageWindowsUpdate -Full
 | Command | Task | Parameters |
 | --- | --- | --- |
 | `Get-OSDStageConfiguration` | Read effective settings | None |
-| `Set-OSDStageConfiguration` | Set sources, cache, runtime and output | `-CatalogUri` `-EnableBuiltIns` `-EnableRepository` `-CleanupMode` `-FinalAction` `-PreventSleep` `-CacheVolumeLabel` `-LogPath` `-ResultPath` `-PassThru` `-LogDirectory` `-ResultDirectory` |
+| `Set-OSDStageConfiguration` | Set sources, cache, runtime and output | `-CatalogUri` `-EnableBuiltIns` `-EnableRepository` `-CleanupMode` `-FinalAction` `-PreventSleep` `-CacheVolumeLabel` `-LogPath` `-ResultPath` `-PassThru` `-LogDirectory` `-ResultDirectory` `-RepositoryArchitectureMismatchAction` |
 | `Get-OSDStageCatalog` | Check catalog availability | None |
 | `Get-OSDStage` | Find built-ins and repository entries | `-Name` `-Offline` |
 
@@ -85,6 +85,8 @@ For [Windows Update](windows-update.md), drivers are off by default. With `-Incl
 ## Stage repository packages
 
 **WinPE on the target PC.** Check [repository availability](repository-availability.md) for all selected IDs before the first staging command. The check can also run on the preparation PC. For certificates, choose a local public CA file or a repository ID. For images, select the [matching package type](personalization.md#repository-packages) and use its dedicated command. The optional switch applies to one image.
+
+By default, an architecture mismatch stops staging (`Fail`). To skip repository apps and scripts that support only other architectures, run `Set-OSDStageConfiguration -RepositoryArchitectureMismatchAction Skip` before the check and `Add-OSDStage` in the same session. Review `SkippedCount` even when `Valid` is true. Missing IDs and integrity errors still fail.
 
 | Command | Task | Parameters |
 | --- | --- | --- |

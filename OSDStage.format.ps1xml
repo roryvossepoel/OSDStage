@@ -138,7 +138,9 @@
             }
         }
         'OSDStage.Configuration' {
-            'Session configuration: built-ins {0}, repository {1}, cleanup {2}, final action {3}.' -f (Read-State 'EnableBuiltIns' 'on' 'off'), (Read-State 'EnableRepository' 'on' 'off'), (Read-Field 'CleanupMode'), (Read-Field 'FinalAction')
+            $policy = Read-Field 'RepositoryArchitectureMismatchAction'
+            $detail = if ($policy -in @('Fail','Skip')) { ', repository architecture mismatch {0}' -f $policy } else { '' }
+            'Session configuration: built-ins {0}, repository {1}, cleanup {2}, final action {3}{4}.' -f (Read-State 'EnableBuiltIns' 'on' 'off'), (Read-State 'EnableRepository' 'on' 'off'), (Read-Field 'CleanupMode'), (Read-Field 'FinalAction'), $detail
         }
         'OSDStage.ConfigurationUpdated' { 'Session configuration updated.' }
         'OSDStage.DeploymentResult' {
@@ -150,7 +152,11 @@
                 'Failed' { $level='ERROR'; $color=91 }
                 default { $level='WARN'; $color=93 }
             }
-            'Deployment {0}: {1}/{2} succeeded, {3} failed, {4} skipped.' -f ([string]$state).ToLowerInvariant(), (Read-Count 'SuccessfulPackageCount'), (Read-Count 'ExpectedPackageCount'), (Read-Count 'FailedPackageCount'), (Read-Count 'SkippedPackageCount')
+            $summary = 'Deployment {0}: {1}/{2} succeeded, {3} failed, {4} skipped.' -f ([string]$state).ToLowerInvariant(), (Read-Count 'SuccessfulPackageCount'), (Read-Count 'ExpectedPackageCount'), (Read-Count 'FailedPackageCount'), (Read-Count 'SkippedPackageCount')
+            if ((Read-Field 'SkippedRepositoryPackageCount') -gt 0) {
+                $summary += ' Excluded in WinPE for unsupported architecture: {0}.' -f (Read-Count 'SkippedRepositoryPackageCount')
+            }
+            $summary
         }
         'OSDStage.DeploymentValidation' {
             $state = Read-State 'Valid' 'ready' 'failed'
@@ -169,6 +175,9 @@
                 if ((Read-Field 'OtherPackageCount') -gt 0) { $summary += ', other ' + (Read-Count 'OtherPackageCount') }
                 $final = Read-Field 'FinalAction'
                 if ($final -in @('None','Reboot','Shutdown')) { $summary += '; final action ' + $final }
+            }
+            if ((Read-Field 'SkippedRepositoryPackageCount') -gt 0) {
+                $summary += ', {0} skipped for unsupported architecture' -f (Read-Count 'SkippedRepositoryPackageCount')
             }
             $summary + '.'
         }
@@ -212,18 +221,31 @@
         'OSDStage.RepositoryAvailability' {
             $state = Read-State 'Valid' 'ready' 'failed'
             $packages = @(Read-Field 'Packages')
+            $skipped = @($packages | Where-Object { $_.PSObject.Properties['Skipped'] -and $_.Skipped -eq $true } | ForEach-Object { $_.Name })
+            $required = $packages.Count - $skipped.Count
+            $noun = if ($required -eq 1) { 'package' } else { 'packages' }
+            $excludedIds = @(Read-Field 'SkippedRepositoryPackages' | ForEach-Object { $_.Id })
+            if (-not $excludedIds.Count) { $excludedIds = $skipped }
+            $detail = if ($skipped.Count) { ' Skipped for unsupported architecture: {0}.' -f ($excludedIds -join ', ') } else { '' }
             $color = 92
             if ($state -eq 'failed') {
                 $level='ERROR'; $color=91
-                $missing = @($packages | Where-Object { $_.Available -eq $false } | ForEach-Object { $_.Name })
-                'Repository availability failed: {0} of {1} packages unavailable{2}.' -f $missing.Count, $packages.Count, $(if($missing.Count){'; '+($missing -join ', ')}else{''})
+                $missing = @($packages | Where-Object { $_.Available -eq $false -and $_.Name -notin $skipped } | ForEach-Object { $_.Name })
+                'Repository availability failed: {0} of {1} {2} unavailable{3}.{4}' -f $missing.Count, $required, $noun, $(if($missing.Count){'; '+($missing -join ', ')}else{''}), $detail
             }
             elseif ($state -eq 'ready') {
-                if ((Read-Field 'UsesCacheFallback') -eq $true) {
-                    $level='WARN'; $color=93
-                    'Repository availability: {0} packages available through validated cache.' -f $packages.Count
+                if ($skipped.Count) { $level='WARN'; $color=93 }
+                if ($skipped.Count -and $required -eq 0) {
+                    'Repository availability: no compatible packages.' + $detail
                 }
-                else { 'Repository availability: {0} packages have compatible catalog metadata; downloads not tested.' -f $packages.Count }
+                elseif ((Read-Field 'UsesCacheFallback') -eq $true) {
+                    $level='WARN'; $color=93
+                    'Repository availability: {0} {1} available through validated cache.{2}' -f $required, $noun, $detail
+                }
+                else {
+                    $verb = if ($required -eq 1) { 'has' } else { 'have' }
+                    'Repository availability: {0} {1} {2} compatible catalog metadata; downloads not tested.{3}' -f $required, $noun, $verb, $detail
+                }
             }
             else { $level='WARN'; $color=93; 'Repository availability: unknown.' }
         }

@@ -31,10 +31,27 @@ function Save-OSDStageRepositorySelection {
         return
     }
 
-    $sourceUri = (Get-OSDStageConfiguration).CatalogUri
+    $configuration = Get-OSDStageConfiguration
+    $sourceUri = $configuration.CatalogUri
+    $plan = $null
+    $skips = @()
+    $targetArchitecture = Get-OSDStageHostArchitecture
+    if ($null -eq $ImageSelection -and $configuration.PSObject.Properties['RepositoryArchitectureMismatchAction'] -and
+        $configuration.RepositoryArchitectureMismatchAction -eq 'Skip') {
+        # Direct Add calls and Builder preflight must apply the same policy.
+        $plan = Test-OSDStageRepositoryAvailability -Name $apps -WindowsPath $resolvedWindowsPath -SkipCacheRefresh:$SkipCacheRefresh -ThrowOnFailure
+        $targetArchitecture = $plan.Architecture
+        $skips = @($plan.SkippedRepositoryPackages)
+        $apps = @($plan.Packages | Where-Object Available | Select-Object -ExpandProperty Id -Unique)
+        if ($plan.UsesCacheFallback) { $SkipCacheRefresh = $true }
+    }
     $cacheCatalogPath = Join-Path $cachePath 'CacheCatalog.json'
 
-    if ($sourceUri -and -not $SkipCacheRefresh) {
+    if ($apps.Count -eq 0) {
+        # An empty sync filter means "all packages". Only stage report metadata.
+        if (-not $skips.Count) { throw 'Empty repository selection.' }
+    }
+    elseif ($sourceUri -and -not $SkipCacheRefresh) {
         if ($VerbosePreference -ne 'SilentlyContinue') {
             Write-OSDStageConsole -Level Info -Component 'Repository' -Message ("Synchronizing requested repository app(s): {0}" -f ($apps -join ', '))
         }
@@ -44,7 +61,7 @@ function Save-OSDStageRepositorySelection {
             $apps = @(Resolve-OSDStageCachedPackageId -CachePath $cachePath -Name $apps)
         }
         catch {
-            if ($_.Exception.Data.Contains('OSDStageCacheLockFailure')) { throw }
+            if ($plan -or $_.Exception.Data.Contains('OSDStageCacheLockFailure')) { throw }
             $syncError = $_.Exception.Message
 
             if (Test-Path -LiteralPath $cacheCatalogPath -PathType Leaf) {
@@ -103,14 +120,17 @@ function Save-OSDStageRepositorySelection {
         Write-Verbose 'Using SHA-256 validated offline repository cache without synchronization.'
     }
 
-    Assert-OSDStageRepositorySelection -Name $apps
+    if ($apps.Count) { Assert-OSDStageRepositorySelection -Name $apps }
     $stagedRelativePath='Windows\Temp\OSDStage'
 
-    Copy-OSDStageContent -Name $apps -ImageSelection $ImageSelection -CachePath $cachePath -WindowsPath $resolvedWindowsPath -DestinationRelativePath $stagedRelativePath -Confirm:$false -ErrorAction Stop | Out-Null
+    Copy-OSDStageContent -Name $apps -SkippedRepositoryPackages $skips -TargetArchitecture $targetArchitecture -ImageSelection $ImageSelection -CachePath $cachePath -WindowsPath $resolvedWindowsPath -DestinationRelativePath $stagedRelativePath -Confirm:$false -ErrorAction Stop | Out-Null
     $manifestPath=Join-Path (Join-Path $resolvedWindowsPath $stagedRelativePath) 'DeviceManifest.json'
     $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Add-OSDStageSetupComplete -WindowsPath $resolvedWindowsPath -StagedRelativePath $stagedRelativePath -Confirm:$false -ErrorAction Stop | Out-Null
 
+    foreach ($skip in $skips) {
+        Write-Warning "Skipped repository package '$($skip.Id)': unsupported architecture '$targetArchitecture'. Available: $($skip.AvailableArchitectures -join ', ')."
+    }
     foreach($app in $apps){
         $stagedEntry = @($manifest.Packages | Where-Object { $_.Id -ieq $app } | Select-Object -First 1)
         [pscustomobject]@{

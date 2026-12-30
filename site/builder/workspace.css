@@ -236,6 +236,9 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-catalog-icon svg{width:28px;height:28px}
 .workspace-catalog-icon.workspace-ok{color:light-dark(#11683f,#80d8a5)}
 .workspace-catalog-options{display:grid;padding:24px;border:1px solid var(--edge);border-radius:12px;background:var(--paper)}
+#repository-architecture{margin-top:16px}
+#repository-architecture select{max-width:24rem}
+#repository-architecture p{margin-top:8px}
 .workspace-catalog-options .workspace-repository-state{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:14px;padding:0;border:0}
 .workspace-catalog-actions{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;margin-top:16px}
 .workspace-catalog-actions .project-action{max-width:100%;white-space:normal}

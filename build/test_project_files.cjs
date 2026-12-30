@@ -402,3 +402,17 @@ test('5 MiB limit counts UTF-8 bytes and allows a compact file that just fits',(
  row.value+='x';
  assert.throws(()=>save(project),/exceeds 5 MiB/);
 });
+
+test('repository architecture action defaults to Fail and survives project save and reconnect',()=>{
+ const project=P.open(savedProject).project;
+ assert.equal(project.base.repositoryArchitectureMismatchAction,'Fail');
+ assert(!Object.hasOwn(JSON.parse(save(project)).foundation,'repositoryArchitectureMismatchAction'));
+ project.base.repositoryArchitectureMismatchAction='Skip';
+ const saved=JSON.parse(save(project));
+ assert.equal(saved.foundation.repositoryArchitectureMismatchAction,'Skip');
+ assert.equal(load(project).base.repositoryArchitectureMismatchAction,'Skip');
+ for(const value of ['Ignore',true,'Skip\n',null]){
+  saved.foundation.repositoryArchitectureMismatchAction=value;
+  assert.throws(()=>P.open(JSON.stringify(saved)),/repositoryArchitectureMismatchAction/);
+ }
+});
