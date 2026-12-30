@@ -3,7 +3,6 @@ const BUILTINS_URL=new URL("../metadata/builtins.json",location.href).href;
 const state={builtins:[],repository:[],filtered:[],page:1,pageSize:12,view:"tiles"};
 const $=id=>document.getElementById(id);
 const TYPES=["App","Script","Font","Certificate","Driver","Wallpaper","LockScreen"];
-const DOC_ROOT="https://github.com/roryvossepoel/OSDStage/blob/main/docs/";
 const DOC_URLS={
   Microsoft365Apps:"microsoft-365-apps.md",
   MicrosoftTeams:"microsoft-teams.md",
@@ -90,6 +89,10 @@ async function getJson(value,signal){
     throw e;
   }finally{clearTimeout(timer);signal?.removeEventListener("abort",abort)}
 }
+function componentGuide(id){
+  const path=Object.hasOwn(DOC_URLS,id)?"../components/"+DOC_URLS[id].replace(/\.md$/,".html"):"../guides.html#apps";
+  return new URL(path,location.href).href;
+}
 function normalizeBuiltIn(x){
   if(!x||!text(x.Id))throw new Error("Built-in component is missing Id.");
   const bundled=x.Acquisition==="BundledScript",phase=text(x.SyncPhase,"Unknown");
@@ -105,7 +108,7 @@ function normalizeBuiltIn(x){
     architectures:strings(x.Architectures).map(a=>a.toLowerCase()),packageType:packageType(x.PackageType),
     commands:[text(x.AddCommand),...strings(x.AdditionalAddCommands)],
     syncPhase:phaseLabel,acquisition:text(x.Acquisition,"Unknown"),command:text(x.AddCommand),
-    metadataUrl:BUILTINS_URL,documentationUrl:DOC_ROOT+(DOC_URLS[x.Id]||"built-in-apps.md"),packageUrl:"",iconUrl:safeUrl(x.IconUrl,BUILTINS_URL),description,aliases:[],certificateStore:""
+    metadataUrl:BUILTINS_URL,documentationUrl:componentGuide(x.Id),packageUrl:"",iconUrl:safeUrl(x.IconUrl,BUILTINS_URL),description,aliases:[],certificateStore:""
   };
 }
 function normalizeRepository(app,pkg,m,url){
@@ -236,7 +239,7 @@ function listRow(x){
     </summary>
     <div class="row-details"><p class="description">${esc(x.description)}</p><p class="row-preparation">${esc(x.syncPhase)} · ${esc(x.acquisition)}</p>
       ${(x.warnings||[]).map(w=>`<p class="package-warning">${esc(w)}</p>`).join("")}
-      <div class="card-footer">${commandMarkup(x)}${x.source==="BuiltIn"?link(x.documentationUrl,"View command documentation"):link(x.metadataUrl,"Manifest JSON")}${link(x.packageUrl,"Package.zip")}</div>
+      <div class="card-footer">${commandMarkup(x)}${x.source==="BuiltIn"?link(x.documentationUrl,"Read component guide"):link(x.metadataUrl,"Manifest JSON")}${link(x.packageUrl,"Package.zip")}</div>
     </div></details>`;
 }
 
@@ -264,7 +267,7 @@ function card(x){
     <p class="description">${esc(x.description)}</p>
     ${(x.warnings||[]).map(w=>`<p class="package-warning">${esc(w)}</p>`).join("")}
     <div class="card-footer">${commandMarkup(x)}
-      ${x.source==="BuiltIn"?link(x.documentationUrl,"View command documentation"):link(x.metadataUrl,"Manifest JSON")}${link(x.packageUrl,"Package.zip")}
+      ${x.source==="BuiltIn"?link(x.documentationUrl,"Read component guide"):link(x.metadataUrl,"Manifest JSON")}${link(x.packageUrl,"Package.zip")}
     </div>
   </article>`;
 }

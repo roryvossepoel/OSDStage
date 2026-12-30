@@ -1,0 +1,96 @@
+[
+  {
+    "id": "windows",
+    "phase": "WinPE",
+    "title": "Apply Windows",
+    "intro": "Your deployment tool applies the Windows image. Stay in WinPE so OSDStage can prepare that installation before its first boot.",
+    "action": "Prepare the Builder script and any optional USB cache. Apply the image with OSDCloud or your usual deployment tool. Pause before the first restart.",
+    "check": "Check the imaging log and confirm which volume contains the new Windows folder. Drive letters can change between WinPE and Windows.",
+    "failure": "If imaging failed, fix it in the deployment tool first. For multiple Windows installations, specify the target with `-WindowsPath` when staging and validating.",
+    "link": ["get-started.html#prerequisites", "Check prerequisites"]
+  },
+  {
+    "id": "staging",
+    "phase": "WinPE",
+    "title": "Stage components",
+    "intro": "The Builder script prepares the selected apps, settings and updates on the target disk. Installation happens at first boot.",
+    "action": "Run the Builder script in WinPE. `Set-OSDStageConfiguration` sets session options before the Add commands. OSDStage copies repository packages and records which built-in apps to prepare at first boot.",
+    "check": "Find the ordered queue in `{staging}\\DeviceManifest.json`. A USB cache can supply local fallback files. Its activity is logged in `{client_log}`.",
+    "failure": "If a custom package is missing, check its catalog entry and cache. Use `Test-OSDStageRepositoryAvailability` before the first Add command when staging repository packages.",
+    "link": ["get-started.html#stage", "See a staging example"]
+  },
+  {
+    "id": "validation",
+    "phase": "WinPE",
+    "title": "Validate staging",
+    "intro": "Check the staged deployment after the last Add command. This is the point to catch a broken package before restarting.",
+    "action": "Run `Test-OSDStageDeployment` with `-ThrowOnFailure`. It checks the queue, runtime files, SetupComplete integration and repository archives. App and Script archives must contain `Package/Install.ps1`.",
+    "check": "Confirm `Valid=True`, the Windows path and the package count. For a disconnected device, also require `-RequireOfflineReady`. An online deployment can be valid with `OfflineReady=False`.",
+    "failure": "Stay in WinPE. Correct the reported problem, stage the affected content again and repeat validation before restarting.",
+    "example": "validation",
+    "link": ["get-started.html#validate", "Read the validation results"]
+  },
+  {
+    "id": "first-boot",
+    "phase": "First boot",
+    "title": "Boot into Windows",
+    "intro": "After validation succeeds, restart from the internal disk. Windows Setup starts the staged workflow automatically.",
+    "action": "Use the restart step in your deployment process. Leave the cache USB connected until OOBE. Keep power and any required network connection available.",
+    "check": "Windows runs `%WINDIR%\\Setup\\Scripts\\SetupComplete.cmd` as SYSTEM. The staged scripts run independently of the PowerShell module. Check the default log at `{runtime_log}` for the first runtime events.",
+    "failure": "If the runtime never starts, confirm the device booted into the intended Windows installation and check the SetupComplete hook. A second restart does not replay the workflow.",
+    "link": ["get-started.html#first-boot", "Review first boot"]
+  },
+  {
+    "id": "preinstall",
+    "phase": "SetupComplete",
+    "title": "Prepare built-in apps",
+    "intro": "PreInstall runs in full Windows. It prepares the local files that each built-in installer needs.",
+    "action": "SetupComplete starts `Invoke-OSDStagePreInstall.ps1`. It downloads or refreshes built-in content and can reuse a verified fallback. Supported installers must pass signature and publisher checks.",
+    "check": "By default, check `{results}\\PreInstall.json` and `{runtime_log}` to see whether a download, cache or fallback supplied the content.",
+    "failure": "If an app has no usable source, the runner skips that app and can continue with independent entries. A trust failure stops the deployment before installation.",
+    "link": ["guides.html#cache", "Explore the USB cache"]
+  },
+  {
+    "id": "installation",
+    "phase": "SetupComplete",
+    "title": "Install apps and settings",
+    "intro": "The runner executes the local queue, with prerequisites before the apps that need them. Windows Update waits until the end.",
+    "action": "`Invoke-OSDStageRunner.ps1` checks the SHA-256 hashes of staged repository archives before the first installation. It then installs apps and applies settings by package type.",
+    "check": "Follow each package ID, installer exit code and execution order in `{runtime_log}`. Review the final package outcomes in `{latest}`.",
+    "failure": "An ordinary installer failure lets independent packages continue. A hash mismatch stops the queue. Failed or skipped entries leave the deployment failed and retain staged files for investigation.",
+    "link": ["guides.html#apps-packages", "Explore apps and packages"]
+  },
+  {
+    "id": "windows-update",
+    "phase": "SetupComplete",
+    "title": "Run Windows Update",
+    "optional": true,
+    "intro": "When selected, Windows Update runs last, even if an earlier app installer failed. A successful pass can still require a restart or another scan.",
+    "action": "Stage updates in WinPE with `Add-OSDStageWindowsUpdate`. At first boot the runner scans and installs eligible updates. Use `-ScanOnly` to skip installation. Drivers require `-IncludeDrivers`.",
+    "check": "Review `{results}\\WindowsUpdate-Result.json` and the matching `WindowsUpdate-Result.log`. Compare the selected and installed counts, then check `RebootRequired` and `FurtherScanRequired`.",
+    "failure": "An installation failure stops the remaining updates. If an update needs a restart before it can install, Windows Update defers the remaining work. This step never restarts the device or resumes automatically.",
+    "example": "updates",
+    "link": ["guides.html#updates", "Review update options"]
+  },
+  {
+    "id": "results",
+    "phase": "SetupComplete",
+    "title": "Save results and clean up",
+    "intro": "The runner writes the deployment outcome and delivery report before applying the cleanup policy and any final power action.",
+    "action": "With `-CleanupMode OnSuccess`, OSDStage schedules removal of temporary staging after a successful run. `Never` keeps it. The default final action is `None`. A configured restart or shutdown requires successful completion.",
+    "check": "Look for `{latest}` and the HTML and JSON delivery reports beside it. Default logs, results and the reusable USB cache survive staging cleanup. Custom output folders take precedence.",
+    "failure": "If the final result is missing, check `PreInstall.json` and the runtime log first. A fatal PreInstall error can stop execution before the runner writes the final report.",
+    "link": ["report.html", "Explore the delivery report"]
+  },
+  {
+    "id": "oobe",
+    "phase": "OOBE",
+    "title": "Review the deployment",
+    "intro": "At the Windows out-of-box experience (OOBE), review the results before continuing with Windows setup or Autopilot enrollment.",
+    "action": "Open `{results}\\DeliveryReport.html` on the device. If you configured a custom results folder, use that location instead. You can read the report without installing OSDStage.",
+    "check": "Review the status of each package and any follow-up actions. `Attention` can mean that an otherwise successful deployment needs a restart or another Windows Update scan.",
+    "failure": "For a failed deployment, use the package details and runtime log to find the cause. Review the recovery plan before retrying retained packages. Restarting alone does not retry them.",
+    "example": "report",
+    "link": ["faq.html#manual-recovery", "Review recovery options"]
+  }
+]

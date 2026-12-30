@@ -519,11 +519,13 @@ html .site-header .site-nav .documentation-menu-feature:focus-visible{
 /* Keep corresponding links aligned even when a description wraps. */
 @supports (grid-template-rows:subgrid){
   @media(min-width:851px){
-    .documentation-menu-group{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0}
+    /* One heading and three links per column. */
+    .documentation-menu-grid{--menu-rows:4}
+    .documentation-menu-group{display:grid;grid-row:span var(--menu-rows);grid-template-rows:subgrid;row-gap:0}
   }
   @media(min-width:1100px){
     .documentation-menu-grid{row-gap:0}
-    .documentation-menu-feature{grid-row:span 4}
+    .documentation-menu-feature{grid-row:span var(--menu-rows)}
   }
 }
 .documentation-menu-group h2{
@@ -904,6 +906,10 @@ html[data-theme="dark"] .docs-surface{
 .docs-surface main summary::-webkit-details-marker{display:none}
 .docs-surface main summary::after{content:"";width:8px;height:8px;flex:0 0 8px;border-right:1.75px solid var(--doc-accent);border-bottom:1.75px solid var(--doc-accent);transform:rotate(45deg);margin:0 4px 4px 0}
 .docs-surface main details[open]>summary::after{transform:rotate(225deg);margin-bottom:0}
+/* PowerShell examples follow the Builder's native disclosure direction. */
+.docs-surface main details:is(.quickstart-details,.flow-example,.check-command):not([open])>summary{margin-bottom:0}
+.docs-surface main details:is(.quickstart-details,.flow-example,.check-command)>summary::after{transform:rotate(-45deg);margin-bottom:0}
+.docs-surface main details:is(.quickstart-details,.flow-example,.check-command)[open]>summary::after{transform:rotate(45deg);margin-bottom:4px}
 .docs-empty{padding:36px 0;text-align:center;color:var(--doc-ink)}
 .docs-empty h2{font-size:1.25rem}
 .docs-empty p{margin:10px 0;color:var(--doc-muted)}

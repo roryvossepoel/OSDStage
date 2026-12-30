@@ -20,7 +20,8 @@ const DeploymentProject = (() => {
   const componentFields={
     wifi:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName','wifiPasswordMode'],
     'fast-startup':['registry'],'windows-sso':['registry'],'first-sign-in':['registry'],
-    'verbose-status':['registry'],'long-paths':['registry'],registry:['registry'],
+    'verbose-status':['registry'],'long-paths':['registry'],
+    'oobe-updates':['registry'],'start-recommendations':['registry'],registry:['registry'],
     variables:['variables','appendPath'],path:['appendPath'],services:['services'],
     files:['fileOperations'],folders:['fileOperations'],
     startmenu:['startEnabled','startMode','startApplyMode','startJson','startInlineJson','startPins'],

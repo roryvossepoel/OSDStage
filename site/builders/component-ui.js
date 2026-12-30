@@ -145,7 +145,8 @@ function registryText(id,path,placeholder=''){
 function registrySettingForm(preset){
  const {id,title,question,choices,row,note}=preset;
  const value=state.registry[0]?.value;
- const details='<code class="preset-key">'+escapeHTML(row.path)+'</code><code class="preset-key">'+escapeHTML(row.name)+' (DWORD, 64-bit view)</code><p>Yes writes 1. No writes 0.</p>';
+ const details='<code class="preset-key">'+escapeHTML(row.path)+'</code><code class="preset-key">'+escapeHTML(row.name)+' (DWORD, 64-bit view)</code><p>Yes writes 1. No writes 0.</p>'+
+  (preset.detail?'<p>'+escapeHTML(preset.detail)+'</p>':'');
  const options=['1','0'].map(v=>'<label class="preset-choice">'+
   '<input type="radio" name="preset-value" value="'+v+'" aria-labelledby="preset-label-'+v+'" aria-describedby="preset-detail-'+v+'"'+(value===v?' checked':'')+'>'+
   '<span><strong id="preset-label-'+v+'">'+(v==='1'?'Yes':'No')+'</strong><span id="preset-detail-'+v+'">'+escapeHTML(choices[v])+'</span></span></label>');
@@ -291,6 +292,7 @@ function associationsForm(){
 function updatesForm(){
  const mode=state.driverClassMode;
  let body=helpField('Action','updates-action','<select id="updates-action"><option value="install"'+(!state.scanOnly?' selected':'')+'>Install updates</option><option value="scan"'+(state.scanOnly?' selected':'')+'>Scan only</option></select>','Install eligible quality, security and definition updates, or scan without downloading/installing updates. Feature upgrades and previews are excluded by the selection policy. Windows Update runs last during SetupComplete and requires network access. No restart is requested.');
+ body+='<p class="component-caption">This step runs at the end of SetupComplete. To allow critical updates later during OOBE, also set <strong>OOBE updates</strong> to <strong>Yes</strong>.</p>';
  body+=helpCheck('Include drivers and firmware','drivers','updates-drivers','Include eligible driver and firmware offers from the configured Windows Update source. Driver opt-in can include optional drivers; class filtering cannot guarantee that other drivers contain no embedded firmware logic.');
  if(state.drivers){
   body+=simpleSelect('Driver selection','driverClassMode','driverClassMode',[['all','All driver classes'],['include','Include selected classes'],['exclude','Exclude selected classes']],'Include limits drivers to the selected classes. Exclude allows all other eligible classes, including future ones. Select at least one class for either filter.');

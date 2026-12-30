@@ -125,6 +125,29 @@ const BuilderCore = (() => {
    question:'Enable Win32 long paths?',choices:['Keep the standard path limit','Allow long paths in supported apps'],
    comments:['Win32 long paths - Keep the standard path limit for apps.','Win32 long paths - Allow longer paths in supported apps.'],
    row:{path:'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem',name:'LongPathsEnabled',value:'1'}
+  },
+  {
+   id:'oobe-updates',title:'OOBE updates',
+   description:'Set the Windows policy for critical updates during OOBE.',
+   question:'Allow critical updates during OOBE?',
+   choices:['Block these updates (Windows default)','Allow Windows to install approved critical updates'],
+   comments:['OOBE updates - Block approved critical updates during OOBE.','OOBE updates - Allow approved critical updates during OOBE.'],
+   note:'You can set this policy with or without Autopilot. Add Windows Update for a separate scan or installation during SetupComplete. Intune can change this policy during enrollment.',
+   detail:'Leave this preset out to keep the current policy. Windows defaults to 0. Update pauses still apply. This setting leaves the zero-day patch (ZDP) page unchanged.',
+   support:'The policy is available on Windows 11 Pro, Enterprise, Education and IoT Enterprise from 24H2, and on 22H2 or 23H2 with KB5040527 or later.',
+   policyUrl:'https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system#allowoobeupdates',
+   row:{path:'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\OOBE',name:'AllowOOBEUpdates',value:'1'}
+  },
+  {
+   id:'start-recommendations',title:'Start menu recommendations',
+   description:'Control the Recommended section for apps and files in Start.',
+   question:'Hide the Recommended section in Start?',
+   choices:['Show the Recommended section','Hide the Recommended section'],
+   comments:['Start menu recommendations - Show the Recommended section.','Start menu recommendations - Hide the Recommended section.'],
+   note:'This device policy applies to all users. It leaves the pinned apps and their order unchanged.',
+   support:'Windows 11 Pro, Enterprise, Education and IoT Enterprise, version 22H2 or later.',
+   policyUrl:'https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-start#hiderecommendedsection',
+   row:{path:'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer',name:'HideRecommendedSection',value:'1'}
   }
  ].map(p=>Object.freeze({...p,choices:Object.freeze(p.choices),comments:Object.freeze(p.comments),
   row:Object.freeze({type:'DWord',view:'Registry64',...p.row})})));
@@ -693,7 +716,11 @@ const BuilderCore = (() => {
  function optionParams(s,id,phase){const out={};for(const d of APP_OPTIONS[id]||[]){const name=d[phase];let v=s.appOptions[id][d.key];if(!name||v==='')continue;if(d.key==='outlook')v=v==='Enabled';if(d.kind==='lines')v=v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(d.kind==='json'){const obj=id==='ZoomWorkplace'?parseZoomSettings(v):JSON.parse(v);if(id==='ZoomWorkplace'&&!Object.keys(obj).length)continue;v={raw:'@{ '+Object.entries(obj).map(([k,v])=>ps(k)+' = '+(typeof v==='boolean'?'$'+v:typeof v==='number'?v:ps(v))).join('; ')+' }'};}out[name]=v;}return out;}
  function validateOptions(s,apps){const errors=[];for(const a of selected(s,apps))for(const d of APP_OPTIONS[a.Id]||[]){const v=s.appOptions[a.Id]?.[d.key];if((a.Id==='ZoomWorkplace'&&['sso','config','recommend'].includes(d.key))||(a.Id==='CiscoWebex'&&['email','msi'].includes(d.key))){const message=a.Id==='ZoomWorkplace'?zoomOptionError(d.key,v):webexOptionError(d.key,v);if(message)errors.push({step:1,message:a.DisplayName+': '+d.label+' — '+message});continue;}let bad=typeof v!==typeof d.default;if(d.values&&!d.values.includes(v))bad=true;if(d.kind==='number'&&(!Number.isInteger(v)||v<1||v>120))bad=true;if(d.kind==='url'&&v){try{url(v)}catch{bad=true}}if(d.kind==='json'&&v){try{const obj=JSON.parse(v);if(!obj||Array.isArray(obj)||typeof obj!=='object'||Object.entries(obj).some(([k,v])=>!k.trim()||!['string','number','boolean'].includes(typeof v)||typeof v==='number'&&!Number.isFinite(v)))bad=true}catch{bad=true}}if(bad)errors.push({step:1,message:a.DisplayName+': invalid '+d.label+'.'});}return errors;}
  const appDocumentation={"Microsoft365Apps":"microsoft-365-apps.md","MicrosoftTeams":"microsoft-teams.md","AdobeAcrobatUnified":"adobe-acrobat.md","GoogleChromeEnterprise":"google-chrome.md","MozillaFirefoxEnterprise":"mozilla-firefox.md","CiscoWebex":"cisco-webex.md","ZoomWorkplace":"zoom-workplace.md","7Zip":"7zip.md","VisualStudioCode":"visual-studio-code.md","VisualCRedist":"runtime-prerequisites.md","DotNetRuntime":"runtime-prerequisites.md","DotNetStandaloneRuntime":"runtime-prerequisites.md","DotNetDesktopRuntime":"runtime-prerequisites.md","MicrosoftCompanyPortal":"microsoft-company-portal.md","CMTraceOpen":"cmtrace-open.md"};
- function appDocumentationUrl(id,repository=false){const file=repository?'repository.md':own(appDocumentation,id)?appDocumentation[id]:'built-in-apps.md';return 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+file;}
- return {outputFolders,isLegacyGallery,compactDefaults,appVersionParameters,requiredModuleParameters,moduleCompatibilityIssue,moduleCompatibilityChecks,normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,registryPresets,registryPresetTarget,registryPresetFor,commandComment,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
+ function componentGuide(file){return '../components/'+file.replace(/\.md$/,'.html');}
+ function appDocumentationUrl(id,repository=false){
+  if(repository)return componentGuide('repository.md');
+  return own(appDocumentation,id)?componentGuide(appDocumentation[id]):'../guides.html#apps';
+ }
+ return {outputFolders,isLegacyGallery,compactDefaults,appVersionParameters,requiredModuleParameters,moduleCompatibilityIssue,moduleCompatibilityChecks,normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,componentGuide,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,registryPresets,registryPresetTarget,registryPresetFor,commandComment,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=BuilderCore;

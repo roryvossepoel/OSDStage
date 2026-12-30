@@ -35,7 +35,7 @@ navPanel?.querySelectorAll('.site-nav > a').forEach(link => {
 // One shared documentation disclosure; the original Documentation link is
 // the no-JavaScript fallback. The destination URLs work at any page depth.
 const documentationLink = navPanel?.querySelector('[data-documentation-link]');
-const pathPrefix = document.body.matches('.catalog-page, .builder-page') ? '../' : '';
+const pathPrefix = document.body.matches('.catalog-page, .builder-page, .component-index, .component-page') ? '../' : '';
 // Keep navigation inside an active Builder project in the same document.
 const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'builder/';
 const builderLink = workspaceLink || '#/start';
@@ -44,7 +44,6 @@ const stableVersion = '';
 let closeDocumentation = () => {};
 if (documentationLink) {
   const overviewUrl = documentationLink.href;
-  const docs = 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
   // Consistent 24px outline artwork, with real shapes rather than tiny
   // combined paths. Each glyph describes a distinct documentation topic.
   const glyphs = {
@@ -62,17 +61,17 @@ if (documentationLink) {
   };
   const groups = [
     ['Guides', [
-      ['Deployment workflow', 'From WinPE to OOBE.', docs+'architecture.md#end-to-end-flow', 'workflow'],
+      ['Deployment workflow', 'From WinPE to OOBE.', 'deployment-workflow.html', 'workflow'],
       ['Repository guide', 'Manage your own content.', 'guides.html#repository', 'repository'],
       ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'cache']
     ]],
     ['Reference', [
-      ['Command reference', 'Cmdlets and parameters.', docs+'commands.md', 'terminal'],
-      ['Catalog', 'Browse apps and settings.', new URL(workspaceLink+'#/browse',document.baseURI).href, 'catalog'],
+      ['Component catalog', 'Apps, settings and guides.', new URL(workspaceLink+'#/browse',document.baseURI).href, 'catalog'],
+      ['Command reference', 'Cmdlets and parameters.', 'commands.html', 'terminal'],
       ['Delivery Report', 'Explore deployment results.', 'report.html', 'report']
     ]],
     ['Support & Updates', [
-      ['Troubleshooting', 'Diagnose common issues.', docs+'faq.md#failures-and-recovery', 'troubleshooting'],
+      ['Troubleshooting', 'Diagnose common issues.', 'troubleshooting.html', 'troubleshooting'],
       ['FAQ', 'Frequently asked questions.', 'faq.html', 'faq'],
       ['Release notes', 'Discover what’s new.', 'release-notes.html', 'releases']
     ]]
@@ -202,7 +201,7 @@ document.querySelectorAll('.copy-code').forEach(button => {
 function openGuide() {
   let id; try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   const target = document.getElementById(id);
-  if (target && target.matches('details')) {
+  if (target && target.matches('details:not(.issue,.command)')) {
     if (target.hidden && target.matches('.guide')) document.querySelector('.docs-search-clear')?.click();
     target.open = true;
     if (target.matches('.guide')) target.querySelector('summary')?.focus({preventScroll:true});
@@ -357,7 +356,7 @@ if (siteFooter) {
         <span class="footer-heading">Resources</span>
         <a href="${pathPrefix}get-started.html">Get started</a>
         <a href="${builderLink}">Builder</a>
-        <a href="${workspaceLink}#/browse">Catalog</a>
+        <a href="${workspaceLink}#/browse">Component catalog</a>
         <a href="${pathPrefix}guides.html">Documentation</a>
         <a href="${pathPrefix}report.html">Delivery report</a>
         <a href="${pathPrefix}faq.html">FAQ</a>
@@ -489,7 +488,7 @@ function powerShellTokens(source) {
   return fragment;
 }
 function highlightPowerShell(code) {
-  if (code.dataset.highlighted === 'true') return;
+  if (code.dataset.highlighted === 'true' || (code.dataset.language && code.dataset.language !== 'powershell')) return;
   const source = code.textContent;
   const fragment = document.createDocumentFragment();
   source.split('\n').forEach((line, index) => {
@@ -507,7 +506,7 @@ function highlightPowerShell(code) {
   code.dataset.highlighted = 'true';
 }
 document.querySelectorAll('.code-block pre code, .preview-code pre code').forEach(highlightPowerShell);
-const quickstartToc = document.querySelector('.quickstart-toc');
+const quickstartToc = document.querySelector('.quickstart-toc, .component-toc');
 if (quickstartToc) {
   const links = [...quickstartToc.querySelectorAll('a[href^="#"]')];
   const sections = links.map(link => document.getElementById(link.hash.slice(1)));

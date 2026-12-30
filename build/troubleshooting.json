@@ -1,0 +1,191 @@
+[
+  {
+    "id": "windows-target",
+    "step": "windows",
+    "icon": "drive",
+    "title": "OSDStage cannot find the Windows installation",
+    "hint": "No offline Windows installation was found or multiple targets were detected",
+    "errors": ["No offline Windows installation was found.", "Multiple Windows installations were found"],
+    "cause": "WinPE may assign a different drive letter, see several Windows installations or have no access to the target disk yet.",
+    "checks": [
+      "Confirm that your imaging tool finished applying Windows. Check its deployment log before starting OSDStage.",
+      "List the volumes containing a Windows SYSTEM hive. Match the drive to the disk you just imaged. `X:\\` normally belongs to WinPE."
+    ],
+    "action": "Use the same volume root, such as `D:\\`, for `-WindowsPath` on the availability check, Add commands and final validation. If no target appears, check disk access and the image before continuing.",
+    "command": "target",
+    "link": ["get-started.html#prerequisites", "Check prerequisites"]
+  },
+  {
+    "id": "repository",
+    "step": "staging",
+    "icon": "cloud",
+    "title": "A repository package is unavailable",
+    "hint": "CatalogUnavailable, PackageNotFound or no compatible package",
+    "cause": "WinPE cannot reach the catalog, a selected ID is missing or the manifest does not offer a compatible architecture. The Builder can read metadata without downloading a package.",
+    "checks": [
+      "In the original WinPE session, verify the configured catalog URL and network access. Use the complete list of package IDs, including any aliases.",
+      "Check `CatalogStatus` and `CacheDetail`. If online resolution fails, the cache must cover the entire selection. For USB cache activity, read `{client_log}`."
+    ],
+    "action": "Correct the URL, ID or architecture, or prepare a complete cache. Check the selection before the first Add command. The final validation still needs to check the staged archives.",
+    "command": "repository",
+    "link": ["guides.html#repository", "Check the repository setup"]
+  },
+  {
+    "id": "package-validation",
+    "step": "validation",
+    "icon": "package",
+    "title": "A package fails validation in WinPE",
+    "hint": "Test-OSDStageDeployment fails or Package/Install.ps1 is missing",
+    "errors": [
+      "Repository archive is missing Package\\Install.ps1.",
+      "Could not read the repository ZIP to verify Package\\Install.ps1.",
+      "Repository archive is missing, malformed, or failed SHA-256 validation."
+    ],
+    "cause": "A ZIP can match its SHA-256 hash and still have the wrong contents. An App or Script package containing only `Package/Install.cmd` fails validation.",
+    "checks": [
+      "If you see `OSDStage deployment validation failed`, stay in WinPE. Check `AppId`, `Name` and `Message` for the failed checks. Confirm the target volume.",
+      "For an App or Script archive, verify that the source ZIP contains `Package/Install.ps1` at that exact level. Check the manifest and original archive if the hash differs."
+    ],
+    "action": "Fix the source, rebuild the package and stage it again. Leave the staged ZIP intact. Run `Test-OSDStageDeployment -ThrowOnFailure` for the same target and restart only when validation passes.",
+    "command": "validation-errors",
+    "link": ["get-started.html#validate", "Review validation"]
+  },
+  {
+    "id": "offline",
+    "step": "validation",
+    "secondary": true,
+    "icon": "offline",
+    "title": "The deployment is not ready to run offline",
+    "hint": "Valid is true but OfflineReady is false",
+    "cause": "A valid online deployment can still need network access at first boot. Built-in apps may download content then. Windows Update needs connectivity.",
+    "checks": [
+      "Check `NetworkRequired` and `OfflineReady`. For an online deployment, confirm that Windows will have network access after the restart.",
+      "For offline use, confirm the cache label and inspect `{client_log}`. Check the cache for missing or corrupt content with `Get-OSDStageCacheHealth -Offline`."
+    ],
+    "action": "Prepare the required content and remove network-only steps from a disconnected deployment. Stage again and validate with `-RequireOfflineReady` before the first boot.",
+    "command": "offline",
+    "link": ["guides.html#cache", "Prepare a USB cache"]
+  },
+  {
+    "id": "setupcomplete",
+    "step": "first-boot",
+    "icon": "power",
+    "title": "SetupComplete appears not to have started",
+    "hint": "Windows reaches OOBE without the expected apps or runtime log",
+    "cause": "Windows may have booted from a different target, the SetupComplete hook may be missing, or the runtime may have written to a custom location.",
+    "checks": [
+      "In deployed Windows, check `%WINDIR%\\Setup\\Scripts\\SetupComplete.cmd` for the OSDStage blocks. If retained, inspect `DeviceManifest.json` for `Runtime.LogPath` and `Runtime.ResultPath`.",
+      "Look for recent PreInstall events in `{runtime_log}` and check `PreInstall.json` beside the configured result file. Successful cleanup can remove staging, so a missing staging folder alone proves little."
+    ],
+    "action": "Confirm the Windows target and the latest deployment ID. If the hook was lost, review the staging sequence and preserve other tools’ SetupComplete blocks. Do not start the runtime scripts by hand. Restarting Windows does not replay SetupComplete.",
+    "command": "hook",
+    "link": ["#missing-results", "Locate missing results"]
+  },
+  {
+    "id": "preinstall",
+    "step": "preinstall",
+    "icon": "download",
+    "title": "PreInstall cannot download a built-in app",
+    "hint": "CompletedWithErrors, AppRefreshFailed or FallbackCacheUsed",
+    "cause": "The app source may be unreachable from full Windows, or the available cache may not match the selected options.",
+    "checks": [
+      "Find the package ID in `{results}\\PreInstall.json` and `{runtime_log}`. Check the refresh error and whether a verified local copy was available.",
+      "`FallbackCacheUsed` means the cached copy supplied the content. Check the installer result separately. `AppInstallSkipped` can follow a failed download with no usable fallback."
+    ],
+    "action": "Restore access to the required vendor endpoint or the original cache. Wait for independent packages to finish, then check the final results before considering recovery.",
+    "command": "events",
+    "link": ["#installation", "Check the installation outcome"]
+  },
+  {
+    "id": "integrity",
+    "step": "preinstall",
+    "secondary": true,
+    "icon": "shield",
+    "title": "A signature, publisher or hash check fails",
+    "hint": "The affected installer never starts",
+    "cause": "PreInstall checks supported built-in installers against their expected publisher. The runner checks staged repository archives against the SHA-256 values in their manifests.",
+    "checks": [
+      "Read `{runtime_log}` for the package ID, file and reason. Distinguish a built-in installer trust error from a repository archive mismatch.",
+      "Compare the original source, expected publisher or manifest, version and cache entry. A fallback installer must pass the same applicable checks."
+    ],
+    "action": "Stop and establish which source is trustworthy. Replace incorrect content at its source and stage verified files again. Never bypass a failed check or edit the recorded hash to force installation.",
+    "command": "runtime",
+    "link": ["#package-validation", "Check the staged package"]
+  },
+  {
+    "id": "installation",
+    "step": "installation",
+    "icon": "apps",
+    "title": "An app failed or was skipped",
+    "hint": "Failed, Skipped, NotRun or an unexpected installer exit code",
+    "cause": "An installer can fail after a successful download. A missing source or an earlier fatal error can also prevent the installer from running.",
+    "checks": [
+      "Find the package in `{latest}`. Compare `Status`, `ExitCode` and `AcquisitionOutcome` with the events in `{runtime_log}`. The generic MSI runner accepts `3010` as success with a restart required.",
+      "If no installer ran, check `PreInstall.json` and the first error in the log. A fatal PreInstall failure can leave no current final result."
+    ],
+    "action": "Let independent packages finish. An ordinary failure can leave the overall result failed even when later apps succeeded. Fix the cause and review partially completed actions before retrying anything.",
+    "command": "packages",
+    "link": ["#manual-recovery", "Review recovery options"]
+  },
+  {
+    "id": "windows-update",
+    "step": "windows-update",
+    "icon": "update",
+    "title": "Windows Update seems stuck or incomplete",
+    "hint": "Long scan, timeout, deferred updates or RebootRequired",
+    "cause": "Windows Update runs last when selected. The default 30-minute timeout applies separately to the scan, download batch and each installation. Cancellation can take longer while Windows finishes servicing.",
+    "checks": [
+      "Check the latest timestamps in `{results}\\WindowsUpdate-Result.log` and the `WindowsUpdateProgress` events in `Runtime.log`. Normal progress is logged about every 15 seconds. Do not interrupt active servicing.",
+      "After completion, compare the selected and installed counts in `WindowsUpdate-Result.json`. Check for scan-only mode, errors, `InstallationBlockedByReboot` and `FurtherScanRequired`."
+    ],
+    "action": "A restart requirement alone does not stop installation. If an update required a restart before it could install, remaining work can be deferred. Once SetupComplete finishes, follow the recorded restart and scan recommendations. The pass does not resume automatically.",
+    "command": "updates",
+    "link": ["guides.html#updates", "Review update options"]
+  },
+  {
+    "id": "missing-results",
+    "step": "results",
+    "icon": "file",
+    "title": "The report is missing or still says Running",
+    "hint": "No Latest.json, an old report or a missing staging folder",
+    "cause": "Running describes the last saved checkpoint. A fatal PreInstall error, a custom output folder or an interrupted write can leave the expected files missing.",
+    "checks": [
+      "Check the configured result folder and compare deployment IDs and timestamps. Look for `DeliveryReport.html`, `DeliveryReport.json`, `Latest.json` and `PreInstall.json`. The default folder is `{results}`.",
+      "Check `{runtime_log}` for recent activity, `ResultWriteFailed` or `DeliveryReportFailed`. If the manifest remains, read `Runtime.ResultPath` and `Runtime.LogPath`. Successful cleanup can remove temporary staging."
+    ],
+    "action": "Wait while work is active. If writing failed, verify that the configured folders are persistent and writable. If PreInstall stopped, investigate its first error before deciding whether a retry is safe.",
+    "command": "runtime",
+    "link": ["report.html#open-report", "Find the delivery report"]
+  },
+  {
+    "id": "attention",
+    "step": "oobe",
+    "icon": "report",
+    "title": "The delivery report shows Attention",
+    "hint": "All packages succeeded but the report still needs review",
+    "cause": "Execution can succeed while the report flags a restart, a follow-up scan, a fallback download or missing evidence.",
+    "checks": [
+      "Read the summary in `DeliveryReport.html`. In `DeliveryReport.json` compare `ExecutionStatus`, `Status` and `Phase` for the current deployment.",
+      "Check `RebootRequired`, `FurtherScanRequired` and warnings about unavailable details. If the status is `Running`, verify the latest activity in the runtime log."
+    ],
+    "action": "Follow the specific recommendation in the summary. If execution succeeded, Attention alone is not a reason to rerun packages.",
+    "command": "report-status",
+    "link": ["report.html", "Understand report statuses"]
+  },
+  {
+    "id": "manual-recovery",
+    "step": "oobe",
+    "secondary": true,
+    "icon": "retry",
+    "title": "I need to retry a failed deployment",
+    "hint": "Check which packages can safely run again before first sign-in",
+    "cause": "SetupComplete runs once. Restarting the device does not retry packages. Manual recovery requires the original staged files and recovery support in the deployment.",
+    "checks": [
+      "Wait for SetupComplete to finish. At OOBE, before first sign-in, confirm the failure and fix its cause. Keep the staging folder, logs and results intact.",
+      "Open elevated, native 64-bit Windows PowerShell. Where available, press `Shift+F10` and run `powershell.exe -NoProfile`. Preview the plan with `-PlanOnly` and check the deployment ID, preserved count and pending IDs."
+    ],
+    "action": "Stop if the script is missing, work is active, or any action is unsafe to repeat. A plan after a fatal PreInstall error can include the entire queue. Only proceed with the documented retry after reviewing every pending action.",
+    "command": "plan",
+    "link": ["faq.html#manual-recovery", "Read the recovery procedure"]
+  }
+]

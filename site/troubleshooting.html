@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Troubleshoot Windows deployments from WinPE to OOBE. Find symptoms, logs, PowerShell checks and recovery steps for OSDStage.">
+<meta name="color-scheme" content="light dark"><title>Troubleshooting · OSDStage</title><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/report.css">
+<link rel="stylesheet" href="assets/troubleshooting.css">
+<script defer src="assets/site.js"></script>
+<script defer src="assets/troubleshooting.js"></script>
+</head><body class="docs-surface troubleshooting-page"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="get-started.html">Get started</a><a href="builder/">Builder</a><a href="guides.html" data-documentation-link aria-current="page">Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main">
+  <svg width="0" height="0" aria-hidden="true" class="symptom-icons">
+    <defs>
+      <g id="ts-all"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></g>
+      <g id="ts-winpe"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10M6 8l2.5 2.5L6 13m5 0h4"/></g>
+      <path id="ts-first-boot" d="M12 2v10M6 5a9 9 0 1 0 12 0"/>
+      <g id="ts-setupcomplete"><path d="m3 7 9-5 9 5-9 5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5"/></g>
+      <g id="ts-oobe"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6"/></g>
+      <g id="ts-drive"><rect x="2" y="12" width="20" height="8" rx="2"/><path d="m2 14 3-9a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l3 9M6 16h.1m3.9 0h.1M15 16h3"/></g>
+      <path id="ts-cloud" d="M6 17a5 5 0 0 1-.7-9.9 7 7 0 0 1 13 1A4.5 4.5 0 0 1 18 17m-6-6v10m-3-3 3 3 3-3"/>
+      <path id="ts-package" d="m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5v4"/>
+      <path id="ts-offline" d="M3 3l18 18M2 9a15 15 0 0 1 3-2m4-1.6A15 15 0 0 1 22 9M5 13a10 10 0 0 1 4-2m6 0a10 10 0 0 1 4 2M8 16.5a6 6 0 0 1 7 0M12 20h.1"/>
+      <use id="ts-power" href="#ts-first-boot"/>
+      <path id="ts-download" d="M12 2v13m-5-5 5 5 5-5M3 16v4q0 1 2 1h14q2 0 2-1v-4"/>
+      <path id="ts-shield" d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Zm0 6v4m0 4h.01"/>
+      <g id="ts-apps"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M2 8h20M6 5.5h.2M12 12v5m-2.5-2.5h5"/></g>
+      <path id="ts-update" d="M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6m6 5a9 9 0 0 1-16 4l-2-3m0 6v-6h6"/>
+      <g id="ts-file"><path d="M5 21H4V3h10l5 5v2m-5-7v6h5M8 8h2m10 11 2 3"/><circle cx="15" cy="16" r="5"/></g>
+      <path id="ts-report" d="M5 2h10l5 5v15H5ZM9 17v-2m4 2v-7m4 7v-4"/>
+      <path id="ts-retry" d="M3 11a9 9 0 1 1 2 7M3 4v7h7m2-4v5l3 2"/>
+      <g id="ts-terminal"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></g>
+      <path id="ts-link" d="m10 14 4-4M7 11 5 13a4.25 4.25 0 1 0 6 6l2-2m-2-10 2-2a4.25 4.25 0 1 1 6 6l-2 2"/>
+      <g id="ts-flow"><rect x="2.5" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="15" width="7.5" height="6" rx="1.4"/><path d="M10 6.5h4q4 0 4 4v1m-2-2 2 2 2-2"/></g>
+    </defs>
+  </svg>
+  <div class="docs-intro">
+    <div class="page-intro">
+      <p class="eyebrow">OSDStage support</p>
+      <h1>Troubleshooting</h1>
+      <p class="lead">Choose a symptom to find the likely cause, check the right log and decide what to do next.</p>
+    </div>
+    <div class="docs-search" hidden>
+      <label class="docs-search-label" for="symptom-search">Search troubleshooting</label>
+      <div class="docs-search-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <input id="symptom-search" type="search" placeholder="Symptom, error or file name…" autocomplete="off" spellcheck="false" aria-controls="symptom-list">
+        <button class="docs-search-clear" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="docs-layout">
+    <aside class="docs-sidebar">
+      <div class="phase-options" role="group" aria-labelledby="phase-label" hidden>
+        <h2 id="phase-label">Deployment phase</h2>
+        <!-- symptom-filters -->
+      </div>
+      <section class="file-locations" aria-labelledby="locations-title">
+        <h2 id="locations-title">Default file locations</h2>
+        <dl><!-- symptom-files --></dl>
+        <p>For custom paths, check <code>Runtime.LogPath</code> and <code>Runtime.ResultPath</code> in the staged <code>DeviceManifest.json</code>.</p>
+      </section>
+    </aside>
+    <section class="symptom-panel" aria-labelledby="symptom-title">
+      <div class="symptom-heading">
+        <h2 id="symptom-title">What went wrong?</h2>
+        <span id="symptom-count" role="status" hidden></span>
+      </div>
+      <div id="symptom-list"><!-- symptom-guides --></div>
+      <div id="no-symptoms" hidden>
+        <h3>No matching symptoms</h3>
+        <p>Try a shorter search or check all deployment phases.</p>
+        <button type="button" class="button secondary" id="reset-search">Clear all filters</button>
+      </div>
+      <div class="issue-related">
+        <a class="text-link" href="deployment-workflow.html">Deployment workflow</a>
+        <a class="text-link" href="report.html">Delivery report</a>
+        <a class="text-link" href="faq.html">FAQ</a>
+      </div>
+    </section>
+  </div>
+</main><footer class="site-footer">
+  <div class="footer-brand"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><p>Your choices. Ready before OOBE.</p><span class="footer-license">Open source · MIT licensed</span></div>
+  <nav class="footer-links" aria-label="Project links"><a href="get-started.html">Getting started</a><a href="builder/#/browse">Catalog</a><a href="report.html">Delivery report</a><a href="faq.html">FAQ</a><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a><a href="release-notes.html">Release notes</a><a href="https://github.com/roryvossepoel/OSDStage">Source on GitHub</a><a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources &amp; references</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE">MIT license</a></nav>
+</footer></body></html>

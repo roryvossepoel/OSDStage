@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Follow a Windows deployment from WinPE to OOBE. Check staging, SetupComplete, Windows Update and the delivery report at each step.">
+<meta name="color-scheme" content="light dark"><title>Deployment workflow · OSDStage</title><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/report.css">
+<link rel="stylesheet" href="assets/workflow.css">
+<script defer src="assets/site.js"></script>
+<script defer src="assets/workflow.js"></script>
+</head><body class="docs-surface workflow-page"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="get-started.html">Get started</a><a href="builder/">Builder</a><a href="guides.html" data-documentation-link aria-current="page">Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main">
+  <header class="flow-top">
+    <div class="page-intro">
+      <p class="eyebrow">OSDStage guides</p>
+      <h1>Deployment workflow</h1>
+      <p class="lead">Follow a deployment from WinPE to OOBE. See what runs, when it runs and where to check the results.</p>
+    </div>
+    <div class="flow-mode" role="group" aria-label="View" hidden>
+      <button type="button" data-flow-mode="single" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m4-11 3 3-3 3"/></svg>
+        Step by step
+      </button>
+      <button type="button" data-flow-mode="all" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3"/></svg>
+        All steps
+      </button>
+    </div>
+  </header>
+
+  <svg class="flow-sprite" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="flow-help"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M8.5 9a2 2 0 1 1 3 1.8q-1 .4-1 1.3m0 1.8h.01"/></g>
+      <path id="flow-arrow" d="M4 12h16m-6-6 6 6-6 6"/>
+      <g id="flow-action"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></g>
+      <g id="flow-check"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5m-14-10.5 2.5 2.4 4.3-4.6"/></g>
+      <g id="flow-alert"><path d="m10.2 4-8 14a2 2 0 0 0 1.8 3h16a2 2 0 0 0 1.8-3l-8-14a2 2 0 0 0-3.6 0Z M12 9v4m0 4h.01"/></g>
+      <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#285b55"/><stop offset="1" stop-color="#102f37"/></linearGradient>
+      <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#e0fff3"/><stop offset="1" stop-color="#7ad7bb"/></linearGradient>
+      <linearGradient id="plate" x2=".8" y2="1"><stop stop-color="#9adac6"/><stop offset="1" stop-color="#47b28e"/></linearGradient>
+      <g id="flow-device" stroke-linejoin="round" stroke-linecap="round">
+        <g fill="none" stroke="currentColor" opacity=".48">
+          <path d="M13 100h31l13-13h34M185 54l12-12h16M174 116l15 13h20" stroke-dasharray="3 4"/>
+          <circle cx="10" cy="100" r="3"/><circle cx="216" cy="42" r="3"/><circle cx="212" cy="129" r="3"/>
+          <path d="M25 42h10m-5-5v10m159-29h8m-4-4v8M56 133h7m-3.5-3.5v7" stroke-width="1.8"/>
+        </g>
+        <ellipse cx="115" cy="132" rx="52" ry="7" fill="#144c46" opacity=".14"/>
+        <path d="M102 95h24l3 25 16 6v5H83v-5l16-6Z" fill="#37655f" stroke="#15493f" stroke-width="2"/>
+        <path d="M102 105h24l1 10h-26Z" fill="#133b3c"/>
+        <path d="M100 119h28l16 7H84Z" fill="#b4e2d3"/>
+        <rect x="44" y="21" width="140" height="91" rx="10" fill="url(#frame)" stroke="#123f39" stroke-width="2"/>
+        <rect x="50" y="27" width="128" height="76" rx="5" fill="url(#glass)"/>
+        <path d="M50 79V32q0-5 5-5h73Z" fill="#fff" opacity=".3"/>
+        <path d="M109 107h10" stroke="#8acca8" stroke-width="2"/>
+        <g stroke="#135b4c" stroke-width="1.6">
+          <path d="m152 111 28-13 28 13v6l-28 14-28-14Z" fill="#1e6f5b"/>
+          <path d="m152 103 28-14 28 14v6l-28 14-28-14Z" fill="url(#plate)"/>
+          <path d="m152 95 28-14 28 14v6l-28 14-28-14Z" fill="#63bea6"/>
+          <path d="m152 95 28-14 28 14-28 14Z" fill="#c7f7e5"/>
+        </g>
+        <path d="m172 92 6 3-6 3m10 0h6" stroke="#136651" stroke-width="2.3" fill="none"/>
+      </g>
+      <symbol id="art-windows" viewBox="0 0 24 24"><path d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z" fill="#155d52" stroke="none"/></symbol>
+      <symbol id="art-staging" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+      <symbol id="art-validation" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Zm-4 10 3 3 5-6"/></symbol>
+      <symbol id="art-first-boot" viewBox="0 0 24 24"><path d="M12 2v10M6 6a9 9 0 1 0 12 0"/></symbol>
+      <symbol id="art-preinstall" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 16v4q0 1 2 1h14q2 0 2-1v-4"/></symbol>
+      <symbol id="art-installation" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5v10l-10 5-10-5Zm0 0 10 5 10-5M12 12v10M7 4.5l10 5V13"/></symbol>
+      <symbol id="art-windows-update" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6m6 5a9 9 0 0 1-16 4l-2-3m0 6v-6h6"/></symbol>
+      <symbol id="art-results" viewBox="0 0 24 24"><path d="M4 2h11l5 5v15H4ZM9 17v-3m4 3v-6m4 6v-4"/></symbol>
+      <symbol id="art-oobe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="flow-layout">
+    <aside class="flow-sidebar">
+      <button type="button" id="flow-picker" aria-expanded="false" aria-controls="flow-outline" hidden>
+        <span>Jump to a step</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <nav class="flow-nav" id="flow-outline" aria-label="Deployment steps">
+        <!-- workflow-nav -->
+      </nav>
+    </aside>
+    <div class="flow-content">
+      <!-- workflow-articles -->
+      <div class="flow-actions" hidden>
+        <button type="button" data-flow-prev><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flow-arrow"/></svg>Previous</button>
+        <button type="button" data-flow-next><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flow-arrow"/></svg></button>
+      </div>
+    </div>
+  </div>
+</main><footer class="site-footer">
+  <div class="footer-brand"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><p>Your choices. Ready before OOBE.</p><span class="footer-license">Open source · MIT licensed</span></div>
+  <nav class="footer-links" aria-label="Project links"><a href="get-started.html">Getting started</a><a href="builder/#/browse">Catalog</a><a href="report.html">Delivery report</a><a href="faq.html">FAQ</a><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a><a href="release-notes.html">Release notes</a><a href="https://github.com/roryvossepoel/OSDStage">Source on GitHub</a><a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources &amp; references</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE">MIT license</a></nav>
+</footer></body></html>

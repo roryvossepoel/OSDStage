@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Start menu recommendations" fill="none" stroke="#347665" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="3" y="3" width="18" height="18" rx="3"/>
+  <path d="M7 12.5h10M7 16.5h6"/>
+  <g fill="#347665" stroke="none"><rect x="6" y="6" width="3" height="3" rx=".7"/><rect x="10.5" y="6" width="3" height="3" rx=".7"/><rect x="15" y="6" width="3" height="3" rx=".7"/></g>
+</svg>
