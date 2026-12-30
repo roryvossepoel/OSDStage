@@ -51,9 +51,12 @@ const server=http.createServer(async(req,res)=>{
     const checkSiteLinks=async p=>{
       assert.deepEqual(await p.locator('.site-nav > a .nav-label, .site-nav .documentation-toggle .nav-label').allTextContents(),['Get started','Builder','Documentation'],p.url());
       assert.equal(await p.locator('.site-nav > a[href$="#/browse"]').count(),0,p.url());
-      const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Catalog',exact:true});
+      const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Component catalog',exact:true});
       assert(await catalogLink.isVisible(),p.url()+' has a Catalog footer link');
       assert.equal(await referenceCatalog(p).evaluate(a=>a.href),await catalogLink.evaluate(a=>a.href),p.url());
+      const guides=p.locator('#documentation-menu [aria-label="Reference"] a[href$="/components/"]');
+      assert.equal(await guides.count(),0,'The component catalog is the only menu entry for component guides on '+p.url());
+      assert.equal(await p.locator('.site-footer').getByRole('link',{name:'Builder',exact:true}).count(),1);
       const release=await p.locator('.documentation-version small').textContent();
       const version=release.match(/v([\d.]+)$/)[1];
       const badge=p.locator('.site-footer .footer-version');
@@ -79,11 +82,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsToggle.getAttribute('aria-expanded'),'true');
     assert.deepEqual(await docsMenu.locator('.documentation-menu-group h2').allTextContents(),['Guides','Reference','Support & Updates']);
     assert.equal(await docsMenu.locator('.documentation-menu-item').count(),9);
-    assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Command reference','Catalog','Delivery Report']);
-    assert.deepEqual(await docsMenu.locator('.documentation-menu-item strong:has(> .link-indicator-external[aria-hidden="true"])').allTextContents(),
-      ['Deployment workflow','Command reference','Troubleshooting']);
-    assert.match(await docsMenu.getByRole('link',{name:/Command reference/}).getAttribute('href'),/\/docs\/commands\.md$/);
-    assert.equal(await docsMenu.locator('.link-indicator').count(),3,'Only GitHub destinations get an arrow');
+    assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Component catalog','Command reference','Delivery Report']);
+    assert.equal(await docsMenu.getByRole('link',{name:/Command reference/}).getAttribute('href'),new URL('commands.html',homeUrl).href);
+    assert.equal(await docsMenu.locator('a[href^="https://github.com/"], .link-indicator').count(),0,'All documentation menu destinations are local');
     assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
     assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
     assert.equal(await docsMenu.locator('a.documentation-menu-feature').count(),1,'The entire documentation card is one native link');
@@ -169,7 +170,10 @@ const server=http.createServer(async(req,res)=>{
       if(viewport.width>850){
         const rowTops=await docsMenu.locator('.documentation-menu-group').evaluateAll(groups=>
           groups.map(group=>[...group.querySelectorAll('strong')].map(title=>title.getBoundingClientRect().top)));
-        assert(rowTops.every(row=>row.every((top,i)=>Math.abs(top-rowTops[0][i])<1)),'Documentation links in each row line up: '+JSON.stringify(rowTops));
+        const referenceRows=rowTops[1];
+        assert(rowTops.every(column=>column.every((top,i)=>Math.abs(top-referenceRows[i])<1)),'Documentation links in each row line up: '+JSON.stringify(rowTops));
+        assert.deepEqual(rowTops.map(column=>column.length),[3,3,3],'All columns have three links');
+        assert(referenceRows[2]-referenceRows[1]>=64,'Delivery Report has its own row under Command reference');
       }
       const iconSizes=await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width));
       assert.equal(iconSizes.length,9);
@@ -532,7 +536,7 @@ const server=http.createServer(async(req,res)=>{
     await entry.setViewportSize({width:1366,height:900});
     await heroCatalog.click();
     await entry.locator('#workspace-items .workspace-card').first().waitFor();
-    assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
+    assert.equal(await entry.locator('#workspace-page-title').textContent(),'Component catalog');
     assert.equal(await entry.locator('#browse-create').textContent(),'Open Builder');
     const browseButton=entry.locator('#browse-create');
     const browseBounds=await browseButton.boundingBox();
@@ -585,7 +589,7 @@ const server=http.createServer(async(req,res)=>{
     const listBox=await entry.locator('.catalog-results').boundingBox();
     const sidebarBox=await catalogSidebar.boundingBox();
     assert(sidebarBox.x+sidebarBox.width<listBox.x,'Categories sit beside the catalog on desktop');
-    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'34');
+    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'41');
     assert.equal(await entry.locator('.workspace-card.is-browse').first().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
     const filterBox=await entry.locator('#workspace-search').boundingBox();
     const categoryBox=await entry.locator('[data-workspace-category="all"]').boundingBox();
@@ -1154,7 +1158,7 @@ const server=http.createServer(async(req,res)=>{
       }
       if(docPath==='guides.html'){
         const search=docsPage.getByRole('searchbox',{name:'Search documentation'}),list=docsPage.locator('.guide-list');
-        assert.equal(await docsPage.locator('.documentation-links a').count(),6);
+        assert.equal(await docsPage.locator('.documentation-links a').count(),9);
         const all=await list.locator('details').count();
         assert.equal(await docsPage.locator('main > .reference-note, main > .report-callout').count(),0);
         const results=list.locator('.docs-group[aria-labelledby="deployment-completion"] > #deployment-results');
@@ -1163,7 +1167,7 @@ const server=http.createServer(async(req,res)=>{
         await search.fill('DeliveryReport.json');
         assert.equal(await list.locator('details:visible').count(),1);
         assert(await results.locator('a[href="report.html"]').isVisible());
-        assert(await results.locator('a[href$="#failures-and-recovery"]').isVisible());
+        assert(await results.locator('a[href="troubleshooting.html"]').isVisible());
         await docsPage.getByRole('button',{name:'Clear search'}).click();
         await search.fill('Get-Help');
         assert(await list.locator('#apps[open]').isVisible());
@@ -1718,11 +1722,12 @@ const server=http.createServer(async(req,res)=>{
       const documentation=cancel.locator('..').locator('.dialog-documentation');
       if(await documentation.isVisible())await checkDocumentationAlignment(documentation);
     };
+    const componentGuide=file=>'../components/'+file.replace(/\.md$/,'.html');
     const checkAppDocumentation=async(dialog,file)=>{
       const link=dialog.locator('#app-documentation');
       assert.equal(await link.isVisible(),true);
       assert.equal(await link.textContent(),'Documentation');
-      assert.equal(await link.getAttribute('href'),docsBase+'docs/'+file);
+      assert.equal(await link.getAttribute('href'),componentGuide(file));
       assert.equal(await link.getAttribute('target'),'_blank');
       assert((await link.getAttribute('rel')).includes('noopener'));
       const position=await link.evaluate(el=>{const footer=el.parentElement;const r=footer.getBoundingClientRect(),a=el.getBoundingClientRect(),b=footer.querySelector('#app-save').getBoundingClientRect();return {left:Math.abs(a.left-r.left-parseFloat(getComputedStyle(footer).paddingLeft))<2,beforeSave:a.right<=b.left};});
@@ -1765,7 +1770,7 @@ const server=http.createServer(async(req,res)=>{
     assert(await exploreCatalog(page).isVisible(),'Components includes a local Catalog link');
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
-    assert.equal(descriptions.length,39);
+    assert.equal(descriptions.length,41);
     assert.equal(await items.locator('[data-component-key="Built-in:Certificates"]').count(),0);
     for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script'],['wallpaper','wallpaper'],['lockscreen','lockscreen']]){
       const placeholder=items.locator('article[data-component-key="Repository type:'+type+'"]');
@@ -1778,7 +1783,7 @@ const server=http.createServer(async(req,res)=>{
     const sourceFilter=page.locator('#workspace-source-filter');
     const chooseCategory=key=>page.locator('[data-workspace-category="'+key+'"]').click();
     assert.equal(await sourceFilter.isVisible(),false);
-    assert.deepEqual(await page.locator('[data-workspace-category] > span:first-of-type').allTextContents(),['All','Apps','Windows settings','Drivers','Fonts','Certificates','Scripts']);
+    assert.deepEqual(await page.locator('[data-workspace-category] > span:first-of-type').allTextContents(),['All','Apps','Windows settings','Windows presets','Drivers','Fonts','Certificates','Scripts']);
     for(const type of ['drivers','fonts','certificates','scripts']){
       await chooseCategory(type);
       assert.equal(await cards.count(),1);
@@ -1792,7 +1797,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await items.locator('[data-component-key="Built-in:RegistrySettings"]').count(),1);
     assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),0);
     await chooseCategory('all');
-    assert.equal(await cards.count(),39);
+    assert.equal(await cards.count(),41);
     assert(descriptions.every(s=>s.length>0&&s.length<=85&&!['Windows configuration','Office applications'].includes(s)),JSON.stringify(descriptions));
     assert.equal(await cards.filter({has:page.getByRole('heading',{name:'Microsoft 365 Apps',exact:true})}).locator('.workspace-card-name p').textContent(),'Microsoft 365 productivity apps');
     assert.equal(await cards.getByRole('heading',{name:'Windows Update',exact:true}).count(),1);
@@ -1809,7 +1814,7 @@ const server=http.createServer(async(req,res)=>{
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
-    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['39','14','21','1','1','1','1']);
+    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['41','14','16','7','1','1','1','1']);
     // Measure the usable area next to the cart. Keep the two columns of tiles.
     for(const width of [1536,1280,1366]){
       await page.setViewportSize({width,height:900});
@@ -1877,7 +1882,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-continue').click();
     await page.locator('#choose-view').waitFor();
     await page.locator('#browse-category').selectOption('all');
-    assert.equal(await cards.count(),39);
+    assert.equal(await cards.count(),41);
     const mobileTiles=await layout();
     assert(mobileTiles[1].y>=mobileTiles[0].y+mobileTiles[0].height&&Math.abs(mobileTiles[0].x-mobileTiles[1].x)<1,JSON.stringify(mobileTiles));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Component cards overflow on mobile');
@@ -1905,7 +1910,7 @@ const server=http.createServer(async(req,res)=>{
     await checkModalActions(inboxEditor.locator('[data-cancel]'),inboxEditor.locator('#commit'));
     const docsLink=inboxEditor.getByRole('link',{name:'Documentation',exact:true});
     assert.equal(await docsLink.isVisible(),true);
-    assert.equal(await docsLink.getAttribute('href'),docsBase+'docs/windows-inbox-cleanup.md');
+    assert.equal(await docsLink.getAttribute('href'),'../components/windows-inbox-cleanup.html');
     assert.equal(await docsLink.getAttribute('target'),'_blank');
     assert.equal(await docsLink.getAttribute('rel'),'noopener noreferrer');
     const docsBox=await docsLink.boundingBox(),cancelBox=await inboxEditor.locator('[data-cancel]').boundingBox();
@@ -2074,7 +2079,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await disableInput.getAttribute('placeholder'),'WorkFolders-Client\nSMB1Protocol');
     assert.equal(await featuresEditor.locator('#commit').isDisabled(),true);
     assert.equal(await featuresEditor.locator('#features-input-message').textContent(),'');
-    assert.equal(await featuresEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/windows-features.md');
+    assert.equal(await featuresEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/windows-features.html');
     await checkModalActions(featuresEditor.locator('[data-cancel]'),featuresEditor.locator('#commit'));
     for(const action of ['enable','disable']){
       const help=featuresEditor.getByRole('button',{name:'Help: Features to '+action,exact:true});
@@ -2146,7 +2151,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await capRemove.getAttribute('placeholder'),'OpenSSH.Client~~~~0.0.1.0');
     assert.equal(await capabilityEditor.locator('#commit').isDisabled(),true);
     assert.equal(await capabilityEditor.locator('#capabilities-input-message').textContent(),'');
-    assert.equal(await capabilityEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/windows-capabilities.md');
+    assert.equal(await capabilityEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/windows-capabilities.html');
     await checkModalActions(capabilityEditor.locator('[data-cancel]'),capabilityEditor.locator('#commit'));
     for(const action of ['add','remove']){
       const help=capabilityEditor.getByRole('button',{name:'Help: Capabilities to '+action,exact:true});
@@ -2231,7 +2236,7 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await credentialWarning.textContent(),/plain text in XML files or the generated PowerShell script/);
     assert.match(await credentialWarning.textContent(),/Use with caution/);
     assert.equal(await wifiEditor.locator('#component-form').evaluate(el=>el.firstElementChild.classList.contains('wifi-credential-warning')),true);
-    assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/wifi-staging.md');
+    assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/wifi-staging.html');
     assert.equal(await wifiEditor.locator('#commit').isDisabled(),true);
     const wifiHelp=wifiEditor.getByRole('button',{name:'Help: XML file path',exact:true});
     assert.deepEqual(await wifiHelp.evaluate(iconStyle),standardHelpStyle);
@@ -2313,7 +2318,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await registryEditor.locator('#registry-0-view').inputValue(),'Registry64');
     assert.equal(await registryEditor.locator('#commit').isDisabled(),true);
     assert.equal(await registryEditor.locator('#registry-input-message').textContent(),'');
-    assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/registry-staging.md');
+    assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/registry-staging.html');
     await checkModalActions(registryEditor.locator('[data-cancel]'),registryEditor.locator('#commit'));
     const registryHelp=registryEditor.getByRole('button',{name:'Help: Registry key',exact:true});
     assert.deepEqual(await registryHelp.evaluate(iconStyle),standardHelpStyle);
@@ -2372,16 +2377,18 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await registryRow.count(),0);
     // Each setting is discoverable by its registry value name. No is an
     // explicit write, while removing the selection drops the write entirely.
-    await chooseCategory('settings');
+    await chooseCategory('presets');
     for (const [id,name,value] of [
       ['fast-startup','HiberbootEnabled','0'],['windows-sso','AutoAcceptSsoPermission','1'],
       ['first-sign-in','EnableFirstLogonAnimation','0'],['verbose-status','VerboseStatus','1'],
-      ['long-paths','LongPathsEnabled','1']
+      ['long-paths','LongPathsEnabled','1'],
+      ['oobe-updates','AllowOOBEUpdates','0'],['start-recommendations','HideRecommendedSection','1']
     ]) {
       await page.locator('#workspace-search').fill(name);
       const tile=items.locator('article[data-component-key="Built-in:'+name+'"]');
       await tile.locator('[data-action="add"]').click();
       await registryEditor.waitFor();
+      assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/'+id+'.html');
       const radios=registryEditor.locator('input[name="preset-value"]');
       assert.equal(await radios.count(),2);
       assert.equal(await registryEditor.locator('input[name="preset-value"]:checked').count(),0);
@@ -2423,7 +2430,7 @@ const server=http.createServer(async(req,res)=>{
       await target.locator('[data-action="add"]').click();
       await settingsEditor.waitFor();
       assert.equal(await settingsEditor.locator('#component-title').textContent(),title);
-      assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/'+doc);
+      assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),componentGuide(doc));
       await checkModalActions(settingsEditor.locator('[data-cancel]'),settingsEditor.locator('#commit'));
       for(const help of await settingsEditor.locator('.field-help-toggle').all())assert.deepEqual(await help.evaluate(iconStyle),standardHelpStyle);
       assert.equal(await settingsEditor.locator('.notice').count(),0);
@@ -3123,14 +3130,14 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#browse-category').inputValue(),'all');
     assert.equal(await page.locator('[data-workspace-category="all"]').getAttribute('aria-pressed'),'true');
     assert.equal(await sourceFilter.inputValue(),'all');
-    assert.equal(await cards.count(),35);
+    assert.equal(await cards.count(),37);
     assert.equal(await page.locator('#cart-repository').textContent(),'2 packages available');
     assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
     await sourceFilter.selectOption('repository');
     await chooseCategory('all');
     assert.equal(await cards.count(),2);
     await sourceFilter.selectOption('all');
-    assert.equal(await cards.count(),35);
+    assert.equal(await cards.count(),37);
     assert.equal(await items.locator('[data-component-key^="Repository type:"]').count(),0);
     await page.setViewportSize({width:390,height:844});
     const filterLayout=await sourceFilter.evaluate(el=>{
@@ -3261,7 +3268,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await sourceFilter.inputValue(),'all');
     await page.locator('#workspace-search').fill('');
     await chooseCategory('all');
-    assert.equal(await cards.count(),39);
+    assert.equal(await cards.count(),41);
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);

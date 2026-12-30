@@ -287,7 +287,8 @@ function openWorkspaceComponent(type,trigger,draft={}){
 function show(scroll = true, initial = false) {
   FoundationHelp.close();
   if(byId('selection-remove-confirm').open)byId('selection-remove-confirm').close();
-  const route = current(), previous = byId('inline-editor');
+  const requested = current(), componentLink = /^(browse|start)\/([A-Za-z0-9]+)$/.exec(requested);
+  const route = componentLink ? componentLink[1] : requested, previous = byId('inline-editor');
   const pending=pendingComponentDraft;pendingComponentDraft=null;
   if (previous?.open) previous.close();
   previous?.remove();
@@ -304,6 +305,7 @@ function show(scroll = true, initial = false) {
     category = 'home';
   }
   const starting = page === 'start', connecting = page === 'repository', reviewing = page === 'review', browsing = page === 'browse', landing = page === 'landing';
+  if (browsing || (starting && componentLink)) Workspace.browseComponent(componentLink?.[2], starting);
   byId('choose-step').href = link('home');
   const step = starting ? 'start-step' : connecting ? 'repository-step' : reviewing ? 'review-step' : 'choose-step';
   for (const link of document.querySelectorAll('.project-steps a')) {
@@ -321,7 +323,7 @@ function show(scroll = true, initial = false) {
   if(browsing)documentationNav?.setAttribute('aria-current','page');
   else documentationNav?.removeAttribute('aria-current');
   byId('workspace-explore').hidden=!deploying;
-  document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+(browsing?'Content Catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
+  document.title=(document.title.startsWith('Preview | ')?'Preview | ':'')+(browsing?'Component catalog':deploying?'Deployment Builder':'Catalog & Builder')+' · OSDStage';
   byId('browse-create-label').textContent=lastBuilderPage?'Return to Builder':'Open Builder';
   byId('browse-create').href=builderHref;
   document.body.classList.toggle('workspace-browse-page', browsing);
@@ -330,16 +332,14 @@ function show(scroll = true, initial = false) {
   byId('workspace-landing-eyebrow').hidden = !landing;
   byId('workspace-deployment-eyebrow').hidden = !deploying;
   byId('workspace-kicker').hidden = !browsing;
-  byId('workspace-page-title').textContent = deploying ? 'Create a deployment' : browsing ? 'Content Catalog' : 'Catalog & Builder';
+  byId('workspace-page-title').textContent = deploying ? 'Create a deployment' : browsing ? 'Component catalog' : 'Catalog & Builder';
   byId('workspace-landing').hidden = !landing;
   byId('workspace-navigation').hidden = !deploying;
   byId('workspace-steps').hidden = browsing;
   byId('workspace-columns').hidden = landing;
   byId('workspace-columns').classList.toggle('workspace-single',landing||browsing);
   byId('workspace-intro').hidden = deploying;
-  byId('workspace-intro').textContent=browsing
-    ? 'Explore the apps, settings and updates you can include in your Windows deployment. Select a component to view its details.'
-    : 'Explore available components or build your own deployment.';
+  if (landing) byId('workspace-intro').textContent='Explore available components or build your own deployment.';
   byId('foundation-view').hidden = !starting;
   byId('workspace-repository').hidden = !connecting;
   byId('choose-view').hidden = starting || connecting || reviewing || landing;

@@ -125,6 +125,25 @@ test('complete x64 deployment rejects incompatible saved installer selections wi
  context.archFixture.parts.apps.appOptions.VisualCRedist.architecture='arm64';
  assert.match(evaluate("BuilderScopes.appCode(archFixture.parts.apps,APPS,'stage')"),/-Architecture 'arm64'/);
 });
+test('SetupComplete installation and the OOBE policy can be selected independently or together',()=>{
+ const row=evaluate("BuilderComponents.definitions['oobe-updates'].preset.row");
+ for(const [install,value] of [[true,'0'],[false,'1'],[true,'1'],[true,null]]){
+  const parts={};
+  if(install)parts.updates={scanOnly:false};
+  if(value!==null)parts['oobe-updates']={registry:[{...row,value}]};
+  context.updateProject={base:{},parts};
+  const {code,issues}=evaluate('WorkspaceCode.build(updateProject)');
+  assert.deepEqual(Array.from(issues),[]);
+  assert.equal((code.match(/Add-OSDStageWindowsUpdate\b/g)||[]).length,Number(install));
+  assert.doesNotMatch(code,/-ScanOnly/);
+  if(value===null)assert.doesNotMatch(code,/AllowOOBEUpdates/);
+  else {
+   assert.match(code,/-Name 'AllowOOBEUpdates'/);
+   assert(code.includes('-Value ([uint32]'+value+')'));
+   if(install)assert(code.indexOf('AllowOOBEUpdates')<code.indexOf('Add-OSDStageWindowsUpdate'));
+  }
+ }
+});
 test('Windows settings appear as independent, editable selections with explicit on/off states',()=>{
  const presets=Array.from(evaluate('BuilderCore.registryPresets'));
  for(const value of ['0','1']){
@@ -136,7 +155,8 @@ test('Windows settings appear as independent, editable selections with explicit 
    const item=items.find(i=>i.type===p.id);
    assert.equal(item.name,p.title);
    assert.equal(item.editable,true);
-   const labels=p.id==='windows-sso'?['Auto-accept off','Auto-accept on']:['Disabled','Enabled'];
+   const labels=({'windows-sso':['Auto-accept off','Auto-accept on'],
+     'start-recommendations':['Shown','Hidden'],'oobe-updates':['Blocked','Allowed']})[p.id]||['Disabled','Enabled'];
    assert.equal(item.detail,labels[value]);
   }
   evaluate("Deployment.removeComponent(settingCart.parts,{type:'first-sign-in'})");

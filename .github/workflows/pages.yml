@@ -2,10 +2,39 @@ name: GitHub Pages
 
 on:
   pull_request:
-    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', 'build/test_personalization_browser.cjs', 'build/test_workspace_code.cjs', 'build/test_project_files.cjs', 'build/test_project_browser.cjs', 'build/fixtures/**', '.github/workflows/pages.yml']
+    paths: &website-paths
+      - 'site/**'
+      - 'metadata/**'
+      - 'build/Export-CommandReference.ps1'
+      - 'build/build_pages.py'
+      - 'build/command_builder.py'
+      - 'build/command_reference.py'
+      - 'build/component_guides.py'
+      - 'build/component_markdown.py'
+      - 'build/preset_guides.py'
+      - 'build/test_builders.cjs'
+      - 'build/test_catalog.cjs'
+      - 'build/test_command_builder.cjs'
+      - 'build/test_commands_browser.cjs'
+      - 'build/test_components_browser.cjs'
+      - 'build/test_pages.py'
+      - 'build/test_personalization_browser.cjs'
+      - 'build/test_project_browser.cjs'
+      - 'build/test_project_files.cjs'
+      - 'build/test_troubleshooting_browser.cjs'
+      - 'build/test_workflow_browser.cjs'
+      - 'build/test_workspace.cjs'
+      - 'build/test_workspace_browser.cjs'
+      - 'build/test_workspace_code.cjs'
+      - 'build/troubleshooting.json'
+      - 'build/troubleshooting.py'
+      - 'build/workflow.json'
+      - 'build/workflow.py'
+      - 'build/fixtures/**'
+      - '.github/workflows/pages.yml'
   push:
     branches: [main]
-    paths: ['site/**', 'metadata/**', 'build/build_pages.py', 'build/test_pages.py', 'build/test_catalog.cjs', 'build/test_builders.cjs', 'build/test_workspace.cjs', 'build/test_workspace_browser.cjs', 'build/test_personalization_browser.cjs', 'build/test_workspace_code.cjs', 'build/test_project_files.cjs', 'build/test_project_browser.cjs', 'build/fixtures/**', '.github/workflows/pages.yml']
+    paths: *website-paths
   workflow_dispatch:
 
 permissions:
@@ -54,7 +83,7 @@ jobs:
           }
       - name: Check JavaScript syntax
         run: |
-          node --check site/assets/site.js
+          for file in site/assets/*.js; do node --check "$file"; done
           node --check site/catalog/app.js
           for file in site/builders/*.js site/builder/*.js; do node --check "$file"; done
       - name: Install preview browser test dependencies
@@ -63,6 +92,10 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Check project downloads, imports and catalog reconnection in Chromium
         run: node --test build/test_project_browser.cjs
+      - name: Check deployment workflow, troubleshooting and command reference
+        run: node --test build/test_workflow_browser.cjs build/test_troubleshooting_browser.cjs build/test_commands_browser.cjs build/test_command_builder.cjs
+      - name: Check component guides, catalog links and Windows presets
+        run: node --test build/test_components_browser.cjs
       - name: Check unified workspace in Chromium
         run: node build/test_workspace_browser.cjs
       - name: Check image selection and consent in Chromium
@@ -84,13 +117,7 @@ jobs:
           from html.parser import HTMLParser
           from urllib.parse import urljoin, urlsplit
           root = Path('dist/site')
-          paths = [root / 'index.html', root / 'builder/index.html',
-                   root / 'get-started.html', root / 'faq.html',
-                   root / 'workspace-preview/index.html',
-                   root / 'metadata/builtins.json']
-          for folder in ('assets', 'builders', 'builder'):
-              paths.extend(p for p in (root / folder).rglob('*')
-                           if p.is_file() and p.suffix in ('.css', '.js'))
+          paths = [p for p in root.rglob('*') if p.is_file() and p.name != '.nojekyll']
           checks = {p.relative_to(root).as_posix():
                     hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
           class PageAssets(HTMLParser):
@@ -111,7 +138,8 @@ jobs:
                   if not asset.is_file() or not asset.resolve().is_relative_to(root.resolve()):
                       raise ValueError(f'Missing local page asset: {link}')
                   checks[relative + ('?' + url.query if url.query else '')] = hashlib.sha256(asset.read_bytes()).hexdigest()
-          for page in ('index.html', 'builder/index.html'):
+          for page in ('index.html', 'builder/index.html', 'commands.html',
+                       'deployment-workflow.html', 'troubleshooting.html', 'components/index.html'):
               PageAssets(page).feed((root / page).read_text(encoding='utf-8'))
           print('checks=' + json.dumps(checks))
           PY

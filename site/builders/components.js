@@ -63,7 +63,10 @@ const BuilderComponents=(()=>{
   return '../metadata/icons/'+d.icon+'.svg';
  }
  function documentationUrl(type){
-  return Object.hasOwn(definitions,type)?'https://github.com/roryvossepoel/OSDStage/blob/main/docs/'+definitions[type].documentation:'';}
+  if(!Object.hasOwn(definitions,type))return '';
+  const d=definitions[type];
+  return d.preset?'../components/'+d.preset.id+'.html':C.componentGuide(d.documentation);
+ }
  function isRepository(type,s){return !!definitions[type]?.repositoryType;}
  // Only a canonical ID from a verified, compatible manifest can bind an image.
  function imagePackage(type,id,rows=[]){

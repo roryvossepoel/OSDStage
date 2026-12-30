@@ -7,6 +7,11 @@ import re
 from pathlib import Path
 import shutil
 
+from command_reference import render_commands
+from component_guides import build_guides
+from workflow import render_workflow
+from troubleshooting import render_troubleshooting
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist' / 'site'
 SITE_URL = 'https://osdstage.com/'
@@ -57,6 +62,15 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / 'site', OUT)
+    reference = OUT / 'commands.html'
+    reference.write_text(render_commands(reference.read_text(encoding='utf-8'), ROOT), encoding='utf-8')
+    build_guides(ROOT, OUT)
+    steps = json.loads((ROOT / 'build/workflow.json').read_text(encoding='utf-8'))
+    troubleshooting = OUT / 'troubleshooting.html'
+    guide, symptoms = render_troubleshooting(troubleshooting.read_text(encoding='utf-8'), ROOT, steps)
+    troubleshooting.write_text(guide, encoding='utf-8')
+    workflow = OUT / 'deployment-workflow.html'
+    workflow.write_text(render_workflow(workflow.read_text(encoding='utf-8'), ROOT, steps, symptoms), encoding='utf-8')
     # A prerelease must never become the suggested stable Gallery version.
     manifest = (ROOT / 'OSDStage.psd1').read_text(encoding='utf-8-sig')
     version = re.search(r"^\s*ModuleVersion\s*=\s*'(\d+(?:\.\d+){2,3})'\s*$", manifest, re.M)[1]
@@ -89,14 +103,14 @@ def build():
     # This keeps preview updates visible without requiring a hard refresh,
     # while retaining the same relative URLs on root and nested Pages sites.
     versions = {name: hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
-                for name in ('site.css', 'site.js', 'home.css', 'report.css')}
-    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/(site\.(?:css|js)|(?:home|report)\.css))(?:\?v=[^"#]*)?"')
-    # Refresh the Builder's scripts and styles together when their contents change.
+                for name in ('site.css', 'site.js', 'home.css', 'report.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js', 'commands.css', 'commands.js', 'components.css', 'components.js')}
+    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/((?:site|workflow|troubleshooting|commands|components)\.(?:css|js)|(?:home|report)\.css))(?:\?v=[^"#]*)?"')
+    # Refresh the Builder and catalog scripts and styles together when their contents change.
     local_asset = re.compile(r'((?:src|href)=")((?:\.\./builders?/)?[\w.-]+\.(?:js|css))(?:\?v=[^"#]*)?"')
     for page in OUT.rglob('*.html'):
         original = page.read_text(encoding='utf-8')
         versioned = shared_asset.sub(lambda match: f'{match[1]}?v={versions[match[2]]}"', original)
-        if page.parent.name in ('builders', 'builder'):
+        if page.parent.name in ('builders', 'builder', 'catalog'):
             def version_asset(match):
                 digest = hashlib.sha256((page.parent / match[2]).read_bytes()).hexdigest()[:16]
                 return f'{match[1]}{match[2]}?v={digest}"'
@@ -115,9 +129,10 @@ def build():
             if not (ROOT / 'metadata/icons' / filename).is_file():
                 raise ValueError('Built-in icon is missing: ' + filename)
             entry['IconUrl'] = 'icons/' + filename
-    (OUT / 'metadata').mkdir()
+    # Website presets can add icons without changing the pinned module.
+    (OUT / 'metadata').mkdir(exist_ok=True)
     (OUT / 'metadata/builtins.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
-    shutil.copytree(ROOT / 'metadata/icons', OUT / 'metadata/icons')
+    shutil.copytree(ROOT / 'metadata/icons', OUT / 'metadata/icons', dirs_exist_ok=True)
     (OUT / '.nojekyll').touch()
     print('Built static Pages site: ' + str(OUT))
 

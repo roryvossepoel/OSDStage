@@ -35,12 +35,12 @@ async function addComponents(page) {
   await page.locator('#app-dialog[open] #app-save').click();
   await page.locator('#selection-list').getByText('7-Zip',{exact:true}).waitFor();
 
-  await page.locator('[data-workspace-category="settings"]').click();
   const editor = page.locator('#inline-editor[open]');
-  for (const [key,term,option] of [
-    ['AutoAcceptSsoPermission','AutoAcceptSsoPermission','input[name="preset-value"][value="1"]'],
-    ['WindowsUpdate','Windows Update','[data-field="drivers"]'],
+  for (const [category,key,term,option] of [
+    ['presets','AutoAcceptSsoPermission','SSO','input[name="preset-value"][value="1"]'],
+    ['settings','WindowsUpdate','Windows Update','[data-field="drivers"]'],
   ]) {
+    await page.locator('[data-workspace-category="'+category+'"]').click();
     await search.fill(term);
     await page.locator(`article[data-component-key="Built-in:${key}"] [data-action="add"]`).click();
     await editor.locator(option).check();

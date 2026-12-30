@@ -29,6 +29,21 @@ test('restores the module, applications and their options, Windows settings and 
   assert.match(code.split('\r\n').filter(line=>/^    Add-OSDStage/.test(line)).at(-1),/^    Add-OSDStageWindowsUpdate\b/);
  }
 });
+test('OOBE updates and Start recommendations retain explicit choices independently of Windows Update and Start pins',()=>{
+ for(const [id,name] of [['oobe-updates','AllowOOBEUpdates'],['start-recommendations','HideRecommendedSection']]){
+  for(const value of ['0','1']){
+   const row={...B.definitions[id].preset.row,value};
+   const project={base:{},parts:{[id]:{registry:[row]}}};
+   roundTrip(project);
+   const restored=load(project),code=W.build(restored).code;
+   assert.deepEqual(Object.keys(restored.parts),[id]);
+   assert.equal(restored.parts[id].registry[0].value,value);
+   assert.equal(code.match(/Add-OSDStageRegistryValue\b/g)?.length,1);
+   assert.ok(code.includes("-Name '"+name+"'"));
+   assert.doesNotMatch(code,/Add-OSDStage(?:WindowsUpdate|StartPins)\b/);
+  }
+ }
+});
 function openWithPaths(paths){
  const data=JSON.parse(save({base:{},parts:{updates:{scanOnly:true}}}));
  Object.assign(data.foundation,paths);
@@ -130,6 +145,7 @@ test('upgrades the earlier project schema and preserves explicit choices',()=>{
  assert.equal(project.parts['windows-sso'].registry[0].value,'0');
  assert.equal(project.parts.apps.appOptions.MicrosoftTeams.addin,false);
  assert.equal(project.parts.updates.drivers,true);
+ assert.doesNotMatch(W.build(load(project)).code,/AllowOOBEUpdates|HideRecommendedSection/);
  assert.equal(JSON.parse(save(project)).schemaVersion,2);
  roundTrip(project);
 });

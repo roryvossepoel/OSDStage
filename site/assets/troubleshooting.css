@@ -1,0 +1,164 @@
+.symptom-icons{position:absolute;pointer-events:none}
+.troubleshooting-page main svg:not(.symptom-icons,.link-indicator svg){
+  flex:none;width:20px;height:20px;fill:none;stroke:currentColor;
+  stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round
+}
+.troubleshooting-page .docs-layout{padding-bottom:56px}
+.troubleshooting-page .docs-sidebar{position:static}
+.troubleshooting-page main :is(a,button,summary):focus-visible{
+  outline:3px solid var(--doc-accent);outline-offset:3px
+}
+.phase-options{display:grid;gap:4px}
+.phase-options h2,.symptom-heading h2{color:var(--doc-ink);font-weight:680;letter-spacing:-.025em}
+.phase-options button{
+  display:grid;grid-template-columns:20px 1fr auto;align-items:center;text-align:left;
+  min-height:48px;gap:12px;padding:10px 12px;border:0;border-radius:var(--reading-radius);
+  background:none;color:var(--doc-muted);font-weight:560;font-size:var(--type-compact);line-height:1.4
+}
+.phase-options button svg{color:var(--doc-accent)}
+.phase-count{
+  min-width:27px;padding:2px 6px;text-align:center;border-radius:6px;
+  font-size:var(--type-caption);font-weight:650;font-variant-numeric:tabular-nums;
+  background:var(--doc-code-head);color:var(--doc-accent)
+}
+.phase-options button:hover{background:var(--topic-hover)}
+.phase-options button[aria-pressed=true]{background:var(--topic-selected);color:var(--topic-selected-text)}
+.phase-options [aria-pressed=true] .phase-count{background:#ffffff29;color:inherit}
+.phase-options [aria-pressed=true] svg{color:inherit}
+.file-locations{border-top:1px solid var(--reading-rule);padding:16px 12px 0;margin-top:22px}
+.troubleshooting-page .file-locations h2{margin:0 0 6px}
+.file-locations dl{margin:0;display:grid;gap:14px}
+.file-locations dt{font-size:var(--type-label);line-height:1.5;font-weight:630;color:var(--doc-ink)}
+.file-locations dd,.file-locations p{
+  margin:3px 0 0;overflow-wrap:anywhere;line-height:1.55;font-size:var(--type-caption);color:var(--doc-muted)
+}
+.file-locations code{font:inherit;font-family:var(--type-mono)}
+.file-locations p{margin-top:16px;font-size:var(--type-label)}
+.symptom-panel{min-width:0;scroll-margin-top:20px}
+.symptom-heading,.issue-tools,.issue-related,.check-command>summary,.issue-workflow,.issue-copy,.issue-icon{
+  display:flex;align-items:center
+}
+.symptom-heading,.issue-tools{justify-content:space-between;gap:12px;flex-wrap:wrap}
+.symptom-heading{min-height:44px;margin-bottom:12px}
+.symptom-heading h2{margin:0;font-size:var(--type-section);line-height:1.3}
+#symptom-count{font-size:var(--type-compact);color:var(--doc-muted);font-variant-numeric:tabular-nums}
+#symptom-list{display:grid;gap:12px}
+.issue,#no-symptoms{
+  min-width:0;border:1px solid var(--reading-border);background:var(--doc-card);
+  border-radius:var(--reading-radius);padding:0;box-shadow:0 3px 12px #16463408;
+  scroll-margin-top:20px;overflow-wrap:anywhere;color:var(--doc-muted)
+}
+.issue{--inset:clamp(16px,1.55vw,24px)}
+.issue:has(>summary:hover),.issue[open]{border-color:var(--reading-accent)}
+.issue[open]{box-shadow:0 8px 26px #1357440c}
+.issue summary{cursor:pointer;list-style:none}
+.issue>summary{
+  display:grid;grid-template-columns:42px minmax(0,1fr) auto 12px;gap:15px;align-items:center;
+  padding:17px var(--inset);border-radius:calc(var(--reading-radius) - 1px);line-height:1.4
+}
+.issue[open]>summary{
+  border-radius:calc(var(--reading-radius) - 1px) calc(var(--reading-radius) - 1px) 0 0;
+  background:linear-gradient(112deg,var(--doc-panel),var(--doc-card));border-bottom:1px solid var(--doc-border);
+  margin:0
+}
+.issue-icon{
+  justify-content:center;aspect-ratio:1;border-radius:11px;background:var(--doc-panel);
+  color:var(--doc-accent)
+}
+.troubleshooting-page main .issue-icon svg{width:23px;height:23px}
+.issue[open] .issue-icon{background:var(--topic-selected);color:var(--topic-selected-text)}
+.issue-title{display:grid;gap:4px}
+.issue-title strong{color:var(--doc-ink);font-size:1.0625rem;font-weight:650;letter-spacing:-.018em}
+.issue-title small{font-size:var(--type-compact);font-weight:420;color:var(--doc-muted)}
+.issue-phase{
+  color:var(--release-stable-text);background:var(--release-stable-bg);
+  padding:4px 9px;border-radius:7px;font-size:var(--type-caption);font-weight:620
+}
+.issue:is([data-phase="First boot"],[data-phase="SetupComplete"]) .issue-phase{
+  color:var(--release-preview-text);background:var(--release-preview-bg)
+}
+.issue[data-phase="OOBE"] .issue-phase{background:var(--doc-code-head);color:var(--doc-purple)}
+.issue-body{padding:20px var(--inset) 10px}
+.issue-body h3,#no-symptoms h3{
+  font-size:1.0625rem;font-weight:660;letter-spacing:-.018em;line-height:1.45;color:var(--doc-ink);margin:0 0 5px
+}
+.issue-body>h3:not(:first-child){margin-top:18px}
+.issue-body p,.issue-body ol,#no-symptoms p{
+  max-width:90ch;margin:0;font-size:var(--type-body);line-height:1.6;color:var(--doc-muted)
+}
+.issue-body ol{padding-left:1.4em}
+.issue-body li{padding-left:4px}
+.issue-body li+li{margin-top:7px}
+.issue-body li::marker{font-weight:650;color:var(--doc-accent)}
+.issue-body :is(li,p) code{
+  padding:1px 4px;background:var(--doc-code);color:var(--doc-ink);border-radius:4px;
+  font-size:.92em;font-family:var(--type-mono);overflow-wrap:anywhere
+}
+.check-command{border:0;padding:0;margin:6px 0 13px}
+.check-command>summary{
+  gap:9px;min-height:44px;width:fit-content;color:var(--doc-accent);
+  font-weight:620;font-size:var(--type-compact)
+}
+.check-command[open]>summary{margin-bottom:3px}
+.check-command p{font-size:var(--type-compact)}
+.check-command .code-block{margin:11px 0 19px}
+.issue-action{
+  padding:15px 19px 6px;border-radius:10px;border:1px solid var(--reading-border);background:var(--doc-panel)
+}
+.issue-action h3{color:var(--doc-accent)}
+.issue-action .text-link{min-height:44px;max-width:100%;font-size:var(--type-compact)}
+.issue-tools{margin-top:9px;gap:0 16px}
+.issue-workflow,.issue-copy{
+  color:var(--doc-accent);min-height:44px;gap:9px;font-size:var(--type-label);font-weight:590;line-height:1.5
+}
+.issue-copy{background:none;border:0;padding:7px 0}
+.issue-copy:hover{text-decoration:underline}
+.issue-related{flex-wrap:wrap;gap:0 24px;margin-top:24px}
+.issue-related .text-link{min-height:44px}
+#no-symptoms{padding:30px;text-align:center}
+#no-symptoms p{margin:4px auto 16px}
+@media(min-width:62.01rem) and (min-height:820px){
+  .troubleshooting-page .docs-sidebar{position:sticky;top:14px}
+}
+@media(max-width:62rem){
+  .phase-options{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+  .phase-options h2{display:none}
+  .phase-options button{
+    grid-template-columns:auto auto;gap:7px;border:1px solid var(--reading-rule);background:var(--doc-card);
+    border-radius:10px;padding:8px 12px;min-height:44px;font-size:var(--type-label)
+  }
+  .phase-options button svg{display:none}
+  .file-locations{grid-row:3;padding:16px 0 0}
+  .file-locations dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .phase-options{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+  .phase-options button{display:flex;justify-content:space-between;padding:8px;gap:3px}
+  .phase-options button:first-of-type{grid-column:1/-1}
+  .phase-count{min-width:22px}
+  .symptom-heading h2{font-size:1.18rem}
+  #symptom-count{font-size:var(--type-label)}
+  .symptom-heading{gap:4px;margin-bottom:6px}
+  .issue{--inset:14px}
+  .issue>summary{grid-template-columns:32px minmax(0,1fr) 11px;gap:7px 10px;padding-block:14px}
+  .issue>summary::after{grid-column:3;grid-row:1}
+  .troubleshooting-page main .issue-icon svg{width:19px;height:19px}
+  .issue-title strong{font-size:var(--type-body)}
+  .issue-title small,.issue-action .text-link{font-size:var(--type-label)}
+  .issue-phase{grid-column:2;justify-self:start;padding:2px 7px;font-size:.75rem}
+  .issue-body{padding-top:15px}
+  .issue-body p,.issue-body ol{font-size:var(--type-compact)}
+  .issue-body ol{padding-left:1.15em}
+  .issue-action{padding:12px 12px 4px}
+  .issue-tools{gap:0 9px}
+  .file-locations dl{grid-template-columns:1fr}
+  .troubleshooting-page .docs-layout{padding-bottom:32px}
+}
+@media(max-width:360px){
+  .phase-options button{font-size:var(--type-caption)}
+  .phase-options .phase-count{display:none}
+  .issue>summary{grid-template-columns:minmax(0,1fr) 11px}
+  .issue-icon{display:none}
+  .issue>summary::after{grid-column:2}
+  .issue-phase{grid-column:1}
+}
