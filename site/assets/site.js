@@ -371,7 +371,7 @@ if (siteFooter) {
       </nav>
     </div>
     <div class="footer-utility">
-      <span class="footer-copyright">© 2026 OSDStage · <a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE" aria-label="MIT license">MIT</a></span>
+      <span class="footer-copyright">© ${new Date().getFullYear()} OSDStage · <a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE" aria-label="MIT license">MIT</a></span>
       <div class="footer-theme" role="group" aria-label="Appearance">
         <div class="footer-theme-options">
           <button type="button" data-theme-mode="system"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8"/></svg>System</button>
