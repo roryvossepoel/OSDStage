@@ -429,6 +429,13 @@ function Write-RunnerResult {
         FailureType               = $FailureType
         Error                     = $ErrorMessage
     }
+    # WinPE exclusions are informational. Only staged packages belong in the
+    # execution counts and in the result rows used by manual recovery.
+    if ($manifest.SkippedRepositoryPackages) {
+        $record.SkippedRepositoryPackages = @($manifest.SkippedRepositoryPackages |
+            Select-Object Id, PackageType, RequestedName, TargetArchitecture, AvailableArchitectures, Reason, Status)
+        $record.SkippedRepositoryPackageCount = $record.SkippedRepositoryPackages.Count
+    }
 
     try {
         $record | ConvertTo-Json -Depth 20 |
@@ -543,6 +550,10 @@ try {
     })
     if ($invalidIds.Count -gt 0 -or @($appIds | Select-Object -Unique).Count -ne $appIds.Count) {
         throw (New-RunnerFailureException -Message 'Device manifest contains an invalid or duplicate app Id.' -FailureType 'ManifestInvalid' -Fatal)
+    }
+    if (-not (Test-OSDStageSkippedRepositoryPackages -Manifest $manifest)) {
+        $manifest.SkippedRepositoryPackages = @()
+        throw (New-RunnerFailureException -Message 'Invalid or conflicting SkippedRepositoryPackages in device manifest.' -FailureType 'ManifestInvalid' -Fatal)
     }
 
     if ($recoveryPlan) {

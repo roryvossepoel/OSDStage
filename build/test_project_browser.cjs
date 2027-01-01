@@ -504,3 +504,38 @@ test('invalid imported paths remain visible for repair, with text displayed lite
   assert.equal(await panel.isVisible(),false);
   assert.deepEqual(errors,[]);
 });
+
+test('Content sources saves the architecture choice and configures it before repository preflight',async t=>{
+  const {page,errors}=await openBuilder(t);
+  await mockCatalog(page);
+  const action=page.locator('#repository-architecture-action');
+  await loadProjectCatalog(page);
+  assert.equal(await action.isVisible(),false);
+  await page.locator('#workspace-use').click();
+  assert.equal(await action.inputValue(),'Fail');
+  await action.selectOption('Skip');
+  const hint=page.locator('#repository-architecture-preview');
+  assert.equal(await hint.isVisible(),true);
+  await hint.getByRole('link',{name:'Foundation'}).click();
+  await page.locator('#base-moduleSource').selectOption('local');
+  await page.locator('#base-modulePath').fill('Files\\OSDStage\\OSDStage.psd1');
+  await page.locator('#foundation-continue').click();
+  await action.waitFor();
+  assert.equal(await action.inputValue(),'Skip');
+  assert.equal(await hint.isVisible(),false);
+  await page.locator('#repository-continue').click();
+  await chooseCatalogItems(page);
+  const saved=await downloadProject(page);
+  assert.equal(JSON.parse(saved).foundation.repositoryArchitectureMismatchAction,'Skip');
+  await loadProjectCatalog(page,saved);
+  await page.locator('#workspace-use').click();
+  assert.equal(await action.inputValue(),'Skip');
+  await page.locator('#repository-continue').click();
+  const code=await review(page);
+  const setting=code.indexOf("-RepositoryArchitectureMismatchAction 'Skip'");
+  assert(setting>=0&&setting<code.indexOf('Test-OSDStageRepositoryAvailability'));
+  assert.match(code,/SampleApp/);
+  assert.match(code,/SampleFont/);
+  assert.doesNotMatch(code,/Install-Module/);
+  assert.deepEqual(errors,[]);
+});

@@ -12,23 +12,23 @@ function Get-OSDStageManifest {
         # Read the bytes ourselves: Invoke-RestMethod can return BOM-prefixed
         # JSON as a string instead of deserializing it, even for application/json.
         $response = Invoke-WebRequest -Uri $Uri -Method Get -UseBasicParsing -ErrorAction Stop
-        $stream = $response.RawContentStream
-        if ($stream.CanSeek) { $stream.Position = 0 }
-        $reader = [IO.StreamReader]::new($stream, [Text.UTF8Encoding]::new($false, $true), $true)
         try {
-            $json = $reader.ReadToEnd()
-        }
-        finally {
-            $reader.Dispose()
-        }
-        try {
+            $stream = $response.RawContentStream
+            if ($stream.CanSeek) { $stream.Position = 0 }
+            $reader = [IO.StreamReader]::new($stream, [Text.UTF8Encoding]::new($false, $true), $true)
+            try { $json = $reader.ReadToEnd() }
+            finally { $reader.Dispose() }
             $manifest = ConvertFrom-Json -InputObject $json -ErrorAction Stop
         }
         catch {
-            throw 'Repository manifest response is not valid JSON.'
+            $failure = [System.IO.InvalidDataException]::new('Repository manifest response is not valid JSON.')
+            $failure.Data['OSDStageAvailabilityStatus'] = 'InvalidCatalog'
+            throw $failure
         }
         if (-not $json.TrimStart().StartsWith('{')) {
-            throw 'Repository manifest response must contain a JSON object.'
+            $failure = [System.IO.InvalidDataException]::new('Repository manifest response must contain a JSON object.')
+            $failure.Data['OSDStageAvailabilityStatus'] = 'InvalidCatalog'
+            throw $failure
         }
         return $manifest
     }

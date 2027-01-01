@@ -7,6 +7,7 @@ function Get-OSDStageConfiguration {
             CatalogUri       = $null
             EnableBuiltIns   = $true
             EnableRepository = $true
+            RepositoryArchitectureMismatchAction = 'Fail'
             CleanupMode      = 'OnSuccess'
             FinalAction      = 'None'
             PreventSleep     = $true
@@ -21,6 +22,7 @@ function Get-OSDStageConfiguration {
         CatalogUri       = $script:OSDStageConfiguration.CatalogUri
         EnableBuiltIns   = [bool]$script:OSDStageConfiguration.EnableBuiltIns
         EnableRepository = [bool]$script:OSDStageConfiguration.EnableRepository
+        RepositoryArchitectureMismatchAction = $script:OSDStageConfiguration.RepositoryArchitectureMismatchAction
         CleanupMode      = $script:OSDStageConfiguration.CleanupMode
         FinalAction      = $script:OSDStageConfiguration.FinalAction
         PreventSleep     = $script:OSDStageConfiguration.PreventSleep

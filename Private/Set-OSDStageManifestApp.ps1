@@ -26,5 +26,9 @@ function Set-OSDStageManifestApp {
         $Manifest | Add-Member -NotePropertyName Packages -NotePropertyValue @($apps)
     }
 
+    # A newly compatible variant supersedes a prior exclusion of the same ID.
+    if ($Manifest.PSObject.Properties['SkippedRepositoryPackages']) {
+        $Manifest.SkippedRepositoryPackages = @($Manifest.SkippedRepositoryPackages | Where-Object { $_.Id -ne $App.Id })
+    }
     $Manifest
 }

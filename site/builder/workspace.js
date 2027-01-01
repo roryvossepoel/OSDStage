@@ -113,6 +113,7 @@ const Workspace = (() => {
   }
   function configured(value){
     const base=BuilderScopes.baseState(project.base||{});
+    if(!value)base.repositoryArchitectureMismatchAction='Fail';
     return {...base,enableBuiltIns:true,source:value?'both':'builtin',catalog:value};
   }
   function removals(value){return sourceRemovals(configured(value));}
@@ -643,6 +644,10 @@ const Workspace = (() => {
     $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
     $('catalog-primary-detail').textContent=connected?'In the next step, you can combine built-in components with packages from your catalog. Select “Your catalog” in the source filter to see only your packages.':'In the next step, you can select apps such as Microsoft 365 Apps and Company Portal, configure Windows SSO consent and include Windows Update.';
     $('catalog-optional').hidden=connected||!!project.reconnectCatalog;
+    $('repository-architecture').hidden=!connected;
+    const action=project.base?.repositoryArchitectureMismatchAction||'Fail';
+    $('repository-architecture-action').value=action;
+    $('repository-architecture-preview').hidden=action!=='Skip'||project.base?.moduleSource==='local';
     for(const id of ['foundation-connect','catalog-connect']){
       const button=$(id);
       button.textContent=connected?'Disconnect catalog':'Connect catalog';
@@ -700,6 +705,9 @@ const Workspace = (() => {
     $('workspace-disconnect-cancel').onclick=()=>confirmDialog.close();
     $('workspace-disconnect-accept').onclick=()=>{disconnectNow();confirmDialog.close();};
     confirmDialog.onclose=()=>{disconnectTrigger?.focus({preventScroll:true});disconnectTrigger=null;};
+    $('repository-architecture-action').onchange=e=>{
+      if(source)commit('base',{...project.base,repositoryArchitectureMismatchAction:e.target.value});
+    };
     $('repository-continue').onclick=()=>{
       repositoryConfirmed=true;
       location.hash=link('home');

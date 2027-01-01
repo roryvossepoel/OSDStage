@@ -418,3 +418,39 @@ function Get-OSDStageAdobePatchVersion {
         if ($archive) { $archive.Dispose() }
     }
 }
+
+# Shared by module staging, offline validation and the standalone runtime.
+# Architecture exclusions must be disjoint from the executable package queue.
+function Test-OSDStageSkippedRepositoryPackages {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)]$Manifest)
+
+    $hasExclusions = if ($Manifest -is [Collections.IDictionary]) {
+        $Manifest.Contains('SkippedRepositoryPackages')
+    } else { $null -ne $Manifest.PSObject.Properties['SkippedRepositoryPackages'] }
+    if (-not $hasExclusions) { return $true }
+    if ($Manifest.SkippedRepositoryPackages -isnot [array]) { return $false }
+    if ($Manifest.SkippedRepositoryPackages.Count -eq 0) { return $true }
+    if ($Manifest.Packages -isnot [array]) { return $false }
+
+    $seen = @{}
+    foreach ($package in $Manifest.Packages) { $seen[[string]$package.Id] = $true }
+    $target = $Manifest.SkippedRepositoryPackages[0].TargetArchitecture
+    foreach ($entry in $Manifest.SkippedRepositoryPackages) {
+        foreach ($field in @('Id','RequestedName','PackageType','TargetArchitecture','Status','Reason')) {
+            if ($entry.$field -isnot [string]) { return $false }
+        }
+        foreach ($name in @($entry.Id,$entry.RequestedName)) {
+            if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\z' -or $name -match '\.\.') { return $false }
+        }
+        if ($seen.ContainsKey($entry.Id) -or $entry.PackageType -notin @('App','Script') -or
+            $entry.Status -ne 'Skipped' -or $entry.Reason -ne 'UnsupportedArchitecture' -or
+            $entry.TargetArchitecture -notin @('x64','arm64') -or $entry.TargetArchitecture -ne $target -or
+            $entry.AvailableArchitectures -isnot [array] -or $entry.AvailableArchitectures.Count -ne 1 -or
+            $entry.AvailableArchitectures[0] -isnot [string] -or
+            $entry.AvailableArchitectures[0] -notin @('x64','arm64') -or
+            $entry.AvailableArchitectures[0] -eq $target) { return $false }
+        $seen[$entry.Id] = $true
+    }
+    return $true
+}

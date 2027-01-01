@@ -29,6 +29,8 @@ function Test-OSDStageRepositoryCache {
         [pscustomobject]@{
             Id      = $package.Id
             Version = $package.Version
+            PackageType = if ($package.PSObject.Properties['PackageType']) { $package.PackageType } else { 'App' }
+            ArchiveName = $package.Payload.FileName
             Architecture = $package.Architecture
             Path    = $archivePath
             Valid   = $valid

@@ -706,6 +706,11 @@ try {
     }
     $sleepRequest = Start-OSDStageSleepPrevention -Enabled $preventSleep -Reason 'OSDStage PreInstall is acquiring app content.' -Log $sleepLog
 
+    if (-not (Test-OSDStageSkippedRepositoryPackages -Manifest $manifest)) {
+        # Never pass malformed exclusion records on to the delivery report.
+        $manifest.SkippedRepositoryPackages = @()
+        throw [IO.InvalidDataException]::new('Invalid or conflicting SkippedRepositoryPackages in device manifest.')
+    }
     $apps=if($manifest.PSObject.Properties.Name -contains 'Packages'){@($manifest.Packages)}else{@()}
     $builtInApps=@($apps | Where-Object { [string]$_.Source -eq 'BuiltIn' -and [string]$_.Type -notin @('WindowsInboxCleanupScript','WindowsFeatureScript','WindowsCapabilityScript','WindowsUpdateScript','DefaultAssociationScript','EnvironmentVariableScript','FileSystemScript','ServiceScript','DesktopSettingsScript','WiFiProfileScript','CertificateScript') })
     $originalBuiltInCount = $builtInApps.Count

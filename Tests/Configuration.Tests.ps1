@@ -25,6 +25,23 @@ Describe 'OSDStage configuration' {
         $result.CleanupMode | Should -Be 'Never'
     }
 
+    It 'requires compatible repository packages unless this session opts into skipping' {
+        (Get-OSDStageConfiguration).RepositoryArchitectureMismatchAction | Should -BeExactly 'Fail'
+        $result = Set-OSDStageConfiguration -RepositoryArchitectureMismatchAction skip -PassThru
+        $result.RepositoryArchitectureMismatchAction | Should -BeExactly 'Skip'
+        Set-OSDStageConfiguration -CleanupMode Never
+        (Get-OSDStageConfiguration).RepositoryArchitectureMismatchAction | Should -BeExactly 'Skip'
+        Set-OSDStageConfiguration -RepositoryArchitectureMismatchAction Fail
+        (Get-OSDStageConfiguration).RepositoryArchitectureMismatchAction | Should -BeExactly 'Fail'
+    }
+
+    It 'leaves the session unchanged if the architecture action or another setting is invalid' {
+        $before = Get-OSDStageConfiguration | ConvertTo-Json -Compress
+        { Set-OSDStageConfiguration -RepositoryArchitectureMismatchAction Ignore -CleanupMode Never } | Should -Throw
+        { Set-OSDStageConfiguration -RepositoryArchitectureMismatchAction Skip -EnableBuiltIns $false -EnableRepository $false } | Should -Throw
+        (Get-OSDStageConfiguration | ConvertTo-Json -Compress) | Should -Be $before
+    }
+
     It 'accepts target output directories without expanding environment variables' {
         $result = Set-OSDStageConfiguration -LogDirectory '%ProgramData%\Company Logs\' -ResultDirectory '%SystemDrive%/Deployment.v1/Results/' -PassThru
         $result.LogPath | Should -Be '%ProgramData%\Company Logs\Runtime.log'

@@ -9,6 +9,8 @@ const DeploymentProject = (() => {
   const formats=new Map([[1,upgradeV1],[2,readV2],[3,readV3]]);
   const baseFields=['moduleSource','moduleVersion','modulePath','cache','windowsPath','final','cleanup',
     'preventSleep','logDirectory','resultDirectory','logPath','resultPath'];
+  // Older projects have no action. Keep the original file shape for the default.
+  const actionField='repositoryArchitectureMismatchAction';
   const officeFields=['officeMode','officeFallback','officeXmlPath','officeVersion','officeRemoveMsi','officeAcceptEula',
     'officeFileFormat','officeExtraLanguages','officeDevice','officeUpdates','officeArchitecture','officeAddonLanguage',
     'officeChannel','officeProduct','officeLanguages','officeShared','officeVisio','officeProject','officeExclude'];
@@ -212,8 +214,10 @@ const DeploymentProject = (() => {
       if(settings.fileOperations)settings.fileOperations=settings.fileOperations.map(({_order,...row})=>({...row,order:_order}));
       return {id,settings};
     });
-    return {format,schemaVersion:2,name,foundation:pick(base,baseFields),
-      catalogRequired:!!project.reconnectCatalog||base.source!=='builtin'||hasPackages(parts),components};
+    const catalogRequired=!!project.reconnectCatalog||base.source!=='builtin'||hasPackages(parts);
+    const foundation=pick(base,baseFields);
+    if(catalogRequired&&base[actionField]==='Skip')foundation[actionField]='Skip';
+    return {format,schemaVersion:2,name,foundation,catalogRequired,components};
   }
   function hasPackages(parts){
     return !!parts.apps?.repoSelected?.length||Object.keys(parts).some(id=>B.isRepository(id));
@@ -301,7 +305,8 @@ const DeploymentProject = (() => {
   function open(text){
     const data=parse(text),file=formats.get(data.schemaVersion)(data);
     const migrated=data.schemaVersion!==file.schemaVersion,recorded=Object.hasOwn(file,'packages');
-    shape(file.foundation,baseFields,'Foundation');
+    const hasAction=file.catalogRequired&&Object.hasOwn(file.foundation||{},actionField);
+    shape(file.foundation,hasAction?[...baseFields,actionField]:baseFields,'Foundation');
     const base=S.baseState(C.importSettings({schemaVersion:2,...file.foundation},APPS));
     // Known legacy paths can be repaired in Foundation. Keep all other import
     // checks strict and reject characters that single-line inputs would lose.

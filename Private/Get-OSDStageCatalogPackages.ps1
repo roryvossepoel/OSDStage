@@ -102,7 +102,8 @@ function Get-OSDStageCatalogPackages {
         }
 
         foreach ($packageRef in @($app.Architectures)) {
-            if (-not $packageRef.Architecture -or -not $packageRef.Manifest) {
+            if ($packageRef.Architecture -isnot [string] -or $packageRef.Manifest -isnot [string] -or
+                -not $packageRef.Architecture -or -not $packageRef.Manifest) {
                 throw "Catalog package reference for '$($app.Id)' must contain Architecture and Manifest."
             }
 
@@ -125,11 +126,11 @@ function Get-OSDStageCatalogPackages {
                 throw "Package manifest Id '$($packageManifest.Id)' does not match catalog Id '$($app.Id)'."
             }
 
-            if (([string]$packageManifest.Architecture).ToLowerInvariant() -ne ([string]$packageRef.Architecture).ToLowerInvariant()) {
+            if ($packageManifest.Architecture -isnot [string] -or $packageManifest.Architecture -ine $packageRef.Architecture) {
                 throw "Package manifest architecture '$($packageManifest.Architecture)' does not match catalog architecture '$($packageRef.Architecture)' for '$($app.Id)'."
             }
 
-            if ([string]::IsNullOrWhiteSpace([string]$packageManifest.Version)) {
+            if ($packageManifest.Version -isnot [string] -or [string]::IsNullOrWhiteSpace($packageManifest.Version)) {
                 throw "Package manifest for '$($app.Id)' must contain Version."
             }
 
@@ -140,7 +141,8 @@ function Get-OSDStageCatalogPackages {
             else {
                 'App'
             }
-            if ($packageType -notin @('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen')) {
+            if (($packageManifest.PackageType -and $packageManifest.PackageType -isnot [string]) -or
+                $packageType -notin @('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen')) {
                 throw "Package '$($app.Id)' has unsupported PackageType '$packageType'. Expected App, Script, Font, Certificate, Driver, Wallpaper or LockScreen."
             }
             $packageType = (@('App','Script','Font','Certificate','Driver','Wallpaper','LockScreen') -eq $packageType)[0]
@@ -149,7 +151,7 @@ function Get-OSDStageCatalogPackages {
                 throw "Certificate package '$($app.Id)' requires CertificateStore Root or CA."
             }
 
-            if (-not $packageManifest.Payload -or
+            if (-not $packageManifest.Payload -or $packageManifest.Payload.Sha256 -isnot [string] -or
                 [string]$packageManifest.Payload.Sha256 -notmatch '^[A-Fa-f0-9]{64}$') {
                 throw "Package '$($app.Id)' has an invalid SHA-256 archive definition."
             }

@@ -3,7 +3,7 @@ function mountBase(connectRepository){
 'use strict';
 const C=BuilderCore,S=BuilderScopes,$=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const base=S.baseState(project.base||{});
-let s=S.baseState({...base,...foundationDraft,source:base.source,catalog:base.catalog,enableBuiltIns:true});
+let s=S.baseState({...base,...foundationDraft,source:base.source,catalog:base.catalog,repositoryArchitectureMismatchAction:base.repositoryArchitectureMismatchAction,enableBuiltIns:true});
 let advancedOpen=!!S.importedPaths(s).length||C.outputFolders.some(({key})=>s[key]),editing='';
 function markChanged(){
  foundationConfirmed=false;

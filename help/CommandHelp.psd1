@@ -417,6 +417,7 @@
                 CatalogUri = 'HTTP/HTTPS repository catalog.json URL; supply $null to clear it. Built-ins do not require a repository catalog.'
                 EnableBuiltIns = 'Enable or disable built-in apps and OSDStage-owned staging features for Add/discovery. Default is True.'
                 EnableRepository = 'Enable or disable repository/catalog packages for Add/discovery. Default is True.'
+                RepositoryArchitectureMismatchAction = 'Fail (default) requires a compatible variant. Skip lets repository preflight and Add-OSDStage skip App and Script packages that support only other architectures. Missing IDs and integrity errors still fail. Set this before preflight in the same session.'
                 FinalAction = 'None (default), Reboot or Shutdown after the complete successful deployment. Set before staging. A one-shot SYSTEM worker waits for Runner, SetupComplete and Windows Setup to exit successfully, then completes cleanup and report writes before submitting the power request. Failures, filtered runs, incomplete evidence or a 30-minute wait timeout skip the action. No startup trigger or retry.'
                 CleanupMode = 'OnSuccess removes temporary staging after a successful normal run. Never keeps it. Failed deployments and manual recovery attempts retain staging for review. The USB cache is independent.'
                 CacheVolumeLabel = 'Label used to find the cache volume; default configuration is OSDCloud. Does not rename or format a volume.'
@@ -429,6 +430,7 @@
             Examples = @(
                 @{ Code = 'Set-OSDStageConfiguration -CleanupMode OnSuccess -CacheVolumeLabel ''OSDCloud'' -PassThru'; Remarks = 'Windows or WinPE: configure the session without staging.' },
                 @{ Code = 'Set-OSDStageConfiguration -CatalogUri ''https://example.org/osdstage/catalog.json'''; Remarks = 'Replace the URL with your own published repository.' },
+                @{ Code = 'Set-OSDStageConfiguration -RepositoryArchitectureMismatchAction Skip -PassThru'; Remarks = 'Allow an ARM64 deployment to continue without x64-only repository apps and scripts.' },
                 @{ Code = 'Set-OSDStageConfiguration -FinalAction Shutdown -PassThru'; Remarks = 'Configure shutdown after successful deployment; this command alone never shuts down the preparation PC.' },
                 @{ Code = 'Set-OSDStageConfiguration -LogDirectory ''%ProgramData%\OSDStage\Logs'' -ResultDirectory ''%ProgramData%\OSDStage\Results'' -PassThru'; Remarks = 'Choose output directories on the target Windows installation; OSDStage adds Runtime.log and Latest.json.' },
                 @{ Code = 'Set-OSDStageConfiguration -EnableRepository $false'; Remarks = 'Use built-ins only for this module session.' },
@@ -438,7 +440,7 @@
         }
         'Get-OSDStageConfiguration' = @{
             Synopsis = 'Read the effective session configuration.'
-            Description = 'Returns CatalogUri, source enablement, CleanupMode, FinalAction, PreventSleep, CacheVolumeLabel, LogPath, ResultPath and Scope. Initializes in-memory defaults when needed. Does not read a device manifest or persist configuration.'
+            Description = 'Returns CatalogUri, source enablement, RepositoryArchitectureMismatchAction, CleanupMode, FinalAction, PreventSleep, CacheVolumeLabel, LogPath, ResultPath and Scope. Initializes in-memory defaults when needed. Does not read a device manifest or persist configuration.'
             Environment = 'Full Windows or WinPE; current module session.'
             Output = 'OSDStage.Configuration with Scope=Session.'
             Examples = @(@{ Code = 'Get-OSDStageConfiguration | Format-List'; Remarks = 'Inspect effective settings before staging.' })
@@ -538,7 +540,7 @@
             Synopsis = 'Preflight staged OSDStage deployment intent before reboot.'
             Description = 'Validates DeviceManifest.json, queue identity, SetupComplete integration, staged runtime version, repository hashes, built-in definitions and optional complete offline payload readiness. For repository App and Script packages, verifies that the staged ZIP contains Package/Install.ps1 after the hash check. It does not install apps or contact vendors.'
             Environment = 'WinPE after all Add commands and before reboot; can also inspect a mounted offline Windows tree.'
-            Output = 'One OSDStage.DeploymentValidation object with required checks and per-app readiness.'
+            Output = 'One OSDStage.DeploymentValidation object with required checks and per-app readiness. PackageCount counts staged packages. SkippedRepositoryPackageCount counts repository packages skipped for unsupported architecture.'
             Parameters = @{
                 RequireOfflineReady = 'Fail validation unless every repository and built-in payload required by the queue is already staged locally. Alias: RequireCache.'
                 MinimumFreeSpaceGB = 'Optional minimum free space required on the offline Windows volume. Zero records available space without enforcing a threshold.'
@@ -552,14 +554,14 @@
         }
         'Test-OSDStageRepositoryAvailability' = @{
             Synopsis = 'Check the entire repository selection before any staging commands.'
-            Description = 'Reads configured catalog and selected package metadata with the same identity and architecture resolution as synchronization. If any online selection fails, every requested package must have a compatible SHA-256-validated cache fallback, matching Add-OSDStage batch behavior. Does not download archives, synchronize cache or modify the Windows target. This is a point-in-time availability check, not a guarantee of later downloads or installation. Built-in payloads are not part of this repository-only check.'
+            Description = 'Checks the catalog using the same identity and architecture rules as synchronization. When RepositoryArchitectureMismatchAction is Skip, App and Script packages that support only other architectures can be skipped. With Skip, a reachable catalog is authoritative. When the catalog cannot be reached or offline mode is selected, all requested packages must pass cache integrity checks. Fail retains the complete-cache fallback. This check excludes built-ins. It does not download archives, update the cache, change Windows or guarantee that later downloads will succeed.'
             Environment = 'Full Windows preparation or WinPE before the first Add command. No target is needed when inspecting catalog or USB cache.'
-            Output = 'One OSDStage.RepositoryAvailability object with Valid, CatalogStatus, UsesCacheFallback and per-package diagnostics.'
+            Output = 'One OSDStage.RepositoryAvailability object with Valid, CatalogStatus, UsesCacheFallback, SkippedCount and per-package diagnostics. A skipped package has Skipped=True, Available=False and Reason=UnsupportedArchitecture. Valid can be True even when every package is skipped.'
             Parameters = @{
                 Name = 'Complete selection of canonical repository IDs or declared aliases. Use the same selection for subsequent Add commands.'
                 WindowsPath = 'Optional offline Windows root used to inspect target-local RepositoryCache when no USB cache volume is available. No directory is created.'
-                SkipCacheRefresh = 'Skip catalog requests and require valid compatible cache for the whole selection. Match this option on subsequent repository Add commands.'
-                ThrowOnFailure = 'Throw an aggregate terminating error listing all unavailable selections. Place this call before all Add commands, including built-ins.'
+                SkipCacheRefresh = 'Check only the existing cache. All requested cache entries must pass validation, including those skipped for unsupported architecture. Match this option on subsequent repository Add commands.'
+                ThrowOnFailure = 'Throw one terminating error for unavailable required packages. Skipped packages do not trigger this error. Run this check before all Add commands, including built-ins.'
             }
             Examples = @(
                 @{ Code = 'Test-OSDStageRepositoryAvailability -Name @(''ExampleApp'',''ExampleScript'') -ThrowOnFailure'; Remarks = 'Check your repository IDs before the first staging operation.' },
@@ -568,13 +570,13 @@
             Link = 'docs/repository-availability.md'
         }
         'Add-OSDStage' = @{
-            Synopsis = 'Synchronize and stage repository apps for SetupComplete.'
-            Description = 'Resolves exact Ids, validates SHA-256 and updates local payloads, ordered device manifest and OSDStage SetupComplete blocks. May fall back only when all requested cache entries are valid. Without USB, uses target-local repository cache. Built-ins require dedicated Add commands. Re-adding an Id moves it to the end without duplication.'
+            Synopsis = 'Synchronize and stage repository apps and scripts for SetupComplete.'
+            Description = 'Resolves exact IDs, validates SHA-256 and updates local payloads, the ordered device manifest and OSDStage SetupComplete blocks. With RepositoryArchitectureMismatchAction set to Skip, warns for each incompatible App or Script package, records it for the Delivery Report and stages the compatible packages. In Skip mode, a reachable catalog is authoritative. Download and hash errors stop staging. Offline operation requires a valid cache for every requested package. Without USB, uses the target-local repository cache. Built-ins require dedicated Add commands. Re-adding an ID moves it to the end without duplication.'
             Environment = 'Intended for WinPE after Windows image app and before first boot. Do not target the running preparation PC.'
-            Output = 'OSDStage.StagedApp objects; not installation proof.'
+            Output = 'Returns OSDStage.StagedApp objects only for packages placed in the queue. Staging is not installation proof.'
             Parameters = @{
                 Name = 'Exact canonical repository Ids or declared retired aliases, with pipeline support. Built-in Ids and wildcard selections are not supported here.'
-                SkipCacheRefresh = 'Use existing repository cache only; all requested archives must pass SHA-256. Does not change built-in acquisition.'
+                SkipCacheRefresh = 'Use existing repository cache only. Every requested archive must pass SHA-256, including those skipped for unsupported architecture. Does not change built-in acquisition.'
             }
             Examples = @(
                 @{ Code = 'Add-OSDStage -Name ''ExampleApp'' -WindowsPath ''C:\'' -WhatIf'; Remarks = 'WinPE: preview with your own repository Id/target, without download or staging.' },

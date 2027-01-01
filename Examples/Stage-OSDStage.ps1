@@ -13,7 +13,9 @@ param(
     [switch]$WindowsUpdate,
     [switch]$IncludeDrivers,
     [ValidateSet('None','Reboot','Shutdown')]
-    [string]$FinalAction = 'None'
+    [string]$FinalAction = 'None',
+    [ValidateSet('Fail','Skip')]
+    [string]$RepositoryArchitectureMismatchAction = 'Fail'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,6 +47,9 @@ try {
     $configuration = @{ FinalAction = $FinalAction }
     if ($CatalogUri) { $configuration.CatalogUri = $CatalogUri }
     if ($repositoryIds.Count -gt 0) {
+        if ($RepositoryArchitectureMismatchAction -eq 'Skip') {
+            $configuration.RepositoryArchitectureMismatchAction = 'Skip'
+        }
         $configuration.EnableRepository = $true
         $configuration.EnableBuiltIns = $true
     }
@@ -68,7 +73,7 @@ try {
     if ($WindowsUpdate) { Add-OSDStageWindowsUpdate -IncludeDrivers:$IncludeDrivers -TimeoutMinutes 60 @destination | Out-Host }
 
     $validation = Test-OSDStageDeployment @destination -ThrowOnFailure
-    $validation | Select-Object WindowsPath, DeploymentId, PackageCount,
+    $validation | Select-Object WindowsPath, DeploymentId, PackageCount, SkippedRepositoryPackageCount,
         Valid, OfflineReady, NetworkRequired | Format-List | Out-Host
 
     Write-Host 'OSDStage staging passed. The launcher may continue to its reboot step.'

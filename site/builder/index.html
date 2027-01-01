@@ -106,6 +106,15 @@
               <span class="catalog-optional" id="catalog-optional">Optional</span>
             </div>
             <p id="foundation-repository-detail" role="status">Connect your repository using the URL of your <code>catalog.json</code> file to add your own apps, scripts, fonts, certificates, drivers, wallpapers and lock screen images.</p>
+            <div class="workspace-base-form" id="repository-architecture" hidden>
+              <div class="field-heading"><label for="repository-architecture-action">When the target architecture is unsupported</label></div>
+              <select id="repository-architecture-action" aria-describedby="repository-architecture-help">
+                <option value="Fail">Fail and stop staging</option>
+                <option value="Skip">Skip the app or script</option>
+              </select>
+              <p id="repository-architecture-help">Applies only to repository apps and scripts with no compatible variant, such as an x64-only app on ARM64. Missing packages and failed integrity checks still stop staging.</p>
+              <p id="repository-architecture-preview" role="status" hidden>Skip requires a preview module that supports this option. Choose <strong>Local module</strong> in <a href="#/start">Foundation</a>.</p>
+            </div>
             <div class="workspace-catalog-actions">
               <button type="button" class="project-action" id="foundation-connect" data-repo-open aria-haspopup="dialog">Connect catalog</button>
               <span id="catalog-build-guide" data-repo-guide><a class="workspace-repository-guide-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/Examples/Build-Repository-Package.md" target="_blank" rel="noopener noreferrer">Build your own repository</a></span>

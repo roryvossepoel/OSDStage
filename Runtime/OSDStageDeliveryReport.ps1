@@ -364,6 +364,17 @@ function New-OSDStageDeliveryReport {
         Scope='Execution evidence only. This report does not certify that Windows is fully patched or that Autopilot enrollment succeeded. Updates may become available after restart. Windows Update content is not cached by OSDStage.'
         Privacy='Registry/environment values, file content, Wi-Fi credentials, raw errors, command lines and source URLs are omitted. Device, component and certificate names and target paths remain; review before sharing. Consult local logs for diagnostics.'
     }
+    # WinPE exclusions are not execution results. Report them separately in
+    # every phase, including PreInstall, before the Runner has written Latest.
+    if ($identityValid -and $Manifest.SkippedRepositoryPackages) {
+        $excluded = @(foreach ($entry in $Manifest.SkippedRepositoryPackages) {
+            $item = Select-OSDStageReportField $entry @('Id','PackageType','RequestedName','TargetArchitecture','Status','Reason')
+            $item | Add-Member -NotePropertyName AvailableArchitectures -NotePropertyValue @($entry.AvailableArchitectures | ForEach-Object { ConvertTo-OSDStageReportText $_ })
+            $item
+        })
+        $report | Add-Member -NotePropertyName SkippedRepositoryPackages -NotePropertyValue $excluded
+        $report.Counts | Add-Member -NotePropertyName SkippedRepository -NotePropertyValue $excluded.Count
+    }
     $report.Summary = Get-OSDStageReportSummary -Report $report
     return $report
 }
@@ -382,7 +393,13 @@ function Get-OSDStageReportSummary {
         if ($Report.RecoveryAvailable) { return 'Deployment failed. Review package results and the local runtime log. Manual recovery is available from the retained OSDStage runtime.' }
         return 'Deployment failed. Review package results and the local runtime log.'
     }
-    if ($Report.Status -eq 'Succeeded') { return 'Recorded deployment execution succeeded.' }
+    if ($Report.Status -eq 'Succeeded') {
+        if ($Report.Counts.SkippedRepository -gt 0) {
+            $noun = if ($Report.Counts.SkippedRepository -eq 1) { 'package' } else { 'packages' }
+            return "Deployment succeeded. WinPE skipped $($Report.Counts.SkippedRepository) repository $noun because the target architecture was unsupported."
+        }
+        return 'Recorded deployment execution succeeded.'
+    }
     if ($Report.ExecutionStatus -ne 'Succeeded') { return 'Review the package results and evidence checks below.' }
     # Attention can have multiple independent causes. Keep the report a snapshot;
     # never infer current reboot state or claim cached payloads are current.
@@ -461,6 +478,8 @@ function ConvertTo-OSDStageReportHtml {
                 }
                 elseif ($_ -eq 'Mode' -and $row.Mode -eq 'ReapplyAtSignIn') { 'Reapply at each sign-in' }
                 elseif ($_ -eq 'Mode' -and $row.Mode -eq 'ApplyOnce') { 'Apply once' }
+                elseif ($_ -eq 'Reason' -and $row.Reason -eq 'UnsupportedArchitecture') { 'Unsupported architecture' }
+                elseif ($_ -eq 'AvailableArchitectures') { Format-ReportValue ($row.AvailableArchitectures -join ', ') }
                 else { Format-ReportValue $row.$_ }
                 $statusTone = if ($_ -in @('Status','OriginalStatus','CurrentStatus')) {
                     if ($row.$_ -in @('Succeeded','Installed','Matched','AlreadyPresent','Imported','Created','Written')) { 'good' }
@@ -492,6 +511,14 @@ function ConvertTo-OSDStageReportHtml {
         if ([double]::IsNaN($number) -or [double]::IsInfinity($number) -or $number -lt 0) { return 'Unknown' }
         $rounded = [math]::Round($number, 0, [MidpointRounding]::AwayFromZero)
         '{0:0} min {1:00} sec' -f [math]::Floor($rounded / 60), ($rounded % 60)
+    }
+    $repositorySection = ''
+    $skippedLabel = 'Skipped'
+    if ($Report.SkippedRepositoryPackages) {
+        $skippedLabel = 'Skipped at runtime'
+        $repositorySection = '<section class="panel"><h2>Repository packages skipped in WinPE (' + (Format-ReportValue $Report.Counts.SkippedRepository) + ')</h2>' +
+            '<p class="muted">The totals above include only staged packages. WinPE excluded the following packages before installation.</p>' +
+            (Format-ReportTable $Report.SkippedRepositoryPackages @('Id','PackageType','Status','Reason','TargetArchitecture','AvailableArchitectures')) + '</section>'
     }
     $recoverySection = ''
     if ($Report.Recovery -or $Report.RecoveryHistory) {
@@ -828,8 +855,8 @@ details.component-details .muted { margin:2px 0 10px }
 $(if ($Report.ErrorPresent -or $Report.FailureType) { '<p class="muted">Failure type: ' + (Format-ReportValue $Report.FailureType) + '. See the local runtime log for diagnostics.</p>' })
 </div><div class="execution-card"><div class="card-heading"><span class="brand">$overviewMark<span>Execution overview</span></span><span class="badge $state">$state</span></div>
 <dl class="run-facts"><div><dt>Execution</dt><dd>$(Format-ReportValue $Report.ExecutionStatus)</dd></div><div><dt>Phase</dt><dd>$(Format-ReportValue $Report.Phase)</dd></div><div><dt>Restart required (recorded)</dt><dd>$(Format-ReportValue $Report.RebootRequired)</dd></div><div><dt>$durationLabel</dt><dd>$(Format-ReportDuration $Report.DurationSeconds)</dd></div></dl><p class="muted snapshot-note">Recorded snapshot: $(Format-ReportUtc $Report.GeneratedAtUtc). Not a live system or restart check.</p></div></div>
-<div class="metrics"><div class="metric">Expected<strong>$(Format-ReportValue $Report.Counts.Expected)</strong></div><div class="metric">Succeeded<strong>$(Format-ReportValue $Report.Counts.Succeeded)</strong></div><div class="metric">Failed<strong>$(Format-ReportValue $Report.Counts.Failed)</strong></div><div class="metric">Skipped<strong>$(Format-ReportValue $Report.Counts.Skipped)</strong></div><div class="metric">Unknown / not run<strong>$(Format-ReportValue $Report.Counts.UnknownOrNotRun)</strong></div></div>
-$recoverySection
+<div class="metrics"><div class="metric">Expected<strong>$(Format-ReportValue $Report.Counts.Expected)</strong></div><div class="metric">Succeeded<strong>$(Format-ReportValue $Report.Counts.Succeeded)</strong></div><div class="metric">Failed<strong>$(Format-ReportValue $Report.Counts.Failed)</strong></div><div class="metric">$skippedLabel<strong>$(Format-ReportValue $Report.Counts.Skipped)</strong></div><div class="metric">Unknown / not run<strong>$(Format-ReportValue $Report.Counts.UnknownOrNotRun)</strong></div></div>
+$repositorySection$recoverySection
 <section class="panel"><h2>Device</h2>$deviceTable</section>
 $packageCards
 $(if ($Report.PSObject.Properties['FinalAction'] -and $null -ne $Report.FinalAction -and -not ($Report.FinalAction.Action -eq 'None' -and $Report.FinalAction.Status -eq 'NotRequested')) { '<section class="panel"><h2>Final action</h2>' + (Format-ReportTable @($Report.FinalAction) @('Action','Status','RequestedAtUtc')) + '<p class="muted">' + (Format-ReportValue $Report.FinalAction.Reason) + '</p>' + '<p class="muted">Requested records submission of the power request; it does not verify that the computer restarted or shut down.</p></section>' })
